@@ -1,4 +1,5 @@
-pub const TICK_MILLIS: u64 = 16;
+pub const TICK_MILLIS: u64 = 20;
+pub const TICK_RATE_HZ: u64 = 1000 / TICK_MILLIS;
 pub const WEAPON_COUNT: usize = 9;
 
 pub const TILE_W: f32 = 32.0;
