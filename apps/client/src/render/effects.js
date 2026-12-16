@@ -96,13 +96,15 @@ export function addExplosion(x, y, type) {
     }))
 }
 
-export function setMuzzle(id, x, y) {
+export function setMuzzle(id, x, y, aimX = x, aimY = y) {
     const m = muzzles.get(id)
     if (m) {
         m.x = x
         m.y = y
+        m.aimX = aimX
+        m.aimY = aimY
         m.t = performance.now()
-    } else muzzles.set(id, { x, y, t: performance.now() })
+    } else muzzles.set(id, { x, y, aimX, aimY, t: performance.now() })
 }
 
 export function addRailShot(shot) {
@@ -585,9 +587,9 @@ function renderAimLine(player) {
     const originY = player.crouch ? y + CROUCH_Y_OFFSET : y
     const dist = PhysicsConstants.TILE_W * 2.6
     const tip = muzzles.get(player.id)
-    const cx = tip ? tip.x + Math.cos(aimAngle) * RETICLE_REACH : x + Math.cos(aimAngle) * dist
+    const cx = tip ? tip.aimX + Math.cos(aimAngle) * RETICLE_REACH : x + Math.cos(aimAngle) * dist
     const cy = tip
-        ? tip.y + Math.sin(aimAngle) * RETICLE_REACH
+        ? tip.aimY + Math.sin(aimAngle) * RETICLE_REACH
         : originY + Math.sin(aimAngle) * dist
     const color = fx.muzzle[player.currentWeapon] ?? 0xffffff
     const r = RETICLE_RADIUS + reticle.bloom * 2
