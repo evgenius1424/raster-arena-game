@@ -21,10 +21,10 @@ interface UiTokens {
 }
 ```
 
-- **Crosshair** (world space, drawn at the aim point): four arc segments around a centre dot in the current weapon's `fx.muzzle` colour, with a soft additive glow. The segments push outward on each shot and settle back (~150 ms).
+- **Crosshair** (world space, drawn at the aim point, hidden for the melee weapon): four small arc segments around a centre dot in the current weapon's `fx.muzzle` colour, with a soft additive glow. The segments push outward on each shot and settle back (~150 ms).
 - **Left panel** (bottom-left): health number with a bar (turns to `danger` under 25), armor number with a bar, hidden at 0.
 - **Right panel** (bottom-right): current weapon name and ammo.
-- **Weapon strip** (right edge, vertical): 9 slots with the theme's weapon art, key number and ammo. The current slot is highlighted, owned weapons with no ammo are dimmed, and weapons you don't have are ghosted.
+- No weapon strip: weapon keys 1–9 will be taught by a tutorial later (user decision).
 - **Power-up pill**: shows the overdrive countdown while active.
 - HUD scales with `innerHeight / 1080` (clamped 0.65–1.4) and sits in the letterbox side bars when they are wide enough. Otherwise it overlays the map with translucent panels.
 
