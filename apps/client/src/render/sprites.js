@@ -12,7 +12,7 @@ export function initPlayerSprites(player) {
 }
 
 export function setPlayerColor(color) {
-    if (local.rig) local.rig.body.tint = color
+    if (local.rig) local.rig.baseTint = color
 }
 
 export function updatePlayerSprite(player) {

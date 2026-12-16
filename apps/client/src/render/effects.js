@@ -3,14 +3,14 @@ import { Settings } from '../core/helpers'
 import { Projectiles } from '../game/projectiles'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { aimLine, beams, projectiles, theme } from './app'
-import { getRenderPosition, getView } from './camera'
+import { getRenderPosition, getView, shake } from './camera'
 import { canvasTexture } from './textures'
-import { FX, burst, emit, rand, updateFx } from './fx'
+import { FX, burst, emit, light, rand, updateFx } from './fx'
 
 const CROUCH_Y_OFFSET = 4
 const fx = theme.fx
 
-const state = { rails: [], shafts: [], melee: [] }
+const state = { rails: [], shafts: [], melee: [], focus: null }
 const pools = { body: [], glow: [] }
 const projectileTextures = new Map()
 const trailMarks = new WeakMap()
@@ -22,7 +22,8 @@ export function addExplosion(x, y, type) {
     const r = style.radius
     const k = Math.sqrt(r / 38)
 
-    emit({ x, y, size0: r * 6, size1: r * 7, color: style.edge, alpha: 0.35, life: 22 })
+    light(x, y, r * 7, style.fire, 0.55, 26)
+    shakeFrom(x, y, r)
     emit({ x, y, size0: r * 1.6, size1: r * 2.2, color: style.core, alpha: 0.85, life: 7 })
     emit({
         x,
@@ -119,6 +120,15 @@ export function addRailShot(shot) {
         })
     }
     impactSparks(shot.trace.x, shot.trace.y, fx.rail.core, 8, 1.2)
+    for (let i = 0; i <= steps; i += 4)
+        light(
+            shot.startX + (dx * i) / Math.max(1, steps),
+            shot.startY + (dy * i) / Math.max(1, steps),
+            60,
+            fx.rail.glow,
+            0.25,
+            16,
+        )
 }
 
 export function addShaftShot(shot) {
@@ -153,6 +163,7 @@ export function muzzleFlash(x, y, angle, weaponId) {
     const color = fx.muzzle[weaponId] ?? 0xffd27a
     const big = weaponId === 2 || weaponId === 4 || weaponId === 8
     emit({ x, y, size0: big ? 22 : 14, size1: big ? 30 : 18, color, alpha: 0.9, life: 5 })
+    light(x, y, big ? 90 : 60, color, 0.3, 5)
     emit({ x, y, size0: big ? 8 : 5, size1: 4, color: 0xffffff, alpha: 1, life: 3 })
     burst(big ? 4 : 2, () => {
         const a = angle + rand(-0.35, 0.35)
@@ -173,7 +184,126 @@ export function muzzleFlash(x, y, angle, weaponId) {
     })
 }
 
+export function playerHit(x, y) {
+    burst(5, () => {
+        const a = rand(0, Math.PI * 2)
+        const v = rand(1.2, 2.6)
+        return {
+            x: x + rand(-4, 4),
+            y: y + rand(-8, 4),
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v - 0.6,
+            gravity: 0.1,
+            drag: 0.93,
+            tex: 'spark',
+            size0: 5,
+            size1: 2,
+            stretch: 0.4,
+            color: fx.hit,
+            life: rand(8, 14),
+        }
+    })
+}
+
+export function playerDeath(x, y, color) {
+    light(x, y, 140, color, 0.45, 20)
+    emit({ x, y, size0: 30, size1: 50, color, alpha: 0.8, life: 10 })
+    emit({ x, y, tex: 'ring', size0: 10, size1: 60, color, alpha: 0.6, life: 14 })
+    burst(14, () => {
+        const a = rand(0, Math.PI * 2)
+        const v = rand(1.5, 4.5)
+        return {
+            x,
+            y: y + rand(-10, 10),
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v - 1.5,
+            gravity: 0.15,
+            drag: 0.96,
+            tex: 'spark',
+            size0: rand(4, 7),
+            size1: 2,
+            stretch: 0.4,
+            color: Math.random() < 0.5 ? color : fx.hit,
+            life: rand(18, 32),
+        }
+    })
+    burst(6, () => ({
+        x: x + rand(-6, 6),
+        y: y + rand(-12, 12),
+        vx: rand(-2, 2),
+        vy: rand(-3.5, -1),
+        gravity: 0.18,
+        drag: 0.98,
+        tex: 'puff',
+        layer: 'smoke',
+        size0: 3,
+        size1: 3,
+        color: fx.debris,
+        alpha: 1,
+        life: rand(26, 40),
+        spin: rand(-0.3, 0.3),
+    }))
+    burst(4, () => ({
+        x: x + rand(-8, 8),
+        y: y + rand(-10, 10),
+        vx: rand(-0.3, 0.3),
+        vy: rand(-0.4, -0.1),
+        drag: 0.98,
+        tex: 'puff',
+        layer: 'smoke',
+        size0: 14,
+        size1: 34,
+        color: 0x5a6070,
+        alpha: 0.7,
+        fadeIn: 0.1,
+        life: rand(40, 60),
+    }))
+}
+
+export function playerSpawn(x, y, color) {
+    light(x, y, 120, color, 0.5, 24)
+    emit({ x, y: y - 20, size0: 14, size1: 8, color, alpha: 0.9, life: 18, stretch: 0 })
+    emit({ x, y: y + 22, tex: 'ring', size0: 8, size1: 56, color, alpha: 0.8, life: 18 })
+    burst(16, (i) => ({
+        x: x + rand(-10, 10),
+        y: y + 22,
+        vx: 0,
+        vy: -rand(1.5, 4),
+        drag: 0.95,
+        tex: 'spark',
+        size0: rand(6, 10),
+        size1: 2,
+        stretch: 0.3,
+        color: i % 3 ? color : 0xffffff,
+        life: rand(14, 26),
+    }))
+}
+
+export function dustPuff(x, y, strength, dir) {
+    const n = Math.max(1, Math.round(strength * 4))
+    burst(n, (i) => {
+        const side = dir || (i % 2 ? 1 : -1)
+        return {
+            low: true,
+            x: x + side * rand(1, 4),
+            y: y - 1,
+            vx: side * rand(0.4, 1.4) * strength,
+            vy: -rand(0.1, 0.5) * strength,
+            drag: 0.92,
+            tex: 'puff',
+            layer: 'smoke',
+            size0: 4 + strength * 3,
+            size1: 10 + strength * 10,
+            color: fx.dust,
+            alpha: 0.35,
+            fadeIn: 0.1,
+            life: rand(20, 34),
+        }
+    })
+}
+
 export function renderEffects(player) {
+    state.focus = player && !player.dead ? player : null
     renderProjectiles()
     beams.clear()
     age(state.rails, drawRail)
@@ -218,6 +348,7 @@ function renderProjectiles() {
         body.y = y
         body.rotation = proj.type === 'grenade' ? proj.age * 0.25 : angle
 
+        light(x, y, style.glowSize * 7, style.glow, 0.22, 1.5)
         trail(proj, style, x, y, angle)
     }
 }
@@ -229,6 +360,7 @@ function trail(proj, style, x, y, angle) {
     const by = y - dy * 8
     if (proj.type === 'rocket') {
         emit({
+            low: true,
             x: bx,
             y: by,
             vx: -dx * 1.5,
@@ -240,7 +372,16 @@ function trail(proj, style, x, y, angle) {
             color: 0xffd27a,
             life: 4,
         })
-        emit({ x: bx, y: by, size0: 16, size1: 8, color: style.trailColor, alpha: 0.8, life: 6 })
+        emit({
+            low: true,
+            x: bx,
+            y: by,
+            size0: 16,
+            size1: 8,
+            color: style.trailColor,
+            alpha: 0.8,
+            life: 6,
+        })
     }
     const last = trailMarks.get(proj)
     const spacing = style.trail === 'smoke' ? 5 : 4
@@ -249,6 +390,7 @@ function trail(proj, style, x, y, angle) {
     if (style.trail === 'smoke') {
         const rocket = proj.type === 'rocket'
         emit({
+            low: true,
             x: bx + rand(-1, 1),
             y: by + rand(-1, 1),
             vx: rand(-0.15, 0.15),
@@ -267,6 +409,7 @@ function trail(proj, style, x, y, angle) {
     } else if (style.trail === 'sparks') {
         const big = proj.type === 'bfg'
         emit({
+            low: true,
             x: x + rand(-2, 2),
             y: y + rand(-2, 2),
             vx: rand(-0.4, 0.4),
@@ -279,6 +422,14 @@ function trail(proj, style, x, y, angle) {
             life: big ? 22 : 14,
         })
     }
+}
+
+function shakeFrom(x, y, radius) {
+    const p = state.focus
+    if (!p) return
+    const d = Math.hypot(p.x - x, p.y - y)
+    const k = Math.max(0, 1 - d / (radius * 8))
+    if (k > 0) shake(k * Math.min(1, radius / 38) * 4)
 }
 
 function impactSparks(x, y, color, count, scale) {

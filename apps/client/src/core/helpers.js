@@ -34,6 +34,10 @@ export const Input = {
     keyDown: false,
     keyLeft: false,
     keyRight: false,
+    aimUp: false,
+    aimDown: false,
+    aimLeft: false,
+    aimRight: false,
     mouseX: 0,
     mouseY: 0,
     mouseDeltaX: 0,
@@ -146,10 +150,10 @@ function createSettings() {
 
 function initInputHandlers() {
     const KEY_MAP = {
-        ArrowUp: 'keyUp',
-        ArrowDown: 'keyDown',
-        ArrowLeft: 'keyLeft',
-        ArrowRight: 'keyRight',
+        ArrowUp: 'aimUp',
+        ArrowDown: 'aimDown',
+        ArrowLeft: 'aimLeft',
+        ArrowRight: 'aimRight',
         w: 'keyUp',
         s: 'keyDown',
         a: 'keyLeft',

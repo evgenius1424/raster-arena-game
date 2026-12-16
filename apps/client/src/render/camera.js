@@ -6,7 +6,11 @@ import { canvasTexture } from './textures'
 const MARGIN = 8
 const MAX_DENSITY = 4
 
+const SHAKE_DECAY = 0.86
+const SHAKE_ENABLED = new URLSearchParams(location.search).get('shake') !== '0'
+
 const view = { scale: 1, density: 1, offsetX: 0, offsetY: 0 }
+const tremor = { amount: 0, last: 0 }
 const listeners = new Set()
 
 let rendererRef = null
@@ -58,7 +62,22 @@ export function recalcCamera() {
     positionHud()
 }
 
-export function updateCamera() {}
+export function shake(amount) {
+    if (SHAKE_ENABLED) tremor.amount = Math.min(6, Math.max(tremor.amount, amount))
+}
+
+export function updateCamera() {
+    if (!worldRef) return
+    const now = performance.now()
+    const dt = tremor.last ? Math.min(50, now - tremor.last) / 16.67 : 1
+    tremor.last = now
+    tremor.amount = tremor.amount < 0.05 ? 0 : tremor.amount * Math.pow(SHAKE_DECAY, dt)
+    const a = tremor.amount
+    worldRef.position.set(
+        view.offsetX + (Math.random() - 0.5) * 2 * a,
+        view.offsetY + (Math.random() - 0.5) * 2 * a,
+    )
+}
 
 export function getRenderPosition(player) {
     const prevX = Number.isFinite(player.prevX) ? player.prevX : player.x

@@ -2,7 +2,7 @@ import * as PIXI from 'pixi.js'
 import { activeTheme as theme } from '../themes/active'
 import { getView } from './camera'
 import { canvasTexture } from './textures'
-import { muzzleFlash } from './effects'
+import { dustPuff, muzzleFlash, playerDeath, playerHit, playerSpawn } from './effects'
 
 const BACK_SHADE = 0.38
 const WEAPON_DROP = 6
@@ -14,6 +14,10 @@ const HEAD_TURN = 0.45
 const HEAD_TURN_MAX = 0.4
 const STRIDE_SINK = 1
 const SOLE = 1.2
+const HIT_TINT = 0xff9a8a
+const HIT_FLASH_MS = 90
+const LAND_MIN_SPEED = 2
+const RUN_DUST_SPEED = 2.5
 const CROUCH_HIP = 12.5
 const CROUCH_LEAN = 0.5
 const WALK_BLEND_RATE = 0.18
@@ -45,6 +49,10 @@ export function createRig(skinId) {
         lastCooldown: 0,
         deadSince: 0,
         lastTime: 0,
+        baseTint: 0xffffff,
+        hitUntil: 0,
+        last: null,
+        dustPhase: 0,
     }
     body.addChild(
         rig.backArm.upper,
@@ -93,11 +101,13 @@ export function updateRig(rig, player, pos) {
     rig.root.y = pos.y
     rig.body.scale.x = facing
 
+    react(rig, player, pos, grounded, vy, speed, now)
+    rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
     if (player.dead) return updateDead(rig, now)
     rig.deadSince = 0
     rig.body.rotation = 0
     rig.body.y = 0
-    rig.root.alpha = player.spawnProtection > 0 && Math.floor(now / 90) % 2 === 0 ? 0.45 : 1
+    rig.root.alpha = 1
 
     const crouch = !!player.crouch
     const stride = sizes.stride * (crouch ? 0.55 : 1)
@@ -169,6 +179,47 @@ export function updateRig(rig, player, pos) {
         sizes.foreArm,
         -1,
     )
+}
+
+function react(rig, player, pos, grounded, vy, speed, now) {
+    const feet = pos.y + theme.sizes.hipY + theme.sizes.thigh + theme.sizes.shin
+    const state = {
+        health: player.health ?? 0,
+        dead: !!player.dead,
+        grounded,
+        vy,
+        spawn: player.spawnProtection ?? 0,
+    }
+    const last = rig.last
+    rig.last = state
+    if (!last) return
+    if (state.dead && !last.dead) playerDeath(pos.x, pos.y, skinTint(rig))
+    if (state.dead) return
+    if (state.spawn > last.spawn + 1 || (last.dead && !state.dead))
+        playerSpawn(pos.x, pos.y, skinTint(rig))
+    if (state.health < last.health && !last.dead) {
+        rig.hitUntil = now + HIT_FLASH_MS
+        playerHit(pos.x, pos.y)
+    }
+    if (grounded && !last.grounded && last.vy > LAND_MIN_SPEED)
+        dustPuff(pos.x, feet, Math.min(1.5, last.vy / 5), 0)
+    if (!grounded && last.grounded && vy < 0) dustPuff(pos.x, feet, 0.5, 0)
+    if (grounded && speed > RUN_DUST_SPEED) {
+        const step = Math.floor(rig.phase * 2)
+        if (step !== rig.dustPhase) {
+            rig.dustPhase = step
+            dustPuff(
+                pos.x - Math.sign(player.velocityX) * 4,
+                feet,
+                0.35,
+                -Math.sign(player.velocityX),
+            )
+        }
+    }
+}
+
+function skinTint(rig) {
+    return parseInt(theme.skinColor(rig.skinId).slice(1), 16)
 }
 
 function legTargets(rig, grounded, crouch, vy, ground, stride, lift) {

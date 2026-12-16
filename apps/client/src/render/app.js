@@ -15,6 +15,7 @@ stage.visible = false
 export const tiles = new PIXI.Container()
 export const items = new PIXI.Container()
 export const fxSmoke = new PIXI.Container()
+export const fxLight = new PIXI.Container()
 export const projectiles = new PIXI.Container()
 export const entities = new PIXI.Container()
 export const fxGlow = new PIXI.Container()
@@ -22,7 +23,7 @@ export const beams = new PIXI.Graphics()
 export const aimLine = new PIXI.Graphics()
 
 beams.blendMode = 'add'
-world.addChild(tiles, items, fxSmoke, projectiles, entities, fxGlow, beams, aimLine)
+world.addChild(tiles, fxLight, items, fxSmoke, projectiles, entities, fxGlow, beams, aimLine)
 
 async function initApp() {
     try {
