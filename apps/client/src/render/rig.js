@@ -7,7 +7,11 @@ import { dustPuff, muzzleFlash, playerDeath, playerHit, playerSpawn, setMuzzle }
 
 const BACK_SHADE = 0.38
 const WALL_GAP = 1
-const MIN_REACH = 7
+const MAX_SLIDE = 5
+const MIN_SHOWN = 0.6
+const MAX_SLIDE_SHARE = 0.4
+const WALL_EASE = 0.35
+const GRIP_MARGIN = 2
 const RECOIL_KICK = 3
 const RECOIL_DECAY = 0.75
 const DEATH_FALL_MS = 420
@@ -150,24 +154,29 @@ export function updateRig(rig, player, pos) {
     rig.recoil *= Math.pow(RECOIL_DECAY, dt)
 
     const art = setWeapon(rig, player.currentWeapon)
-    const tip = muzzleLocal(crouch, localAim, player.currentWeapon, rig.recoil)
-    retractFromWall(
-        tip,
-        pos,
-        facing,
-        localAim,
-        PhysicsConstants.getBarrelLength(player.currentWeapon),
-    )
+    const grip = crouch ? PhysicsConstants.WEAPON_PIVOT.crouch : PhysicsConstants.WEAPON_PIVOT.stand
+    const barrel = PhysicsConstants.getBarrelLength(player.currentWeapon)
+    const fit = wallFit(pos, facing, grip, localAim, barrel)
+    const ease = Math.min(1, WALL_EASE * dt)
+    rig.slide = (rig.slide ?? 0) + (fit.slide - (rig.slide ?? 0)) * ease
+    const reach = barrel - rig.slide - rig.recoil
+    const cut = Math.max(0, reach - fit.room)
+    const dir = { x: Math.cos(localAim), y: Math.sin(localAim) }
+    const tip = { x: grip.x + dir.x * reach, y: grip.y + dir.y * reach }
+    cropWeapon(rig, art, cut)
     rig.weapon.position.set(tip.x, tip.y)
     rig.weapon.rotation = localAim
     rig.weapon.visible = true
-    const tipX = pos.x + tip.x * facing
-    const tipY = pos.y + tip.y
+    const end = { x: tip.x - dir.x * cut, y: tip.y - dir.y * cut }
+    const tipX = pos.x + end.x * facing
+    const tipY = pos.y + end.y
     setMuzzle(player.id, tipX, tipY)
     if (fired) muzzleFlash(tipX, tipY, pos.aimAngle, player.currentWeapon)
 
     const rear = socket(tip, localAim, art.rearGrip, art.muzzle)
-    const front = art.frontGrip ? socket(tip, localAim, art.frontGrip, art.muzzle) : rear
+    const front = art.frontGrip
+        ? keepVisible(socket(tip, localAim, art.frontGrip, art.muzzle), rear, end, dir)
+        : rear
     const spread = sizes.shoulderSpread / 2
     placeLimb(
         rig.backArm,
@@ -280,28 +289,54 @@ function placeLimb(limb, origin, target, a, b, bendSign) {
     limb.lower.rotation = lowerAngle - Math.PI / 2
 }
 
-function muzzleLocal(crouch, aim, weaponId, recoil) {
-    const grip = crouch ? PhysicsConstants.WEAPON_PIVOT.crouch : PhysicsConstants.WEAPON_PIVOT.stand
-    const reach = PhysicsConstants.getBarrelLength(weaponId) - recoil
-    return { x: grip.x + Math.cos(aim) * reach, y: grip.y + Math.sin(aim) * reach }
-}
-
 function facingOf(aim, facingLeft) {
     const c = Math.cos(aim)
     if (Math.abs(c) < 1e-3) return facingLeft ? -1 : 1
     return c < 0 ? -1 : 1
 }
 
-function retractFromWall(tip, pos, facing, aim, barrel) {
-    const dx = tip.x * facing
-    const reach = Math.hypot(dx, tip.y)
-    if (reach < 1) return
-    const hit = Physics.rayTrace(pos.x, pos.y, Math.atan2(tip.y, dx), reach)
-    if (!hit.hitWall) return
-    const pull = Math.min(reach - Math.max(0, hit.distance - WALL_GAP), barrel - MIN_REACH)
-    if (pull <= 0) return
-    tip.x -= Math.cos(aim) * pull
-    tip.y -= Math.sin(aim) * pull
+function wallFit(pos, facing, grip, aim, barrel) {
+    const world = facing === 1 ? aim : Math.PI - aim
+    const hit = Physics.rayTrace(pos.x + grip.x * facing, pos.y + grip.y, world, barrel + WALL_GAP)
+    const room = hit.hitWall ? Math.max(0, hit.distance - WALL_GAP) : Infinity
+    const wanted = Math.max(MAX_SLIDE, barrel * MIN_SHOWN - room)
+    return { room, slide: Math.min(wanted, barrel * MAX_SLIDE_SHARE, Math.max(0, barrel - room)) }
+}
+
+function keepVisible(point, rear, end, dir) {
+    const along = (point.x - end.x) * dir.x + (point.y - end.y) * dir.y
+    if (along <= -GRIP_MARGIN) return point
+    const shift = along + GRIP_MARGIN
+    const fixed = { x: point.x - dir.x * shift, y: point.y - dir.y * shift }
+    const back = (fixed.x - rear.x) * dir.x + (fixed.y - rear.y) * dir.y
+    return back > 0 ? fixed : rear
+}
+
+function cropWeapon(rig, art, cut) {
+    const step = Math.round(cut * 2) / 2
+    const id = `${rig.weaponId}:${art.density}`
+    if (rig.weaponCut === step && rig.weaponCutId === id) return
+    rig.weaponCut = step
+    rig.weaponCutId = id
+    const key = `${rig.weaponId}:${art.density}:${step}`
+    let tex = weaponCache.get(key)
+    if (!tex) {
+        const base = weaponTexture(rig.weaponId, art)
+        const width =
+            step > 0
+                ? Math.max(1, Math.round((art.muzzle.x - step) * art.density))
+                : art.canvas.width
+        tex = new PIXI.Texture({
+            source: base.source,
+            frame: new PIXI.Rectangle(0, 0, width, art.canvas.height),
+        })
+        weaponCache.set(key, tex)
+    }
+    rig.weapon.texture = tex
+    rig.weapon.anchor.set(
+        (art.muzzle.x * art.density) / tex.frame.width,
+        (art.muzzle.y * art.density) / tex.frame.height,
+    )
 }
 
 function socket(pivot, angle, point, origin) {
