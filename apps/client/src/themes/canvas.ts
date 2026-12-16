@@ -1,0 +1,104 @@
+import { createRng } from '@game/sprites'
+
+export function createArt(width: number, height: number, density: number) {
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.ceil(width * density))
+    canvas.height = Math.max(1, Math.ceil(height * density))
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
+    ctx.scale(density, density)
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+    return { canvas, ctx }
+}
+
+let noiseCanvas: HTMLCanvasElement | null = null
+
+export function grain(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    alpha: number,
+    density: number,
+) {
+    if (!noiseCanvas) noiseCanvas = makeNoise()
+    const pattern = ctx.createPattern(noiseCanvas, 'repeat')
+    if (!pattern) return
+    pattern.setTransform(new DOMMatrix().scale(1 / density, 1 / density))
+    ctx.save()
+    ctx.globalAlpha = alpha
+    ctx.globalCompositeOperation = 'overlay'
+    ctx.fillStyle = pattern
+    ctx.fillRect(x, y, w, h)
+    ctx.restore()
+}
+
+export function vGradient(
+    ctx: CanvasRenderingContext2D,
+    y0: number,
+    y1: number,
+    stops: [number, string][],
+) {
+    const g = ctx.createLinearGradient(0, y0, 0, y1)
+    for (const [at, color] of stops) g.addColorStop(at, color)
+    return g
+}
+
+export function hGradient(
+    ctx: CanvasRenderingContext2D,
+    x0: number,
+    x1: number,
+    stops: [number, string][],
+) {
+    const g = ctx.createLinearGradient(x0, 0, x1, 0)
+    for (const [at, color] of stops) g.addColorStop(at, color)
+    return g
+}
+
+export function radial(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    r: number,
+    stops: [number, string][],
+) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+    for (const [at, color] of stops) g.addColorStop(at, color)
+    return g
+}
+
+export function shade(hex: string, amount: number): string {
+    const n = parseInt(hex.slice(1), 16)
+    const mixTo = amount < 0 ? 0 : 255
+    const k = Math.abs(amount)
+    const ch = (v: number) => Math.round(v + (mixTo - v) * k)
+    const r = ch((n >> 16) & 255)
+    const g = ch((n >> 8) & 255)
+    const b = ch(n & 255)
+    return `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`
+}
+
+export function rgba(hex: string, alpha: number): string {
+    const n = parseInt(hex.slice(1), 16)
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
+}
+
+function makeNoise() {
+    const size = 160
+    const canvas = document.createElement('canvas')
+    canvas.width = size
+    canvas.height = size
+    const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
+    const img = ctx.createImageData(size, size)
+    const rng = createRng(1337)
+    for (let i = 0; i < size * size; i++) {
+        const v = 90 + Math.floor(rng() * 76)
+        img.data[i * 4] = v
+        img.data[i * 4 + 1] = v
+        img.data[i * 4 + 2] = v
+        img.data[i * 4 + 3] = 255
+    }
+    ctx.putImageData(img, 0, 0)
+    return canvas
+}

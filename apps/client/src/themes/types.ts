@@ -1,5 +1,3 @@
-import type { PixelBuffer, Rgba } from '@game/sprites'
-
 export type TileTeam = 'neutral' | 'red' | 'blue'
 
 export interface MapGrid {
@@ -16,18 +14,19 @@ export interface Point {
     y: number
 }
 
-export interface PartArt {
-    buffer: PixelBuffer
+export interface Art {
+    canvas: HTMLCanvasElement
+    density: number
     pivot: Point
 }
 
 export interface CharacterArt {
-    head: PartArt
-    torso: PartArt
-    upperArm: PartArt
-    foreArm: PartArt
-    thigh: PartArt
-    shin: PartArt
+    head: Art
+    torso: Art
+    upperArm: Art
+    foreArm: Art
+    thigh: Art
+    shin: Art
 }
 
 export interface CharacterSizes {
@@ -38,12 +37,13 @@ export interface CharacterSizes {
     foreArm: number
     neck: number
     hipY: number
-    crouchHipY: number
+    hipSpread: number
+    shoulderSpread: number
+    stride: number
+    stepLift: number
 }
 
-export interface WeaponArt {
-    buffer: PixelBuffer
-    pivot: Point
+export interface WeaponArt extends Art {
     rearGrip: Point
     frontGrip: Point | null
     muzzle: Point
@@ -52,13 +52,11 @@ export interface WeaponArt {
 export interface ThemePack {
     id: string
     name: string
-    renderMode: 'pixel' | 'smooth'
     clearColor: number
-    parallax: number
-    bakeMap(map: MapGrid, seed: number): PixelBuffer
-    farBackground(seed: number): PixelBuffer
+    bakeMap(map: MapGrid, seed: number, density: number): HTMLCanvasElement
+    background(width: number, height: number, density: number): HTMLCanvasElement
     sizes: CharacterSizes
-    skinColor(skinId: string): Rgba
-    character(skin: Rgba): CharacterArt
-    weapon(weaponId: number): WeaponArt
+    skinColor(skinId: string): string
+    character(skin: string, shade: number, density: number): CharacterArt
+    weapon(weaponId: number, density: number): WeaponArt
 }

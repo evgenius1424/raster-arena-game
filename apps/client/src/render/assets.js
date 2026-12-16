@@ -1,5 +1,4 @@
 import * as PIXI from 'pixi.js'
-import { getWeaponTexture } from './rig'
 
 const ITEM_PATHS = {
     health5: '/assets/items/health5.png',
@@ -31,7 +30,6 @@ export async function loadAssets() {
 export const getTexture = (name) => textures[name]
 export const getProjectileTexture = (type) =>
     textures.projectiles?.[type] ?? textures.projectiles?.rocket
-export const getWeaponIcon = (id) => getWeaponTexture(id)
 export const getItemIcon = (id) => textures.itemIcons?.[id] ?? null
 
 export async function ensureModelLoaded() {}

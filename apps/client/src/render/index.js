@@ -1,4 +1,4 @@
-import { farLayer, renderer, stage, theme, world, worldRoot } from './app'
+import { backdrop, renderer, stage, theme, world } from './app'
 import { createHUD, updateHUD } from './hud'
 import {
     cleanupBotSprite,
@@ -24,19 +24,12 @@ import {
     renderShaftShots,
     renderSmoke,
 } from './effects'
-import { initCamera, recalcCamera, setFarBackground, updateCamera } from './camera'
-import { bufferToTexture } from './textures'
-import { hashString } from '@game/sprites'
+import { initCamera, recalcCamera, updateCamera } from './camera'
 
 const hud = createHUD()
 
 stage.addChild(hud.container)
-initCamera({ renderer, stage, worldRoot, world, hud })
-setFarBackground(
-    farLayer,
-    bufferToTexture(theme.farBackground(hashString(theme.id))),
-    theme.parallax,
-)
+initCamera({ renderer, world, hud, backdrop, theme })
 addEventListener('resize', recalcCamera)
 
 export const Render = {

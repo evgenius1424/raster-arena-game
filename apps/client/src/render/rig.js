@@ -1,89 +1,94 @@
 import * as PIXI from 'pixi.js'
-import { mix, hex } from '@game/sprites'
 import { activeTheme as theme } from '../themes/active'
-import { bufferToTexture } from './textures'
+import { getView } from './camera'
+import { canvasTexture } from './textures'
 
-const BACK_SHADE = 0.35
+const BACK_SHADE = 0.38
 const WEAPON_DROP = 6
 const RECOIL_KICK = 3
 const RECOIL_DECAY = 0.75
-const RUN_PHASE_SPEED = 0.42
-const STRIDE = 6
-const STEP_LIFT = 4
 const DEATH_FALL_MS = 420
 const DEATH_FADE_MS = 1400
 const HEAD_TURN = 0.45
 const HEAD_TURN_MAX = 0.4
+const SOLE = 1.2
+const CROUCH_HIP = 12.5
+const CROUCH_LEAN = 0.5
+const WALK_BLEND_RATE = 0.18
 
 const partCache = new Map()
 const weaponCache = new Map()
 
 export function createRig(skinId) {
-    const parts = getParts(skinId)
     const root = new PIXI.Container()
     const body = new PIXI.Container()
     root.addChild(body)
-
-    const backArm = limb(parts.upperArm, parts.foreArm, true)
-    const backLeg = limb(parts.thigh, parts.shin, true)
-    const frontLeg = limb(parts.thigh, parts.shin, false)
-    const frontArm = limb(parts.upperArm, parts.foreArm, false)
-    const torso = sprite(parts.torso)
-    const head = sprite(parts.head)
-    const weapon = new PIXI.Sprite()
-
-    body.addChild(
-        backArm.upper,
-        backArm.lower,
-        backLeg.upper,
-        backLeg.lower,
-        torso,
-        frontLeg.upper,
-        frontLeg.lower,
-        head,
-        weapon,
-        frontArm.upper,
-        frontArm.lower,
-    )
-
-    return {
+    const s = () => new PIXI.Sprite()
+    const rig = {
         root,
         body,
         skinId,
-        backArm,
-        frontArm,
-        backLeg,
-        frontLeg,
-        torso,
-        head,
-        weapon,
+        density: 0,
+        backArm: { upper: s(), lower: s() },
+        frontArm: { upper: s(), lower: s() },
+        backLeg: { upper: s(), lower: s() },
+        frontLeg: { upper: s(), lower: s() },
+        torso: s(),
+        head: s(),
+        weapon: s(),
         weaponId: -1,
         phase: 0,
+        walk: 0,
         recoil: 0,
         lastCooldown: 0,
         deadSince: 0,
         lastTime: 0,
     }
+    body.addChild(
+        rig.backArm.upper,
+        rig.backArm.lower,
+        rig.backLeg.upper,
+        rig.backLeg.lower,
+        rig.torso,
+        rig.frontLeg.upper,
+        rig.frontLeg.lower,
+        rig.head,
+        rig.weapon,
+        rig.frontArm.upper,
+        rig.frontArm.lower,
+    )
+    applyParts(rig)
+    return rig
 }
 
 export function destroyRig(rig) {
     rig.root.destroy({ children: true })
 }
 
+export function weaponSprite(weaponId) {
+    const art = theme.weapon(weaponId, getView().density)
+    const sprite = new PIXI.Sprite(weaponTexture(weaponId, art))
+    sprite.anchor.set(0.5)
+    sprite.scale.set(1 / art.density)
+    return sprite
+}
+
 export function updateRig(rig, player, pos) {
+    if (rig.density !== getView().density) applyParts(rig)
     const now = performance.now()
     const dt = rig.lastTime ? Math.min(50, now - rig.lastTime) / 16.67 : 1
     rig.lastTime = now
 
+    const sizes = theme.sizes
     const facing = player.facingLeft ? -1 : 1
     const localAim = clampAngle(facing === 1 ? pos.aimAngle : Math.PI - pos.aimAngle)
     const vx = (player.velocityX ?? 0) * facing
     const vy = player.velocityY ?? 0
+    const speed = Math.abs(player.velocityX ?? 0)
     const grounded = player.isOnGround?.() ?? Math.abs(vy) < 0.05
-    const sizes = theme.sizes
 
-    rig.root.x = Math.round(pos.x)
-    rig.root.y = Math.round(pos.y)
+    rig.root.x = pos.x
+    rig.root.y = pos.y
     rig.body.scale.x = facing
 
     if (player.dead) return updateDead(rig, now)
@@ -92,19 +97,24 @@ export function updateRig(rig, player, pos) {
     rig.body.y = 0
     rig.root.alpha = player.spawnProtection > 0 && Math.floor(now / 90) % 2 === 0 ? 0.45 : 1
 
-    const running = grounded && Math.abs(player.velocityX ?? 0) > 0.25
-    if (running) rig.phase += Math.abs(player.velocityX) * RUN_PHASE_SPEED * dt
-    else rig.phase += (Math.round(rig.phase / Math.PI) * Math.PI - rig.phase) * 0.2 * dt
-
     const crouch = !!player.crouch
-    const bob = running ? -Math.abs(Math.sin(rig.phase)) * 1.5 : 0
-    const hip = { x: 0, y: (crouch ? sizes.crouchHipY : sizes.hipY) + bob }
-    const lean = crouch ? 0.35 : clamp(vx * 0.07, -0.2, 0.25) + (grounded ? 0 : -0.05)
+    const stride = sizes.stride * (crouch ? 0.55 : 1)
+    const lift = sizes.stepLift * (crouch ? 0.5 : 1)
+    const targetWalk = grounded ? Math.min(1, speed / 1.2) : 0
+    rig.walk += (targetWalk - rig.walk) * Math.min(1, WALK_BLEND_RATE * dt)
+    if (grounded && speed > 0.05) rig.phase = (rig.phase + (speed * dt) / (4 * stride)) % 1
 
-    const groundY = sizes.hipY + sizes.thigh + sizes.shin
-    const feet = legTargets(rig.phase, running, grounded, crouch, vy, groundY)
-    placeLimb(rig.backLeg, hip, feet.back, sizes.thigh, sizes.shin, 1)
-    placeLimb(rig.frontLeg, hip, feet.front, sizes.thigh, sizes.shin, 1)
+    const ground = sizes.hipY + sizes.thigh + sizes.shin - SOLE
+    const bob = rig.walk * (crouch ? 0.6 : 1.4) * Math.cos(rig.phase * Math.PI * 4)
+    const hip = { x: 0, y: (crouch ? CROUCH_HIP : sizes.hipY) + bob }
+    const lean = crouch
+        ? CROUCH_LEAN
+        : clamp(vx * 0.06, -0.18, 0.22) * rig.walk + (grounded ? 0 : -0.06)
+
+    const feet = legTargets(rig, grounded, crouch, vy, ground, stride, lift)
+    const half = sizes.hipSpread / 2
+    placeLimb(rig.backLeg, { x: hip.x - half, y: hip.y }, feet.back, sizes.thigh, sizes.shin, 1)
+    placeLimb(rig.frontLeg, { x: hip.x + half, y: hip.y }, feet.front, sizes.thigh, sizes.shin, 1)
 
     const shoulder = {
         x: hip.x + Math.sin(lean) * sizes.torso,
@@ -117,7 +127,7 @@ export function updateRig(rig, player, pos) {
         y: shoulder.y - Math.cos(lean) * sizes.neck,
     }
     rig.head.position.set(neck.x, neck.y)
-    rig.head.rotation = lean * 0.5 + clamp(localAim * HEAD_TURN, -HEAD_TURN_MAX, HEAD_TURN_MAX)
+    rig.head.rotation = lean * 0.4 + clamp(localAim * HEAD_TURN, -HEAD_TURN_MAX, HEAD_TURN_MAX)
 
     const cooldown = player.fireCooldown ?? 0
     if (cooldown > rig.lastCooldown + 1) rig.recoil = RECOIL_KICK
@@ -135,10 +145,49 @@ export function updateRig(rig, player, pos) {
 
     const rear = socket(pivot, localAim, art.rearGrip, art.pivot)
     const front = art.frontGrip ? socket(pivot, localAim, art.frontGrip, art.pivot) : rear
-    const backShoulder = { x: shoulder.x - 2, y: shoulder.y + 1 }
-    const frontShoulder = { x: shoulder.x + 1, y: shoulder.y + 1 }
-    placeLimb(rig.backArm, backShoulder, front, sizes.upperArm, sizes.foreArm, -1)
-    placeLimb(rig.frontArm, frontShoulder, rear, sizes.upperArm, sizes.foreArm, -1)
+    const spread = sizes.shoulderSpread / 2
+    placeLimb(
+        rig.backArm,
+        { x: shoulder.x - spread, y: shoulder.y + 1 },
+        front,
+        sizes.upperArm,
+        sizes.foreArm,
+        -1,
+    )
+    placeLimb(
+        rig.frontArm,
+        { x: shoulder.x + spread, y: shoulder.y + 1 },
+        rear,
+        sizes.upperArm,
+        sizes.foreArm,
+        -1,
+    )
+}
+
+function legTargets(rig, grounded, crouch, vy, ground, stride, lift) {
+    if (!grounded) {
+        if (vy < 0) return { front: { x: 5, y: ground - 8 }, back: { x: -4, y: ground - 3 } }
+        return { front: { x: 4, y: ground - 3 }, back: { x: -4, y: ground - 1 } }
+    }
+    const idle = crouch
+        ? { front: { x: 7, y: ground }, back: { x: -6, y: ground } }
+        : { front: { x: 3.5, y: ground }, back: { x: -3.5, y: ground } }
+    const gait = {
+        front: gaitFoot(rig.phase, stride, lift, ground),
+        back: gaitFoot((rig.phase + 0.5) % 1, stride, lift, ground),
+    }
+    const w = rig.walk
+    return {
+        front: { x: lerp(idle.front.x, gait.front.x, w), y: lerp(idle.front.y, gait.front.y, w) },
+        back: { x: lerp(idle.back.x, gait.back.x, w), y: lerp(idle.back.y, gait.back.y, w) },
+    }
+}
+
+function gaitFoot(p, stride, lift, ground) {
+    if (p < 0.5) return { x: stride * (1 - 4 * p), y: ground }
+    const t = (p - 0.5) * 2
+    const ease = t * t * (3 - 2 * t)
+    return { x: -stride + 2 * stride * ease, y: ground - lift * Math.sin(Math.PI * t) }
 }
 
 function updateDead(rig, now) {
@@ -152,21 +201,7 @@ function updateDead(rig, now) {
     rig.root.alpha = t > DEATH_FADE_MS ? Math.max(0, 1 - (t - DEATH_FADE_MS) / 600) : 1
 }
 
-function legTargets(phase, running, grounded, crouch, vy, groundY) {
-    if (!grounded) {
-        if (vy < 0) return { front: { x: 4, y: groundY - 7 }, back: { x: -3, y: groundY - 3 } }
-        return { front: { x: 3, y: groundY - 2 }, back: { x: -3, y: groundY - 1 } }
-    }
-    if (crouch) return { front: { x: 7, y: groundY }, back: { x: -1, y: groundY } }
-    if (!running) return { front: { x: 3, y: groundY }, back: { x: -3, y: groundY } }
-    const step = (p) => ({
-        x: Math.sin(p) * STRIDE,
-        y: groundY - Math.max(0, Math.cos(p)) * STEP_LIFT,
-    })
-    return { front: step(phase), back: step(phase + Math.PI) }
-}
-
-function placeLimb(limbParts, origin, target, a, b, bendSign) {
+function placeLimb(limb, origin, target, a, b, bendSign) {
     const dx = target.x - origin.x
     const dy = target.y - origin.y
     const d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 0.01, a + b - 0.01)
@@ -175,10 +210,10 @@ function placeLimb(limbParts, origin, target, a, b, bendSign) {
     const upperAngle = base - bendSign * offset
     const elbow = { x: origin.x + Math.cos(upperAngle) * a, y: origin.y + Math.sin(upperAngle) * a }
     const lowerAngle = Math.atan2(target.y - elbow.y, target.x - elbow.x)
-    limbParts.upper.position.set(origin.x, origin.y)
-    limbParts.upper.rotation = upperAngle - Math.PI / 2
-    limbParts.lower.position.set(elbow.x, elbow.y)
-    limbParts.lower.rotation = lowerAngle - Math.PI / 2
+    limb.upper.position.set(origin.x, origin.y)
+    limb.upper.rotation = upperAngle - Math.PI / 2
+    limb.lower.position.set(elbow.x, elbow.y)
+    limb.lower.rotation = lowerAngle - Math.PI / 2
 }
 
 function socket(pivot, angle, point, origin) {
@@ -190,68 +225,69 @@ function socket(pivot, angle, point, origin) {
 }
 
 function setWeapon(rig, weaponId) {
-    const art = theme.weapon(weaponId)
+    const art = theme.weapon(weaponId, rig.density)
     if (rig.weaponId !== weaponId) {
         rig.weaponId = weaponId
         rig.weapon.texture = weaponTexture(weaponId, art)
-        rig.weapon.anchor.set(art.pivot.x / art.buffer.width, art.pivot.y / art.buffer.height)
+        anchor(rig.weapon, art)
     }
     return art
 }
 
 function weaponTexture(weaponId, art) {
-    let tex = weaponCache.get(weaponId)
+    const key = `${weaponId}:${art.density}`
+    let tex = weaponCache.get(key)
     if (!tex) {
-        tex = bufferToTexture(art.buffer)
-        weaponCache.set(weaponId, tex)
+        tex = canvasTexture(art.canvas)
+        weaponCache.set(key, tex)
     }
     return tex
 }
 
-export function getWeaponTexture(weaponId) {
-    return weaponTexture(weaponId, theme.weapon(weaponId))
+function applyParts(rig) {
+    rig.density = getView().density
+    const front = getParts(rig.skinId, rig.density, 0)
+    const back = getParts(rig.skinId, rig.density, BACK_SHADE)
+    setPart(rig.torso, front.torso)
+    setPart(rig.head, front.head)
+    setPart(rig.frontArm.upper, front.upperArm)
+    setPart(rig.frontArm.lower, front.foreArm)
+    setPart(rig.frontLeg.upper, front.thigh)
+    setPart(rig.frontLeg.lower, front.shin)
+    setPart(rig.backArm.upper, back.upperArm)
+    setPart(rig.backArm.lower, back.foreArm)
+    setPart(rig.backLeg.upper, back.thigh)
+    setPart(rig.backLeg.lower, back.shin)
+    rig.weaponId = -1
 }
 
-function getParts(skinId) {
-    let parts = partCache.get(skinId)
+function getParts(skinId, density, shade) {
+    const key = `${skinId}:${density}:${shade}`
+    let parts = partCache.get(key)
     if (parts) return parts
-    const art = theme.character(theme.skinColor(skinId))
+    const art = theme.character(theme.skinColor(skinId), shade, density)
     parts = {}
-    for (const [name, part] of Object.entries(art)) {
-        parts[name] = { front: toPart(part, null), back: toPart(part, BACK_SHADE) }
-    }
-    partCache.set(skinId, parts)
+    for (const [name, part] of Object.entries(art))
+        parts[name] = { art: part, texture: canvasTexture(part.canvas) }
+    partCache.set(key, parts)
     return parts
 }
 
-function toPart(part, shade) {
-    let buffer = part.buffer
-    if (shade) {
-        buffer = new buffer.constructor(part.buffer.width, part.buffer.height)
-        buffer.data.set(part.buffer.data)
-        const ink = hex('#05060a')
-        buffer.forEach((x, y, c) => (c >>> 24 ? mix(c, ink, shade) : c))
-    }
-    return {
-        texture: bufferToTexture(buffer),
-        anchor: { x: part.pivot.x / buffer.width, y: part.pivot.y / buffer.height },
-    }
+function setPart(sprite, part) {
+    sprite.texture = part.texture
+    anchor(sprite, part.art)
 }
 
-function sprite(part) {
-    const s = new PIXI.Sprite(part.front.texture)
-    s.anchor.set(part.front.anchor.x, part.front.anchor.y)
-    return s
+function anchor(sprite, art) {
+    sprite.anchor.set(
+        (art.pivot.x * art.density) / art.canvas.width,
+        (art.pivot.y * art.density) / art.canvas.height,
+    )
+    sprite.scale.set(1 / art.density)
 }
 
-function limb(upperPart, lowerPart, back) {
-    const make = (p) => {
-        const v = back ? p.back : p.front
-        const s = new PIXI.Sprite(v.texture)
-        s.anchor.set(v.anchor.x, v.anchor.y)
-        return s
-    }
-    return { upper: make(upperPart), lower: make(lowerPart) }
+function lerp(a, b, t) {
+    return a + (b - a) * t
 }
 
 function clamp(v, lo, hi) {

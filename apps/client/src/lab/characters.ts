@@ -1,12 +1,12 @@
 import * as PIXI from 'pixi.js'
-import { createPixelPipeline } from '../render/pipeline'
+import { getView } from '../render/camera'
 import { createRig, updateRig } from '../render/rig'
 
-const W = 340
-const H = 150
+const W = 360
+const H = 96
 const ZOOM = 4
-const SPACING = 36
-const GROUND = 100
+const SPACING = 38
+const GROUND = 52
 
 interface Pose {
     label: string
@@ -24,71 +24,73 @@ interface Pose {
 
 const POSES: Pose[] = [
     { label: 'idle', weapon: 4, aim: 0, fire: true },
-    { label: 'run', weapon: 1, aim: 0.15, vx: 3 },
-    { label: 'aim sweep', weapon: 5, aim: 0, sweep: true },
-    { label: 'jump', weapon: 6, aim: -0.3, vy: -2, air: true, skin: 'r' },
-    { label: 'fall', weapon: 3, aim: 0.4, vy: 2, air: true, skin: 'r' },
+    { label: 'walk', weapon: 1, aim: 0.1, vx: 1.4 },
+    { label: 'run', weapon: 5, aim: 0, vx: 3 },
+    { label: 'aim sweep', weapon: 6, aim: 0, sweep: true, skin: 'white' },
+    { label: 'jump', weapon: 3, aim: -0.3, vy: -2, air: true, skin: 'r' },
+    { label: 'fall', weapon: 2, aim: 0.4, vy: 2, air: true, skin: 'r' },
     { label: 'crouch', weapon: 8, aim: 0, crouch: true, skin: 'nuker' },
-    { label: 'run left', weapon: 7, aim: Math.PI - 0.2, vx: -3, left: true, skin: 'bn' },
-    { label: 'melee', weapon: 0, aim: 0.3, skin: 'white', fire: true },
-    { label: 'scatter', weapon: 2, aim: -0.6, skin: 'dk' },
+    { label: 'crouch walk', weapon: 7, aim: 0, crouch: true, vx: 1.2, skin: 'dk' },
+    { label: 'run left', weapon: 0, aim: Math.PI - 0.3, vx: -3, left: true, skin: 'bn' },
 ]
 
 let current: PIXI.Application | null = null
 
 export async function mountCharacters(host: HTMLElement) {
     current?.destroy(true)
+    getView().density = ZOOM * Math.ceil(devicePixelRatio || 1)
     const app = new PIXI.Application()
     await app.init({
-        width: W,
-        height: H,
-        resolution: 1,
+        width: W * ZOOM,
+        height: H * ZOOM,
+        resolution: devicePixelRatio || 1,
+        autoDensity: true,
         background: 0x131824,
-        antialias: false,
+        antialias: true,
         autoStart: false,
         preference: 'webgl',
     })
     current = app
-    app.canvas.className = 'px'
-    app.canvas.style.width = `${W * ZOOM}px`
     host.append(app.canvas)
 
-    const worldRoot = new PIXI.Container()
     const world = new PIXI.Container()
-    worldRoot.addChild(world)
-    const floor = new PIXI.Graphics()
-        .rect(0, GROUND + 24, W, 2)
-        .fill(0x62728d)
-        .rect(0, GROUND + 26, W, 30)
-        .fill(0x283142)
-    world.addChild(floor)
-    const pipeline = createPixelPipeline(app.renderer as PIXI.Renderer, app.stage, worldRoot, {
-        width: W,
-        height: H,
-    })
+    world.scale.set(ZOOM)
+    app.stage.addChild(world)
+    world.addChild(
+        new PIXI.Graphics()
+            .rect(0, GROUND + 24, W, 1)
+            .fill(0x7f90ad)
+            .rect(0, GROUND + 25, W, 30)
+            .fill(0x252e40),
+    )
 
     const actors = POSES.map((pose, i) => {
         const rig = createRig(pose.skin ?? 'b')
         world.addChild(rig.root)
         const label = new PIXI.Text({
             text: pose.label,
-            style: { fontFamily: 'monospace', fontSize: 7, fill: 0x8a97b0 },
+            style: { fontFamily: 'monospace', fontSize: 24, fill: 0x8a97b0 },
         })
+        label.scale.set(1 / ZOOM)
         label.anchor.set(0.5, 0)
-        label.position.set(22 + i * SPACING, GROUND + 30)
+        label.position.set(22 + i * SPACING, GROUND + 28)
         world.addChild(label)
         return { pose, rig, x: 22 + i * SPACING, cooldown: 0 }
     })
 
     const start = performance.now()
+    let last = start
     const tick = () => {
         if (current !== app) return
-        const t = (performance.now() - start) / 1000
+        const now = performance.now()
+        const t = (now - start) / 1000
+        const ticks = (now - last) / 16
+        last = now
         for (const a of actors) {
             const p = a.pose
             const aim = p.sweep ? Math.sin(t * 1.4) * 1.45 : p.aim
-            if (p.fire && Math.floor(t * 2) !== Math.floor((t - 0.016) * 2)) a.cooldown = 20
-            a.cooldown = Math.max(0, a.cooldown - 1)
+            if (p.fire && Math.floor(t * 2) !== Math.floor((t - ticks * 0.016) * 2)) a.cooldown = 20
+            a.cooldown = Math.max(0, a.cooldown - ticks)
             const player = {
                 x: a.x,
                 y: GROUND,
@@ -105,7 +107,6 @@ export async function mountCharacters(host: HTMLElement) {
             }
             updateRig(a.rig, player, { x: a.x, y: GROUND + (p.air ? -6 : 0), aimAngle: aim })
         }
-        pipeline.render(world, 0, 0)
         app.renderer.render(app.stage)
         requestAnimationFrame(tick)
     }

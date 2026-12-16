@@ -2,10 +2,10 @@ import { foundry } from './foundry'
 import type { ThemePack } from './types'
 
 export type {
+    Art,
     CharacterArt,
     CharacterSizes,
     MapGrid,
-    PartArt,
     Point,
     ThemePack,
     TileTeam,

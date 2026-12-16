@@ -7,10 +7,9 @@ export const theme = activeTheme
 export const app = await initApp()
 export const { renderer, stage } = app
 
-export const worldRoot = new PIXI.Container()
-export const farLayer = new PIXI.Container()
+export const backdrop = new PIXI.Container()
 export const world = new PIXI.Container()
-worldRoot.addChild(farLayer, world)
+stage.addChild(backdrop, world)
 stage.visible = false
 
 export const tiles = new PIXI.Container()
@@ -44,7 +43,6 @@ async function initApp() {
     } catch {}
 
     await Assets.init({ skipDetections: true })
-    PIXI.TextureSource.defaultOptions.scaleMode = 'nearest'
 
     const app = new PIXI.Application()
     try {
@@ -54,7 +52,7 @@ async function initApp() {
             background: theme.clearColor,
             autoDensity: true,
             resolution: Math.min(devicePixelRatio || 1, 3),
-            antialias: false,
+            antialias: true,
             autoStart: false,
             preference: 'webgl',
             skipExtensionImports: true,

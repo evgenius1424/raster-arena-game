@@ -1,40 +1,12 @@
-import {
-    addLight,
-    alpha,
-    blobMask,
-    createRng,
-    ditherStep,
-    E,
-    fbm,
-    hash2,
-    has,
-    mix,
-    N,
-    neighborMask,
-    PixelBuffer,
-    S,
-    W,
-    type Rgba,
-    type Rng,
-} from '@game/sprites'
+import { createRng, hash2, type Rng } from '@game/sprites'
+import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import type { MapGrid } from '../types'
-import { P } from './palette'
+import { C } from './palette'
 
 const PANEL_W = 64
 const PANEL_H = 48
-const SHADOW_DX = 3
-const SHADOW_DY = 5
-const LIGHT_LEVELS = 9
-const OCCLUSION_STEP = 3
-
-interface Light {
-    x: number
-    y: number
-    radius: number
-    color: Rgba
-    strength: number
-    downward: boolean
-}
+const BEVEL = 3
+const CORNER = 2.5
 
 interface Run {
     row: number
@@ -42,13 +14,19 @@ interface Run {
     to: number
 }
 
-export function bakeFoundryMap(map: MapGrid, seed: number): PixelBuffer {
+interface Lamp {
+    x: number
+    y: number
+    reach: number
+}
+
+type Ctx = CanvasRenderingContext2D
+
+export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTMLCanvasElement {
     const width = map.cols * map.tileW
     const height = map.rows * map.tileH
-    const buf = new PixelBuffer(width, height)
+    const { canvas, ctx } = createArt(width, height, density)
     const rng = createRng(seed)
-    const solidPx = (x: number, y: number) =>
-        map.solid(Math.floor(x / map.tileW), Math.floor(y / map.tileH))
 
     const ceilings = findRuns(map, (c, r) => map.solid(c, r) && !map.solid(c, r + 1))
     const platforms = findRuns(
@@ -57,290 +35,301 @@ export function bakeFoundryMap(map: MapGrid, seed: number): PixelBuffer {
     )
     const lamps = placeLamps(map, ceilings, rng)
     const strips = platforms.filter(() => rng() < 0.45)
-    const lights = [...lamps, ...strips.flatMap((run) => stripLights(map, run))]
 
-    paintBackWall(buf, seed)
-    paintPipes(buf, map, rng)
-    paintShadows(buf, solidPx)
-    paintTiles(buf, map, seed, strips)
-    paintCables(buf, map, ceilings, rng)
-    applyLights(buf, lights, solidPx)
-    paintLampFixtures(buf, lamps)
-    return buf
+    paintBackWall(ctx, width, height, seed)
+    paintPipes(ctx, map, width, height, rng)
+    grain(ctx, 0, 0, width, height, 0.35, density)
+    paintLampLight(ctx, lamps)
+    paintShadows(ctx, map)
+    paintTiles(ctx, map, strips)
+    grain(ctx, 0, 0, width, height, 0.12, density)
+    paintStripGlow(ctx, map, strips)
+    paintCables(ctx, map, ceilings, rng)
+    paintLampFixtures(ctx, lamps)
+    return canvas
 }
 
-function paintBackWall(buf: PixelBuffer, seed: number) {
-    buf.forEach((x, y) => {
-        const px = x % PANEL_W
-        const py = y % PANEL_H
-        const panelSeed = hash2(Math.floor(x / PANEL_W), Math.floor(y / PANEL_H), seed)
-        if (px === 0 || py === 0) return P.wallSeam
-        if (px === 1 || py === 1) return P.wallLine
-        if ((px === 4 || px === PANEL_W - 4) && (py === 4 || py === PANEL_H - 4)) return P.wallRivet
-        if (panelSeed < 0.18 && px >= 12 && px <= PANEL_W - 12 && py >= 14 && py <= PANEL_H - 14) {
-            if ((py - 14) % 3 === 0) return P.wallSeam
-            if ((py - 14) % 3 === 1) return P.wall[2]
-        }
-        const n = fbm(x / 38, y / 30, seed + 7, 3) * 0.75 + panelSeed * 0.25
-        return P.wall[ditherStep(n * 0.85, P.wall.length - 1, x, y)]
-    })
-}
-
-function paintPipes(buf: PixelBuffer, map: MapGrid, rng: Rng) {
-    const count = Math.max(1, Math.round(map.rows / 14))
-    for (let i = 0; i < count; i++) {
-        const y0 = Math.floor((0.15 + rng() * 0.7) * buf.height)
-        const shades = [P.wall[3]!, P.wallRivet, P.wall[2]!, P.wall[1]!, P.wallSeam]
-        shades.forEach((c, k) => buf.hline(0, buf.width - 1, y0 + k, c))
-        for (let x = Math.floor(rng() * 40); x < buf.width; x += 96) {
-            buf.rect(x, y0 - 2, 4, 9, P.wall[1]!)
-            buf.vline(x, y0 - 2, y0 + 6, P.wallRivet)
+function paintBackWall(ctx: Ctx, width: number, height: number, seed: number) {
+    ctx.fillStyle = vGradient(ctx, 0, height, [
+        [0, C.wallTop],
+        [1, C.wallBottom],
+    ])
+    ctx.fillRect(0, 0, width, height)
+    for (let py = 0; py < height; py += PANEL_H) {
+        for (let px = 0; px < width; px += PANEL_W) {
+            const h = hash2(px / PANEL_W, py / PANEL_H, seed)
+            ctx.fillStyle = rgba(h > 0.5 ? '#ffffff' : '#000000', Math.abs(h - 0.5) * 0.06)
+            ctx.fillRect(px, py, PANEL_W, PANEL_H)
+            ctx.fillStyle = C.wallSeam
+            ctx.fillRect(px, py, PANEL_W, 1)
+            ctx.fillRect(px, py, 1, PANEL_H)
+            ctx.fillStyle = C.wallLine
+            ctx.fillRect(px + 1, py + 1, PANEL_W - 1, 0.6)
+            ctx.fillRect(px + 1, py + 1, 0.6, PANEL_H - 1)
+            rivet(ctx, px + 5, py + 5, 1.1, C.wallRivet)
+            rivet(ctx, px + PANEL_W - 5, py + 5, 1.1, C.wallRivet)
+            rivet(ctx, px + 5, py + PANEL_H - 5, 1.1, C.wallRivet)
+            rivet(ctx, px + PANEL_W - 5, py + PANEL_H - 5, 1.1, C.wallRivet)
+            if (h < 0.2) vent(ctx, px + 14, py + 15, PANEL_W - 28, PANEL_H - 30)
         }
     }
 }
 
-function paintShadows(buf: PixelBuffer, solidPx: (x: number, y: number) => boolean) {
-    buf.forEach((x, y, c) => {
-        if (solidPx(x, y)) return
-        const deep = solidPx(x - SHADOW_DX, y - SHADOW_DY)
-        const soft = !deep && solidPx(x - SHADOW_DX - 1, y - SHADOW_DY - 2)
-        if (deep) return mix(c, P.shadow, 0.6)
-        if (soft && ((x + y) & 1) === 0) return mix(c, P.shadow, 0.35)
-        return c
-    })
+function vent(ctx: Ctx, x: number, y: number, w: number, h: number) {
+    ctx.fillStyle = C.wallSeam
+    ctx.beginPath()
+    ctx.roundRect(x - 1, y - 1, w + 2, h + 2, 2)
+    ctx.fill()
+    for (let sy = y; sy < y + h; sy += 3) {
+        ctx.fillStyle = vGradient(ctx, sy, sy + 2, [
+            [0, '#2a3448'],
+            [1, '#141a26'],
+        ])
+        ctx.fillRect(x, sy, w, 2)
+    }
 }
 
-function paintTiles(buf: PixelBuffer, map: MapGrid, seed: number, strips: Run[]) {
+function paintPipes(ctx: Ctx, map: MapGrid, width: number, height: number, rng: Rng) {
+    const count = Math.max(1, Math.round(map.rows / 14))
+    for (let i = 0; i < count; i++) {
+        const y = Math.floor((0.15 + rng() * 0.7) * height)
+        ctx.fillStyle = vGradient(ctx, y, y + 6, [
+            [0, '#3a465e'],
+            [0.35, '#28324a'],
+            [1, '#0c1018'],
+        ])
+        ctx.fillRect(0, y, width, 6)
+        for (let x = Math.floor(rng() * 40); x < width; x += 96) {
+            ctx.fillStyle = vGradient(ctx, y - 2, y + 8, [
+                [0, '#3d4964'],
+                [1, '#161c29'],
+            ])
+            ctx.beginPath()
+            ctx.roundRect(x, y - 2, 5, 10, 1)
+            ctx.fill()
+        }
+    }
+}
+
+function paintShadows(ctx: Ctx, map: MapGrid) {
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.75)'
+    ctx.shadowBlur = 10
+    ctx.shadowOffsetX = 3
+    ctx.shadowOffsetY = 6
+    ctx.fillStyle = '#000'
+    forEachSolid(map, (col, row) =>
+        ctx.fillRect(col * map.tileW, row * map.tileH, map.tileW, map.tileH),
+    )
+    ctx.restore()
+}
+
+function paintTiles(ctx: Ctx, map: MapGrid, strips: Run[]) {
     const stripSet = new Set<string>()
     for (const run of strips)
         for (let c = run.from; c <= run.to; c++) stripSet.add(`${c},${run.row}`)
-    for (let row = 0; row < map.rows; row++) {
-        for (let col = 0; col < map.cols; col++) {
-            if (!map.solid(col, row)) continue
-            const mask = blobMask(neighborMask(map.solid, col, row))
-            const deep = mask === 255
-            const team = map.team(col, row)
-            const strip = stripSet.has(`${col},${row}`)
-            paintTile(buf, map, col, row, mask, deep, team, strip, seed)
-        }
-    }
+    forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, stripSet.has(`${col},${row}`)))
 }
 
-function paintTile(
-    buf: PixelBuffer,
-    map: MapGrid,
-    col: number,
-    row: number,
-    mask: number,
-    deep: boolean,
-    team: string | null,
-    strip: boolean,
-    seed: number,
-) {
+function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, strip: boolean) {
+    const s = (c: number, r: number) => map.solid(c, r)
+    const top = !s(col, row - 1)
+    const bottom = !s(col, row + 1)
+    const left = !s(col - 1, row)
+    const right = !s(col + 1, row)
     const tw = map.tileW
     const th = map.tileH
-    const top = !has(mask, N)
-    const bottom = !has(mask, S)
-    const left = !has(mask, W)
-    const right = !has(mask, E)
-    const teamColor = team === 'red' ? P.teamRed : team === 'blue' ? P.teamBlue : null
-    for (let py = 0; py < th; py++) {
-        for (let px = 0; px < tw; px++) {
-            const gx = col * tw + px
-            const gy = row * th + py
-            const lastX = px === tw - 1
-            const lastY = py === th - 1
-            if ((top && left && px === 0 && py === 0) || (top && right && lastX && py === 0))
-                continue
-            if ((bottom && left && px === 0 && lastY) || (bottom && right && lastX && lastY))
-                continue
-            buf.set(
-                gx,
-                gy,
-                tilePixel(
-                    gx,
-                    gy,
-                    px,
-                    py,
-                    tw,
-                    th,
-                    { top, bottom, left, right, deep, teamColor, strip },
-                    seed,
-                ),
-            )
-        }
+    const x = col * tw
+    const y = row * th
+    const deep = !top && !bottom && !left && !right
+    const team = map.team(col, row)
+    const teamColor = team === 'red' ? C.teamRed : team === 'blue' ? C.teamBlue : null
+
+    ctx.save()
+    ctx.beginPath()
+    ctx.roundRect(x, y, tw, th, [
+        top && left ? CORNER : 0,
+        top && right ? CORNER : 0,
+        bottom && right ? CORNER : 0,
+        bottom && left ? CORNER : 0,
+    ])
+    ctx.clip()
+    ctx.fillStyle = deep
+        ? C.metalDeep
+        : vGradient(ctx, y, y + th, [
+              [0, top ? C.metalTop : C.metalMid],
+              [1, bottom ? C.metalBottom : C.metalMid],
+          ])
+    ctx.fillRect(x, y, tw, th)
+
+    if (x % PANEL_W === 0 && !left) {
+        ctx.fillStyle = C.seam
+        ctx.fillRect(x, y, 1, th)
+    }
+    if (y % 32 === 0 && !top) {
+        ctx.fillStyle = C.seam
+        ctx.fillRect(x, y, tw, 1)
+    }
+    if (top) {
+        ctx.fillStyle = vGradient(ctx, y, y + BEVEL, [
+            [0, teamColor ?? C.edgeLight],
+            [0.35, teamColor ? shade(teamColor, -0.35) : C.edgeMid],
+            [1, rgba(C.metalTop, 0)],
+        ])
+        ctx.fillRect(x, y, tw, BEVEL)
+        for (let rx = x + 4; rx < x + tw; rx += 8) rivet(ctx, rx, y + 5, 0.9, C.rivet)
+    }
+    if (bottom) {
+        ctx.fillStyle = vGradient(ctx, y + th - BEVEL, y + th, [
+            [0, rgba(C.edgeDark, 0)],
+            [1, C.edgeDark],
+        ])
+        ctx.fillRect(x, y + th - BEVEL, tw, BEVEL)
+    }
+    if (left) {
+        ctx.fillStyle = rgba(C.edgeMid, 0.55)
+        ctx.fillRect(x, y, 1, th)
+    }
+    if (right) {
+        ctx.fillStyle = rgba(C.edgeDark, 0.9)
+        ctx.fillRect(x + tw - 1.2, y, 1.2, th)
+    }
+    if (strip) {
+        ctx.fillStyle = C.edgeDark
+        ctx.fillRect(x, y + 6.5, tw, 3)
+        ctx.fillStyle = C.cyan
+        ctx.fillRect(x, y + 7.2, tw, 1.6)
+        ctx.fillStyle = C.cyanHot
+        ctx.fillRect(x, y + 7.6, tw, 0.6)
+    }
+    ctx.restore()
+}
+
+function paintStripGlow(ctx: Ctx, map: MapGrid, strips: Run[]) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (const run of strips) {
+        const x0 = run.from * map.tileW
+        const x1 = (run.to + 1) * map.tileW
+        const y = run.row * map.tileH + 8
+        ctx.fillStyle = vGradient(ctx, y - 10, y + 22, [
+            [0, rgba(C.cyanGlow, 0)],
+            [0.3, rgba(C.cyanGlow, 0.18)],
+            [0.5, rgba(C.cyanGlow, 0.05)],
+            [1, rgba(C.cyanGlow, 0)],
+        ])
+        ctx.fillRect(x0 - 6, y - 10, x1 - x0 + 12, 32)
+    }
+    ctx.restore()
+}
+
+function paintLampLight(ctx: Ctx, lamps: Lamp[]) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    for (const lamp of lamps) {
+        const spread = lamp.reach * 0.75
+        ctx.beginPath()
+        ctx.moveTo(lamp.x - 4, lamp.y)
+        ctx.lineTo(lamp.x + 4, lamp.y)
+        ctx.lineTo(lamp.x + spread, lamp.y + lamp.reach)
+        ctx.lineTo(lamp.x - spread, lamp.y + lamp.reach)
+        ctx.closePath()
+        ctx.fillStyle = radial(ctx, lamp.x, lamp.y, lamp.reach * 1.05, [
+            [0, rgba(C.amberGlow, 0.42)],
+            [0.35, rgba(C.amberGlow, 0.2)],
+            [0.75, rgba(C.amberGlow, 0.06)],
+            [1, rgba(C.amberGlow, 0)],
+        ])
+        ctx.fill()
+        ctx.fillStyle = radial(ctx, lamp.x, lamp.y, 22, [
+            [0, rgba(C.amber, 0.35)],
+            [1, rgba(C.amber, 0)],
+        ])
+        ctx.fillRect(lamp.x - 22, lamp.y - 22, 44, 44)
+    }
+    ctx.restore()
+}
+
+function paintLampFixtures(ctx: Ctx, lamps: Lamp[]) {
+    for (const lamp of lamps) {
+        ctx.fillStyle = vGradient(ctx, lamp.y - 1, lamp.y + 3, [
+            [0, '#3b4252'],
+            [1, '#181c25'],
+        ])
+        ctx.beginPath()
+        ctx.roundRect(lamp.x - 6, lamp.y - 1, 12, 3.5, 1.2)
+        ctx.fill()
+        ctx.save()
+        ctx.shadowColor = C.amber
+        ctx.shadowBlur = 8
+        ctx.fillStyle = C.amberHot
+        ctx.beginPath()
+        ctx.roundRect(lamp.x - 4, lamp.y + 2, 8, 1.4, 0.7)
+        ctx.fill()
+        ctx.restore()
     }
 }
 
-interface TileEdges {
-    top: boolean
-    bottom: boolean
-    left: boolean
-    right: boolean
-    deep: boolean
-    teamColor: Rgba | null
-    strip: boolean
-}
-
-function tilePixel(
-    gx: number,
-    gy: number,
-    px: number,
-    py: number,
-    tw: number,
-    th: number,
-    e: TileEdges,
-    seed: number,
-): Rgba {
-    const lastX = px === tw - 1
-    const lastY = py === th - 1
-    if (e.top && py === 0) return e.teamColor ?? P.edgeLight
-    if (e.top && py === 1) return e.teamColor ? mix(e.teamColor, P.ink, 0.45) : P.edgeMid
-    if (e.bottom && lastY) return P.ink
-    if (e.bottom && py === th - 2) return P.edgeDark
-    if (e.left && px === 0) return P.edgeSide
-    if (e.right && lastX) return P.edgeDark
-    if (e.strip && py === 4) return px % 4 === 3 ? P.cyanGlow : P.cyan
-    if (e.strip && (py === 3 || py === 5)) return P.ink
-    if (e.top && py === 3 && gx % 8 === 4) return P.rivet
-    if (e.top && py === 4 && gx % 8 === 4) return P.ink
-    if (gx % PANEL_W === 0 || gy % 32 === 0) return P.seam
-    const n = fbm(gx / 16, gy / 10, seed + 31, 3)
-    if (e.deep) return P.metal[ditherStep(n * 0.7, 2, gx, gy)]!
-    const shade = n * 0.8 + (e.top ? 0.25 - py / 64 : 0)
-    return P.metal[ditherStep(shade, P.metal.length, gx, gy)]!
-}
-
-function paintCables(buf: PixelBuffer, map: MapGrid, ceilings: Run[], rng: Rng) {
+function paintCables(ctx: Ctx, map: MapGrid, ceilings: Run[], rng: Rng) {
     for (const run of ceilings) {
         if (run.to - run.from < 3 || rng() > 0.4) continue
         const y = (run.row + 1) * map.tileH
-        const x0 = run.from * map.tileW + 6 + Math.floor(rng() * 10)
-        const x1 = (run.to + 1) * map.tileW - 6 - Math.floor(rng() * 10)
-        const sag = 6 + Math.floor(rng() * 10)
-        drawSag(buf, x0, x1, y, sag, P.cable, P.cableHi)
-        if (rng() < 0.5) drawSag(buf, x0 + 9, x1 - 13, y, Math.max(3, sag - 4), P.cable, P.cableHi)
+        const x0 = run.from * map.tileW + 6 + rng() * 10
+        const x1 = (run.to + 1) * map.tileW - 6 - rng() * 10
+        const sag = 7 + rng() * 10
+        cable(ctx, x0, x1, y, sag)
+        if (rng() < 0.5) cable(ctx, x0 + 9, x1 - 13, y, Math.max(3, sag - 4))
     }
 }
 
-function drawSag(
-    buf: PixelBuffer,
-    x0: number,
-    x1: number,
-    y: number,
-    sag: number,
-    color: Rgba,
-    hi: Rgba,
-) {
-    let prev = y
-    for (let x = x0; x <= x1; x++) {
-        const t = (x - x0) / Math.max(1, x1 - x0)
-        const cy = Math.round(y + 4 * sag * t * (1 - t))
-        buf.vline(x, Math.min(prev, cy), Math.max(prev, cy), color)
-        if (alpha(buf.get(x, cy - 1)) > 0 && cy - 1 > y) buf.set(x, cy - 1, hi)
-        prev = cy
+function cable(ctx: Ctx, x0: number, x1: number, y: number, sag: number) {
+    const path = (dy: number) => {
+        ctx.beginPath()
+        ctx.moveTo(x0, y + dy)
+        ctx.quadraticCurveTo((x0 + x1) / 2, y + dy + sag * 2, x1, y + dy)
     }
+    path(0)
+    ctx.strokeStyle = C.cable
+    ctx.lineWidth = 1.8
+    ctx.stroke()
+    path(-0.5)
+    ctx.strokeStyle = C.cableHi
+    ctx.lineWidth = 0.5
+    ctx.stroke()
 }
 
-function placeLamps(map: MapGrid, ceilings: Run[], rng: Rng): Light[] {
-    const lamps: Light[] = []
+function placeLamps(map: MapGrid, ceilings: Run[], rng: Rng): Lamp[] {
+    const lamps: Lamp[] = []
     for (const run of ceilings) {
         if (run.to - run.from < 1 || rng() > 0.55) continue
-        lamps.push({
-            x: Math.round(((run.from + run.to + 1) / 2) * map.tileW),
-            y: (run.row + 1) * map.tileH + 2,
-            radius: 70 + Math.floor(rng() * 30),
-            color: P.amberGlow,
-            strength: 0.5,
-            downward: true,
-        })
+        const x = ((run.from + run.to + 1) / 2) * map.tileW
+        const y = (run.row + 1) * map.tileH + 1.5
+        lamps.push({ x, y, reach: reachBelow(map, x, run.row + 1) })
     }
     return lamps
 }
 
-function stripLights(map: MapGrid, run: Run): Light[] {
-    const lights: Light[] = []
-    for (let c = run.from; c <= run.to; c++) {
-        lights.push({
-            x: c * map.tileW + map.tileW / 2,
-            y: run.row * map.tileH + 4,
-            radius: 28,
-            color: P.cyanGlow,
-            strength: 0.4,
-            downward: false,
-        })
-    }
-    return lights
+function reachBelow(map: MapGrid, x: number, startRow: number): number {
+    const col = Math.floor(x / map.tileW)
+    let row = startRow
+    while (row < map.rows && !map.solid(col, row) && (row - startRow) * map.tileH < 110) row++
+    return Math.max(24, (row - startRow) * map.tileH + 6)
 }
 
-function applyLights(
-    buf: PixelBuffer,
-    lights: Light[],
-    solidPx: (x: number, y: number) => boolean,
-) {
-    for (const light of lights) {
-        const r = light.radius
-        const x0 = Math.max(0, Math.floor(light.x - r))
-        const x1 = Math.min(buf.width - 1, Math.ceil(light.x + r))
-        const y0 = Math.max(0, Math.floor(light.downward ? light.y : light.y - r))
-        const y1 = Math.min(buf.height - 1, Math.ceil(light.y + r))
-        for (let y = y0; y <= y1; y++) {
-            for (let x = x0; x <= x1; x++) {
-                const intensity = lightAt(light, x, y)
-                if (intensity <= 0) continue
-                const onTile = solidPx(x, y)
-                if (!onTile && occluded(light, x, y, solidPx)) continue
-                const level = ditherStep(intensity * (onTile ? 0.35 : 1), LIGHT_LEVELS, x, y)
-                if (level === 0) continue
-                buf.set(
-                    x,
-                    y,
-                    addLight(
-                        buf.get(x, y),
-                        light.color,
-                        (level / (LIGHT_LEVELS - 1)) * light.strength,
-                    ),
-                )
-            }
-        }
-    }
+function rivet(ctx: Ctx, x: number, y: number, r: number, color: string) {
+    ctx.fillStyle = radial(ctx, x - r * 0.3, y - r * 0.3, r * 1.4, [
+        [0, shade(color, 0.45)],
+        [0.6, color],
+        [1, shade(color, -0.6)],
+    ])
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
 }
 
-function lightAt(light: Light, x: number, y: number): number {
-    const dx = x - light.x
-    const dy = y - light.y
-    const d = Math.sqrt(dx * dx + dy * dy) / light.radius
-    if (d >= 1) return 0
-    const falloff = (1 - d) * (1 - d)
-    if (!light.downward) return falloff
-    const cone = Math.max(0, Math.min(1, (dy + 6) / (Math.abs(dx) * 0.9 + 6)))
-    return falloff * cone
-}
-
-function occluded(
-    light: Light,
-    x: number,
-    y: number,
-    solidPx: (x: number, y: number) => boolean,
-): boolean {
-    const dx = x - light.x
-    const dy = y - light.y
-    const steps = Math.floor(Math.hypot(dx, dy) / OCCLUSION_STEP)
-    for (let i = 1; i < steps; i++) {
-        const t = i / steps
-        if (solidPx(light.x + dx * t, light.y + 1 + (dy - 1) * t)) return true
-    }
-    return false
-}
-
-function paintLampFixtures(buf: PixelBuffer, lamps: Light[]) {
-    for (const lamp of lamps) {
-        const x = Math.round(lamp.x)
-        const y = Math.round(lamp.y) - 2
-        buf.rect(x - 4, y, 8, 2, P.housing)
-        buf.hline(x - 3, x + 2, y + 2, P.amber)
-        buf.hline(x - 2, x + 1, y + 2, P.amberHot)
-    }
+function forEachSolid(map: MapGrid, fn: (col: number, row: number) => void) {
+    for (let row = 0; row < map.rows; row++)
+        for (let col = 0; col < map.cols; col++) if (map.solid(col, row)) fn(col, row)
 }
 
 function findRuns(map: MapGrid, test: (col: number, row: number) => boolean): Run[] {
