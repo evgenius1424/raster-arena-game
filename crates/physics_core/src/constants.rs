@@ -45,7 +45,7 @@ pub const RESPAWN_TIME: i32 = 180;
 pub const SPAWN_PROTECTION: i32 = 120;
 
 // Weapon pivot (shoulder grip) relative to the body centre, facing right
-pub const WEAPON_PIVOT_STAND: (f32, f32) = (1.0, -4.5);
+pub const WEAPON_PIVOT_STAND: (f32, f32) = (1.0, -3.0);
 pub const WEAPON_PIVOT_CROUCH: (f32, f32) = (7.5, 6.5);
 pub const MUZZLE_WALL_GAP: f32 = 1.0;
 

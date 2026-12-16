@@ -5,11 +5,13 @@ Shots now leave the drawn weapon, and the grenade behaves like a thrown object. 
 ## Fire origin
 
 - `weapon::fire_origin(map, x, y, crouch, aim, weapon)` returns the muzzle point.
-- Pivot (shoulder grip) relative to the body centre, mirrored by aim direction: standing `(1, -4.5)`, crouching `(7.5, 6.5)`. These match the rig.
+- Pivot (shoulder grip) relative to the body centre, mirrored by aim direction: standing `(1, -3)`, crouching `(7.5, 6.5)`. These match the rig.
 - `BARREL_LENGTH` per weapon is added along the aim. It matches the Foundry art; other themes should draw their muzzle at the same length.
 - If a wall sits between the body centre and the muzzle, the origin is pulled back to 1 unit in front of the wall. You can't shoot through a wall you're hugging.
 - Hitscan rays, projectiles and the gauntlet all start there. `PROJECTILE_OFFSET` and `WEAPON_ORIGIN_CROUCH_LIFT` are gone.
 - Melee hit tests still sweep from the body centre, so point-blank hits land.
+- The rig draws each gun anchored at its muzzle, at exactly the physics muzzle (`WEAPON_PIVOT` + `BARREL_LENGTH` from WASM). The barrel always lies on the fire line, standing, running or crouching, and the arms reach for the grips. Body facing follows the aim direction, like physics.
+- Against a wall the drawn gun slides back (never shorter than 7 units), so it doesn't poke through.
 - The client no longer blends projectiles from the muzzle. Beams snap to the drawn muzzle only when it is within 10 units.
 
 ## Grenade

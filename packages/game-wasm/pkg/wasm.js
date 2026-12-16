@@ -473,6 +473,15 @@ export function get_armor_absorption() {
 }
 
 /**
+ * @param {number} weapon_id
+ * @returns {number}
+ */
+export function get_barrel_length(weapon_id) {
+    const ret = wasm.get_barrel_length(weapon_id);
+    return ret;
+}
+
+/**
  * @returns {number}
  */
 export function get_bounds_margin() {
@@ -909,6 +918,24 @@ export function get_tile_w() {
 export function get_weapon_count() {
     const ret = wasm.get_weapon_count();
     return ret >>> 0;
+}
+
+/**
+ * @param {boolean} crouch
+ * @returns {number}
+ */
+export function get_weapon_pivot_x(crouch) {
+    const ret = wasm.get_weapon_pivot_x(crouch);
+    return ret;
+}
+
+/**
+ * @param {boolean} crouch
+ * @returns {number}
+ */
+export function get_weapon_pivot_y(crouch) {
+    const ret = wasm.get_weapon_pivot_y(crouch);
+    return ret;
 }
 
 /**

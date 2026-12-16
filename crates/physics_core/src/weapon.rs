@@ -291,7 +291,7 @@ mod tests {
         let map = FlatTileMap::new(16, 16, vec![0_u8; 256]);
         let (x, y) = fire_origin(&map, 200.0, 100.0, false, 0.0, 4);
         assert!((x - 225.0).abs() < 1e-4);
-        assert!((y - 95.5).abs() < 1e-4);
+        assert!((y - 97.0).abs() < 1e-4);
         let (lx, _) = fire_origin(&map, 200.0, 100.0, false, std::f32::consts::PI, 4);
         assert!((lx - 175.0).abs() < 1e-3);
     }

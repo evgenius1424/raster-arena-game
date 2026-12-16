@@ -80,6 +80,10 @@ initNetwork()
 autoConnectFromLobby()
 Match.setActions({ setBots, loadMap, restartMatch, isOnline: () => network.isActive() })
 mountOverlay()
+if (import.meta.env.DEV) {
+    window.__ra = { localPlayer, Physics }
+    void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
+}
 
 requestAnimationFrame((ts) => gameLoop(ts, localPlayer))
 

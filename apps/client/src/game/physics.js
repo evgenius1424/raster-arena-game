@@ -83,6 +83,11 @@ async function initKernel() {
         getFireRate: module.get_fire_rate,
         getProjectileSpeed: module.get_projectile_speed,
         getWeaponPush: module.get_weapon_push,
+        getBarrelLength: module.get_barrel_length,
+        WEAPON_PIVOT: {
+            stand: { x: module.get_weapon_pivot_x(false), y: module.get_weapon_pivot_y(false) },
+            crouch: { x: module.get_weapon_pivot_x(true), y: module.get_weapon_pivot_y(true) },
+        },
         getSplashRadius: module.get_splash_radius,
         getDefaultAmmo: module.get_default_ammo,
         getPickupAmmo: module.get_pickup_ammo,

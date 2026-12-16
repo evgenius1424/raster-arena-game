@@ -2,10 +2,12 @@ import * as PIXI from 'pixi.js'
 import { activeTheme as theme } from '../themes/active'
 import { getView } from './camera'
 import { canvasTexture } from './textures'
+import { Physics, PhysicsConstants } from '../game/physics'
 import { dustPuff, muzzleFlash, playerDeath, playerHit, playerSpawn, setMuzzle } from './effects'
 
 const BACK_SHADE = 0.38
-const WEAPON_DROP = 6
+const WALL_GAP = 1
+const MIN_REACH = 7
 const RECOIL_KICK = 3
 const RECOIL_DECAY = 0.75
 const DEATH_FALL_MS = 420
@@ -90,7 +92,7 @@ export function updateRig(rig, player, pos) {
     rig.lastTime = now
 
     const sizes = theme.sizes
-    const facing = player.facingLeft ? -1 : 1
+    const facing = facingOf(pos.aimAngle, player.facingLeft)
     const localAim = clampAngle(facing === 1 ? pos.aimAngle : Math.PI - pos.aimAngle)
     const vx = (player.velocityX ?? 0) * facing
     const vy = player.velocityY ?? 0
@@ -148,21 +150,24 @@ export function updateRig(rig, player, pos) {
     rig.recoil *= Math.pow(RECOIL_DECAY, dt)
 
     const art = setWeapon(rig, player.currentWeapon)
-    const pivot = {
-        x: shoulder.x + 1 - Math.cos(localAim) * rig.recoil,
-        y: shoulder.y + WEAPON_DROP - Math.sin(localAim) * rig.recoil,
-    }
-    rig.weapon.position.set(pivot.x, pivot.y)
+    const tip = muzzleLocal(crouch, localAim, player.currentWeapon, rig.recoil)
+    retractFromWall(
+        tip,
+        pos,
+        facing,
+        localAim,
+        PhysicsConstants.getBarrelLength(player.currentWeapon),
+    )
+    rig.weapon.position.set(tip.x, tip.y)
     rig.weapon.rotation = localAim
     rig.weapon.visible = true
-    const tip = socket(pivot, localAim, art.muzzle, art.pivot)
     const tipX = pos.x + tip.x * facing
     const tipY = pos.y + tip.y
     setMuzzle(player.id, tipX, tipY)
     if (fired) muzzleFlash(tipX, tipY, pos.aimAngle, player.currentWeapon)
 
-    const rear = socket(pivot, localAim, art.rearGrip, art.pivot)
-    const front = art.frontGrip ? socket(pivot, localAim, art.frontGrip, art.pivot) : rear
+    const rear = socket(tip, localAim, art.rearGrip, art.muzzle)
+    const front = art.frontGrip ? socket(tip, localAim, art.frontGrip, art.muzzle) : rear
     const spread = sizes.shoulderSpread / 2
     placeLimb(
         rig.backArm,
@@ -275,6 +280,30 @@ function placeLimb(limb, origin, target, a, b, bendSign) {
     limb.lower.rotation = lowerAngle - Math.PI / 2
 }
 
+function muzzleLocal(crouch, aim, weaponId, recoil) {
+    const grip = crouch ? PhysicsConstants.WEAPON_PIVOT.crouch : PhysicsConstants.WEAPON_PIVOT.stand
+    const reach = PhysicsConstants.getBarrelLength(weaponId) - recoil
+    return { x: grip.x + Math.cos(aim) * reach, y: grip.y + Math.sin(aim) * reach }
+}
+
+function facingOf(aim, facingLeft) {
+    const c = Math.cos(aim)
+    if (Math.abs(c) < 1e-3) return facingLeft ? -1 : 1
+    return c < 0 ? -1 : 1
+}
+
+function retractFromWall(tip, pos, facing, aim, barrel) {
+    const dx = tip.x * facing
+    const reach = Math.hypot(dx, tip.y)
+    if (reach < 1) return
+    const hit = Physics.rayTrace(pos.x, pos.y, Math.atan2(tip.y, dx), reach)
+    if (!hit.hitWall) return
+    const pull = Math.min(reach - Math.max(0, hit.distance - WALL_GAP), barrel - MIN_REACH)
+    if (pull <= 0) return
+    tip.x -= Math.cos(aim) * pull
+    tip.y -= Math.sin(aim) * pull
+}
+
 function socket(pivot, angle, point, origin) {
     const lx = point.x - origin.x
     const ly = point.y - origin.y
@@ -288,7 +317,7 @@ function setWeapon(rig, weaponId) {
     if (rig.weaponId !== weaponId) {
         rig.weaponId = weaponId
         rig.weapon.texture = weaponTexture(weaponId, art)
-        anchor(rig.weapon, art)
+        anchor(rig.weapon, { ...art, pivot: art.muzzle })
     }
     return art
 }

@@ -96,6 +96,8 @@ export class WasmWeaponKernel {
 
 export function get_armor_absorption(): number;
 
+export function get_barrel_length(weapon_id: number): number;
+
 export function get_bounds_margin(): number;
 
 export function get_damage(weapon_id: number): number;
@@ -204,6 +206,10 @@ export function get_tile_w(): number;
 
 export function get_weapon_count(): number;
 
+export function get_weapon_pivot_x(crouch: boolean): number;
+
+export function get_weapon_pivot_y(crouch: boolean): number;
+
 export function get_weapon_push(weapon_id: number): number;
 
 /**
@@ -246,6 +252,7 @@ export interface InitOutput {
     readonly __wbg_wasmraytracer_free: (a: number, b: number) => void;
     readonly __wbg_wasmweaponkernel_free: (a: number, b: number) => void;
     readonly get_armor_absorption: () => number;
+    readonly get_barrel_length: (a: number) => number;
     readonly get_bounds_margin: () => number;
     readonly get_damage: (a: number) => number;
     readonly get_default_ammo: (a: number) => number;
@@ -288,6 +295,8 @@ export interface InitOutput {
     readonly get_tick_millis: () => number;
     readonly get_tile_w: () => number;
     readonly get_weapon_count: () => number;
+    readonly get_weapon_pivot_x: (a: number) => number;
+    readonly get_weapon_pivot_y: (a: number) => number;
     readonly get_weapon_push: (a: number) => number;
     readonly wasm_apply_knockback: (a: number, b: number, c: number, d: number, e: bigint) => number;
     readonly wasm_apply_knockback_scaled: (a: number, b: number, c: number, d: number, e: bigint, f: number) => number;

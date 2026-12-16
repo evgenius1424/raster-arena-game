@@ -499,6 +499,32 @@ pub fn get_grenade_fuse() -> i32 {
 }
 
 #[wasm_bindgen]
+pub fn get_weapon_pivot_x(crouch: bool) -> f32 {
+    if crouch {
+        constants::WEAPON_PIVOT_CROUCH.0
+    } else {
+        constants::WEAPON_PIVOT_STAND.0
+    }
+}
+
+#[wasm_bindgen]
+pub fn get_weapon_pivot_y(crouch: bool) -> f32 {
+    if crouch {
+        constants::WEAPON_PIVOT_CROUCH.1
+    } else {
+        constants::WEAPON_PIVOT_STAND.1
+    }
+}
+
+#[wasm_bindgen]
+pub fn get_barrel_length(weapon_id: u8) -> f32 {
+    constants::BARREL_LENGTH
+        .get(weapon_id as usize)
+        .copied()
+        .unwrap_or(0.0)
+}
+
+#[wasm_bindgen]
 pub fn get_grenade_gravity() -> f32 {
     constants::GRENADE_GRAVITY
 }
