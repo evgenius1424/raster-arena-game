@@ -1,7 +1,7 @@
 import './lab.css'
-import { hashString, type PixelBuffer } from '@game/sprites'
+import { hashString } from '@game/sprites'
 import { getTheme, listThemes, type MapGrid } from '../themes'
-import { mountPanTest } from './panTest'
+import { mountCharacters } from './characters'
 
 const TILE_W = 32
 const TILE_H = 16
@@ -17,7 +17,7 @@ const state = {
     theme: params.get('theme') ?? 'foundry',
     map: params.get('map') ?? 'dm2',
     seed: params.get('seed') ?? '',
-    zoom: Number(params.get('zoom') ?? 2),
+    zoom: Number(params.get('zoom') ?? 3),
 }
 
 const root = document.getElementById('lab') as HTMLElement
@@ -32,26 +32,22 @@ async function render() {
     const grid = parseMap(mapText)
     const seed = state.seed ? hashString(state.seed) : hashString(`${state.map}`)
 
-    const started = performance.now()
-    const baked = theme.bakeMap(grid, seed)
-    const bakeMs = performance.now() - started
+    const chars = section('Characters and weapons', [])
+    root.append(chars)
+    await mountCharacters(chars.querySelector('.row') as HTMLElement)
 
+    const started = performance.now()
+    const baked = theme.bakeMap(grid, seed, state.zoom)
+    const bakeMs = performance.now() - started
+    const w = baked.width / state.zoom
+    const h = baked.height / state.zoom
+    const bg = theme.background(w, h, state.zoom)
     root.append(
         section(`Map bake · ${state.map}`, [
-            figure(baked, state.zoom, `${baked.width}×${baked.height}px · ${bakeMs.toFixed(0)} ms`),
+            figure(baked, 1, `${w}×${h} world · density ${state.zoom} · ${bakeMs.toFixed(0)} ms`),
         ]),
-        section('Map bake · 1× pixel view', [figure(baked, 1, 'native resolution')]),
-        section('Far background', [
-            figure(
-                theme.farBackground(hashString(theme.id)),
-                state.zoom,
-                'parallax layer behind the arena',
-            ),
-        ]),
+        section('Backdrop', [figure(bg, 1, 'screen backdrop behind the arena')]),
     )
-    const pan = section('Pixel pan test', [])
-    root.append(pan)
-    mountPanTest(pan.querySelector('.row') as HTMLElement)
     document.body.dataset['ready'] = 'true'
 }
 
@@ -72,7 +68,7 @@ function header() {
             (v) => (state.map = v),
         ),
         select(
-            'zoom',
+            'density',
             ['1', '2', '3', '4'].map((z) => [z, `${z}×`]),
             String(state.zoom),
             (v) => (state.zoom = Number(v)),
@@ -88,7 +84,13 @@ function select(name: string, options: string[][], value: string, apply: (v: str
     const el = document.createElement('select')
     for (const [id, text] of options) el.add(new Option(text, id, false, id === value))
     el.onchange = () => {
+        const before = state.theme
         apply(el.value)
+        if (state.theme !== before) {
+            syncUrl()
+            location.reload()
+            return
+        }
         render()
     }
     label.append(el)
@@ -128,16 +130,9 @@ function section(title: string, children: HTMLElement[]) {
     return el
 }
 
-function figure(buffer: PixelBuffer, zoom: number, caption: string) {
+function figure(canvas: HTMLCanvasElement, zoom: number, caption: string) {
     const wrap = document.createElement('div')
-    const canvas = document.createElement('canvas')
-    canvas.className = 'px'
-    canvas.width = buffer.width
-    canvas.height = buffer.height
-    canvas.style.width = `${buffer.width * zoom}px`
-    canvas
-        .getContext('2d')
-        ?.putImageData(new ImageData(buffer.toRGBA(), buffer.width, buffer.height), 0, 0)
+    canvas.style.width = `${(canvas.width * zoom) / devicePixelRatio}px`
     const meta = document.createElement('div')
     meta.className = 'meta'
     meta.textContent = caption

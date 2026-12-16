@@ -1,77 +1,64 @@
 import * as PIXI from 'pixi.js'
 import { Map } from '../game/map'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { createPixelPipeline } from './pipeline'
+import { canvasTexture } from './textures'
 
-const SMOOTH_HALF_LIFE_MS = 70
-const LOOK_AHEAD = 40
-const SNAP_DISTANCE = 220
+const MARGIN = 8
+const MAX_DENSITY = 4
 
-const camera = { x: 0, y: 0, initialized: false, lastTime: 0 }
+const view = { scale: 1, density: 1, offsetX: 0, offsetY: 0 }
+const listeners = new Set()
 
-let pipeline = null
 let rendererRef = null
 let worldRef = null
 let hudRef = null
-let farSprite = null
-let parallax = 0.35
+let backdropRef = null
+let themeRef = null
+let backdropSprite = null
 
-export function initCamera({ renderer, stage, worldRoot, world, hud }) {
+export function initCamera({ renderer, world, hud, backdrop, theme }) {
     rendererRef = renderer
     worldRef = world
     hudRef = hud
-    pipeline = createPixelPipeline(renderer, stage, worldRoot)
+    backdropRef = backdrop
+    themeRef = theme
 }
 
-export function setFarBackground(layer, texture, factor) {
-    farSprite?.destroy()
-    farSprite = new PIXI.TilingSprite({ texture, width: 1, height: 1 })
-    parallax = factor
-    layer.addChild(farSprite)
-    recalcCamera()
+export function onDensityChange(fn) {
+    listeners.add(fn)
+    return () => listeners.delete(fn)
+}
+
+export function getView() {
+    return view
 }
 
 export function recalcCamera() {
-    if (!pipeline || !hudRef) return
+    if (!rendererRef || !worldRef) return
     rendererRef.resize(innerWidth, innerHeight)
-    pipeline.resize()
-    if (farSprite) {
-        farSprite.width = pipeline.state.target.width
-        farSprite.height = pipeline.state.target.height
+    const mapW = Map.getCols() * PhysicsConstants.TILE_W
+    const mapH = Map.getRows() * PhysicsConstants.TILE_H
+    if (!mapW || !mapH) return
+
+    view.scale = Math.min((innerWidth - MARGIN * 2) / mapW, (innerHeight - MARGIN * 2) / mapH)
+    view.offsetX = Math.round((innerWidth - mapW * view.scale) / 2)
+    view.offsetY = Math.round((innerHeight - mapH * view.scale) / 2)
+    worldRef.scale.set(view.scale)
+    worldRef.position.set(view.offsetX, view.offsetY)
+
+    const density = Math.min(
+        MAX_DENSITY,
+        Math.max(1, Math.ceil(view.scale * rendererRef.resolution)),
+    )
+    if (density !== view.density) {
+        view.density = density
+        for (const fn of listeners) fn(density)
     }
+    rebuildBackdrop()
     positionHud()
 }
 
-export function updateCamera(player) {
-    if (!pipeline || !worldRef) return
-    const { viewW, viewH } = pipeline.state
-    const target = cameraTarget(player)
-    const now = performance.now()
-    const dt = camera.lastTime ? now - camera.lastTime : 16
-    camera.lastTime = now
-
-    const far = Math.hypot(target.x - camera.x, target.y - camera.y) > SNAP_DISTANCE
-    if (!camera.initialized || far) {
-        camera.x = target.x
-        camera.y = target.y
-        camera.initialized = true
-    } else {
-        const k = 1 - Math.pow(0.5, dt / SMOOTH_HALF_LIFE_MS)
-        camera.x += (target.x - camera.x) * k
-        camera.y += (target.y - camera.y) * k
-    }
-
-    const mapW = Map.getCols() * PhysicsConstants.TILE_W
-    const mapH = Map.getRows() * PhysicsConstants.TILE_H
-    const left = axisStart(camera.x, viewW, mapW)
-    const top = axisStart(camera.y, viewH, mapH)
-
-    if (farSprite) {
-        farSprite.tilePosition.x = -Math.round(left * parallax)
-        farSprite.tilePosition.y = -Math.round(top * parallax)
-    }
-    pipeline.render(worldRef, left, top)
-}
+export function updateCamera() {}
 
 export function getRenderPosition(player) {
     const prevX = Number.isFinite(player.prevX) ? player.prevX : player.x
@@ -87,22 +74,18 @@ export function getRenderPosition(player) {
     }
 }
 
-export function getViewInfo() {
-    return pipeline ? { ...pipeline.state, camX: camera.x, camY: camera.y } : null
-}
-
-function cameraTarget(player) {
-    const { x, y, aimAngle } = getRenderPosition(player)
-    if (player.dead) return { x, y }
-    return { x: x + Math.cos(aimAngle) * LOOK_AHEAD, y: y + Math.sin(aimAngle) * LOOK_AHEAD * 0.6 }
-}
-
-function axisStart(center, view, size) {
-    if (size <= view) return (size - view) / 2
-    return Math.min(Math.max(center - view / 2, 0), size - view)
+function rebuildBackdrop() {
+    if (!backdropRef || !themeRef) return
+    backdropSprite?.destroy(true)
+    const canvas = themeRef.background(innerWidth, innerHeight, rendererRef.resolution)
+    backdropSprite = new PIXI.Sprite(canvasTexture(canvas))
+    backdropSprite.width = innerWidth
+    backdropSprite.height = innerHeight
+    backdropRef.addChild(backdropSprite)
 }
 
 function positionHud() {
+    if (!hudRef) return
     hudRef.health.y = innerHeight - 50
     hudRef.armor.y = innerHeight - 80
     hudRef.weapon.x = innerWidth - 40

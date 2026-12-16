@@ -1,7 +1,16 @@
 import { foundry } from './foundry'
 import type { ThemePack } from './types'
 
-export type { MapGrid, ThemePack, TileTeam } from './types'
+export type {
+    Art,
+    CharacterArt,
+    CharacterSizes,
+    MapGrid,
+    Point,
+    ThemePack,
+    TileTeam,
+    WeaponArt,
+} from './types'
 
 export const DEFAULT_THEME = 'foundry'
 

@@ -1,50 +1,62 @@
 import * as PIXI from 'pixi.js'
 import { hashString } from '@game/sprites'
 import { Map } from '../game/map'
-import { getItemIcon, getWeaponIcon } from './assets'
+import { getItemIcon } from './assets'
 import { items, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
-import { recalcCamera } from './camera'
+import { getView, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
-import { bufferToTexture } from './textures'
+import { canvasTexture } from './textures'
+import { weaponSprite } from './rig'
 
 const TEAM_BY_COLOR = { 0xff4444: 'red', 0x4444ff: 'blue' }
 
 const itemSprites = []
 let bakedTexture = null
+let rendering = false
+
+onDensityChange(() => {
+    if (!rendering && Map.getCols()) renderMap()
+})
 
 export function renderMap() {
+    rendering = true
+    recalcCamera()
+    rendering = false
     tiles.removeChildren()
     items.removeChildren()
     itemSprites.length = 0
 
+    const density = getView().density
     bakedTexture?.destroy(true)
     const started = performance.now()
-    const buffer = theme.bakeMap(createMapGrid(), mapSeed())
-    bakedTexture = bufferToTexture(buffer)
-    tiles.addChild(new PIXI.Sprite(bakedTexture))
+    const canvas = theme.bakeMap(createMapGrid(), mapSeed(), density)
+    bakedTexture = canvasTexture(canvas)
+    const sprite = new PIXI.Sprite(bakedTexture)
+    sprite.scale.set(1 / density)
+    tiles.addChild(sprite)
     console.info(
-        `[map] baked ${buffer.width}x${buffer.height} in ${Math.round(performance.now() - started)} ms`,
+        `[map] baked ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
     )
 
     for (const item of Map.getItems()) {
-        const tex = item.type.startsWith('weapon_')
-            ? getWeaponIcon(WEAPON_ITEM_MAP[item.type])
-            : getItemIcon(item.type)
-        if (!tex) continue
-
-        const sprite = new PIXI.Sprite(tex)
-        const scale = (PhysicsConstants.TILE_H * 1.2) / Math.max(tex.width, tex.height)
-        sprite.anchor.set(0.5)
-        sprite.scale.set(scale)
+        const isWeapon = item.type.startsWith('weapon_')
+        let sprite
+        if (isWeapon) {
+            sprite = weaponSprite(WEAPON_ITEM_MAP[item.type])
+        } else {
+            const tex = getItemIcon(item.type)
+            if (!tex) continue
+            sprite = new PIXI.Sprite(tex)
+            sprite.anchor.set(0.5)
+            sprite.scale.set((PhysicsConstants.TILE_H * 1.2) / Math.max(tex.width, tex.height))
+        }
         sprite.x = item.col * PhysicsConstants.TILE_W + PhysicsConstants.TILE_W / 2
         sprite.y = item.row * PhysicsConstants.TILE_H + PhysicsConstants.TILE_H / 2
         sprite.visible = item.active
         itemSprites.push({ item, sprite })
         items.addChild(sprite)
     }
-
-    recalcCamera()
 }
 
 export function updateItemSprites() {

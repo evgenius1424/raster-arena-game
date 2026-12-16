@@ -30,28 +30,24 @@ interface GameSession {
 
 ## 2. Render pipeline
 
+Revised after PR 21 feedback: no low-res pixel target. Everything renders at native resolution and every player sees the same whole map.
+
 ```
 stage
-├── worldTarget (RenderTexture, low-res)      ← world drawn here at 1 world unit = 1 px
-│   └── world (camera transform, whole-pixel snapped)
-│       ├── background   parallax layers
-│       ├── mapBaked     static map chunks (phase 2 fills it)
-│       ├── items
-│       ├── projectiles
-│       ├── entities     players
-│       ├── fx
-│       └── foreground
-├── present (Sprite of worldTarget, integer scale, sub-pixel offset)
-├── light/post passes (phase 3)
-└── hud (screen space, native resolution)
+├── backdrop   screen-space theme backdrop (letterbox area)
+├── world      scale = fit-to-map, centred
+│   ├── tiles      baked map canvas (scaled 1/density)
+│   ├── items
+│   ├── projectiles
+│   ├── entities   rigged players
+│   └── fx
+└── hud        screen space
 ```
 
-- `worldTarget` size: pick the largest integer scale `s` such that `ceil(screenW / s) >= 480`; target is `ceil(screenW / s) + 2` × `ceil(screenH / s) + 2` (the +2 border hides sub-pixel shifts). Texture filtering `nearest`.
-- Camera computes a float position, then splits it into `floor()` (applied to `world`) and the fraction (applied to `present` as `-frac * s` screen pixels). Sprites never shimmer and scrolling stays smooth.
-- Camera follows the local player with critically damped smoothing (half-life ~60 ms) plus aim look-ahead up to 48 px. Maps smaller than the view are centred.
-- A `renderMode: 'pixel' | 'smooth'` switch: `smooth` renders `world` directly at native resolution (for future high-res themes).
-- Pixi init: one path, WebGL2 only, keep the WebGPU guard; delete diagnostic logging.
-- Acceptance: at 1280×720 and 2560×1440, a 1 px checker test sprite renders with no blurred or doubled pixels while the camera pans (Lab test scene).
+- Fit-to-map camera: `scale = min((screenW - 16) / mapW, (screenH - 16) / mapH)`, world centred with letterbox. The whole map is always visible, so screen size never gives a view advantage.
+- Density: themes draw vector art on Canvas2D in world units with `ctx.scale(density)`, where `density = min(4, ceil(scale * devicePixelRatio))`. Sprites are scaled by `1/density`, so art is crisp at any screen size. When density changes (resize, DPR change) the map, backdrop and rig parts are rebuilt.
+- Linear filtering, antialias on. Pixi init: one path, WebGL2 only, keep the WebGPU guard.
+- Acceptance: dm2 and t4 fully visible and centred at 1280×720 and 1920×1080; no blur at DPR 1 and 2.
 
 ## 3. Theme pack contract (skeleton only)
 

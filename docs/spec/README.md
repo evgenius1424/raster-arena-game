@@ -15,7 +15,7 @@ Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
 | #   | Phase                       | Spec                                           | Gate                                                                                                                                                               |
 | --- | --------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 0   | Instant play                | (done in the first PR)                         | `npm run play` opens a bot match in under 1 s with no backend                                                                                                      |
-| 1   | Foundation                  | [phase-1-foundation.md](phase-1-foundation.md) | Today's game runs on the new pipeline; Sprite Lab screenshots run headless. Done: pixel pipeline, camera, sprite toolkit, Lab, Foundry map bake. Next: GameSession |
+| 1   | Foundation                  | [phase-1-foundation.md](phase-1-foundation.md) | Today's game runs on the new pipeline; Sprite Lab screenshots run headless. Done: native-res canvas themes, fit-to-map camera, sprite toolkit, Lab, Foundry map, rigged soldier and 9 weapons. Next: GameSession |
 | 2   | Theme system + Neon Foundry | to write                                       | No borrowed sprites in the build                                                                                                                                   |
 | 3   | Light and FX                | to write                                       | 144 fps with 8 bots                                                                                                                                                |
 | 4   | Game UI (menus as overlays) | to write                                       | Menu → match → menu without a reload                                                                                                                               |
@@ -33,3 +33,13 @@ Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
 | `seed`    | map contents | Decoration seed                          |
 
 Sprite Lab: `http://localhost:8080/lab.html` (`?theme=&map=&zoom=&seed=`). `npm run lab:shots -w @game/client` writes PNGs to `apps/client/lab-shots/`.
+
+## Character rig
+
+`render/rig.js` builds every player from a theme's body parts (`ThemePack.character(skin, shade, density)`) and weapon art (`ThemePack.weapon(id, density)`), with proportions from `ThemePack.sizes`. Animation is continuous and procedural, not frame based.
+
+- Bones: hip → torso → neck → head; two shoulders → upper arm → forearm; hip → thigh → shin. Parts are drawn pointing down from their pivot.
+- Aim rotates the weapon around a pivot under the shoulder. Both arms use two-bone IK to reach the weapon's `rearGrip` and `frontGrip` (one-handed weapons set `frontGrip: null`).
+- Legs use IK to procedural foot targets with hips spread apart: a stance/swing gait whose stride follows horizontal speed, a level upper body (no head bob), tucked poses in the air, a low wide crouch stance and a short-stride crouch walk.
+- Head turns partly toward the aim, torso leans with speed, recoil kicks the weapon back on fire, death falls and fades.
+- Back limbs are pre-shaded darker for depth. Facing left mirrors the whole body.
