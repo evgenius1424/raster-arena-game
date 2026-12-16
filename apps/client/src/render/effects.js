@@ -10,7 +10,8 @@ import { FX, burst, emit, light, rand, updateFx } from './fx'
 const CROUCH_Y_OFFSET = 4
 const RETICLE_RADIUS = 3
 const MUZZLE_MATCH = 30
-const MUZZLE_BLEND = 70
+const MUZZLE_BLEND = 300
+const RETICLE_REACH = 64
 const fx = theme.fx
 
 const state = { rails: [], shafts: [], melee: [], focus: null }
@@ -556,6 +557,8 @@ function drawMelee(hit) {
 function meleeCenter(hit) {
     const player = hit.followPlayer
     if (!player || player.dead) return hit
+    const tip = muzzles.get(player.id)
+    if (tip) return tip
     const { x, y, aimAngle } = getRenderPosition(player)
     const offsetY = player.crouch ? CROUCH_Y_OFFSET : 0
     return {
@@ -580,8 +583,11 @@ function renderAimLine(player) {
     const { x, y, aimAngle } = getRenderPosition(player)
     const originY = player.crouch ? y + CROUCH_Y_OFFSET : y
     const dist = PhysicsConstants.TILE_W * 2.6
-    const cx = x + Math.cos(aimAngle) * dist
-    const cy = originY + Math.sin(aimAngle) * dist
+    const tip = muzzles.get(player.id)
+    const cx = tip ? tip.x + Math.cos(aimAngle) * RETICLE_REACH : x + Math.cos(aimAngle) * dist
+    const cy = tip
+        ? tip.y + Math.sin(aimAngle) * RETICLE_REACH
+        : originY + Math.sin(aimAngle) * dist
     const color = fx.muzzle[player.currentWeapon] ?? 0xffffff
     const r = RETICLE_RADIUS + reticle.bloom * 2
     const span = 0.5
