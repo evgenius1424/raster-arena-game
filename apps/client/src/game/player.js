@@ -3,6 +3,7 @@ import { PhysicsConstants } from './physics'
 import { Map } from './map'
 import { DEFAULT_MODEL, DEFAULT_SKIN } from '../core/models'
 import { Weapons } from './weapons'
+import { Match } from './match'
 
 const HALF_PI = Math.PI / 2
 const TWO_PI = Math.PI * 2
@@ -168,6 +169,7 @@ export class Player {
 
         if (this.health <= 0) {
             this.die()
+            Match.recordKill(this, attackerId)
         } else if (rounded > 0) {
             Sound.pain(this.model, rounded)
         }

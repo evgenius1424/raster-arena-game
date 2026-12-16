@@ -28,6 +28,14 @@ interface UiTokens {
 - **Power-up pill**: shows the overdrive countdown while active.
 - HUD scales with `innerHeight / 1080` (clamped 0.65–1.4) and sits in the letterbox side bars when they are wide enough. Otherwise it overlays the map with translucent panels.
 
-## 4b — Menus as overlays (later)
+## 4b — Match flow and in-game menus
 
-Menu, match and results screens rendered as overlays on top of a running scene, with no page reload. Depends on GameSession.
+DOM overlays (`ui/overlay.ts`) on top of the running scene, styled from `ThemePack.ui` tokens. No page reloads.
+
+- `game/match.js` owns names, frags and deaths. Bots get short names (Vex, Rook, Nyx...), the local player is "You". A suicide costs one frag.
+- Kill feed, top right: attacker, themed weapon name coloured from `fx.muzzle`, victim. Five entries max, each fades after 4.5 s. Lines involving the local player are highlighted.
+- Hold Tab for the scoreboard (rank, player, frags, deaths).
+- Esc, or losing pointer lock, opens the menu. In a local match it pauses the simulation and offers bots −/+ (0–7), map (dm2, t4), restart match, and a controls list. Online it only shows resume and controls.
+- Bots and map changes are written back to the URL (`?bots=`, `?mapfile=`) so a reload keeps them.
+
+Later: a results screen at a frag limit, and the GameSession refactor when online lobbies come back.
