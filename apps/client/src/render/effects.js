@@ -12,9 +12,10 @@ const RETICLE_RADIUS = 3
 const MUZZLE_MATCH = 30
 const MUZZLE_BLEND = 300
 const RETICLE_REACH = 64
+const PELLET_SPARK_BUDGET = 5
 const fx = theme.fx
 
-const state = { rails: [], shafts: [], melee: [], focus: null }
+const state = { rails: [], shafts: [], melee: [], focus: null, pellets: 0 }
 const pools = { body: [], glow: [] }
 const projectileTextures = new Map()
 const reticle = { glow: null, bloom: 0, cooldown: 0, last: 0 }
@@ -164,8 +165,28 @@ export function addShaftShot(shot) {
 }
 
 export function addBulletImpact(x, y, options = {}) {
-    const scale = (options.radius ?? 2.5) / 2.5
-    impactSparks(x, y, fx.impact, 3, scale)
+    const radius = options.radius ?? 2.5
+    if (radius >= 2.5) return impactSparks(x, y, fx.impact, 3, radius / 2.5)
+    state.pellets++
+    if (state.pellets > PELLET_SPARK_BUDGET) return
+    emit({ x, y, size0: 5, size1: 6, color: fx.impact, alpha: 0.45, life: 4 })
+    if (state.pellets % 2) {
+        const a = rand(0, Math.PI * 2)
+        emit({
+            x,
+            y,
+            vx: Math.cos(a) * 1.5,
+            vy: Math.sin(a) * 1.5 - 0.4,
+            gravity: 0.12,
+            drag: 0.92,
+            tex: 'spark',
+            size0: 3.5,
+            size1: 1.5,
+            stretch: 0.4,
+            color: fx.impact,
+            life: rand(6, 10),
+        })
+    }
 }
 
 export function addGauntletSpark(x, y, options = {}) {
@@ -324,6 +345,7 @@ export function dustPuff(x, y, strength, dir) {
 
 export function renderEffects(player) {
     state.focus = player && !player.dead ? player : null
+    state.pellets = 0
     renderProjectiles()
     beams.clear()
     age(state.rails, drawRail)
