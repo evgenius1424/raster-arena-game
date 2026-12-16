@@ -13,6 +13,7 @@ import { shortestPaths, routeTo } from './nav/planner'
 import { Mode, bestGoal, chooseMode, itemBenefit, itemsByNode, scoreGoals } from './brain'
 import {
     CONTINUOUS_WEAPONS,
+    WEAPON_PROFILE,
     aimPoint,
     bestWeapon,
     grenadePitch,
@@ -30,6 +31,8 @@ const DANGER_DIRECT = 26
 const DANGER_SPLASH = 58
 const HOP_MIN_EDGES = 3
 const JUKE_MAX_COST = 45
+const FIGHT_RANGE = 1.15
+const FIGHT_LINGER = 40
 
 let nextSeed = 1
 
@@ -65,6 +68,8 @@ export class Bot {
         this.evasion = null
         this.evadedProjectiles = new Set()
         this.nextJuke = 0
+        this.fightUntil = 0
+        this.fighting = false
         this.turnTimer = 0
         this.reaction = this.params.reactionTicks
         this.itemSeen = new Map()
@@ -107,6 +112,7 @@ export class Bot {
         const enemies = view.filter((e) => !e.dead && !e.protected)
         const target = this.pickTarget(enemies)
 
+        this.updateFight(target)
         if (this.tick >= this.nextThink) this.think(graph, target)
 
         const keys = this.move(graph, target)
@@ -157,7 +163,12 @@ export class Bot {
         if (!exec.inScript) this.considerEvasion(graph)
         if (this.evasion) return this.stepEvasion() ?? exec.keys
 
-        if (!exec.inScript && exec.route.length === exec.index && this.tick >= this.nextJuke) {
+        if (
+            this.fighting &&
+            !exec.inScript &&
+            exec.route.length === exec.index &&
+            this.tick >= this.nextJuke
+        ) {
             this.juke(graph, target)
         }
         if (!exec.inScript) this.considerHop(graph)
@@ -229,7 +240,7 @@ export class Bot {
 
     applyTurnShot(keys, target) {
         const player = this.player
-        if (!target || this.executor.inScript || this.evasion) {
+        if (!target || !this.fighting || this.executor.inScript || this.evasion) {
             this.turnTimer = 0
             return
         }
@@ -258,10 +269,12 @@ export class Bot {
         const facingLeft = input.left !== input.right ? input.left : player.facingLeft
         const pitch = aimPitch(player)
 
-        if (!target) {
+        const ahead = target && (facingLeft ? target.x <= player.x + 4 : target.x >= player.x - 4)
+        if (!ahead || !this.fighting) {
             input.pitchDelta = this.motor.step(pitch, 0, 0)
             this.triggerTimer = 0
             this.holdTimer = 0
+            this.lastTargetPitch = null
             return
         }
 
@@ -449,6 +462,17 @@ export class Bot {
         }
         this.targetId = best.id
         return best
+    }
+
+    updateFight(target) {
+        if (target) {
+            const distance = Math.hypot(target.x - this.player.x, target.y - this.player.y)
+            const reach = WEAPON_PROFILE[this.player.currentWeapon].far * FIGHT_RANGE
+            if (distance <= reach && this.canSee(target)) this.fightUntil = this.tick + FIGHT_LINGER
+        } else {
+            this.fightUntil = 0
+        }
+        this.fighting = this.tick < this.fightUntil
     }
 
     canSee(target) {
