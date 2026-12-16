@@ -8,7 +8,9 @@ import { canvasTexture } from './textures'
 import { FX, burst, emit, light, rand, updateFx } from './fx'
 
 const CROUCH_Y_OFFSET = 4
-const RETICLE_RADIUS = 4.5
+const RETICLE_RADIUS = 3
+const MUZZLE_MATCH = 30
+const MUZZLE_BLEND = 70
 const fx = theme.fx
 
 const state = { rails: [], shafts: [], melee: [], focus: null }
@@ -16,6 +18,8 @@ const pools = { body: [], glow: [] }
 const projectileTextures = new Map()
 const reticle = { glow: null, bloom: 0, cooldown: 0, last: 0 }
 const trailMarks = new WeakMap()
+const muzzles = new Map()
+const corrections = new WeakMap()
 
 Projectiles.onExplosion((x, y, type) => addExplosion(x, y, type))
 
@@ -92,7 +96,19 @@ export function addExplosion(x, y, type) {
     }))
 }
 
+export function setMuzzle(id, x, y, ox, oy) {
+    const m = muzzles.get(id)
+    if (m) {
+        m.x = x
+        m.y = y
+        m.ox = ox
+        m.oy = oy
+        m.t = performance.now()
+    } else muzzles.set(id, { x, y, ox, oy, t: performance.now() })
+}
+
 export function addRailShot(shot) {
+    shot = fromMuzzle(shot)
     state.rails.push({
         x1: shot.startX,
         y1: shot.startY,
@@ -134,6 +150,7 @@ export function addRailShot(shot) {
 }
 
 export function addShaftShot(shot) {
+    shot = fromMuzzle(shot)
     state.shafts.push({
         x1: shot.startX,
         y1: shot.startY,
@@ -326,8 +343,12 @@ function renderProjectiles() {
         const style = fx.projectile[proj.type] ?? fx.projectile.rocket
         const prevX = Number.isFinite(proj.prevX) ? proj.prevX : proj.x
         const prevY = Number.isFinite(proj.prevY) ? proj.prevY : proj.y
-        const x = prevX + (proj.x - prevX) * alpha
-        const y = prevY + (proj.y - prevY) * alpha
+        const fix = projectileCorrection(proj)
+        const k = fix
+            ? Math.max(0, 1 - Math.hypot(proj.x - fix.x0, proj.y - fix.y0) / MUZZLE_BLEND)
+            : 0
+        const x = prevX + (proj.x - prevX) * alpha + (fix ? fix.dx * k : 0)
+        const y = prevY + (proj.y - prevY) * alpha + (fix ? fix.dy * k : 0)
         const angle = Math.atan2(proj.velocityY, proj.velocityX)
 
         const pulse =
@@ -353,6 +374,39 @@ function renderProjectiles() {
         light(x, y, style.glowSize * 7, style.glow, 0.22, 1.5)
         trail(proj, style, x, y, angle)
     }
+}
+
+function fromMuzzle(shot) {
+    const m = nearestMuzzle(shot.startX, shot.startY, 6)
+    return m ? { ...shot, startX: m.x, startY: m.y } : shot
+}
+
+function projectileCorrection(proj) {
+    if (corrections.has(proj)) return corrections.get(proj)
+    const owner = muzzles.get(proj.ownerId)
+    const fresh = owner && performance.now() - owner.t < 250 ? owner : null
+    const m =
+        fresh && Math.hypot(proj.x - owner.ox, proj.y - owner.oy) < MUZZLE_MATCH
+            ? owner
+            : nearestMuzzle(proj.x, proj.y, MUZZLE_MATCH)
+    const fix = m ? { dx: m.x - proj.x, dy: m.y - proj.y, x0: proj.x, y0: proj.y } : null
+    corrections.set(proj, fix)
+    return fix
+}
+
+function nearestMuzzle(x, y, radius) {
+    const now = performance.now()
+    let best = null
+    let bestD = radius
+    for (const m of muzzles.values()) {
+        if (now - m.t > 250) continue
+        const d = Math.hypot(x - m.ox, y - m.oy)
+        if (d < bestD) {
+            bestD = d
+            best = m
+        }
+    }
+    return best
 }
 
 function trail(proj, style, x, y, angle) {
@@ -459,10 +513,10 @@ function impactSparks(x, y, color, count, scale) {
 function drawRail(shot) {
     const t = shot.age / shot.life
     const alpha = Settings.railProgressiveAlpha ? 1 - t : 1 - t * t
-    const width = Math.max(2, Settings.railWidth)
-    line(shot, width * 3.2, fx.rail.glow, alpha * 0.18)
-    line(shot, width * 1.4, fx.rail.glow, alpha * 0.45)
-    line(shot, Math.max(1, width * 0.45), fx.rail.core, alpha)
+    const k = Math.max(0.25, Settings.railWidth / 8)
+    line(shot, 5 * k, fx.rail.glow, alpha * 0.16)
+    line(shot, 2.2 * k, fx.rail.glow, alpha * 0.5)
+    line(shot, 0.8 * k, fx.rail.core, alpha)
 }
 
 function drawShaft(shot) {
@@ -514,7 +568,7 @@ function renderAimLine(player) {
     aimLine.clear()
     const glow = reticle.glow ?? createReticleGlow()
     glow.visible = false
-    if (!player || player.dead) return
+    if (!player || player.dead || player.currentWeapon === 0) return
     const now = performance.now()
     const dt = reticle.last ? Math.min(50, now - reticle.last) / 16.67 : 1
     reticle.last = now
@@ -529,33 +583,33 @@ function renderAimLine(player) {
     const cx = x + Math.cos(aimAngle) * dist
     const cy = originY + Math.sin(aimAngle) * dist
     const color = fx.muzzle[player.currentWeapon] ?? 0xffffff
-    const r = RETICLE_RADIUS + reticle.bloom * 3
+    const r = RETICLE_RADIUS + reticle.bloom * 2
     const span = 0.5
 
     for (let i = 0; i < 4; i++) {
         const mid = Math.PI / 4 + (i * Math.PI) / 2
         aimLine
             .arc(cx, cy, r, mid - span, mid + span)
-            .stroke({ width: 2.6, color: 0x05070c, alpha: 0.55 })
-        aimLine.arc(cx, cy, r, mid - span, mid + span).stroke({ width: 1.2, color, alpha: 0.95 })
+            .stroke({ width: 2, color: 0x05070c, alpha: 0.55 })
+        aimLine.arc(cx, cy, r, mid - span, mid + span).stroke({ width: 0.9, color, alpha: 0.95 })
     }
     for (let i = 0; i < 4; i++) {
         const a = (i * Math.PI) / 2
-        const inner = r + 1.6
-        const outer = r + 3.4
+        const inner = r + 1
+        const outer = r + 2.2
         aimLine
             .moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner)
             .lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer)
-            .stroke({ width: 1, color, alpha: 0.8 })
+            .stroke({ width: 0.8, color, alpha: 0.8 })
     }
-    aimLine.circle(cx, cy, 1.4).fill({ color: 0x05070c, alpha: 0.6 })
-    aimLine.circle(cx, cy, 0.8).fill({ color: 0xffffff })
+    aimLine.circle(cx, cy, 1).fill({ color: 0x05070c, alpha: 0.6 })
+    aimLine.circle(cx, cy, 0.55).fill({ color: 0xffffff })
 
     glow.visible = true
     glow.position.set(cx, cy)
     glow.tint = color
     glow.alpha = 0.3 + reticle.bloom * 0.4
-    glow.scale.set((r * 4) / 128)
+    glow.scale.set((r * 3.5) / 128)
 }
 
 function createReticleGlow() {

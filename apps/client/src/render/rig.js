@@ -2,7 +2,7 @@ import * as PIXI from 'pixi.js'
 import { activeTheme as theme } from '../themes/active'
 import { getView } from './camera'
 import { canvasTexture } from './textures'
-import { dustPuff, muzzleFlash, playerDeath, playerHit, playerSpawn } from './effects'
+import { dustPuff, muzzleFlash, playerDeath, playerHit, playerSpawn, setMuzzle } from './effects'
 
 const BACK_SHADE = 0.38
 const WEAPON_DROP = 6
@@ -14,6 +14,7 @@ const HEAD_TURN = 0.45
 const HEAD_TURN_MAX = 0.4
 const STRIDE_SINK = 1
 const SOLE = 1.2
+const CROUCH_ORIGIN_LIFT = 4
 const HIT_TINT = 0xff9a8a
 const HIT_FLASH_MS = 90
 const LAND_MIN_SPEED = 2
@@ -155,10 +156,11 @@ export function updateRig(rig, player, pos) {
     rig.weapon.position.set(pivot.x, pivot.y)
     rig.weapon.rotation = localAim
     rig.weapon.visible = true
-    if (fired) {
-        const tip = socket(pivot, localAim, art.muzzle, art.pivot)
-        muzzleFlash(pos.x + tip.x * facing, pos.y + tip.y, pos.aimAngle, player.currentWeapon)
-    }
+    const tip = socket(pivot, localAim, art.muzzle, art.pivot)
+    const tipX = pos.x + tip.x * facing
+    const tipY = pos.y + tip.y
+    setMuzzle(player.id, tipX, tipY, pos.x, pos.y + (player.crouch ? CROUCH_ORIGIN_LIFT : 0))
+    if (fired) muzzleFlash(tipX, tipY, pos.aimAngle, player.currentWeapon)
 
     const rear = socket(pivot, localAim, art.rearGrip, art.pivot)
     const front = art.frontGrip ? socket(pivot, localAim, art.frontGrip, art.pivot) : rear

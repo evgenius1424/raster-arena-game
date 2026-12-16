@@ -4,13 +4,9 @@ import { particleCount } from './fx'
 import { canvasTexture } from './textures'
 
 const ui = theme.ui
-const WEAPON_COUNT = 9
 const MARGIN = 20
 const PANEL_W = 236
 const PANEL_H = 100
-const SLOT_W = 168
-const SLOT_H = 34
-const SLOT_GAP = 4
 const BAR_W = 196
 const ART_DENSITY = 4
 const LOW_HEALTH = 25
@@ -19,7 +15,6 @@ export function createHUD() {
     const container = new PIXI.Container()
     const left = panelGroup()
     const right = panelGroup()
-    const strip = new PIXI.Container()
     const power = panelGroup()
     const netDebug = text('', 12, ui.accent, { family: 'monospace' })
     netDebug.anchor.set(1, 0)
@@ -54,12 +49,6 @@ export function createHUD() {
     weaponArt.position.set(20, 62)
     right.addChild(weaponName, ammo, weaponArt)
 
-    const slots = Array.from({ length: WEAPON_COUNT }, (_, id) => createSlot(id))
-    slots.forEach((slot, i) => {
-        slot.root.y = i * (SLOT_H + SLOT_GAP)
-        strip.addChild(slot.root)
-    })
-
     const powerLabel = text('', 14, ui.power, { weight: '700', spacing: 3 })
     powerLabel.position.set(18, 10)
     const powerBar = new PIXI.Graphics()
@@ -67,21 +56,19 @@ export function createHUD() {
     power.addChild(powerLabel, powerBar)
     power.visible = false
 
-    container.addChild(left, right, strip, power, netDebug)
+    container.addChild(left, right, power, netDebug)
 
     const hud = {
         container,
         netDebug,
         left,
         right,
-        strip,
         power,
         health,
         armor,
         weaponName,
         ammo,
         weaponArt,
-        slots,
         powerLabel,
         powerBar,
         last: {},
@@ -96,15 +83,10 @@ export function createHUD() {
 export function layoutHUD(hud, width, height) {
     const s = Math.min(1.4, Math.max(0.65, height / 1080))
     hud.scale = s
-    for (const part of [hud.left, hud.right, hud.strip, hud.power]) part.scale.set(s)
+    for (const part of [hud.left, hud.right, hud.power]) part.scale.set(s)
     hud.left.position.set(MARGIN * s, height - (MARGIN + PANEL_H) * s)
     hud.power.position.set(MARGIN * s, height - (MARGIN + PANEL_H + 8 + 48) * s)
     hud.right.position.set(width - (MARGIN + PANEL_W) * s, height - (MARGIN + PANEL_H) * s)
-    const stripH = WEAPON_COUNT * (SLOT_H + SLOT_GAP) - SLOT_GAP
-    hud.strip.position.set(
-        width - (MARGIN + SLOT_W) * s,
-        height - (MARGIN + PANEL_H + 12 + stripH) * s,
-    )
     hud.netDebug.position.set(width - 20, 20)
     const res = renderer.resolution * s
     hud.container.children.forEach((c) => setTextResolution(c, res))
@@ -142,10 +124,6 @@ export function updateHUD(player, hud) {
         last.ammo = ammo
         hud.ammo.text = ammo === -1 ? '∞' : String(ammo)
         hud.ammo.style.fill = ammo === 0 ? ui.danger : ui.text
-    }
-
-    for (let id = 0; id < WEAPON_COUNT; id++) {
-        updateSlot(hud.slots[id], id === weapon, !!player.weapons[id], player.ammo[id])
     }
 
     const powerTicks = player.quadDamage ? player.quadTimer : 0
@@ -190,47 +168,6 @@ export function createFpsMeter() {
         meter.since = now
     }
     return meter
-}
-
-function createSlot(id) {
-    const root = new PIXI.Container()
-    const bg = new PIXI.Graphics()
-    const key = text(String(id + 1), 13, ui.dim, { weight: '700' })
-    key.position.set(10, 9)
-    const art = new PIXI.Sprite(weaponTexture(id))
-    art.anchor.set(0.5)
-    fitSprite(art, 84, 26)
-    art.position.set(70, SLOT_H / 2)
-    const ammo = text('', 15, ui.text, { weight: '700' })
-    ammo.anchor.set(1, 0)
-    ammo.position.set(SLOT_W - 10, 8)
-    root.addChild(bg, key, art, ammo)
-    return { root, bg, key, art, ammo, state: '' }
-}
-
-function updateSlot(slot, current, owned, ammo) {
-    const empty = owned && ammo === 0
-    const state = `${current}|${owned}|${ammo}`
-    if (slot.state === state) return
-    slot.state = state
-    slot.ammo.text = !owned ? '' : ammo === -1 ? '∞' : String(ammo)
-    slot.ammo.style.fill = empty ? ui.danger : current ? ui.accent : ui.text
-    slot.key.style.fill = current ? ui.accent : ui.dim
-    slot.root.alpha = !owned ? 0.28 : empty ? 0.55 : 1
-    slot.bg.clear()
-    slot.bg
-        .roundRect(0, 0, SLOT_W, SLOT_H, 6)
-        .fill({ color: ui.panel, alpha: current ? 0.92 : 0.6 })
-    if (current) {
-        slot.bg
-            .roundRect(0, 0, SLOT_W, SLOT_H, 6)
-            .stroke({ width: 1.5, color: ui.accent, alpha: 0.9 })
-        slot.bg.roundRect(0, 6, 3, SLOT_H - 12, 1.5).fill({ color: ui.accent })
-    } else {
-        slot.bg
-            .roundRect(0, 0, SLOT_W, SLOT_H, 6)
-            .stroke({ width: 1, color: ui.panelEdge, alpha: 0.12 })
-    }
 }
 
 function panelGroup() {
