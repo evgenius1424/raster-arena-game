@@ -1,15 +1,18 @@
 import * as PIXI from 'pixi.js'
 import { hashString } from '@game/sprites'
 import { Map } from '../game/map'
-import { getItemIcon } from './assets'
 import { items, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
 import { getView, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
-import { canvasTexture } from './textures'
+import { artSprite, canvasTexture } from './textures'
+import { FX, emit } from './fx'
 import { weaponSprite } from './rig'
 
 const TEAM_BY_COLOR = { 0xff4444: 'red', 0x4444ff: 'blue' }
+
+const ITEM_BOB = 1.5
+const ITEM_GLOW = 52
 
 const itemSprites = []
 let bakedTexture = null
@@ -41,28 +44,71 @@ export function renderMap() {
 
     for (const item of Map.getItems()) {
         const isWeapon = item.type.startsWith('weapon_')
-        let sprite
-        if (isWeapon) {
-            sprite = weaponSprite(WEAPON_ITEM_MAP[item.type])
-        } else {
-            const tex = getItemIcon(item.type)
-            if (!tex) continue
-            sprite = new PIXI.Sprite(tex)
-            sprite.anchor.set(0.5)
-            sprite.scale.set((PhysicsConstants.TILE_H * 1.2) / Math.max(tex.width, tex.height))
+        const sprite = isWeapon
+            ? weaponSprite(WEAPON_ITEM_MAP[item.type])
+            : artSprite(theme.item(item.type, density))
+        const color = isWeapon
+            ? (theme.fx.muzzle[WEAPON_ITEM_MAP[item.type]] ?? 0xffffff)
+            : (theme.fx.item[item.type] ?? 0xffffff)
+        const glow = new PIXI.Sprite(FX.glow)
+        glow.anchor.set(0.5)
+        glow.blendMode = 'add'
+        glow.tint = color
+        const x = item.col * PhysicsConstants.TILE_W + PhysicsConstants.TILE_W / 2
+        const y = item.row * PhysicsConstants.TILE_H + PhysicsConstants.TILE_H / 2
+        glow.position.set(x, y)
+        sprite.position.set(x, y)
+        const entry = {
+            item,
+            sprite,
+            glow,
+            x,
+            y,
+            color,
+            phase: (item.col * 7 + item.row * 13) % 10,
+            active: item.active,
         }
-        sprite.x = item.col * PhysicsConstants.TILE_W + PhysicsConstants.TILE_W / 2
-        sprite.y = item.row * PhysicsConstants.TILE_H + PhysicsConstants.TILE_H / 2
-        sprite.visible = item.active
-        itemSprites.push({ item, sprite })
-        items.addChild(sprite)
+        itemSprites.push(entry)
+        items.addChild(glow, sprite)
+        showItem(entry)
     }
 }
 
 export function updateItemSprites() {
-    for (const { item, sprite } of itemSprites) {
-        sprite.visible = item.active
+    const t = performance.now() / 1000
+    for (const entry of itemSprites) {
+        if (entry.item.active !== entry.active) {
+            entry.active = entry.item.active
+            if (entry.active) respawnFlash(entry)
+        }
+        showItem(entry)
+        if (!entry.active) continue
+        const wave = Math.sin(t * 2.2 + entry.phase)
+        entry.sprite.y = entry.y + wave * ITEM_BOB
+        entry.glow.alpha = 0.8 + wave * 0.15
+        entry.glow.scale.set((ITEM_GLOW + wave * 2) / 128)
+        if (entry.item.type === 'quad' || entry.item.type === 'health100')
+            entry.sprite.rotation = Math.sin(t * 1.3) * 0.15
     }
+}
+
+function showItem(entry) {
+    entry.sprite.visible = entry.item.active
+    entry.glow.visible = entry.item.active
+}
+
+function respawnFlash(entry) {
+    emit({
+        x: entry.x,
+        y: entry.y,
+        tex: 'ring',
+        size0: 6,
+        size1: 44,
+        color: entry.color,
+        alpha: 0.9,
+        life: 18,
+    })
+    emit({ x: entry.x, y: entry.y, size0: 40, size1: 20, color: entry.color, alpha: 0.8, life: 16 })
 }
 
 function createMapGrid() {

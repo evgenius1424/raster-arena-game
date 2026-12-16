@@ -3,6 +3,9 @@ import { bakeFoundryMap } from './map'
 import { foundryBackground } from './background'
 import { FOUNDRY_SIZES, foundryCharacter, foundrySkinColor } from './character'
 import { foundryWeapon } from './weapons'
+import { foundryItem } from './items'
+import { foundryProjectile } from './projectiles'
+import { FOUNDRY_FX, FOUNDRY_WEAPON_NAMES } from './fx'
 
 export const foundry: ThemePack = {
     id: 'foundry',
@@ -14,4 +17,8 @@ export const foundry: ThemePack = {
     skinColor: foundrySkinColor,
     character: foundryCharacter,
     weapon: foundryWeapon,
+    weaponName: (id) => FOUNDRY_WEAPON_NAMES[id] ?? 'Unknown',
+    item: foundryItem,
+    projectile: foundryProjectile,
+    fx: FOUNDRY_FX,
 }

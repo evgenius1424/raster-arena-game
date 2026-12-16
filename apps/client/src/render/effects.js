@@ -1,325 +1,354 @@
 import * as PIXI from 'pixi.js'
 import { Settings } from '../core/helpers'
 import { Projectiles } from '../game/projectiles'
-import { getProjectileTexture, getTexture } from './assets'
-import {
-    aimLine,
-    bulletImpacts,
-    explosionsLayer,
-    gauntletSparks,
-    projectiles,
-    railLines,
-    shaftLines,
-    smokeLayer,
-} from './app'
-import {
-    GRENADE_SMOKE_INTERVAL,
-    PROJECTILE_COLORS,
-    ROCKET_SMOKE_INTERVAL,
-    SMOKE_MAX_AGE,
-} from './constants'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { getRenderPosition } from './camera'
-const SPARK_COUNT = 8
+import { aimLine, beams, projectiles, theme } from './app'
+import { getRenderPosition, getView } from './camera'
+import { canvasTexture } from './textures'
+import { FX, burst, emit, rand, updateFx } from './fx'
+
 const CROUCH_Y_OFFSET = 4
+const fx = theme.fx
 
-const pools = {
-    projectile: [],
-    smoke: [],
-    explosion: [],
-}
+const state = { rails: [], shafts: [], melee: [] }
+const pools = { body: [], glow: [] }
+const projectileTextures = new Map()
+const trailMarks = new WeakMap()
 
-const state = {
-    explosions: [],
-    smokePuffs: [],
-    railShots: [],
-    shaftShots: [],
-    bulletHits: [],
-    gauntletHits: [],
-}
+Projectiles.onExplosion((x, y, type) => addExplosion(x, y, type))
 
-function pushExplosion(x, y, type) {
-    const isLarge = type === 'rocket' || type === 'grenade' || type === 'bfg'
-    const radius = isLarge ? 40 : 15
-    state.explosions.push({
+export function addExplosion(x, y, type) {
+    const style = fx.explosion[type] ?? fx.explosion.rocket
+    const r = style.radius
+    const k = Math.sqrt(r / 38)
+
+    emit({ x, y, size0: r * 6, size1: r * 7, color: style.edge, alpha: 0.35, life: 22 })
+    emit({ x, y, size0: r * 1.6, size1: r * 2.2, color: style.core, alpha: 0.85, life: 7 })
+    emit({
         x,
         y,
-        radius,
-        maxRadius: radius,
-        age: 0,
-        maxAge: 15,
-        color: PROJECTILE_COLORS[type] ?? 0xff6600,
+        tex: 'ring',
+        size0: r * 0.6,
+        size1: r * 2.8,
+        color: style.fire,
+        alpha: 0.7,
+        life: 14,
     })
+    burst(Math.round(6 + r / 6), () => {
+        const a = rand(0, Math.PI * 2)
+        const v = rand(0.4, 1.8) * k
+        return {
+            x: x + Math.cos(a) * r * 0.15,
+            y: y + Math.sin(a) * r * 0.15,
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v - 0.2,
+            drag: 0.9,
+            tex: 'puff',
+            size0: r * rand(0.6, 0.9),
+            size1: r * rand(1.1, 1.6),
+            color: Math.random() < 0.2 ? style.core : Math.random() < 0.6 ? style.fire : style.edge,
+            alpha: 0.65,
+            life: rand(14, 26),
+            spin: rand(-0.05, 0.05),
+        }
+    })
+    burst(style.sparks, () => {
+        const a = rand(0, Math.PI * 2)
+        const v = rand(2, 5.5) * k
+        return {
+            x,
+            y,
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v - 1,
+            gravity: 0.14,
+            drag: 0.95,
+            tex: 'spark',
+            size0: rand(3, 6),
+            size1: 2,
+            stretch: 0.45,
+            color: Math.random() < 0.5 ? style.core : style.fire,
+            life: rand(16, 34),
+        }
+    })
+    burst(Math.round(3 + r / 8), () => ({
+        x: x + rand(-r, r) * 0.3,
+        y: y + rand(-r, r) * 0.3,
+        vx: rand(-0.4, 0.4),
+        vy: rand(-0.5, -0.15),
+        drag: 0.98,
+        tex: 'puff',
+        add: false,
+        size0: r * 0.6,
+        size1: r * rand(1.4, 2),
+        color: style.smoke,
+        alpha: 0.85,
+        fadeIn: 0.15,
+        delay: rand(3, 8),
+        life: rand(50, 80),
+        spin: rand(-0.02, 0.02),
+    }))
 }
 
-Projectiles.onExplosion((x, y, type) => {
-    pushExplosion(x, y, type)
-})
-
 export function addRailShot(shot) {
-    state.railShots.push({
+    state.rails.push({
         x1: shot.startX,
         y1: shot.startY,
         x2: shot.trace.x,
         y2: shot.trace.y,
         age: 0,
-        maxAge: Math.max(1, Settings.railTrailTime),
+        life: Math.max(12, Settings.railTrailTime),
     })
+    const dx = shot.trace.x - shot.startX
+    const dy = shot.trace.y - shot.startY
+    const len = Math.hypot(dx, dy) || 1
+    const steps = Math.min(80, Math.floor(len / 10))
+    for (let i = 0; i <= steps; i++) {
+        const t = i / Math.max(1, steps)
+        const a = t * len * 0.35
+        emit({
+            x: shot.startX + dx * t,
+            y: shot.startY + dy * t,
+            vx: (-dy / len) * Math.cos(a) * 0.5 + rand(-0.1, 0.1),
+            vy: (dx / len) * Math.cos(a) * 0.5 - 0.08,
+            drag: 0.95,
+            size0: 6,
+            size1: 3,
+            color: fx.rail.glow,
+            alpha: 0.8,
+            life: rand(24, 40),
+        })
+    }
+    impactSparks(shot.trace.x, shot.trace.y, fx.rail.core, 8, 1.2)
 }
 
 export function addShaftShot(shot) {
-    state.shaftShots.push({
+    state.shafts.push({
         x1: shot.startX,
         y1: shot.startY,
         x2: shot.trace.x,
         y2: shot.trace.y,
         age: 0,
-        maxAge: 6,
+        life: 6,
     })
+    if (Math.random() < 0.5) impactSparks(shot.trace.x, shot.trace.y, fx.shaft.glow, 2, 0.6)
 }
 
 export function addBulletImpact(x, y, options = {}) {
-    state.bulletHits.push({
-        x,
-        y,
-        age: 0,
-        maxAge: options.maxAge ?? 12,
-        radius: options.radius ?? 2.5,
-        color: options.color ?? 0xffd24a,
-        alpha: options.alpha ?? 0.9,
-    })
+    const scale = (options.radius ?? 2.5) / 2.5
+    impactSparks(x, y, fx.impact, 3, scale)
 }
 
 export function addGauntletSpark(x, y, options = {}) {
-    state.gauntletHits.push({
+    state.melee.push({
         x,
         y,
         age: 0,
-        maxAge: options.maxAge ?? 6,
-        radius: options.radius ?? 5,
-        color: options.color ?? 0x6ff2ff,
-        alpha: options.alpha ?? 0.9,
+        life: options.maxAge ?? 6,
         followPlayer: options.followPlayer ?? null,
         weaponTipOffset: options.weaponTipOffset ?? 0,
     })
 }
 
-export function addExplosion(x, y, type) {
-    pushExplosion(x, y, type)
+export function muzzleFlash(x, y, angle, weaponId) {
+    const color = fx.muzzle[weaponId] ?? 0xffd27a
+    const big = weaponId === 2 || weaponId === 4 || weaponId === 8
+    emit({ x, y, size0: big ? 22 : 14, size1: big ? 30 : 18, color, alpha: 0.9, life: 5 })
+    emit({ x, y, size0: big ? 8 : 5, size1: 4, color: 0xffffff, alpha: 1, life: 3 })
+    burst(big ? 4 : 2, () => {
+        const a = angle + rand(-0.35, 0.35)
+        const v = rand(2.5, 4.5)
+        return {
+            x,
+            y,
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v,
+            drag: 0.8,
+            tex: 'spark',
+            size0: big ? 10 : 6,
+            size1: 3,
+            stretch: 0.2,
+            color,
+            life: 5,
+        }
+    })
 }
 
-export function renderSmoke() {
-    hidePool(pools.smoke)
-    processAgedEffects(state.smokePuffs, renderSmokePuff)
+export function renderEffects(player) {
+    renderProjectiles()
+    beams.clear()
+    age(state.rails, drawRail)
+    age(state.shafts, drawShaft)
+    age(state.melee, drawMelee)
+    updateFx()
+    renderAimLine(player)
 }
 
-export function renderProjectiles() {
-    hidePool(pools.projectile)
-    const alpha = clamp(Physics.getAlpha(), 0, 1)
+function renderProjectiles() {
+    hide(pools.body)
+    hide(pools.glow)
+    const alpha = Math.min(1, Math.max(0, Physics.getAlpha()))
+    const now = performance.now()
 
     for (const proj of Projectiles.getAll()) {
         if (!proj.active) continue
-        maybeAddProjectileSmoke(proj)
-        renderProjectile(proj, alpha)
+        const style = fx.projectile[proj.type] ?? fx.projectile.rocket
+        const prevX = Number.isFinite(proj.prevX) ? proj.prevX : proj.x
+        const prevY = Number.isFinite(proj.prevY) ? proj.prevY : proj.y
+        const x = prevX + (proj.x - prevX) * alpha
+        const y = prevY + (proj.y - prevY) * alpha
+        const angle = Math.atan2(proj.velocityY, proj.velocityX)
+
+        const pulse =
+            proj.type === 'grenade'
+                ? Math.floor(now / 160) % 2
+                    ? 1
+                    : 0.25
+                : 0.85 + Math.sin(now / 60) * 0.15
+        const glow = take(pools.glow, () => glowSprite())
+        glow.x = x
+        glow.y = y
+        glow.tint = style.glow
+        glow.alpha = pulse
+        glow.scale.set((style.glowSize * 2.4) / 128)
+
+        const body = take(pools.body, () => bodySprite())
+        body.texture = projectileTexture(proj.type)
+        body.scale.set(1 / getView().density)
+        body.x = x
+        body.y = y
+        body.rotation = proj.type === 'grenade' ? proj.age * 0.25 : angle
+
+        trail(proj, style, x, y, angle)
     }
 }
 
-export function renderExplosions() {
-    hidePool(pools.explosion)
-    processAgedEffects(state.explosions, renderExplosion)
+function trail(proj, style, x, y, angle) {
+    const dx = Math.cos(angle)
+    const dy = Math.sin(angle)
+    const bx = x - dx * 8
+    const by = y - dy * 8
+    if (proj.type === 'rocket') {
+        emit({
+            x: bx,
+            y: by,
+            vx: -dx * 1.5,
+            vy: -dy * 1.5,
+            tex: 'spark',
+            size0: 12,
+            size1: 5,
+            stretch: 0.3,
+            color: 0xffd27a,
+            life: 4,
+        })
+        emit({ x: bx, y: by, size0: 16, size1: 8, color: style.trailColor, alpha: 0.8, life: 6 })
+    }
+    const last = trailMarks.get(proj)
+    const spacing = style.trail === 'smoke' ? 5 : 4
+    if (last && Math.hypot(x - last.x, y - last.y) < spacing) return
+    trailMarks.set(proj, { x, y })
+    if (style.trail === 'smoke') {
+        const rocket = proj.type === 'rocket'
+        emit({
+            x: bx + rand(-1, 1),
+            y: by + rand(-1, 1),
+            vx: rand(-0.15, 0.15),
+            vy: rand(-0.3, -0.1),
+            drag: 0.97,
+            tex: 'puff',
+            add: false,
+            size0: rocket ? 7 : 4,
+            size1: rocket ? 24 : 12,
+            color: 0xaab3c2,
+            alpha: rocket ? 0.5 : 0.3,
+            fadeIn: 0.05,
+            life: rand(36, 56),
+            spin: rand(-0.03, 0.03),
+        })
+    } else if (style.trail === 'sparks') {
+        const big = proj.type === 'bfg'
+        emit({
+            x: x + rand(-2, 2),
+            y: y + rand(-2, 2),
+            vx: rand(-0.4, 0.4),
+            vy: rand(-0.4, 0.4),
+            drag: 0.92,
+            size0: big ? 14 : 7,
+            size1: 1,
+            color: style.trailColor,
+            alpha: 0.9,
+            life: big ? 22 : 14,
+        })
+    }
 }
 
-export function renderRailShots() {
-    railLines.clear()
-    processAgedEffects(state.railShots, renderRailShot)
-}
-
-export function renderShaftShots() {
-    shaftLines.clear()
-    processAgedEffects(state.shaftShots, renderShaftShot)
-}
-
-export function renderBulletImpacts() {
-    bulletImpacts.clear()
-    processAgedEffects(state.bulletHits, renderBulletHit)
-}
-
-export function renderGauntletSparks() {
-    gauntletSparks.clear()
-    processAgedEffects(state.gauntletHits, renderGauntletHit)
-}
-
-export function renderAimLine(player) {
-    aimLine.clear()
-    if (!player || player.dead) return
-
-    const { x, y, aimAngle } = getRenderPosition(player)
-    const originY = player.crouch ? y + CROUCH_Y_OFFSET : y
-    const dist = PhysicsConstants.TILE_W * 2.6
-    const half = Math.max(2, PhysicsConstants.TILE_W * 0.1)
-    const crossX = x + Math.cos(aimAngle) * dist
-    const crossY = originY + Math.sin(aimAngle) * dist
-
-    drawLine(aimLine, crossX - half, crossY, crossX + half, crossY, 1, 0xffffff, 0.7)
-    drawLine(aimLine, crossX, crossY - half, crossX, crossY + half, 1, 0xffffff, 0.7)
-}
-
-function processAgedEffects(arr, renderFn) {
-    for (let i = arr.length - 1; i >= 0; i--) {
-        const item = arr[i]
-        if (++item.age > item.maxAge) {
-            arr.splice(i, 1)
-            continue
+function impactSparks(x, y, color, count, scale) {
+    emit({ x, y, size0: 10 * scale, size1: 14 * scale, color, alpha: 0.8, life: 5 })
+    burst(count, () => {
+        const a = rand(0, Math.PI * 2)
+        const v = rand(1.2, 3) * scale
+        return {
+            x,
+            y,
+            vx: Math.cos(a) * v,
+            vy: Math.sin(a) * v - 0.6,
+            gravity: 0.12,
+            drag: 0.93,
+            tex: 'spark',
+            size0: 5 * scale,
+            size1: 2,
+            stretch: 0.4,
+            color,
+            life: rand(8, 16),
         }
-        renderFn(item)
-    }
+    })
 }
 
-function renderSmokePuff(puff) {
-    puff.x += puff.vx
-    puff.y += puff.vy
-
-    const progress = puff.age / puff.maxAge
-    const sprite = poolGet(pools.smoke, smokeLayer, createSmokeSprite)
-    sprite.x = puff.x
-    sprite.y = puff.y
-    sprite.scale.set(puff.baseScale * (1 + progress * 1.4))
-    sprite.alpha = (1 - progress) * puff.alpha
-    sprite.tint = puff.tint
-}
-
-function renderProjectile(proj, alpha) {
-    const sprite = poolGet(pools.projectile, projectiles, createProjectileSprite)
-    sprite.texture = getProjectileTexture(proj.type)
-
-    const prevX = Number.isFinite(proj.prevX) ? proj.prevX : proj.x
-    const prevY = Number.isFinite(proj.prevY) ? proj.prevY : proj.y
-    sprite.x = lerp(prevX, proj.x, alpha)
-    sprite.y = lerp(prevY, proj.y, alpha)
-    sprite.rotation = Math.atan2(proj.velocityY, proj.velocityX)
-    sprite.tint = PROJECTILE_COLORS[proj.type] ?? 0xffffff
-}
-
-function renderExplosion(exp) {
-    const progress = exp.age / exp.maxAge
-    const sprite = poolGet(pools.explosion, explosionsLayer, createExplosionSprite)
-    sprite.x = exp.x
-    sprite.y = exp.y
-    sprite.scale.set((1 + progress) * (exp.radius / 16))
-    sprite.alpha = 1 - progress
-    sprite.tint = exp.color
-}
-
-function renderRailShot(shot) {
-    const progress = shot.age / shot.maxAge
-    const alpha = Settings.railProgressiveAlpha ? 1 - progress : 1
+function drawRail(shot) {
+    const t = shot.age / shot.life
+    const alpha = Settings.railProgressiveAlpha ? 1 - t : 1 - t * t
     const width = Math.max(2, Settings.railWidth)
-    const baseColor = Settings.railColor
-    const glowColor = tintColor(baseColor, 0.6)
-    const coreColor = tintColor(baseColor, 0.85)
+    line(shot, width * 3.2, fx.rail.glow, alpha * 0.18)
+    line(shot, width * 1.4, fx.rail.glow, alpha * 0.45)
+    line(shot, Math.max(1, width * 0.45), fx.rail.core, alpha)
+}
 
-    const jitter = 1.5 + Math.random() * 1.5
-    const { nx, ny } = getNormal(shot, jitter)
-    const type = Settings.railType
-
-    drawLine(railLines, shot.x1, shot.y1, shot.x2, shot.y2, width, glowColor, alpha * 0.35)
-
-    if (type === 1) {
-        drawLine(
-            railLines,
-            shot.x1 - nx,
-            shot.y1 - ny,
-            shot.x2 - nx,
-            shot.y2 - ny,
-            width * 0.5,
-            coreColor,
-            alpha * 0.7,
-        )
-    } else if (type === 2) {
-        drawLine(
-            railLines,
-            shot.x1 + nx * 0.6,
-            shot.y1 + ny * 0.6,
-            shot.x2 + nx * 0.6,
-            shot.y2 + ny * 0.6,
-            width * 0.6,
-            coreColor,
-            alpha * 0.8,
-        )
+function drawShaft(shot) {
+    const alpha = 1 - shot.age / shot.life
+    const dx = shot.x2 - shot.x1
+    const dy = shot.y2 - shot.y1
+    const len = Math.hypot(dx, dy) || 1
+    const nx = -dy / len
+    const ny = dx / len
+    line(shot, 9, fx.shaft.glow, alpha * 0.2)
+    const segments = Math.max(3, Math.floor(len / 14))
+    beams.moveTo(shot.x1, shot.y1)
+    for (let i = 1; i < segments; i++) {
+        const t = i / segments
+        const j = rand(-3, 3)
+        beams.lineTo(shot.x1 + dx * t + nx * j, shot.y1 + dy * t + ny * j)
     }
-
-    drawLine(
-        railLines,
-        shot.x1,
-        shot.y1,
-        shot.x2,
-        shot.y2,
-        Math.max(2, width * 0.25),
-        0xffffff,
-        alpha,
-    )
-    railLines.circle(shot.x2, shot.y2, Math.max(4, width * 0.75))
-    railLines.fill({ color: coreColor, alpha: alpha * 0.6 })
+    beams.lineTo(shot.x2, shot.y2)
+    beams.stroke({ width: 2.4, color: fx.shaft.glow, alpha: alpha * 0.8 })
+    line(shot, 1.2, fx.shaft.core, alpha)
 }
 
-function renderShaftShot(shot) {
-    const alpha = 1 - shot.age / shot.maxAge
-    const jitter = (Math.random() - 0.5) * 2.5
-    const { nx, ny } = getNormal(shot, jitter)
-
-    drawLine(shaftLines, shot.x1, shot.y1, shot.x2, shot.y2, 8, 0x2b6cff, alpha * 0.25)
-    drawLine(
-        shaftLines,
-        shot.x1 + nx,
-        shot.y1 + ny,
-        shot.x2 + nx,
-        shot.y2 + ny,
-        4,
-        0x45c8ff,
-        alpha * 0.65,
-    )
-    drawLine(shaftLines, shot.x1, shot.y1, shot.x2, shot.y2, 2, 0xe8fbff, alpha)
-}
-
-function tintColor(color, amount) {
-    const r = ((color >> 16) & 0xff) / 255
-    const g = ((color >> 8) & 0xff) / 255
-    const b = (color & 0xff) / 255
-    const mix = (v) => Math.min(1, v * (0.7 + amount * 0.3))
-    const rr = Math.round(mix(r) * 255)
-    const gg = Math.round(mix(g) * 255)
-    const bb = Math.round(mix(b) * 255)
-    return (rr << 16) | (gg << 8) | bb
-}
-
-function renderBulletHit(hit) {
-    const alpha = (1 - hit.age / hit.maxAge) * hit.alpha
-    bulletImpacts.circle(hit.x, hit.y, hit.radius * 2).fill({ color: 0xc08900, alpha: alpha * 0.4 })
-    bulletImpacts.circle(hit.x, hit.y, hit.radius).fill({ color: hit.color, alpha })
-}
-
-function renderGauntletHit(hit) {
-    const center = getGauntletSparkCenter(hit)
-    const alpha = (1 - hit.age / hit.maxAge) * hit.alpha
-    const jitter = hit.radius * 0.4
-
-    for (let j = 0; j < SPARK_COUNT; j++) {
-        const angle = Math.random() * Math.PI * 2
-        const dist = hit.radius * (0.3 + Math.random() * 0.4)
-        const x1 = center.x + Math.cos(angle) * dist
-        const y1 = center.y + Math.sin(angle) * dist
-        const x2 = x1 + (Math.random() - 0.5) * jitter
-        const y2 = y1 + (Math.random() - 0.5) * jitter
-
-        drawLine(gauntletSparks, center.x, center.y, x1, y1, 2, hit.color, alpha * 0.7)
-        drawLine(gauntletSparks, x1, y1, x2, y2, 1, 0xffffff, alpha)
+function drawMelee(hit) {
+    const c = meleeCenter(hit)
+    const alpha = 1 - hit.age / hit.life
+    for (let j = 0; j < 6; j++) {
+        const a = Math.random() * Math.PI * 2
+        const d = rand(2, 6)
+        beams.moveTo(c.x, c.y)
+        beams.lineTo(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d)
+        beams.stroke({ width: 1.2, color: fx.melee, alpha })
     }
+    if (hit.age === 1)
+        emit({ x: c.x, y: c.y, size0: 12, size1: 16, color: fx.melee, alpha: 0.7, life: 4 })
 }
 
-function getGauntletSparkCenter(hit) {
+function meleeCenter(hit) {
     const player = hit.followPlayer
     if (!player || player.dead) return hit
-
     const { x, y, aimAngle } = getRenderPosition(player)
     const offsetY = player.crouch ? CROUCH_Y_OFFSET : 0
     return {
@@ -328,120 +357,81 @@ function getGauntletSparkCenter(hit) {
     }
 }
 
-function maybeAddProjectileSmoke(proj) {
-    if (proj.type === 'rocket' && proj.age % ROCKET_SMOKE_INTERVAL === 0) {
-        addSmokePuff(proj, ROCKET_SMOKE_CONFIG)
+function renderAimLine(player) {
+    aimLine.clear()
+    if (!player || player.dead) return
+    const { x, y, aimAngle } = getRenderPosition(player)
+    const originY = player.crouch ? y + CROUCH_Y_OFFSET : y
+    const dist = PhysicsConstants.TILE_W * 2.6
+    const half = Math.max(2, PhysicsConstants.TILE_W * 0.1)
+    const cx = x + Math.cos(aimAngle) * dist
+    const cy = originY + Math.sin(aimAngle) * dist
+    aimLine
+        .moveTo(cx - half, cy)
+        .lineTo(cx + half, cy)
+        .stroke({ width: 1, color: 0xffffff, alpha: 0.7 })
+    aimLine
+        .moveTo(cx, cy - half)
+        .lineTo(cx, cy + half)
+        .stroke({ width: 1, color: 0xffffff, alpha: 0.7 })
+}
+
+function line(s, width, color, alpha) {
+    beams.moveTo(s.x1, s.y1)
+    beams.lineTo(s.x2, s.y2)
+    beams.stroke({ width, color, alpha })
+}
+
+function age(list, drawFn) {
+    for (let i = list.length - 1; i >= 0; i--) {
+        const item = list[i]
+        if (++item.age > item.life) {
+            list.splice(i, 1)
+            continue
+        }
+        drawFn(item)
     }
-    if (proj.type === 'grenade' && proj.age % GRENADE_SMOKE_INTERVAL === 0) {
-        addSmokePuff(proj, GRENADE_SMOKE_CONFIG)
+}
+
+function projectileTexture(kind) {
+    const density = getView().density
+    const key = `${kind}:${density}`
+    let tex = projectileTextures.get(key)
+    if (!tex) {
+        const art = theme.projectile(kind, density)
+        tex = canvasTexture(art.canvas)
+        projectileTextures.set(key, tex)
     }
+    return tex
 }
 
-const ROCKET_SMOKE_CONFIG = {}
-
-const GRENADE_SMOKE_CONFIG = {
-    grayMin: 180,
-    grayMax: 220,
-    upMin: -0.05,
-    upMax: -0.2,
-    baseScaleMin: 0.3,
-    baseScaleMax: 0.55,
-    maxAge: 28,
-    backOffsetMin: 6,
-    backOffsetMax: 10,
-    alpha: 0.5,
-}
-
-function addSmokePuff(proj, config = {}) {
-    const {
-        grayMin = 215,
-        grayMax = 250,
-        upMin = -0.15,
-        upMax = -0.4,
-        baseScaleMin = 0.4,
-        baseScaleMax = 0.8,
-        maxAge = SMOKE_MAX_AGE,
-        backOffsetMin = 10,
-        backOffsetMax = 14,
-        alpha = 0.6,
-    } = config
-
-    const speed = Math.hypot(proj.velocityX, proj.velocityY)
-    const nx = speed > 0.01 ? proj.velocityX / speed : 1
-    const ny = speed > 0.01 ? proj.velocityY / speed : 0
-    const backOffset = randRange(backOffsetMin, backOffsetMax)
-    const spread = 3
-    const gray = Math.floor(randRange(grayMin, grayMax))
-
-    state.smokePuffs.push({
-        x: proj.x - nx * backOffset + (Math.random() - 0.5) * spread,
-        y: proj.y - ny * backOffset + (Math.random() - 0.5) * spread,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: randRange(upMin, upMax),
-        age: 0,
-        maxAge: maxAge + Math.floor(Math.random() * 10),
-        baseScale: randRange(baseScaleMin, baseScaleMax),
-        alpha,
-        tint: (gray << 16) | (gray << 8) | gray,
-    })
-}
-
-function createSmokeSprite() {
-    const s = new PIXI.Sprite(getTexture('smoke'))
-    s.anchor.set(0.5)
-    return s
-}
-
-function createProjectileSprite() {
+function bodySprite() {
     const s = new PIXI.Sprite()
     s.anchor.set(0.5)
+    projectiles.addChild(s)
     return s
 }
 
-function createExplosionSprite() {
-    const s = new PIXI.Sprite(getTexture('explosion'))
+function glowSprite() {
+    const s = new PIXI.Sprite(FX.glow)
     s.anchor.set(0.5)
+    s.blendMode = 'add'
+    projectiles.addChild(s)
     return s
 }
 
-function poolGet(pool, container, createFn) {
-    for (const sprite of pool) {
-        if (!sprite.visible) {
-            sprite.visible = true
-            return sprite
+function take(pool, create) {
+    for (const s of pool) {
+        if (!s.visible) {
+            s.visible = true
+            return s
         }
     }
-    const sprite = createFn()
-    pool.push(sprite)
-    container.addChild(sprite)
-    return sprite
+    const s = create()
+    pool.push(s)
+    return s
 }
 
-function hidePool(pool) {
+function hide(pool) {
     for (const s of pool) s.visible = false
-}
-
-function getNormal(shot, scale) {
-    const dx = shot.x2 - shot.x1
-    const dy = shot.y2 - shot.y1
-    const len = Math.hypot(dx, dy) || 1
-    return { nx: (-dy / len) * scale, ny: (dx / len) * scale }
-}
-
-function drawLine(g, x1, y1, x2, y2, width, color, alpha) {
-    g.moveTo(x1, y1)
-    g.lineTo(x2, y2)
-    g.stroke({ width, color, alpha })
-}
-
-function lerp(a, b, t) {
-    return a + (b - a) * t
-}
-
-function clamp(val, min, max) {
-    return val < min ? min : val > max ? max : val
-}
-
-function randRange(min, max) {
-    return min + Math.random() * (max - min)
 }

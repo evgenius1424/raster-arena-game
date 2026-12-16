@@ -49,6 +49,49 @@ export interface WeaponArt extends Art {
     muzzle: Point
 }
 
+export type ItemId =
+    | 'health5'
+    | 'health25'
+    | 'health50'
+    | 'health100'
+    | 'armor50'
+    | 'armor100'
+    | 'quad'
+
+export type ProjectileKind = 'rocket' | 'plasma' | 'grenade' | 'bfg'
+
+export interface ProjectileFx {
+    glow: number
+    glowSize: number
+    trail: 'smoke' | 'sparks' | 'none'
+    trailColor: number
+}
+
+export interface ExplosionFx {
+    core: number
+    fire: number
+    edge: number
+    smoke: number
+    radius: number
+    sparks: number
+}
+
+export interface Beam {
+    core: number
+    glow: number
+}
+
+export interface FxStyle {
+    projectile: Record<ProjectileKind, ProjectileFx>
+    explosion: Record<ProjectileKind, ExplosionFx>
+    muzzle: Record<number, number>
+    rail: Beam
+    shaft: Beam
+    impact: number
+    melee: number
+    item: Record<ItemId, number>
+}
+
 export interface ThemePack {
     id: string
     name: string
@@ -59,4 +102,8 @@ export interface ThemePack {
     skinColor(skinId: string): string
     character(skin: string, shade: number, density: number): CharacterArt
     weapon(weaponId: number, density: number): WeaponArt
+    weaponName(weaponId: number): string
+    item(id: ItemId, density: number): Art
+    projectile(kind: ProjectileKind, density: number): Art
+    fx: FxStyle
 }
