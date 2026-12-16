@@ -387,6 +387,18 @@ export class WasmWeaponKernel {
         return ret !== 0;
     }
     /**
+     * @param {WasmMap} map
+     * @param {number} x
+     * @param {number} y
+     * @param {boolean} crouch
+     * @param {number} aim_angle
+     * @param {number} weapon_id
+     */
+    fire_origin(map, x, y, crouch, aim_angle, weapon_id) {
+        _assertClass(map, WasmMap);
+        wasm.wasmweaponkernel_fire_origin(this.__wbg_ptr, map.__wbg_ptr, x, y, crouch, aim_angle, weapon_id);
+    }
+    /**
      * @param {number} weapon_id
      * @returns {number}
      */
@@ -403,6 +415,20 @@ export class WasmWeaponKernel {
     /**
      * @returns {number}
      */
+    origin_x() {
+        const ret = wasm.wasmraytracer_x(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {number}
+     */
+    origin_y() {
+        const ret = wasm.wasmraytracer_y(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * @returns {number}
+     */
     spawn_kind() {
         const ret = wasm.wasmweaponkernel_spawn_kind(this.__wbg_ptr);
         return ret;
@@ -411,7 +437,7 @@ export class WasmWeaponKernel {
      * @returns {number}
      */
     spawn_velocity_x() {
-        const ret = wasm.wasmraytracer_distance(this.__wbg_ptr);
+        const ret = wasm.wasmweaponkernel_spawn_velocity_x(this.__wbg_ptr);
         return ret;
     }
     /**
@@ -425,14 +451,14 @@ export class WasmWeaponKernel {
      * @returns {number}
      */
     spawn_x() {
-        const ret = wasm.wasmraytracer_x(this.__wbg_ptr);
+        const ret = wasm.wasmraytracer_distance(this.__wbg_ptr);
         return ret;
     }
     /**
      * @returns {number}
      */
     spawn_y() {
-        const ret = wasm.wasmraytracer_y(this.__wbg_ptr);
+        const ret = wasm.wasmweaponkernel_spawn_y(this.__wbg_ptr);
         return ret;
     }
 }
@@ -443,6 +469,15 @@ if (Symbol.dispose) WasmWeaponKernel.prototype[Symbol.dispose] = WasmWeaponKerne
  */
 export function get_armor_absorption() {
     const ret = wasm.get_armor_absorption();
+    return ret;
+}
+
+/**
+ * @param {number} weapon_id
+ * @returns {number}
+ */
+export function get_barrel_length(weapon_id) {
+    const ret = wasm.get_barrel_length(weapon_id);
     return ret;
 }
 
@@ -517,24 +552,16 @@ export function get_gauntlet_range() {
 /**
  * @returns {number}
  */
-export function get_grenade_air_friction() {
-    const ret = wasm.get_grenade_air_friction();
-    return ret;
-}
-
-/**
- * @returns {number}
- */
-export function get_grenade_bounce_friction() {
-    const ret = wasm.get_grenade_bounce_friction();
-    return ret;
-}
-
-/**
- * @returns {number}
- */
 export function get_grenade_fuse() {
     const ret = wasm.get_grenade_fuse();
+    return ret;
+}
+
+/**
+ * @returns {number}
+ */
+export function get_grenade_gravity() {
+    const ret = wasm.get_grenade_gravity();
     return ret;
 }
 
@@ -559,22 +586,6 @@ export function get_grenade_loft() {
  */
 export function get_grenade_max_fall_speed() {
     const ret = wasm.get_grenade_max_fall_speed();
-    return ret;
-}
-
-/**
- * @returns {number}
- */
-export function get_grenade_min_velocity() {
-    const ret = wasm.get_grenade_min_velocity();
-    return ret;
-}
-
-/**
- * @returns {number}
- */
-export function get_grenade_rise_damping() {
-    const ret = wasm.get_grenade_rise_damping();
     return ret;
 }
 
@@ -614,7 +625,7 @@ export function get_hit_radius_rocket() {
  * @returns {number}
  */
 export function get_hitscan_aabb_padding() {
-    const ret = wasm.get_grenade_loft();
+    const ret = wasm.get_hitscan_aabb_padding();
     return ret;
 }
 
@@ -687,7 +698,7 @@ export function get_plasma_splash_damage() {
  * @returns {number}
  */
 export function get_plasma_splash_push() {
-    const ret = wasm.get_plasma_splash_push();
+    const ret = wasm.get_grenade_loft();
     return ret;
 }
 
@@ -748,23 +759,6 @@ export function get_projectile_aabb_radius_scale() {
 }
 
 /**
- * @returns {number}
- */
-export function get_projectile_gravity() {
-    const ret = wasm.get_projectile_gravity();
-    return ret;
-}
-
-/**
- * @param {number} weapon_id
- * @returns {number}
- */
-export function get_projectile_offset(weapon_id) {
-    const ret = wasm.get_projectile_offset(weapon_id);
-    return ret;
-}
-
-/**
  * @param {number} weapon_id
  * @returns {number}
  */
@@ -785,7 +779,7 @@ export function get_quad_duration() {
  * @returns {number}
  */
 export function get_quad_multiplier() {
-    const ret = wasm.get_quad_multiplier();
+    const ret = wasm.get_gauntlet_range();
     return ret;
 }
 
@@ -927,10 +921,20 @@ export function get_weapon_count() {
 }
 
 /**
+ * @param {boolean} crouch
  * @returns {number}
  */
-export function get_weapon_origin_crouch_lift() {
-    const ret = wasm.get_weapon_origin_crouch_lift();
+export function get_weapon_pivot_x(crouch) {
+    const ret = wasm.get_weapon_pivot_x(crouch);
+    return ret;
+}
+
+/**
+ * @param {boolean} crouch
+ * @returns {number}
+ */
+export function get_weapon_pivot_y(crouch) {
+    const ret = wasm.get_weapon_pivot_y(crouch);
     return ret;
 }
 

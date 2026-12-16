@@ -46,12 +46,8 @@ async function initKernel() {
     PhysicsConstants = {
         WEAPON_COUNT: weaponCount,
         // Projectile physics
-        GRAVITY: module.get_projectile_gravity(),
+        GRENADE_GRAVITY: module.get_grenade_gravity(),
         GRENADE_FUSE: module.get_grenade_fuse(),
-        GRENADE_MIN_VELOCITY: module.get_grenade_min_velocity(),
-        GRENADE_AIR_FRICTION: module.get_grenade_air_friction(),
-        GRENADE_BOUNCE_FRICTION: module.get_grenade_bounce_friction(),
-        GRENADE_RISE_DAMPING: module.get_grenade_rise_damping(),
         GRENADE_MAX_FALL_SPEED: module.get_grenade_max_fall_speed(),
         BOUNDS_MARGIN: module.get_bounds_margin(),
         SELF_HIT_GRACE: module.get_self_hit_grace(),
@@ -86,16 +82,17 @@ async function initKernel() {
         getDamage: module.get_damage,
         getFireRate: module.get_fire_rate,
         getProjectileSpeed: module.get_projectile_speed,
-        getProjectileOffset: module.get_projectile_offset,
         getWeaponPush: module.get_weapon_push,
+        getBarrelLength: module.get_barrel_length,
+        WEAPON_PIVOT: {
+            stand: { x: module.get_weapon_pivot_x(false), y: module.get_weapon_pivot_y(false) },
+            crouch: { x: module.get_weapon_pivot_x(true), y: module.get_weapon_pivot_y(true) },
+        },
         getSplashRadius: module.get_splash_radius,
         getDefaultAmmo: module.get_default_ammo,
         getPickupAmmo: module.get_pickup_ammo,
         DEFAULT_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_default_ammo(i)),
         PICKUP_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_pickup_ammo(i)),
-        PROJECTILE_OFFSET: Array.from({ length: weaponCount }, (_, i) =>
-            module.get_projectile_offset(i),
-        ),
 
         // Game constants
         MAX_HEALTH: module.get_max_health(),
@@ -113,7 +110,6 @@ async function initKernel() {
         PICKUP_RADIUS: module.get_pickup_radius(),
         HITSCAN_PLAYER_RADIUS: module.get_hitscan_player_radius(),
         GAUNTLET_PLAYER_RADIUS: module.get_gauntlet_player_radius(),
-        WEAPON_ORIGIN_CROUCH_LIFT: module.get_weapon_origin_crouch_lift(),
         PLAYER_HITBOX_HALF_W: module.get_player_hitbox_half_w(),
         PLAYER_HITBOX_TOP_STAND: module.get_player_hitbox_top_stand(),
         PLAYER_HITBOX_TOP_CROUCH: module.get_player_hitbox_top_crouch(),
@@ -124,7 +120,6 @@ async function initKernel() {
         TILE_W: module.get_tile_w(),
         TILE_H: module.get_tile_h(),
     }
-
 }
 
 await initKernel()
@@ -232,6 +227,20 @@ export const Physics = {
         return range > 0 ? range : PhysicsConstants.MACHINE_RANGE
     },
 
+    fireOrigin(player, weaponId = player.currentWeapon) {
+        if (!runtime.map) return { x: player.x, y: player.y }
+        const kernel = runtime.weaponKernel
+        kernel.fire_origin(
+            runtime.map,
+            player.x,
+            player.y,
+            !!player.crouch,
+            player.aimAngle,
+            weaponId,
+        )
+        return { x: kernel.origin_x(), y: kernel.origin_y() }
+    },
+
     computeProjectileSpawn(weaponId, originX, originY, aimAngle) {
         const ok = runtime.weaponKernel.compute_projectile_spawn(
             weaponId,
@@ -253,7 +262,14 @@ export const Physics = {
         return runtime.module.get_explosion_base_damage(projectileKind)
     },
 
-    applyExplosionKnockback(player, explosionX, explosionY, projectileKind, ownerId, pushScale = 1) {
+    applyExplosionKnockback(
+        player,
+        explosionX,
+        explosionY,
+        projectileKind,
+        ownerId,
+        pushScale = 1,
+    ) {
         let entry = runtime.playerStates.get(player.id)
         if (!entry) {
             entry = createEntry(player)

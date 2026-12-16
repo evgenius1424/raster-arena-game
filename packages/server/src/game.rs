@@ -7,7 +7,7 @@ use crate::constants::{
     PICKUP_AMMO, PICKUP_RADIUS, PLAYER_HALF_H, PROJECTILE_AABB_RADIUS_SCALE, QUAD_DURATION,
     QUAD_MULTIPLIER, RESPAWN_TIME, SELF_DAMAGE_REDUCTION, SELF_HIT_GRACE, SHOTGUN_BONUS_BASE,
     SHOTGUN_BONUS_MAX, SHOTGUN_PELLETS, SHOTGUN_RANGE, SHOTGUN_SPREAD, SPAWN_OFFSET_X,
-    SPAWN_PROTECTION, TILE_H, TILE_W, WEAPON_ORIGIN_CROUCH_LIFT, WEAPON_PUSH,
+    SPAWN_PROTECTION, TILE_H, TILE_W, WEAPON_PUSH,
 };
 use crate::map::GameMap;
 use crate::physics::PlayerState;
@@ -102,7 +102,7 @@ pub fn try_fire(
 
     match weapon {
         WeaponId::Gauntlet => {
-            let (x, y) = get_weapon_origin(player);
+            let (x, y) = fire_origin(map, player);
             let hit_x = x + player.aim_angle.cos() * GAUNTLET_RANGE;
             let hit_y = y + player.aim_angle.sin() * GAUNTLET_RANGE;
             hitscan_actions.push(HitAction::Melee {
@@ -115,7 +115,7 @@ pub fn try_fire(
             events.push(EffectEvent::Gauntlet { x: hit_x, y: hit_y });
         }
         WeaponId::Shotgun => {
-            let (x, y) = get_weapon_origin(player);
+            let (x, y) = fire_origin(map, player);
             for _ in 0..SHOTGUN_PELLETS {
                 let angle = player.aim_angle + (rng.gen::<f32>() - 0.5) * SHOTGUN_SPREAD;
                 let trace = physics_core::weapon::ray_trace(map, x, y, angle, SHOTGUN_RANGE);
@@ -133,7 +133,7 @@ pub fn try_fire(
         WeaponId::Machine | WeaponId::Rail | WeaponId::Shaft => {
             let range =
                 physics_core::weapon::hitscan_range(player.current_weapon).unwrap_or(MACHINE_RANGE);
-            let (x, y) = get_weapon_origin(player);
+            let (x, y) = fire_origin(map, player);
             let trace = physics_core::weapon::ray_trace(map, x, y, player.aim_angle, range);
             hitscan_actions.push(HitAction::Hitscan {
                 attacker_id: player.id,
@@ -146,7 +146,7 @@ pub fn try_fire(
             });
         }
         WeaponId::Grenade | WeaponId::Rocket | WeaponId::Plasma | WeaponId::Bfg => {
-            let (x, y) = get_weapon_origin(player);
+            let (x, y) = fire_origin(map, player);
             let Some(spawn) = physics_core::weapon::compute_projectile_spawn(
                 player.current_weapon,
                 x,
@@ -612,13 +612,15 @@ fn fire_rate(weapon: WeaponId) -> i32 {
     FIRE_RATE[weapon as usize]
 }
 
-fn get_weapon_origin(player: &PlayerState) -> (f32, f32) {
-    let y = if player.crouch {
-        player.y + WEAPON_ORIGIN_CROUCH_LIFT
-    } else {
-        player.y
-    };
-    (player.x, y)
+fn fire_origin(map: &GameMap, player: &PlayerState) -> (f32, f32) {
+    physics_core::weapon::fire_origin(
+        map,
+        player.x,
+        player.y,
+        player.crouch,
+        player.aim_angle,
+        player.current_weapon,
+    )
 }
 
 fn has_quad_damage(players: &[PlayerState], player_id: u64) -> bool {
@@ -689,7 +691,7 @@ fn find_melee_target(
     players: &[PlayerState],
 ) -> Option<u64> {
     let attacker = players.iter().find(|p| p.id == attacker_id)?;
-    let (start_x, start_y) = get_weapon_origin(attacker);
+    let (start_x, start_y) = (attacker.x, attacker.y);
     let seg_x = hit_x - start_x;
     let seg_y = hit_y - start_y;
     let seg_len_sq = seg_x * seg_x + seg_y * seg_y;
@@ -746,4 +748,3 @@ fn explode(proj: &mut Projectile, explosions: &mut Vec<Explosion>) {
         owner_id: proj.owner_id,
     });
 }
-
