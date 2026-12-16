@@ -957,13 +957,9 @@ export class Bot {
         const dy = aimTarget.y - this.player.y
         const traceDistance = Math.min(Math.hypot(dx, dy), CLOSE_EXPLOSIVE_TRACE_LIMIT)
         const angle = Math.atan2(dy, dx)
-        const originY = this.player.crouch
-            ? this.player.y + PhysicsConstants.WEAPON_ORIGIN_CROUCH_LIFT
-            : this.player.y
+        const origin = Physics.fireOrigin(this.player)
         const trace =
-            traceDistance > 0
-                ? Physics.rayTrace(this.player.x, originY, angle, traceDistance)
-                : null
+            traceDistance > 0 ? Physics.rayTrace(origin.x, origin.y, angle, traceDistance) : null
         return !!trace?.hitWall
     }
 

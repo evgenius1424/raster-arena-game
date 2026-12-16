@@ -1,6 +1,6 @@
 use crate::constants::{
-    GRENADE_LOFT, MACHINE_RANGE, PROJECTILE_OFFSET, PROJECTILE_SPEED, RAIL_RANGE, SHAFT_RANGE,
-    SHOTGUN_RANGE, TILE_H, TILE_W,
+    BARREL_LENGTH, GRENADE_LOFT, MACHINE_RANGE, MUZZLE_WALL_GAP, PROJECTILE_SPEED, RAIL_RANGE,
+    SHAFT_RANGE, SHOTGUN_RANGE, TILE_H, TILE_W, WEAPON_PIVOT_CROUCH, WEAPON_PIVOT_STAND,
 };
 use crate::projectile::ProjectileKind;
 use crate::tilemap::TileMap;
@@ -14,12 +14,37 @@ pub struct ProjectileSpawn {
     pub velocity_y: f32,
 }
 
-/// Compute projectile spawn state for projectile weapons.
+/// Muzzle position of the held weapon, pulled back to stay out of walls.
+pub fn fire_origin(
+    map: &impl TileMap,
+    x: f32,
+    y: f32,
+    crouch: bool,
+    aim_angle: f32,
+    weapon_id: i32,
+) -> (f32, f32) {
+    let (muzzle_x, muzzle_y) = muzzle_point(x, y, crouch, aim_angle, weapon_id);
+    let dx = muzzle_x - x;
+    let dy = muzzle_y - y;
+    let reach = dx.hypot(dy);
+    if reach <= f32::EPSILON {
+        return (x, y);
+    }
+    let angle = dy.atan2(dx);
+    let trace = ray_trace(map, x, y, angle, reach);
+    if !trace.hit_wall {
+        return (muzzle_x, muzzle_y);
+    }
+    let back = (trace.distance - MUZZLE_WALL_GAP).max(0.0);
+    (x + angle.cos() * back, y + angle.sin() * back)
+}
+
+/// Compute projectile spawn state at the muzzle for projectile weapons.
 /// Returns None for non-projectile weapon ids.
 pub fn compute_projectile_spawn(
     weapon_id: i32,
-    origin_x: f32,
-    origin_y: f32,
+    muzzle_x: f32,
+    muzzle_y: f32,
     aim_angle: f32,
 ) -> Option<ProjectileSpawn> {
     let kind = match weapon_id {
@@ -30,26 +55,17 @@ pub fn compute_projectile_spawn(
         _ => return None,
     };
 
-    let idx = usize::try_from(weapon_id).ok()?;
-    let speed = *PROJECTILE_SPEED.get(idx)?;
-    let offset = *PROJECTILE_OFFSET.get(idx)?;
-
-    let cos = aim_angle.cos();
-    let sin = aim_angle.sin();
-    let mut velocity_x = cos * speed;
-    let mut velocity_y = sin * speed;
-
+    let speed = *PROJECTILE_SPEED.get(usize::try_from(weapon_id).ok()?)?;
+    let velocity_x = aim_angle.cos() * speed;
+    let mut velocity_y = aim_angle.sin() * speed;
     if kind == ProjectileKind::Grenade {
         velocity_y -= GRENADE_LOFT;
-        let slow = 0.8;
-        velocity_x *= slow;
-        velocity_y = velocity_y * slow + 0.9;
     }
 
     Some(ProjectileSpawn {
         kind,
-        x: origin_x + cos * offset,
-        y: origin_y + sin * offset,
+        x: muzzle_x,
+        y: muzzle_y,
         velocity_x,
         velocity_y,
     })
@@ -181,9 +197,26 @@ pub fn ray_trace(
     }
 }
 
+fn muzzle_point(x: f32, y: f32, crouch: bool, aim_angle: f32, weapon_id: i32) -> (f32, f32) {
+    let (pivot_x, pivot_y) = if crouch {
+        WEAPON_PIVOT_CROUCH
+    } else {
+        WEAPON_PIVOT_STAND
+    };
+    let facing = if aim_angle.cos() < 0.0 { -1.0 } else { 1.0 };
+    let barrel = usize::try_from(weapon_id)
+        .ok()
+        .and_then(|i| BARREL_LENGTH.get(i).copied())
+        .unwrap_or(0.0);
+    (
+        x + pivot_x * facing + aim_angle.cos() * barrel,
+        y + pivot_y + aim_angle.sin() * barrel,
+    )
+}
+
 #[cfg(test)]
 mod tests {
-    use super::ray_trace;
+    use super::{fire_origin, ray_trace};
     use crate::constants::{TILE_H, TILE_W};
     use crate::tilemap::FlatTileMap;
 
@@ -251,5 +284,26 @@ mod tests {
             hit.x
         );
         assert!((hit.y - start_y).abs() < 1e-4, "unexpected y={}", hit.y);
+    }
+
+    #[test]
+    fn fire_origin_is_at_muzzle_in_open_space() {
+        let map = FlatTileMap::new(16, 16, vec![0_u8; 256]);
+        let (x, y) = fire_origin(&map, 200.0, 100.0, false, 0.0, 4);
+        assert!((x - 225.0).abs() < 1e-4);
+        assert!((y - 95.5).abs() < 1e-4);
+        let (lx, _) = fire_origin(&map, 200.0, 100.0, false, std::f32::consts::PI, 4);
+        assert!((lx - 175.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn fire_origin_stays_out_of_walls() {
+        let mut bricks = vec![0_u8; 256];
+        for row in 0..16 {
+            bricks[row * 16 + 7] = 1;
+        }
+        let map = FlatTileMap::new(16, 16, bricks);
+        let (x, _) = fire_origin(&map, 7.0 * TILE_W - 10.0, 100.0, false, 0.0, 5);
+        assert!(x < 7.0 * TILE_W);
     }
 }

@@ -9,7 +9,6 @@ pub const PLAYER_HALF_W: f32 = 9.0;
 pub const PLAYER_HALF_H: f32 = 24.0;
 pub const PLAYER_CROUCH_HALF_W: f32 = 8.0;
 pub const PLAYER_CROUCH_HALF_H: f32 = 8.0;
-pub const WEAPON_ORIGIN_CROUCH_LIFT: f32 = 4.0;
 pub const PLAYER_HITBOX_HALF_W: f32 = 12.0;
 pub const PLAYER_HITBOX_TOP_STAND: f32 = 24.0;
 pub const PLAYER_HITBOX_TOP_CROUCH: f32 = 8.0;
@@ -45,12 +44,19 @@ pub const QUAD_DURATION: i32 = 900;
 pub const RESPAWN_TIME: i32 = 180;
 pub const SPAWN_PROTECTION: i32 = 120;
 
+// Weapon pivot (shoulder grip) relative to the body centre, facing right
+pub const WEAPON_PIVOT_STAND: (f32, f32) = (1.0, -4.5);
+pub const WEAPON_PIVOT_CROUCH: (f32, f32) = (7.5, 6.5);
+pub const MUZZLE_WALL_GAP: f32 = 1.0;
+
+// Barrel length from pivot to muzzle (Gauntlet, Machine, Shotgun, Grenade, Rocket, Rail, Plasma, Shaft, Bfg)
+pub const BARREL_LENGTH: [f32; WEAPON_COUNT] =
+    [11.0, 20.0, 21.0, 19.0, 24.0, 28.0, 21.0, 21.0, 25.0];
+
 // Projectile physics
-pub const PROJECTILE_GRAVITY: f32 = 0.05;
-pub const GRENADE_FUSE: i32 = 100;
+pub const GRENADE_FUSE: i32 = 110;
 pub const ROCKET_LIFETIME_TICKS: i32 = 750;
 pub const BFG_LIFETIME_TICKS: i32 = 750;
-pub const GRENADE_MIN_VELOCITY: f32 = 0.5;
 pub const BOUNDS_MARGIN: f32 = 100.0;
 pub const SELF_HIT_GRACE: i32 = 8;
 pub const GRENADE_HIT_GRACE: i32 = 12;
@@ -60,24 +66,27 @@ pub const EXPLOSION_MID_SCALE: f32 = 100.0;
 pub const EXPLOSION_FAR_SCALE: f32 = 60.0;
 pub const EXPLOSION_FAR_BIAS: f32 = 20.0;
 
-pub const GRENADE_AIR_FRICTION: f32 = 1.003;
-pub const GRENADE_BOUNCE_FRICTION: f32 = 1.07;
-pub const GRENADE_RISE_DAMPING: f32 = 1.025;
-pub const GRENADE_MAX_FALL_SPEED: f32 = 5.0;
+pub const GRENADE_GRAVITY: f32 = 0.12;
+pub const GRENADE_LOFT: f32 = 1.5;
+pub const GRENADE_AIR_DRAG: f32 = 0.997;
+pub const GRENADE_WALL_RESTITUTION: f32 = 0.55;
+pub const GRENADE_FLOOR_RESTITUTION: f32 = 0.45;
+pub const GRENADE_GROUND_FRICTION: f32 = 0.88;
+pub const GRENADE_REST_SPEED: f32 = 0.6;
+pub const GRENADE_MAX_FALL_SPEED: f32 = 7.0;
 
 pub const PLASMA_SPLASH_DMG: f32 = 10.0;
 pub const PLASMA_SPLASH_RADIUS: f32 = 10.0;
 pub const PLASMA_SPLASH_PUSH: f32 = 1.5;
 
 // Weapon constants
-pub const GRENADE_LOFT: f32 = 2.0;
 pub const SHOTGUN_PELLETS: usize = 11;
 pub const SHOTGUN_SPREAD: f32 = 0.15;
 pub const SHOTGUN_RANGE: f32 = 800.0;
 pub const SHOTGUN_BONUS_BASE: f32 = 5000.0;
 pub const SHOTGUN_BONUS_MAX: f32 = 120.0;
-pub const GAUNTLET_RANGE: f32 = TILE_W * 0.42;
-pub const SHAFT_RANGE: f32 = TILE_W * 3.0;
+pub const GAUNTLET_RANGE: f32 = 3.0;
+pub const SHAFT_RANGE: f32 = TILE_W * 2.5;
 pub const MACHINE_RANGE: f32 = 1000.0;
 pub const RAIL_RANGE: f32 = 2000.0;
 pub const HITSCAN_PLAYER_RADIUS: f32 = 14.0;
@@ -102,11 +111,7 @@ pub const SPLASH_RADIUS: [f32; WEAPON_COUNT] = [0.0, 0.0, 0.0, 60.0, 60.0, 0.0, 
 pub const WEAPON_PUSH: [f32; WEAPON_COUNT] = [0.0, 0.3, 0.05, 3.0, 3.0, 1.04, 0.45, 0.54, 3.0];
 
 // Projectile speeds (only for projectile weapons, others are 0)
-pub const PROJECTILE_SPEED: [f32; WEAPON_COUNT] = [0.0, 0.0, 0.0, 5.25, 7.0, 0.0, 8.0, 0.0, 8.0];
-
-// Projectile spawn offsets from weapon origin (indexed by WeaponId)
-pub const PROJECTILE_OFFSET: [f32; WEAPON_COUNT] =
-    [0.0, 0.0, 0.0, 17.0, 18.0, 0.0, 12.0, 0.0, 12.0];
+pub const PROJECTILE_SPEED: [f32; WEAPON_COUNT] = [0.0, 0.0, 0.0, 5.5, 7.0, 0.0, 8.0, 0.0, 8.0];
 
 // Fire rate in ticks
 pub const FIRE_RATE: [i32; WEAPON_COUNT] = [20, 5, 50, 40, 40, 75, 5, 3, 10];

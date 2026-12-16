@@ -199,6 +199,8 @@ impl WasmRayTracer {
 
 #[wasm_bindgen]
 pub struct WasmWeaponKernel {
+    origin_x: f32,
+    origin_y: f32,
     has_spawn: bool,
     spawn_kind: u8,
     spawn_x: f32,
@@ -212,6 +214,8 @@ impl WasmWeaponKernel {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
         Self {
+            origin_x: 0.0,
+            origin_y: 0.0,
             has_spawn: false,
             spawn_kind: 0,
             spawn_x: 0.0,
@@ -219,6 +223,28 @@ impl WasmWeaponKernel {
             spawn_velocity_x: 0.0,
             spawn_velocity_y: 0.0,
         }
+    }
+
+    pub fn fire_origin(
+        &mut self,
+        map: &WasmMap,
+        x: f32,
+        y: f32,
+        crouch: bool,
+        aim_angle: f32,
+        weapon_id: i32,
+    ) {
+        let (ox, oy) = weapon::fire_origin(&map.inner, x, y, crouch, aim_angle, weapon_id);
+        self.origin_x = ox;
+        self.origin_y = oy;
+    }
+
+    pub fn origin_x(&self) -> f32 {
+        self.origin_x
+    }
+
+    pub fn origin_y(&self) -> f32 {
+        self.origin_y
     }
 
     pub fn compute_projectile_spawn(
@@ -463,11 +489,6 @@ pub fn get_explosion_base_damage(explosion_kind: u8) -> f32 {
 
 // Constants getters for JS
 #[wasm_bindgen]
-pub fn get_projectile_gravity() -> f32 {
-    constants::PROJECTILE_GRAVITY
-}
-
-#[wasm_bindgen]
 pub fn get_tick_millis() -> u32 {
     constants::TICK_MILLIS as u32
 }
@@ -478,23 +499,8 @@ pub fn get_grenade_fuse() -> i32 {
 }
 
 #[wasm_bindgen]
-pub fn get_grenade_min_velocity() -> f32 {
-    constants::GRENADE_MIN_VELOCITY
-}
-
-#[wasm_bindgen]
-pub fn get_grenade_air_friction() -> f32 {
-    constants::GRENADE_AIR_FRICTION
-}
-
-#[wasm_bindgen]
-pub fn get_grenade_bounce_friction() -> f32 {
-    constants::GRENADE_BOUNCE_FRICTION
-}
-
-#[wasm_bindgen]
-pub fn get_grenade_rise_damping() -> f32 {
-    constants::GRENADE_RISE_DAMPING
+pub fn get_grenade_gravity() -> f32 {
+    constants::GRENADE_GRAVITY
 }
 
 #[wasm_bindgen]
@@ -671,14 +677,6 @@ pub fn get_fire_rate(weapon_id: u8) -> i32 {
 }
 
 #[wasm_bindgen]
-pub fn get_projectile_offset(weapon_id: u8) -> f32 {
-    constants::PROJECTILE_OFFSET
-        .get(weapon_id as usize)
-        .copied()
-        .unwrap_or(0.0)
-}
-
-#[wasm_bindgen]
 pub fn get_weapon_count() -> u32 {
     constants::WEAPON_COUNT as u32
 }
@@ -703,11 +701,6 @@ pub fn get_spawn_offset_x() -> f32 {
 #[wasm_bindgen]
 pub fn get_player_half_h() -> f32 {
     constants::PLAYER_HALF_H
-}
-
-#[wasm_bindgen]
-pub fn get_weapon_origin_crouch_lift() -> f32 {
-    constants::WEAPON_ORIGIN_CROUCH_LIFT
 }
 
 #[wasm_bindgen]
@@ -822,6 +815,11 @@ pub fn wasm_segment_aabb_t(
     min_y: f32,
     max_y: f32,
 ) -> f32 {
-    let aabb = physics_core::types::Aabb { min_x, max_x, min_y, max_y };
+    let aabb = physics_core::types::Aabb {
+        min_x,
+        max_x,
+        min_y,
+        max_y,
+    };
     physics_core::segment_aabb_t(x0, y0, x1, y1, aabb).unwrap_or(-1.0)
 }

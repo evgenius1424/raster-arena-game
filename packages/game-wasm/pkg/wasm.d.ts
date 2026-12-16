@@ -82,8 +82,11 @@ export class WasmWeaponKernel {
     free(): void;
     [Symbol.dispose](): void;
     compute_projectile_spawn(weapon_id: number, origin_x: number, origin_y: number, aim_angle: number): boolean;
+    fire_origin(map: WasmMap, x: number, y: number, crouch: boolean, aim_angle: number, weapon_id: number): void;
     hitscan_range(weapon_id: number): number;
     constructor();
+    origin_x(): number;
+    origin_y(): number;
     spawn_kind(): number;
     spawn_velocity_x(): number;
     spawn_velocity_y(): number;
@@ -109,21 +112,15 @@ export function get_gauntlet_player_radius(): number;
 
 export function get_gauntlet_range(): number;
 
-export function get_grenade_air_friction(): number;
-
-export function get_grenade_bounce_friction(): number;
-
 export function get_grenade_fuse(): number;
+
+export function get_grenade_gravity(): number;
 
 export function get_grenade_hit_grace(): number;
 
 export function get_grenade_loft(): number;
 
 export function get_grenade_max_fall_speed(): number;
-
-export function get_grenade_min_velocity(): number;
-
-export function get_grenade_rise_damping(): number;
 
 export function get_hit_radius_bfg(): number;
 
@@ -167,10 +164,6 @@ export function get_player_hitbox_top_stand(): number;
 
 export function get_projectile_aabb_radius_scale(): number;
 
-export function get_projectile_gravity(): number;
-
-export function get_projectile_offset(weapon_id: number): number;
-
 export function get_projectile_speed(weapon_id: number): number;
 
 export function get_quad_duration(): number;
@@ -210,8 +203,6 @@ export function get_tile_h(): number;
 export function get_tile_w(): number;
 
 export function get_weapon_count(): number;
-
-export function get_weapon_origin_crouch_lift(): number;
 
 export function get_weapon_push(weapon_id: number): number;
 
@@ -263,32 +254,26 @@ export interface InitOutput {
     readonly get_fire_rate: (a: number) => number;
     readonly get_gauntlet_player_radius: () => number;
     readonly get_gauntlet_range: () => number;
-    readonly get_grenade_air_friction: () => number;
-    readonly get_grenade_bounce_friction: () => number;
     readonly get_grenade_fuse: () => number;
+    readonly get_grenade_gravity: () => number;
     readonly get_grenade_hit_grace: () => number;
     readonly get_grenade_loft: () => number;
     readonly get_grenade_max_fall_speed: () => number;
-    readonly get_grenade_min_velocity: () => number;
-    readonly get_grenade_rise_damping: () => number;
     readonly get_hit_radius_bfg: () => number;
     readonly get_hit_radius_grenade: () => number;
     readonly get_hit_radius_plasma: () => number;
+    readonly get_hitscan_aabb_padding: () => number;
     readonly get_hitscan_player_radius: () => number;
     readonly get_machine_range: () => number;
     readonly get_max_armor: () => number;
     readonly get_pickup_ammo: (a: number) => number;
-    readonly get_plasma_splash_push: () => number;
     readonly get_player_half_h: () => number;
     readonly get_player_hitbox_bottom: () => number;
     readonly get_player_hitbox_half_w: () => number;
     readonly get_player_hitbox_top_crouch: () => number;
     readonly get_projectile_aabb_radius_scale: () => number;
-    readonly get_projectile_gravity: () => number;
-    readonly get_projectile_offset: (a: number) => number;
     readonly get_projectile_speed: (a: number) => number;
     readonly get_quad_duration: () => number;
-    readonly get_quad_multiplier: () => number;
     readonly get_rail_range: () => number;
     readonly get_respawn_time: () => number;
     readonly get_self_hit_grace: () => number;
@@ -303,7 +288,6 @@ export interface InitOutput {
     readonly get_tick_millis: () => number;
     readonly get_tile_w: () => number;
     readonly get_weapon_count: () => number;
-    readonly get_weapon_origin_crouch_lift: () => number;
     readonly get_weapon_push: (a: number) => number;
     readonly wasm_apply_knockback: (a: number, b: number, c: number, d: number, e: bigint) => number;
     readonly wasm_apply_knockback_scaled: (a: number, b: number, c: number, d: number, e: bigint, f: number) => number;
@@ -342,25 +326,29 @@ export interface InitOutput {
     readonly wasmraytracer_x: (a: number) => number;
     readonly wasmraytracer_y: (a: number) => number;
     readonly wasmweaponkernel_compute_projectile_spawn: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly wasmweaponkernel_fire_origin: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly wasmweaponkernel_hitscan_range: (a: number, b: number) => number;
     readonly wasmweaponkernel_new: () => number;
     readonly wasmweaponkernel_spawn_kind: (a: number) => number;
+    readonly wasmweaponkernel_spawn_velocity_x: (a: number) => number;
     readonly wasmweaponkernel_spawn_velocity_y: (a: number) => number;
+    readonly wasmweaponkernel_spawn_y: (a: number) => number;
+    readonly wasmphysicskernel_new: () => number;
     readonly get_hit_radius_rocket: () => number;
-    readonly get_hitscan_aabb_padding: () => number;
     readonly get_max_health: () => number;
     readonly get_mega_health: () => number;
     readonly get_pickup_radius: () => number;
     readonly get_plasma_splash_damage: () => number;
+    readonly get_plasma_splash_push: () => number;
     readonly get_plasma_splash_radius: () => number;
     readonly get_player_hitbox_top_stand: () => number;
+    readonly get_quad_multiplier: () => number;
     readonly get_self_damage_reduction: () => number;
     readonly get_spawn_offset_x: () => number;
     readonly get_tile_h: () => number;
-    readonly wasmweaponkernel_spawn_velocity_x: (a: number) => number;
+    readonly wasmweaponkernel_origin_x: (a: number) => number;
+    readonly wasmweaponkernel_origin_y: (a: number) => number;
     readonly wasmweaponkernel_spawn_x: (a: number) => number;
-    readonly wasmweaponkernel_spawn_y: (a: number) => number;
-    readonly wasmphysicskernel_new: () => number;
     readonly wasm_decode_server_message: (a: number, b: number) => any;
     readonly wasm_encode_hello: (a: number, b: number) => [number, number];
     readonly wasm_encode_input: (a: bigint, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number];

@@ -14,7 +14,6 @@ const HEAD_TURN = 0.45
 const HEAD_TURN_MAX = 0.4
 const STRIDE_SINK = 1
 const SOLE = 1.2
-const CROUCH_ORIGIN_LIFT = 4
 const HIT_TINT = 0xff9a8a
 const HIT_FLASH_MS = 90
 const LAND_MIN_SPEED = 2
@@ -159,7 +158,7 @@ export function updateRig(rig, player, pos) {
     const tip = socket(pivot, localAim, art.muzzle, art.pivot)
     const tipX = pos.x + tip.x * facing
     const tipY = pos.y + tip.y
-    setMuzzle(player.id, tipX, tipY, pos.x, pos.y + (player.crouch ? CROUCH_ORIGIN_LIFT : 0))
+    setMuzzle(player.id, tipX, tipY)
     if (fired) muzzleFlash(tipX, tipY, pos.aimAngle, player.currentWeapon)
 
     const rear = socket(pivot, localAim, art.rearGrip, art.pivot)

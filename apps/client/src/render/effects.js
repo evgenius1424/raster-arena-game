@@ -9,8 +9,7 @@ import { FX, burst, emit, light, rand, updateFx } from './fx'
 
 const CROUCH_Y_OFFSET = 4
 const RETICLE_RADIUS = 3
-const MUZZLE_MATCH = 30
-const MUZZLE_BLEND = 300
+const MUZZLE_SNAP = 10
 const RETICLE_REACH = 64
 const PELLET_SPARK_BUDGET = 5
 const fx = theme.fx
@@ -21,7 +20,6 @@ const projectileTextures = new Map()
 const reticle = { glow: null, bloom: 0, cooldown: 0, last: 0 }
 const trailMarks = new WeakMap()
 const muzzles = new Map()
-const corrections = new WeakMap()
 
 Projectiles.onExplosion((x, y, type) => addExplosion(x, y, type))
 
@@ -98,15 +96,13 @@ export function addExplosion(x, y, type) {
     }))
 }
 
-export function setMuzzle(id, x, y, ox, oy) {
+export function setMuzzle(id, x, y) {
     const m = muzzles.get(id)
     if (m) {
         m.x = x
         m.y = y
-        m.ox = ox
-        m.oy = oy
         m.t = performance.now()
-    } else muzzles.set(id, { x, y, ox, oy, t: performance.now() })
+    } else muzzles.set(id, { x, y, t: performance.now() })
 }
 
 export function addRailShot(shot) {
@@ -366,12 +362,8 @@ function renderProjectiles() {
         const style = fx.projectile[proj.type] ?? fx.projectile.rocket
         const prevX = Number.isFinite(proj.prevX) ? proj.prevX : proj.x
         const prevY = Number.isFinite(proj.prevY) ? proj.prevY : proj.y
-        const fix = projectileCorrection(proj)
-        const k = fix
-            ? Math.max(0, 1 - Math.hypot(proj.x - fix.x0, proj.y - fix.y0) / MUZZLE_BLEND)
-            : 0
-        const x = prevX + (proj.x - prevX) * alpha + (fix ? fix.dx * k : 0)
-        const y = prevY + (proj.y - prevY) * alpha + (fix ? fix.dy * k : 0)
+        const x = prevX + (proj.x - prevX) * alpha
+        const y = prevY + (proj.y - prevY) * alpha
         const angle = Math.atan2(proj.velocityY, proj.velocityX)
 
         const pulse =
@@ -400,21 +392,8 @@ function renderProjectiles() {
 }
 
 function fromMuzzle(shot) {
-    const m = nearestMuzzle(shot.startX, shot.startY, 6)
+    const m = nearestMuzzle(shot.startX, shot.startY, MUZZLE_SNAP)
     return m ? { ...shot, startX: m.x, startY: m.y } : shot
-}
-
-function projectileCorrection(proj) {
-    if (corrections.has(proj)) return corrections.get(proj)
-    const owner = muzzles.get(proj.ownerId)
-    const fresh = owner && performance.now() - owner.t < 250 ? owner : null
-    const m =
-        fresh && Math.hypot(proj.x - owner.ox, proj.y - owner.oy) < MUZZLE_MATCH
-            ? owner
-            : nearestMuzzle(proj.x, proj.y, MUZZLE_MATCH)
-    const fix = m ? { dx: m.x - proj.x, dy: m.y - proj.y, x0: proj.x, y0: proj.y } : null
-    corrections.set(proj, fix)
-    return fix
 }
 
 function nearestMuzzle(x, y, radius) {
@@ -423,7 +402,7 @@ function nearestMuzzle(x, y, radius) {
     let bestD = radius
     for (const m of muzzles.values()) {
         if (now - m.t > 250) continue
-        const d = Math.hypot(x - m.ox, y - m.oy)
+        const d = Math.hypot(x - m.x, y - m.y)
         if (d < bestD) {
             bestD = d
             best = m

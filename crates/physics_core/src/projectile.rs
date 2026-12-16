@@ -1,8 +1,8 @@
 use crate::constants::{
-    BFG_LIFETIME_TICKS, BOUNDS_MARGIN, GRENADE_AIR_FRICTION, GRENADE_BOUNCE_FRICTION, GRENADE_FUSE,
-    GRENADE_MAX_FALL_SPEED, GRENADE_MIN_VELOCITY, GRENADE_RISE_DAMPING, HIT_RADIUS_BFG,
-    HIT_RADIUS_GRENADE, HIT_RADIUS_PLASMA, HIT_RADIUS_ROCKET, PROJECTILE_GRAVITY,
-    ROCKET_LIFETIME_TICKS, TILE_H, TILE_W,
+    BFG_LIFETIME_TICKS, BOUNDS_MARGIN, GRENADE_AIR_DRAG, GRENADE_FLOOR_RESTITUTION, GRENADE_FUSE,
+    GRENADE_GRAVITY, GRENADE_GROUND_FRICTION, GRENADE_MAX_FALL_SPEED, GRENADE_REST_SPEED,
+    GRENADE_WALL_RESTITUTION, HIT_RADIUS_BFG, HIT_RADIUS_GRENADE, HIT_RADIUS_PLASMA,
+    HIT_RADIUS_ROCKET, ROCKET_LIFETIME_TICKS, TILE_H, TILE_W,
 };
 use crate::tilemap::TileMap;
 
@@ -105,19 +105,13 @@ pub fn step_projectile(
     proj.age += 1;
 
     if proj.kind == ProjectileKind::Grenade {
-        apply_grenade_physics(proj);
-    }
-
-    let new_x = proj.x + proj.velocity_x;
-    let new_y = proj.y + proj.velocity_y;
-
-    if check_wall_collision(proj, new_x, new_y, map) {
-        // For non-grenades, wall collision causes explosion
-        if proj.kind != ProjectileKind::Grenade {
+        step_grenade(proj, map);
+    } else {
+        let new_x = proj.x + proj.velocity_x;
+        let new_y = proj.y + proj.velocity_y;
+        if is_solid_at(map, new_x, new_y) {
             return Some(explode(proj));
         }
-        // Grenade bounced, continue without exploding
-    } else {
         proj.x = new_x;
         proj.y = new_y;
     }
@@ -142,52 +136,37 @@ pub fn step_projectile(
     None
 }
 
-/// Apply grenade-specific physics (inertia and gravity).
-pub fn apply_grenade_physics(proj: &mut Projectile) {
-    proj.velocity_y += PROJECTILE_GRAVITY;
-    if proj.velocity_y < 0.0 {
-        proj.velocity_y /= GRENADE_RISE_DAMPING;
-    }
-    proj.velocity_x /= GRENADE_AIR_FRICTION;
-    if proj.velocity_y > GRENADE_MAX_FALL_SPEED {
-        proj.velocity_y = GRENADE_MAX_FALL_SPEED;
-    }
-}
+/// Gravity, drag and axis-separated bounces that settle on floors.
+pub fn step_grenade(proj: &mut Projectile, map: &impl TileMap) {
+    proj.velocity_y = (proj.velocity_y + GRENADE_GRAVITY).min(GRENADE_MAX_FALL_SPEED);
+    proj.velocity_x *= GRENADE_AIR_DRAG;
 
-/// Check for wall collision and handle bouncing for grenades.
-/// Returns true if a wall was hit.
-fn check_wall_collision(proj: &mut Projectile, new_x: f32, new_y: f32, map: &impl TileMap) -> bool {
-    let col_x = (new_x / TILE_W).floor() as i32;
-    let col_y = (new_y / TILE_H).floor() as i32;
-
-    if !map.is_solid(col_x, col_y) {
-        return false;
+    let new_x = proj.x + proj.velocity_x;
+    if is_solid_at(map, new_x, proj.y) {
+        proj.x = surface(new_x, proj.velocity_x, TILE_W);
+        proj.velocity_x = -proj.velocity_x * GRENADE_WALL_RESTITUTION;
+    } else {
+        proj.x = new_x;
     }
 
-    if proj.kind != ProjectileKind::Grenade {
-        // Non-grenades explode on wall hit (handled by caller)
-        return true;
+    let new_y = proj.y + proj.velocity_y;
+    if is_solid_at(map, proj.x, new_y) {
+        proj.y = surface(new_y, proj.velocity_y, TILE_H);
+        if proj.velocity_y > 0.0 {
+            proj.velocity_y = -proj.velocity_y * GRENADE_FLOOR_RESTITUTION;
+            if proj.velocity_y.abs() < GRENADE_REST_SPEED {
+                proj.velocity_y = 0.0;
+            }
+            proj.velocity_x *= GRENADE_GROUND_FRICTION;
+            if proj.velocity_x.abs() < 0.05 {
+                proj.velocity_x = 0.0;
+            }
+        } else {
+            proj.velocity_y = -proj.velocity_y * GRENADE_WALL_RESTITUTION;
+        }
+    } else {
+        proj.y = new_y;
     }
-
-    // Grenade bounces
-    let old_col_x = (proj.x / TILE_W).floor() as i32;
-    let old_col_y = (proj.y / TILE_H).floor() as i32;
-
-    if old_col_x != col_x {
-        proj.velocity_x = -proj.velocity_x / GRENADE_BOUNCE_FRICTION;
-    }
-    if old_col_y != col_y {
-        proj.velocity_y = -proj.velocity_y / GRENADE_BOUNCE_FRICTION;
-    }
-
-    // Stop if velocity is too low
-    if proj.velocity_x.abs() < GRENADE_MIN_VELOCITY && proj.velocity_y.abs() < GRENADE_MIN_VELOCITY
-    {
-        proj.velocity_x = 0.0;
-        proj.velocity_y = 0.0;
-    }
-
-    true
 }
 
 /// Mark projectile as inactive and return explosion data.
@@ -201,9 +180,65 @@ fn explode(proj: &mut Projectile) -> Explosion {
     }
 }
 
+fn is_solid_at(map: &impl TileMap, x: f32, y: f32) -> bool {
+    map.is_solid((x / TILE_W).floor() as i32, (y / TILE_H).floor() as i32)
+}
+
+fn surface(blocked: f32, velocity: f32, tile: f32) -> f32 {
+    let cell = (blocked / tile).floor();
+    if velocity > 0.0 {
+        cell * tile - 0.01
+    } else {
+        (cell + 1.0) * tile + 0.01
+    }
+}
+
 /// Calculate bounds for projectile out-of-bounds check.
 pub fn calculate_bounds(cols: i32, rows: i32) -> (f32, f32) {
     let max_x = cols as f32 * TILE_W + BOUNDS_MARGIN;
     let max_y = rows as f32 * TILE_H + BOUNDS_MARGIN;
     (max_x, max_y)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{step_projectile, Projectile, ProjectileKind};
+    use crate::constants::{TILE_H, TILE_W};
+    use crate::tilemap::FlatTileMap;
+
+    fn floor_map() -> FlatTileMap {
+        let mut bricks = vec![0_u8; 32 * 32];
+        for col in 0..32 {
+            bricks[20 * 32 + col] = 1;
+        }
+        FlatTileMap::new(32, 32, bricks)
+    }
+
+    #[test]
+    fn grenade_settles_on_floor_without_sinking() {
+        let map = floor_map();
+        let mut g = Projectile::new(1, ProjectileKind::Grenade, 100.0, 300.0, 3.0, 0.0, 7);
+        for _ in 0..100 {
+            step_projectile(&mut g, &map, (2000.0, 2000.0));
+        }
+        assert!(g.active);
+        assert!(g.y < 20.0 * TILE_H && g.y > 20.0 * TILE_H - 1.0);
+        assert_eq!(g.velocity_x, 0.0);
+        assert_eq!(g.velocity_y, 0.0);
+        assert!(g.x > 100.0 + TILE_W);
+    }
+
+    #[test]
+    fn rocket_explodes_on_wall() {
+        let map = floor_map();
+        let mut r = Projectile::new(1, ProjectileKind::Rocket, 100.0, 300.0, 0.0, 7.0, 7);
+        let mut exploded = false;
+        for _ in 0..20 {
+            if step_projectile(&mut r, &map, (2000.0, 2000.0)).is_some() {
+                exploded = true;
+                break;
+            }
+        }
+        assert!(exploded);
+    }
 }

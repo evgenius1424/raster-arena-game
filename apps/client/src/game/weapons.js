@@ -39,7 +39,7 @@ function fireGauntlet(player) {
     const c = PhysicsConstants
     const { cos, sin } = Math
     const angle = player.aimAngle
-    const { x, y } = getWeaponOrigin(player)
+    const { x, y } = Physics.fireOrigin(player)
     return {
         type: 'gauntlet',
         damage: PhysicsConstants.getDamage(WeaponId.GAUNTLET),
@@ -53,7 +53,7 @@ function fireShotgun(player) {
     const c = PhysicsConstants
     Sound.shotgun()
     const { aimAngle } = player
-    const { x, y } = getWeaponOrigin(player)
+    const { x, y } = Physics.fireOrigin(player)
     const pellets = []
 
     for (let i = 0; i < c.SHOTGUN_PELLETS; i++) {
@@ -70,7 +70,7 @@ function fireShotgun(player) {
 function fireProjectile(player, weaponId) {
     PROJECTILE_SOUND[weaponId]?.()
     const { aimAngle, id } = player
-    const { x, y } = getWeaponOrigin(player)
+    const { x, y } = Physics.fireOrigin(player)
     const spawn = Physics.computeProjectileSpawn(weaponId, x, y, aimAngle)
     if (!spawn) return null
     const projectileType = KIND_TO_TYPE[(spawn.kind | 0) & 0xff] ?? 'rocket'
@@ -83,20 +83,13 @@ function fireProjectile(player, weaponId) {
 function fireHitscan(player, weaponId, cfg) {
     cfg.sound()
     const { aimAngle } = player
-    const { x, y } = getWeaponOrigin(player)
+    const { x, y } = Physics.fireOrigin(player)
     return {
         type: cfg.type,
         trace: rayTrace(x, y, aimAngle, Physics.getHitscanRange(weaponId)),
         damage: PhysicsConstants.getDamage(weaponId),
         startX: x,
         startY: y,
-    }
-}
-
-function getWeaponOrigin(player) {
-    return {
-        x: player.x,
-        y: player.crouch ? player.y + PhysicsConstants.WEAPON_ORIGIN_CROUCH_LIFT : player.y,
     }
 }
 

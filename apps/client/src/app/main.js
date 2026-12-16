@@ -1174,7 +1174,7 @@ function applyDamage(victim, damage, attacker = null) {
 }
 
 function findMeleeTarget(attacker, hit, targets) {
-    const origin = getWeaponOrigin(attacker)
+    const origin = { x: attacker.x, y: attacker.y }
     const segX = hit.hitX - origin.x
     const segY = hit.hitY - origin.y
     const segLenSq = segX * segX + segY * segY || 1
@@ -1248,17 +1248,10 @@ function resolveHitscanImpact(attacker, shot, targets) {
 }
 
 function getWeaponTip(player, offset) {
-    const origin = getWeaponOrigin(player)
+    const origin = Physics.fireOrigin(player)
     const x = origin.x + Math.cos(player.aimAngle) * offset
     const y = origin.y + Math.sin(player.aimAngle) * offset
     return { x, y }
-}
-
-function getWeaponOrigin(player) {
-    return {
-        x: player.x,
-        y: player.crouch ? player.y + PhysicsConstants.WEAPON_ORIGIN_CROUCH_LIFT : player.y,
-    }
 }
 
 function weaponIdFromType(type) {
