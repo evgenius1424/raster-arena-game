@@ -2,6 +2,7 @@ import './lab.css'
 import { hashString, type PixelBuffer } from '@game/sprites'
 import { getTheme, listThemes, type MapGrid } from '../themes'
 import { mountPanTest } from './panTest'
+import { mountCharacters } from './characters'
 
 const TILE_W = 32
 const TILE_H = 16
@@ -49,6 +50,9 @@ async function render() {
             ),
         ]),
     )
+    const chars = section('Characters and weapons', [])
+    root.append(chars)
+    await mountCharacters(chars.querySelector('.row') as HTMLElement)
     const pan = section('Pixel pan test', [])
     root.append(pan)
     mountPanTest(pan.querySelector('.row') as HTMLElement)
@@ -88,7 +92,13 @@ function select(name: string, options: string[][], value: string, apply: (v: str
     const el = document.createElement('select')
     for (const [id, text] of options) el.add(new Option(text, id, false, id === value))
     el.onchange = () => {
+        const before = state.theme
         apply(el.value)
+        if (state.theme !== before) {
+            syncUrl()
+            location.reload()
+            return
+        }
         render()
     }
     label.append(el)

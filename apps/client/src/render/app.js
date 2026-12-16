@@ -1,9 +1,9 @@
 import * as PIXI from 'pixi.js'
 import { Assets } from 'pixi.js'
 import { Console } from '../core/helpers'
-import { getTheme } from '../themes'
+import { activeTheme } from '../themes/active'
 
-export const theme = getTheme(new URLSearchParams(location.search).get('theme'))
+export const theme = activeTheme
 export const app = await initApp()
 export const { renderer, stage } = app
 

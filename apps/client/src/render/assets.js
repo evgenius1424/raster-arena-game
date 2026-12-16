@@ -1,25 +1,5 @@
 import * as PIXI from 'pixi.js'
-import { WeaponId } from '../core/helpers'
-import { PhysicsConstants } from '../game/physics'
-import {
-    DEFAULT_MODEL,
-    DEFAULT_SKIN,
-    getAnimationConfig,
-    getAnimationFile,
-    getModelSkinKey,
-} from '../core/models'
-
-const WEAPON_PATHS = {
-    [WeaponId.GAUNTLET]: '/assets/weapons/gauntlet.png',
-    [WeaponId.MACHINE]: '/assets/weapons/machinegun.png',
-    [WeaponId.SHOTGUN]: '/assets/weapons/shotgun.png',
-    [WeaponId.GRENADE]: '/assets/weapons/grenade.png',
-    [WeaponId.ROCKET]: '/assets/weapons/rocket.png',
-    [WeaponId.RAIL]: '/assets/weapons/railgun.png',
-    [WeaponId.PLASMA]: '/assets/weapons/plasma.png',
-    [WeaponId.SHAFT]: '/assets/weapons/shaft.png',
-    [WeaponId.BFG]: '/assets/weapons/bfg.png',
-}
+import { getWeaponTexture } from './rig'
 
 const ITEM_PATHS = {
     health5: '/assets/items/health5.png',
@@ -43,12 +23,6 @@ export async function loadAssets() {
         bfg: genProjectileTexture('bfg'),
     }
 
-    textures.modelAnimations = {}
-    await loadModelAnimations(DEFAULT_MODEL, DEFAULT_SKIN)
-    textures.player =
-        getModelAnimationFrames(DEFAULT_MODEL, DEFAULT_SKIN, 'walk')[0] || genPlayerTexture()
-
-    textures.weaponIcons = await loadIconMap(WEAPON_PATHS)
     textures.itemIcons = await loadIconMap(ITEM_PATHS)
 
     return textures
@@ -57,29 +31,10 @@ export async function loadAssets() {
 export const getTexture = (name) => textures[name]
 export const getProjectileTexture = (type) =>
     textures.projectiles?.[type] ?? textures.projectiles?.rocket
-export const getWeaponIcon = (id) => textures.weaponIcons?.[id] ?? null
+export const getWeaponIcon = (id) => getWeaponTexture(id)
 export const getItemIcon = (id) => textures.itemIcons?.[id] ?? null
 
-export function getModelAnimationFrames(modelId, skinId, type) {
-    const key = getModelSkinKey(modelId, skinId)
-    return textures.modelAnimations?.[key]?.[type] ?? []
-}
-
-const pendingLoads = new Map()
-
-export async function ensureModelLoaded(modelId, skinId) {
-    const key = getModelSkinKey(modelId, skinId)
-    if (textures.modelAnimations[key]) return
-
-    if (pendingLoads.has(key)) {
-        return pendingLoads.get(key)
-    }
-
-    const promise = loadModelAnimations(modelId, skinId)
-    pendingLoads.set(key, promise)
-    await promise
-    pendingLoads.delete(key)
-}
+export async function ensureModelLoaded() {}
 
 async function loadIconMap(paths) {
     const icons = {}
@@ -95,70 +50,11 @@ async function loadIconMap(paths) {
     return icons
 }
 
-async function loadModelAnimations(modelId, skinId) {
-    const key = getModelSkinKey(modelId, skinId)
-    const animations = { walk: [], crouch: [], die: [] }
-    const animConfig = getAnimationConfig(modelId)
-
-    try {
-        for (const [animType, cfg] of Object.entries(animConfig)) {
-            const filePath = getAnimationFile(modelId, animType, skinId)
-            const sheet = await PIXI.Assets.load(filePath)
-            for (let i = 0; i < cfg.frames; i++) {
-                animations[animType].push(
-                    new PIXI.Texture({
-                        source: sheet.source,
-                        frame: new PIXI.Rectangle(i * cfg.width, 0, cfg.width, cfg.height),
-                    }),
-                )
-            }
-        }
-    } catch {
-        const fallback = genPlayerTexture()
-        animations.walk = [fallback]
-        animations.crouch = [fallback]
-        animations.die = [fallback]
-    }
-
-    textures.modelAnimations[key] = animations
-}
-
 function createCanvas(w, h) {
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
     return { canvas, ctx: canvas.getContext('2d') }
-}
-
-function genPlayerTexture() {
-    const { canvas, ctx } = createCanvas(20, 48)
-    const base = '#cccccc',
-        dark = '#888888',
-        light = '#ffffff'
-
-    ctx.fillStyle = base
-    ctx.fillRect(6, 12, 8, 20)
-    ctx.beginPath()
-    ctx.arc(13, 7, 5, 0, Math.PI * 2)
-    ctx.fill()
-
-    ctx.fillStyle = dark
-    ctx.fillRect(12, 5, 6, 3)
-    ctx.fillRect(4, 14, 2, 12)
-    ctx.fillRect(8, 16, 5, 2)
-    ctx.fillRect(7, 22, 7, 2)
-
-    ctx.fillStyle = base
-    ctx.fillRect(12, 16, 6, 4)
-    ctx.fillRect(7, 17, 3, 4)
-    ctx.fillRect(10, 32, 4, 14)
-    ctx.fillRect(6, 32, 3, 14)
-
-    ctx.fillStyle = light
-    ctx.globalAlpha = 0.3
-    ctx.fillRect(8, 13, 5, 1)
-
-    return PIXI.Texture.from(canvas)
 }
 
 function genExplosionTexture() {

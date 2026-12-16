@@ -1,6 +1,8 @@
 import type { ThemePack } from '../types'
 import { bakeFoundryMap } from './map'
 import { foundryFarBackground } from './background'
+import { FOUNDRY_SIZES, foundryCharacter, foundrySkinColor } from './character'
+import { foundryWeapon } from './weapons'
 
 export const foundry: ThemePack = {
     id: 'foundry',
@@ -10,4 +12,8 @@ export const foundry: ThemePack = {
     parallax: 0.35,
     bakeMap: bakeFoundryMap,
     farBackground: foundryFarBackground,
+    sizes: FOUNDRY_SIZES,
+    skinColor: foundrySkinColor,
+    character: foundryCharacter,
+    weapon: foundryWeapon,
 }

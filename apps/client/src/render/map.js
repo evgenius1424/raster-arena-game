@@ -28,13 +28,14 @@ export function renderMap() {
     )
 
     for (const item of Map.getItems()) {
-        const tex = item.type.startsWith('weapon_')
-            ? getWeaponIcon(WEAPON_ITEM_MAP[item.type])
-            : getItemIcon(item.type)
+        const isWeapon = item.type.startsWith('weapon_')
+        const tex = isWeapon ? getWeaponIcon(WEAPON_ITEM_MAP[item.type]) : getItemIcon(item.type)
         if (!tex) continue
 
         const sprite = new PIXI.Sprite(tex)
-        const scale = (PhysicsConstants.TILE_H * 1.2) / Math.max(tex.width, tex.height)
+        const scale = isWeapon
+            ? 1
+            : (PhysicsConstants.TILE_H * 1.2) / Math.max(tex.width, tex.height)
         sprite.anchor.set(0.5)
         sprite.scale.set(scale)
         sprite.x = item.col * PhysicsConstants.TILE_W + PhysicsConstants.TILE_W / 2

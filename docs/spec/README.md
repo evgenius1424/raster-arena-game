@@ -33,3 +33,13 @@ Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
 | `seed`    | map contents | Decoration seed                          |
 
 Sprite Lab: `http://localhost:8080/lab.html` (`?theme=&map=&zoom=&seed=`). `npm run lab:shots -w @game/client` writes PNGs to `apps/client/lab-shots/`.
+
+## Character rig
+
+`render/rig.js` builds every player from a theme's body parts (`ThemePack.character(skinColor)`) and weapon art (`ThemePack.weapon(id)`).
+
+- Bones: hip → torso → neck → head; two shoulders → upper arm → forearm; hip → thigh → shin. Parts are drawn pointing down from their pivot.
+- Aim rotates the weapon around a pivot under the shoulder. Both arms use two-bone IK to reach the weapon's `rearGrip` and `frontGrip` (one-handed weapons set `frontGrip: null`).
+- Legs use IK to procedural foot targets: run cycle from horizontal speed, tucked poses in the air, kneel on crouch.
+- Head turns partly toward the aim, torso leans with speed, recoil kicks the weapon back on fire, death falls and fades.
+- Back limbs are pre-shaded darker for depth. Facing left mirrors the whole body.
