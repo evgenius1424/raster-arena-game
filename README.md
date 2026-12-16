@@ -8,11 +8,11 @@ Pick up weapons, hunt other players, dominate the scoreboard. Matches are instan
 
 ## How to Play
 
-- **Move** — `A` / `D` or arrow keys
-- **Jump** — `W`, `Space`, or up arrow
-- **Aim** — mouse
-- **Shoot** — left click
+- **Move** — `A` / `D`, jump `W`, crouch `S`
+- **Aim** — mouse or `↑` / `↓`, face left or right with `←` / `→`
+- **Shoot** — left click or `Space`
 - **Switch weapon** — scroll wheel or `1`–`9`
+- **Scores** — `Tab`, **menu** — `Esc`
 - **Console** — `~` (debug commands)
 
 ---
@@ -24,15 +24,18 @@ npm install
 npm run play
 ```
 
-Opens straight into a local match against one bot at http://localhost:8080. Add `?bots=3` for more bots or `?mapfile=t4` for another map. No server needed.
+Opens straight into a local match against one bot at http://localhost:8080. Add `?bots=3` for more bots or `?mapfile=spire` for another map. No server needed.
 
 Multiplayer screens are being rebuilt; see [docs/spec](docs/spec/README.md).
 
 ---
 
-## Weapons
+## Themes
 
-Gauntlet · Machine Gun · Shotgun · Grenade Launcher · Rocket Launcher · Plasma Gun · BFG
+Every sprite and sound is generated in code, and a theme decides how the same nine weapons look, sound and are named. Pick one in the `Esc` menu or with `?theme=`.
+
+- **Neon Foundry** (`foundry`) — Breaker · Stinger · Scatter · Lobber · Hornet · Lance · Ion · Arc · Nova
+- **Wizard Duel** (`wizard`) — Staff · Sparks · Shards · Flask · Fireball · Bolt · Orbs · Sunbeam · Curse
 
 Weapons and ammo spawn on the map and respawn on a timer. Control the power pickups to stay on top.
 
@@ -40,7 +43,7 @@ Weapons and ammo spawn on the map and respawn on a timer. Control the power pick
 
 ## Arena
 
-Maps are tile-based grids with platforms, corridors, and open areas. Health packs, armor shards, and the Quad Damage buff are scattered across the arena — movement and map control matter as much as aim.
+Maps are tile-based grids with platforms, corridors, and open areas. Health, armor and a damage-boosting power-up are scattered across the arena — movement and map control matter as much as aim.
 
 ---
 

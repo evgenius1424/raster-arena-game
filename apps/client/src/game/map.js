@@ -25,7 +25,7 @@ export const Map = {
         const params = new URLSearchParams(location.search)
         const mapText = params.has('maptext')
             ? loadFromUrl(params.get('maptext'))
-            : await loadFromFile(params.get('mapfile') ?? 'dm2')
+            : await loadFromFile(params.get('mapfile') ?? 'crucible')
 
         if (mapText) {
             MapEditor.setContent(mapText)

@@ -1,0 +1,96 @@
+import type { FxStyle, UiTokens } from '../types'
+
+export const WIZARD_UI: UiTokens = {
+    font: '"Cinzel", "Trajan Pro", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif',
+    panel: 0x150f22,
+    panelEdge: 0xe8c26a,
+    text: 0xf3ead6,
+    dim: 0x8a7fa0,
+    accent: 0xe8c26a,
+    health: 0xff5a7a,
+    armor: 0x8fe3ff,
+    danger: 0xff5a5a,
+    power: 0xb77bff,
+}
+
+export const WIZARD_WEAPON_NAMES = [
+    'Staff',
+    'Sparks',
+    'Shards',
+    'Flask',
+    'Fireball',
+    'Bolt',
+    'Orbs',
+    'Sunbeam',
+    'Curse',
+]
+
+export const WIZARD_FX: FxStyle = {
+    projectile: {
+        rocket: { glow: 0xff8a2a, glowSize: 18, trail: 'smoke', trailColor: 0xff9a3d },
+        plasma: { glow: 0xb77bff, glowSize: 10, trail: 'sparks', trailColor: 0xd9a8ff },
+        grenade: { glow: 0x7dff8a, glowSize: 7, trail: 'sparks', trailColor: 0x7dff8a },
+        bfg: { glow: 0x5bff9e, glowSize: 24, trail: 'sparks', trailColor: 0x5bff9e },
+    },
+    explosion: {
+        rocket: {
+            core: 0xfff2d1,
+            fire: 0xff8a2a,
+            edge: 0xd9461a,
+            smoke: 0x4a3a40,
+            radius: 40,
+            sparks: 22,
+        },
+        grenade: {
+            core: 0xe9ffe4,
+            fire: 0x7dff8a,
+            edge: 0x2fa84a,
+            smoke: 0x3a5a44,
+            radius: 38,
+            sparks: 20,
+        },
+        plasma: {
+            core: 0xf4e6ff,
+            fire: 0xb77bff,
+            edge: 0x6a3ad6,
+            smoke: 0x3a2a5a,
+            radius: 12,
+            sparks: 8,
+        },
+        bfg: {
+            core: 0xe9ffe4,
+            fire: 0x5bff9e,
+            edge: 0x0f6a3a,
+            smoke: 0x1a3a2a,
+            radius: 62,
+            sparks: 32,
+        },
+    },
+    muzzle: {
+        0: 0xb77bff,
+        1: 0xffe7a8,
+        2: 0x8fe3ff,
+        3: 0x7dff8a,
+        4: 0xff8a2a,
+        5: 0xbfefff,
+        6: 0xb77bff,
+        7: 0xffe7a8,
+        8: 0x5bff9e,
+    },
+    rail: { core: 0xf2fbff, glow: 0x7ab8ff },
+    shaft: { core: 0xfff8e0, glow: 0xffc94a },
+    impact: 0xffe7a8,
+    melee: 0xb77bff,
+    hit: 0xffe7a8,
+    dust: 0x8a8098,
+    debris: 0x7a7488,
+    item: {
+        health5: 0xff5a7a,
+        health25: 0xff4f6a,
+        health50: 0xff8a3d,
+        health100: 0xff8a2a,
+        armor50: 0x8fe3ff,
+        armor100: 0xe8c26a,
+        quad: 0xb77bff,
+    },
+}

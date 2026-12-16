@@ -108,6 +108,63 @@ export interface UiTokens {
     power: number
 }
 
+export type Wave = 'sine' | 'triangle' | 'saw' | 'square' | 'noise'
+
+export interface Voice {
+    wave: Wave
+    freq: number
+    to?: number
+    attack?: number
+    hold?: number
+    release: number
+    volume?: number
+    duty?: number
+    vibrato?: [number, number]
+    lowpass?: number | [number, number]
+    highpass?: number
+    drive?: number
+    crush?: number
+    delay?: number
+    step?: [number, number]
+}
+
+export interface SoundPreset {
+    voices: Voice[]
+    gain?: number
+    vary?: number
+    echo?: [number, number]
+    limit?: number
+}
+
+export type SoundId =
+    | 'melee'
+    | 'meleeHit'
+    | 'machine'
+    | 'shotgun'
+    | 'grenade'
+    | 'rocket'
+    | 'rail'
+    | 'plasma'
+    | 'shaft'
+    | 'bfg'
+    | 'explodeRocket'
+    | 'explodeGrenade'
+    | 'explodePlasma'
+    | 'hit'
+    | 'pain'
+    | 'death'
+    | 'jump'
+    | 'respawn'
+    | 'noAmmo'
+    | 'pickupWeapon'
+    | 'pickupHealth'
+    | 'pickupMega'
+    | 'pickupArmor'
+    | 'pickupShard'
+    | 'pickupPower'
+    | 'matchStart'
+    | 'matchEnd'
+
 export interface ThemePack {
     id: string
     name: string
@@ -123,4 +180,5 @@ export interface ThemePack {
     projectile(kind: ProjectileKind, density: number): Art
     fx: FxStyle
     ui: UiTokens
+    sound: Record<SoundId, SoundPreset>
 }

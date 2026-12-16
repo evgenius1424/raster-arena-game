@@ -164,7 +164,7 @@ mod tests {
             bricks: vec![0],
             respawns: vec![(0, 0)],
             items: Vec::new(),
-            name: "dm2".to_string(),
+            name: "crucible".to_string(),
         }
     }
 

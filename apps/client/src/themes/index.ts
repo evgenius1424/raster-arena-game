@@ -1,4 +1,5 @@
 import { foundry } from './foundry'
+import { wizard } from './wizard'
 import type { ThemePack } from './types'
 
 export type {
@@ -12,15 +13,18 @@ export type {
     Point,
     ProjectileFx,
     ProjectileKind,
+    SoundId,
+    SoundPreset,
     ThemePack,
     TileTeam,
     UiTokens,
+    Voice,
     WeaponArt,
 } from './types'
 
 export const DEFAULT_THEME = 'foundry'
 
-const THEMES: Record<string, ThemePack> = { foundry }
+const THEMES: Record<string, ThemePack> = { foundry, wizard }
 
 export function getTheme(id: string | null | undefined): ThemePack {
     return THEMES[id ?? DEFAULT_THEME] ?? (THEMES[DEFAULT_THEME] as ThemePack)

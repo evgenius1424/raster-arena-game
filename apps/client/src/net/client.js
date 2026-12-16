@@ -12,7 +12,7 @@ import {
 import { getBackendWsUrl } from './wsEndpoint'
 
 const DEFAULT_SERVER_URL = getBackendWsUrl()
-const DEFAULT_MAP = 'dm2'
+const DEFAULT_MAP = 'crucible'
 const INPUT_SEND_RATE_HZ = 60
 const INPUT_SEND_INTERVAL_MS = 1000 / INPUT_SEND_RATE_HZ
 const DEFAULT_SERVER_TICK_MILLIS = 16
