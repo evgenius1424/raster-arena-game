@@ -1,5 +1,4 @@
-import { Howl } from 'howler'
-import { DEFAULT_MODEL, getSoundPaths } from './models'
+import { Sound } from '../audio/sound'
 
 export const WeaponId = {
     GAUNTLET: 0,
@@ -11,20 +10,6 @@ export const WeaponId = {
     PLASMA: 6,
     SHAFT: 7,
     BFG: 8,
-}
-
-export const WeaponConstants = {
-    NAMES: [
-        'Gauntlet',
-        'Machinegun',
-        'Shotgun',
-        'Grenade',
-        'Rocket',
-        'Railgun',
-        'Plasma',
-        'Shaft',
-        'BFG',
-    ],
 }
 
 export const Utils = { trunc: Math.trunc }
@@ -58,7 +43,7 @@ export const Console = createConsole()
 
 export const MapEditor = { show() {}, setContent() {} }
 
-export const Sound = createSoundSystem()
+export { Sound }
 
 initInputHandlers()
 
@@ -340,137 +325,6 @@ function createConsole() {
         registerCommand(name, handler, helpText) {
             if (!name || typeof handler !== 'function') return
             addCommand(name, handler, helpText)
-        },
-    }
-}
-
-function createSoundSystem() {
-    const modelCache = new Map()
-    let unlocked = false
-    let weapons = null
-    let defaultJump = null
-
-    const howl = (src, volume = 1) => new Howl({ src: [src], volume })
-
-    const isUnlocked = () => unlocked
-
-    const init = () => {
-        if (unlocked) return
-        weapons = {
-            machinegun: howl('/sounds/machinegun.wav', 0.5),
-            shotgun: howl('/sounds/shotgun.wav', 0.6),
-            grenade: howl('/sounds/grenade.wav', 0.6),
-            rocket: howl('/sounds/rocket.wav', 0.6),
-            railgun: howl('/sounds/railgun.wav', 0.6),
-            plasma: howl('/sounds/plasma.wav', 0.4),
-            shaft: howl('/sounds/shaft.wav', 0.3),
-            bfg: howl('/sounds/bfg.wav', 0.7),
-            rocketExplode: howl('/sounds/rocket_explode.wav', 0.7),
-            grenadeExplode: howl('/sounds/grenade_explode.wav', 0.7),
-            plasmaHit: howl('/sounds/plasma_hit.wav', 0.4),
-            hit: howl('/sounds/hit.wav', 0.8),
-            noAmmo: howl('/sounds/noammo.wav', 0.8),
-            respawn: howl('/sounds/respawn.wav', 0.9),
-            matchStart: howl('/sounds/fight.wav', 1.0),
-            gameEnd: howl('/sounds/gameend.wav', 1.0),
-            wpPickup: howl('/sounds/wpkup.wav', 0.7),
-            ammoPickup: howl('/sounds/ammopkup.wav', 0.7),
-            armor: howl('/sounds/armor.wav', 0.7),
-            shard: howl('/sounds/shard.wav', 0.6),
-            health5: howl('/sounds/health5.wav', 0.6),
-            health25: howl('/sounds/health25.wav', 0.6),
-            health50: howl('/sounds/health50.wav', 0.7),
-            health100: howl('/sounds/health100.wav', 0.8),
-            quad: howl('/sounds/quaddamage.wav', 1.0),
-            gauntletA: howl('/sounds/gauntl_a.wav', 0.7),
-            gauntletR1: howl('/sounds/gauntl_r1.wav', 0.7),
-            gauntletR2: howl('/sounds/gauntl_r2.wav', 0.7),
-        }
-
-        defaultJump = howl('/sounds/jump1.wav')
-        unlocked = true
-    }
-
-    const getModelSounds = (model) => {
-        if (!isUnlocked()) return null
-        const key = model || DEFAULT_MODEL
-        if (modelCache.has(key)) return modelCache.get(key)
-
-        const paths = getSoundPaths(key)
-        const sounds = {
-            jump: howl(paths.jump),
-            death: paths.death.map((p) => howl(p)),
-            pain: {
-                25: howl(paths.pain[25]),
-                50: howl(paths.pain[50]),
-                75: howl(paths.pain[75]),
-                100: howl(paths.pain[100]),
-            },
-        }
-        modelCache.set(key, sounds)
-        return sounds
-    }
-
-    const pickPainLevel = (damage) => {
-        if (damage >= 100) return 100
-        if (damage >= 75) return 75
-        if (damage >= 50) return 50
-        if (damage >= 25) return 25
-        return null
-    }
-
-    const playRandom = (arr) => arr?.[Math.floor(Math.random() * arr.length)]?.play()
-
-    return {
-        unlock: () => init(),
-        jump: (model) => {
-            if (!isUnlocked()) return
-            const sounds = model ? getModelSounds(model) : { jump: defaultJump }
-            sounds?.jump?.play()
-        },
-        death: (model) => {
-            if (!isUnlocked()) return
-            const sounds = getModelSounds(model)
-            if (sounds) playRandom(sounds.death)
-        },
-        pain: (model, damage) => {
-            if (!isUnlocked()) return
-            const lvl = pickPainLevel(damage)
-            if (lvl) getModelSounds(model)?.pain?.[lvl]?.play()
-        },
-        machinegun: () => isUnlocked() && weapons?.machinegun.play(),
-        shotgun: () => isUnlocked() && weapons?.shotgun.play(),
-        grenade: () => isUnlocked() && weapons?.grenade.play(),
-        rocket: () => isUnlocked() && weapons?.rocket.play(),
-        railgun: () => isUnlocked() && weapons?.railgun.play(),
-        plasma: () => isUnlocked() && weapons?.plasma.play(),
-        shaft: () => isUnlocked() && weapons?.shaft.play(),
-        bfg: () => isUnlocked() && weapons?.bfg.play(),
-        rocketExplode: () => isUnlocked() && weapons?.rocketExplode.play(),
-        grenadeExplode: () => isUnlocked() && weapons?.grenadeExplode.play(),
-        plasmaHit: () => isUnlocked() && weapons?.plasmaHit.play(),
-        hit: () => isUnlocked() && weapons?.hit.play(),
-        noAmmo: () => isUnlocked() && weapons?.noAmmo.play(),
-        respawn: () => isUnlocked() && weapons?.respawn.play(),
-        matchStart: () => isUnlocked() && weapons?.matchStart.play(),
-        gameEnd: () => isUnlocked() && weapons?.gameEnd.play(),
-        wpPickup: () => isUnlocked() && weapons?.wpPickup.play(),
-        ammoPickup: () => isUnlocked() && weapons?.ammoPickup.play(),
-        armor: () => isUnlocked() && weapons?.armor.play(),
-        shard: () => isUnlocked() && weapons?.shard.play(),
-        health: (amount) => {
-            if (!isUnlocked()) return
-            if (amount >= 100) weapons?.health100.play()
-            else if (amount >= 50) weapons?.health50.play()
-            else if (amount >= 25) weapons?.health25.play()
-            else weapons?.health5.play()
-        },
-        quad: () => isUnlocked() && weapons?.quad.play(),
-        gauntlet: (state) => {
-            if (!isUnlocked()) return
-            if (state === 'active') weapons?.gauntletA.play()
-            else if (state === 'hit1') weapons?.gauntletR1.play()
-            else if (state === 'hit2') weapons?.gauntletR2.play()
         },
     }
 }

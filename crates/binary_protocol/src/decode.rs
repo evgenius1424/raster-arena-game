@@ -123,12 +123,12 @@ mod tests {
 
     #[test]
     fn join_room_roundtrip() {
-        let encoded = encode_join_room("room-1", "dm2");
+        let encoded = encode_join_room("room-1", "crucible");
         let decoded = decode_client_message(&encoded).unwrap();
         match decoded {
             ClientMsg::JoinRoom { room_id, map } => {
                 assert_eq!(room_id, Some("room-1".to_string()));
-                assert_eq!(map, Some("dm2".to_string()));
+                assert_eq!(map, Some("crucible".to_string()));
             }
             _ => panic!("expected JoinRoom"),
         }

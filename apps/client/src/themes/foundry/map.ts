@@ -1,18 +1,13 @@
 import { createRng, hash2, type Rng } from '@game/sprites'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import type { MapGrid } from '../types'
+import { findRuns, forEachSolid, isCeiling, lowestSolidRow, reachBelow, type Run } from '../grid'
 import { C } from './palette'
 
 const PANEL_W = 64
 const PANEL_H = 48
 const BEVEL = 3
 const CORNER = 2.5
-
-interface Run {
-    row: number
-    from: number
-    to: number
-}
 
 interface Lamp {
     x: number
@@ -28,7 +23,8 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     const { canvas, ctx } = createArt(width, height, density)
     const rng = createRng(seed)
 
-    const ceilings = findRuns(map, (c, r) => map.solid(c, r) && !map.solid(c, r + 1))
+    const floorRow = lowestSolidRow(map)
+    const ceilings = findRuns(map, (c, r) => isCeiling(map, c, r, floorRow))
     const platforms = findRuns(
         map,
         (c, r) => map.solid(c, r) && !map.solid(c, r - 1) && !map.solid(c, r + 1),
@@ -309,13 +305,6 @@ function placeLamps(map: MapGrid, ceilings: Run[], rng: Rng): Lamp[] {
     return lamps
 }
 
-function reachBelow(map: MapGrid, x: number, startRow: number): number {
-    const col = Math.floor(x / map.tileW)
-    let row = startRow
-    while (row < map.rows && !map.solid(col, row) && (row - startRow) * map.tileH < 110) row++
-    return Math.max(24, (row - startRow) * map.tileH + 6)
-}
-
 function rivet(ctx: Ctx, x: number, y: number, r: number, color: string) {
     ctx.fillStyle = radial(ctx, x - r * 0.3, y - r * 0.3, r * 1.4, [
         [0, shade(color, 0.45)],
@@ -325,25 +314,4 @@ function rivet(ctx: Ctx, x: number, y: number, r: number, color: string) {
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.fill()
-}
-
-function forEachSolid(map: MapGrid, fn: (col: number, row: number) => void) {
-    for (let row = 0; row < map.rows; row++)
-        for (let col = 0; col < map.cols; col++) if (map.solid(col, row)) fn(col, row)
-}
-
-function findRuns(map: MapGrid, test: (col: number, row: number) => boolean): Run[] {
-    const runs: Run[] = []
-    for (let row = 0; row < map.rows; row++) {
-        let start = -1
-        for (let col = 0; col <= map.cols; col++) {
-            const hit = col < map.cols && test(col, row)
-            if (hit && start < 0) start = col
-            if (!hit && start >= 0) {
-                runs.push({ row, from: start, to: col - 1 })
-                start = -1
-            }
-        }
-    }
-    return runs
 }

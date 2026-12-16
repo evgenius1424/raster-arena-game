@@ -2,10 +2,11 @@ import './lab.css'
 import { hashString } from '@game/sprites'
 import { getTheme, listThemes, type ItemId, type MapGrid, type ProjectileKind } from '../themes'
 import { mountCharacters } from './characters'
+import { soundCards } from './sounds'
 
 const TILE_W = 32
 const TILE_H = 16
-const MAPS = ['dm2', 't4']
+const MAPS = ['crucible', 'spire']
 const ITEMS: ItemId[] = [
     'health5',
     'health25',
@@ -25,7 +26,7 @@ const SOLID: Record<string, 'neutral' | 'red' | 'blue'> = {
 const params = new URLSearchParams(location.search)
 const state = {
     theme: params.get('theme') ?? 'foundry',
-    map: params.get('map') ?? 'dm2',
+    map: params.get('map') ?? 'crucible',
     seed: params.get('seed') ?? '',
     zoom: Number(params.get('zoom') ?? 3),
 }
@@ -55,6 +56,7 @@ async function render() {
             'Projectiles',
             PROJECTILES.map((kind) => figure(copy(theme.projectile(kind, 6).canvas), 1, kind)),
         ),
+        section('Sounds', soundCards(theme)),
     )
 
     const started = performance.now()

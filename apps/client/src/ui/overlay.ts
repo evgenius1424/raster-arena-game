@@ -1,6 +1,7 @@
-import { Input } from '../core/helpers'
+import { Input, Sound } from '../core/helpers'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
+import { listThemes } from '../themes'
 
 type Standing = { id: number; name: string; local: boolean; frags: number; deaths: number }
 type KillEvent = {
@@ -16,7 +17,7 @@ type Actions = {
     isOnline(): boolean
 }
 
-const MAPS = ['dm2', 't4']
+const MAPS = ['crucible', 'spire']
 const FEED_LIMIT = 5
 const FEED_TTL_MS = 4500
 const CONTROLS: [string, string][] = [
@@ -152,7 +153,7 @@ function renderMenu() {
     const a = actions()
     const online = a.isOnline()
     const bots = (Match.standings() as Standing[]).filter((s) => !s.local).length
-    const currentMap = new URLSearchParams(location.search).get('mapfile') ?? 'dm2'
+    const currentMap = new URLSearchParams(location.search).get('mapfile') ?? 'crucible'
 
     const panel = el('div', 'ra-panel')
     const resume = button('Resume', () => closeMenu(), 'ra-primary')
@@ -175,15 +176,35 @@ function renderMenu() {
                 ),
             )
         }
+        const themeRow = row('Theme', 'ra-row ra-stack')
+        for (const t of listThemes()) {
+            themeRow.append(
+                button(
+                    t.name,
+                    () => switchTheme(t.id),
+                    t.id === theme.id ? 'ra-chip ra-on' : 'ra-chip',
+                ),
+            )
+        }
         panel.append(
             botRow,
             mapRow,
+            themeRow,
             button('Restart match', () => {
                 a.restartMatch()
                 closeMenu()
             }),
         )
     }
+
+    const volume = Math.round(Sound.getVolume() * 100)
+    const volumeRow = row('Volume')
+    volumeRow.append(
+        button('−', () => setVolume(-0.1), 'ra-small'),
+        span(`${volume}%`, 'ra-value'),
+        button('+', () => setVolume(0.1), 'ra-small'),
+    )
+    panel.append(volumeRow)
 
     const controls = el('div', 'ra-controls')
     for (const [keys, what] of CONTROLS) {
@@ -193,6 +214,19 @@ function renderMenu() {
     }
     panel.append(heading('Controls', 'h3'), controls)
     ui.menu.replaceChildren(panel)
+}
+
+function switchTheme(id: string) {
+    if (id === theme.id) return
+    const params = new URLSearchParams(location.search)
+    params.set('theme', id)
+    location.search = params.toString()
+}
+
+function setVolume(delta: number) {
+    Sound.setVolume(Sound.getVolume() + delta)
+    Sound.play('pickupShard')
+    renderMenu()
 }
 
 function actions(): Actions {
@@ -240,8 +274,8 @@ function heading(text: string, tag = 'h2') {
     return node
 }
 
-function row(label: string) {
-    const node = el('div', 'ra-row')
+function row(label: string, className = 'ra-row') {
+    const node = el('div', className)
     node.append(span(label, 'ra-label'))
     return node
 }
@@ -289,7 +323,8 @@ function injectStyle() {
 .ra-panel button.ra-primary { background: ${hex(t.accent)}; color: ${hex(t.panel)}; border-color: transparent; }
 .ra-panel button.ra-small, .ra-panel button.ra-chip { width: auto; margin: 0; padding: 6px 12px; }
 .ra-panel button.ra-on { border-color: ${hex(t.accent)}; color: ${hex(t.accent)}; }
-.ra-row { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.ra-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.ra-stack .ra-label { flex-basis: 100%; }
 .ra-label { flex: 1; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: ${hex(t.dim)}; }
 .ra-value { min-width: 24px; text-align: center; font-size: 18px; font-weight: 700; }
 .ra-controls { display: grid; gap: 6px; }

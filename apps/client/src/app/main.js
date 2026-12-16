@@ -1,4 +1,3 @@
-import { Howler } from 'howler'
 import { Input, Settings, Sound, WeaponId, Console } from '../core/helpers'
 import { Map } from '../game/map'
 import { Player } from '../game/player'
@@ -136,7 +135,6 @@ function setupPointerLock() {
     const gameRoot = document.getElementById('game')
     gameRoot?.addEventListener('click', () => {
         Sound.unlock()
-        Howler.ctx?.state === 'suspended' && Howler.ctx.resume()
         const canvas = gameRoot.querySelector('canvas')
         if (canvas && document.pointerLockElement !== canvas) {
             canvas.requestPointerLock()
@@ -1174,6 +1172,7 @@ function applyMeleeDamage(attacker, hit, targets) {
 function applyDamage(victim, damage, attacker = null) {
     if (!victim || !Number.isFinite(damage) || damage <= 0) return
     victim.takeDamage(damage, attacker?.id ?? victim.id)
+    if (attacker && attacker === localPlayer && victim !== attacker) Sound.hit()
     BotManager.notifyDamage(victim, attacker)
 }
 

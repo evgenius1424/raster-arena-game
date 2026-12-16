@@ -4,8 +4,8 @@ import { createRequire } from 'node:module'
 
 const BASE = process.env.LAB_URL ?? 'http://localhost:8080/lab.html'
 const OUT = process.env.LAB_OUT ?? 'lab-shots'
-const THEMES = (process.env.LAB_THEMES ?? 'foundry').split(',')
-const MAPS = (process.env.LAB_MAPS ?? 'dm2,t4').split(',')
+const THEMES = (process.env.LAB_THEMES ?? 'foundry,wizard').split(',')
+const MAPS = (process.env.LAB_MAPS ?? 'crucible,spire').split(',')
 
 const { chromium } = await loadPlaywright()
 

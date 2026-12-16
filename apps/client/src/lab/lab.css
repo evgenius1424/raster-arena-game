@@ -74,3 +74,15 @@ canvas.px {
     color: #6b7890;
     margin-top: 6px;
 }
+
+button.sound {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+    cursor: pointer;
+}
+
+button.sound:hover {
+    border-color: #7ab8ff;
+}
