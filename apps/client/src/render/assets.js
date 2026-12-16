@@ -34,13 +34,8 @@ const ITEM_PATHS = {
 const textures = {}
 
 export async function loadAssets() {
-    textures.brick = genBrickTexture()
     textures.explosion = genExplosionTexture()
     textures.smoke = genSmokeTexture()
-    textures.background = await loadWithFallback(
-        '/assets/backgrounds/bg_1.jpg',
-        genBackgroundTexture,
-    )
     textures.projectiles = {
         rocket: genProjectileTexture('rocket'),
         plasma: genProjectileTexture('plasma'),
@@ -84,14 +79,6 @@ export async function ensureModelLoaded(modelId, skinId) {
     pendingLoads.set(key, promise)
     await promise
     pendingLoads.delete(key)
-}
-
-async function loadWithFallback(path, fallbackFn) {
-    try {
-        return await PIXI.Assets.load(path)
-    } catch {
-        return fallbackFn()
-    }
 }
 
 async function loadIconMap(paths) {
@@ -141,72 +128,6 @@ function createCanvas(w, h) {
     canvas.width = w
     canvas.height = h
     return { canvas, ctx: canvas.getContext('2d') }
-}
-
-function genBrickTexture() {
-    const { canvas, ctx } = createCanvas(PhysicsConstants.TILE_W, PhysicsConstants.TILE_H)
-
-    ctx.fillStyle = '#888888'
-    ctx.fillRect(0, 0, PhysicsConstants.TILE_W, PhysicsConstants.TILE_H)
-
-    const imageData = ctx.getImageData(0, 0, PhysicsConstants.TILE_W, PhysicsConstants.TILE_H)
-    const data = imageData.data
-    for (let i = 0; i < data.length; i += 4) {
-        const noise = (Math.random() - 0.5) * 20
-        data[i] = clamp(data[i] + noise)
-        data[i + 1] = clamp(data[i + 1] + noise)
-        data[i + 2] = clamp(data[i + 2] + noise)
-    }
-    ctx.putImageData(imageData, 0, 0)
-
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'
-    ctx.fillRect(0, 0, PhysicsConstants.TILE_W, 2)
-    ctx.fillStyle = 'rgba(255,255,255,0.2)'
-    ctx.fillRect(0, 0, 2, PhysicsConstants.TILE_H)
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'
-    ctx.fillRect(0, PhysicsConstants.TILE_H - 2, PhysicsConstants.TILE_W, 2)
-    ctx.fillStyle = 'rgba(0,0,0,0.2)'
-    ctx.fillRect(PhysicsConstants.TILE_W - 2, 0, 2, PhysicsConstants.TILE_H)
-
-    ctx.strokeStyle = 'rgba(0,0,0,0.15)'
-    ctx.lineWidth = 1
-    ctx.strokeRect(1, 1, PhysicsConstants.TILE_W - 2, PhysicsConstants.TILE_H - 2)
-
-    return PIXI.Texture.from(canvas)
-}
-
-function genBackgroundTexture() {
-    const { canvas, ctx } = createCanvas(64, 64)
-
-    ctx.fillStyle = '#1a1a2e'
-    ctx.fillRect(0, 0, 64, 64)
-
-    for (let y = 0; y < 64; y++) {
-        for (let x = 0; x < 64; x++) {
-            const noise =
-                Math.sin(x * 0.3) * Math.cos(y * 0.3) * 10 +
-                Math.sin(x * 0.7 + y * 0.5) * 5 +
-                (Math.random() - 0.5) * 15
-            const b = clamp(26 + noise)
-            ctx.fillStyle = `rgb(${b},${b},${b + 10})`
-            ctx.fillRect(x, y, 1, 1)
-        }
-    }
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.03)'
-    ctx.lineWidth = 1
-    for (let i = 0; i < 64; i += 16) {
-        ctx.beginPath()
-        ctx.moveTo(i, 0)
-        ctx.lineTo(i, 64)
-        ctx.stroke()
-        ctx.beginPath()
-        ctx.moveTo(0, i)
-        ctx.lineTo(64, i)
-        ctx.stroke()
-    }
-
-    return PIXI.Texture.from(canvas)
 }
 
 function genPlayerTexture() {

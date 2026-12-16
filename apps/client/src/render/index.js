@@ -1,7 +1,4 @@
-import * as PIXI from 'pixi.js'
-import { getTexture } from './assets'
-import { app, renderer, stage, world } from './app'
-import { BG_TILE_SCALE } from './constants'
+import { farLayer, renderer, stage, theme, world, worldRoot } from './app'
 import { createHUD, updateHUD } from './hud'
 import {
     cleanupBotSprite,
@@ -27,13 +24,19 @@ import {
     renderShaftShots,
     renderSmoke,
 } from './effects'
-import { initCamera, recalcCamera, updateCamera } from './camera'
+import { initCamera, recalcCamera, setFarBackground, updateCamera } from './camera'
+import { bufferToTexture } from './textures'
+import { hashString } from '@game/sprites'
 
-let bgSprite = null
 const hud = createHUD()
 
 stage.addChild(hud.container)
-initCamera({ renderer, world, hud, getBackgroundSprite: () => bgSprite })
+initCamera({ renderer, stage, worldRoot, world, hud })
+setFarBackground(
+    farLayer,
+    bufferToTexture(theme.farBackground(hashString(theme.id))),
+    theme.parallax,
+)
 addEventListener('resize', recalcCamera)
 
 export const Render = {
@@ -52,8 +55,6 @@ export const Render = {
 }
 
 function initSprites(player) {
-    bgSprite = createBackground()
-    if (bgSprite) world.addChildAt(bgSprite, 0)
     initPlayerSprites(player)
 }
 
@@ -63,25 +64,16 @@ function setSceneReady(visible) {
 }
 
 function renderGame(player, bots = []) {
-    updateCamera(player)
     renderPlayers(player, bots)
     renderEffects(player)
+    updateCamera(player)
     updateHUD(player, hud)
-    app.render()
+    renderer.render(stage)
 }
 
 function setNetDebugOverlay(text, visible) {
     hud.netDebug.visible = !!visible
     hud.netDebug.text = text ?? ''
-}
-
-function createBackground() {
-    const texture = getTexture('background')
-    if (!texture) return null
-
-    const sprite = new PIXI.TilingSprite(texture, innerWidth, innerHeight)
-    sprite.tileScale.set(BG_TILE_SCALE)
-    return sprite
 }
 
 function renderPlayers(player, bots) {
