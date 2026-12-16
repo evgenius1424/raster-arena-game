@@ -95,6 +95,19 @@ export interface FxStyle {
     item: Record<ItemId, number>
 }
 
+export interface UiTokens {
+    font: string
+    panel: number
+    panelEdge: number
+    text: number
+    dim: number
+    accent: number
+    health: number
+    armor: number
+    danger: number
+    power: number
+}
+
 export interface ThemePack {
     id: string
     name: string
@@ -109,4 +122,5 @@ export interface ThemePack {
     item(id: ItemId, density: number): Art
     projectile(kind: ProjectileKind, density: number): Art
     fx: FxStyle
+    ui: UiTokens
 }

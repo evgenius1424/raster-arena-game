@@ -1,4 +1,17 @@
-import type { FxStyle } from '../types'
+import type { FxStyle, UiTokens } from '../types'
+
+export const FOUNDRY_UI: UiTokens = {
+    font: '"Rajdhani", "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif',
+    panel: 0x0c111b,
+    panelEdge: 0x45f3ff,
+    text: 0xe6eefc,
+    dim: 0x5d6a82,
+    accent: 0x45f3ff,
+    health: 0x7dff6a,
+    armor: 0xffd34d,
+    danger: 0xff4d5e,
+    power: 0xb36bff,
+}
 
 export const FOUNDRY_WEAPON_NAMES = [
     'Breaker',

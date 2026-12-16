@@ -5,7 +5,7 @@ import { FOUNDRY_SIZES, foundryCharacter, foundrySkinColor } from './character'
 import { foundryWeapon } from './weapons'
 import { foundryItem } from './items'
 import { foundryProjectile } from './projectiles'
-import { FOUNDRY_FX, FOUNDRY_WEAPON_NAMES } from './fx'
+import { FOUNDRY_FX, FOUNDRY_UI, FOUNDRY_WEAPON_NAMES } from './fx'
 
 export const foundry: ThemePack = {
     id: 'foundry',
@@ -21,4 +21,5 @@ export const foundry: ThemePack = {
     item: foundryItem,
     projectile: foundryProjectile,
     fx: FOUNDRY_FX,
+    ui: FOUNDRY_UI,
 }

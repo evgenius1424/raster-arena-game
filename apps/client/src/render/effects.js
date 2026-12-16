@@ -8,11 +8,13 @@ import { canvasTexture } from './textures'
 import { FX, burst, emit, light, rand, updateFx } from './fx'
 
 const CROUCH_Y_OFFSET = 4
+const RETICLE_RADIUS = 4.5
 const fx = theme.fx
 
 const state = { rails: [], shafts: [], melee: [], focus: null }
 const pools = { body: [], glow: [] }
 const projectileTextures = new Map()
+const reticle = { glow: null, bloom: 0, cooldown: 0, last: 0 }
 const trailMarks = new WeakMap()
 
 Projectiles.onExplosion((x, y, type) => addExplosion(x, y, type))
@@ -510,21 +512,59 @@ function meleeCenter(hit) {
 
 function renderAimLine(player) {
     aimLine.clear()
+    const glow = reticle.glow ?? createReticleGlow()
+    glow.visible = false
     if (!player || player.dead) return
+    const now = performance.now()
+    const dt = reticle.last ? Math.min(50, now - reticle.last) / 16.67 : 1
+    reticle.last = now
+    const cooldown = player.fireCooldown ?? 0
+    if (cooldown > reticle.cooldown + 1) reticle.bloom = 1
+    reticle.cooldown = cooldown
+    reticle.bloom *= Math.pow(0.82, dt)
+
     const { x, y, aimAngle } = getRenderPosition(player)
     const originY = player.crouch ? y + CROUCH_Y_OFFSET : y
     const dist = PhysicsConstants.TILE_W * 2.6
-    const half = Math.max(2, PhysicsConstants.TILE_W * 0.1)
     const cx = x + Math.cos(aimAngle) * dist
     const cy = originY + Math.sin(aimAngle) * dist
-    aimLine
-        .moveTo(cx - half, cy)
-        .lineTo(cx + half, cy)
-        .stroke({ width: 1, color: 0xffffff, alpha: 0.7 })
-    aimLine
-        .moveTo(cx, cy - half)
-        .lineTo(cx, cy + half)
-        .stroke({ width: 1, color: 0xffffff, alpha: 0.7 })
+    const color = fx.muzzle[player.currentWeapon] ?? 0xffffff
+    const r = RETICLE_RADIUS + reticle.bloom * 3
+    const span = 0.5
+
+    for (let i = 0; i < 4; i++) {
+        const mid = Math.PI / 4 + (i * Math.PI) / 2
+        aimLine
+            .arc(cx, cy, r, mid - span, mid + span)
+            .stroke({ width: 2.6, color: 0x05070c, alpha: 0.55 })
+        aimLine.arc(cx, cy, r, mid - span, mid + span).stroke({ width: 1.2, color, alpha: 0.95 })
+    }
+    for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2
+        const inner = r + 1.6
+        const outer = r + 3.4
+        aimLine
+            .moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner)
+            .lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer)
+            .stroke({ width: 1, color, alpha: 0.8 })
+    }
+    aimLine.circle(cx, cy, 1.4).fill({ color: 0x05070c, alpha: 0.6 })
+    aimLine.circle(cx, cy, 0.8).fill({ color: 0xffffff })
+
+    glow.visible = true
+    glow.position.set(cx, cy)
+    glow.tint = color
+    glow.alpha = 0.3 + reticle.bloom * 0.4
+    glow.scale.set((r * 4) / 128)
+}
+
+function createReticleGlow() {
+    const glow = new PIXI.Sprite(FX.glow)
+    glow.anchor.set(0.5)
+    glow.blendMode = 'add'
+    aimLine.parent.addChildAt(glow, aimLine.parent.getChildIndex(aimLine))
+    reticle.glow = glow
+    return glow
 }
 
 function line(s, width, color, alpha) {
