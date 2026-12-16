@@ -1,11 +1,13 @@
 import * as PIXI from 'pixi.js'
-import { fxGlow, fxSmoke } from './app'
+import { fxGlow, fxLight, fxSmoke } from './app'
 
 export const FX = { glow: null, puff: null, spark: null, ring: null }
 
 const TEX_SIZE = { glow: 128, puff: 96, spark: 64, ring: 128 }
+const MAX_PARTICLES = 1500
 const particles = []
-const pools = { glow: [], smoke: [] }
+const pools = { glow: [], smoke: [], light: [] }
+const LAYERS = { glow: () => fxGlow, smoke: () => fxSmoke, light: () => fxLight }
 let lastTime = 0
 
 export function initFxTextures() {
@@ -16,9 +18,11 @@ export function initFxTextures() {
 }
 
 export function emit(p) {
+    if (particles.length >= MAX_PARTICLES && (p.low || particles.length >= MAX_PARTICLES * 1.2))
+        return
     particles.push({
         tex: p.tex ?? 'glow',
-        add: p.add ?? true,
+        layer: p.layer ?? (p.add === false ? 'smoke' : 'glow'),
         x: p.x,
         y: p.y,
         vx: p.vx ?? 0,
@@ -39,6 +43,10 @@ export function emit(p) {
     })
 }
 
+export function light(x, y, size, color, alpha, life) {
+    emit({ x, y, layer: 'light', size0: size, size1: size * 1.1, color, alpha, life, rotation: 0 })
+}
+
 export function burst(count, make) {
     for (let i = 0; i < count; i++) emit(make(i))
 }
@@ -49,6 +57,7 @@ export function updateFx() {
     lastTime = now
     hide(pools.glow)
     hide(pools.smoke)
+    hide(pools.light)
 
     for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i]
@@ -72,6 +81,10 @@ export function updateFx() {
     }
 }
 
+export function particleCount() {
+    return particles.length
+}
+
 export function clearFx() {
     particles.length = 0
 }
@@ -82,7 +95,7 @@ export function rand(min, max) {
 
 function draw(p) {
     const t = p.age / p.life
-    const sprite = take(p.add ? pools.glow : pools.smoke, p.add ? fxGlow : fxSmoke, p.add)
+    const sprite = take(pools[p.layer], LAYERS[p.layer](), p.layer !== 'smoke')
     const tex = FX[p.tex]
     if (sprite.texture !== tex) sprite.texture = tex
     const size = p.size0 + (p.size1 - p.size0) * easeOut(t)

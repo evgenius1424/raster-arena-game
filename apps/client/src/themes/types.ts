@@ -89,6 +89,9 @@ export interface FxStyle {
     shaft: Beam
     impact: number
     melee: number
+    hit: number
+    dust: number
+    debris: number
     item: Record<ItemId, number>
 }
 

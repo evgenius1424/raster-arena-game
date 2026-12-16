@@ -1,5 +1,6 @@
 import * as PIXI from 'pixi.js'
 import { theme } from './app'
+import { particleCount } from './fx'
 
 const HEALTH_THRESHOLDS = [
     { min: 100, color: 0x00aaff },
@@ -42,6 +43,38 @@ const STYLES = {
         fill: 0xa8e6ff,
         stroke: { color: 0x000000, width: 2 },
     },
+}
+
+export function createFpsMeter() {
+    const text = createText('', STYLES.netDebug, { x: 12 })
+    text.y = 10
+    const meter = {
+        text,
+        frames: 0,
+        worst: 0,
+        cpu: 0,
+        gpu: 0,
+        last: performance.now(),
+        since: performance.now(),
+    }
+    meter.tick = (cpu, gpu) => {
+        const now = performance.now()
+        meter.cpu += cpu
+        meter.gpu += gpu
+        meter.worst = Math.max(meter.worst, now - meter.last)
+        meter.last = now
+        meter.frames++
+        if (now - meter.since < 500) return
+        const fps = (meter.frames * 1000) / (now - meter.since)
+        const n = meter.frames
+        text.text = `${fps.toFixed(0)} fps · worst ${meter.worst.toFixed(1)} ms · scene ${(meter.cpu / n).toFixed(2)} ms · draw ${(meter.gpu / n).toFixed(2)} ms · ${particleCount()} particles`
+        meter.cpu = 0
+        meter.gpu = 0
+        meter.frames = 0
+        meter.worst = 0
+        meter.since = now
+    }
+    return meter
 }
 
 export function createHUD() {

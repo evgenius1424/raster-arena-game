@@ -68,6 +68,9 @@ export const FOUNDRY_FX: FxStyle = {
     shaft: { core: 0xf3e6ff, glow: 0xb36bff },
     impact: 0xffd27a,
     melee: 0xffb347,
+    hit: 0xffd27a,
+    dust: 0x9aa3b4,
+    debris: 0x7f90ad,
     item: {
         health5: 0x7dff6a,
         health25: 0xffd34d,
