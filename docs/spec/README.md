@@ -40,6 +40,6 @@ Sprite Lab: `http://localhost:8080/lab.html` (`?theme=&map=&zoom=&seed=`). `npm 
 
 - Bones: hip → torso → neck → head; two shoulders → upper arm → forearm; hip → thigh → shin. Parts are drawn pointing down from their pivot.
 - Aim rotates the weapon around a pivot under the shoulder. Both arms use two-bone IK to reach the weapon's `rearGrip` and `frontGrip` (one-handed weapons set `frontGrip: null`).
-- Legs use IK to procedural foot targets with hips spread apart: a stance/swing gait whose stride follows horizontal speed, hip bob, tucked poses in the air, a low wide crouch stance and a short-stride crouch walk.
+- Legs use IK to procedural foot targets with hips spread apart: a stance/swing gait whose stride follows horizontal speed, a level upper body (no head bob), tucked poses in the air, a low wide crouch stance and a short-stride crouch walk.
 - Head turns partly toward the aim, torso leans with speed, recoil kicks the weapon back on fire, death falls and fades.
 - Back limbs are pre-shaded darker for depth. Facing left mirrors the whole body.

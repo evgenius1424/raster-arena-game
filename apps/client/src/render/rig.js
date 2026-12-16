@@ -11,6 +11,7 @@ const DEATH_FALL_MS = 420
 const DEATH_FADE_MS = 1400
 const HEAD_TURN = 0.45
 const HEAD_TURN_MAX = 0.4
+const STRIDE_SINK = 1
 const SOLE = 1.2
 const CROUCH_HIP = 12.5
 const CROUCH_LEAN = 0.5
@@ -105,8 +106,8 @@ export function updateRig(rig, player, pos) {
     if (grounded && speed > 0.05) rig.phase = (rig.phase + (speed * dt) / (4 * stride)) % 1
 
     const ground = sizes.hipY + sizes.thigh + sizes.shin - SOLE
-    const bob = rig.walk * (crouch ? 0.6 : 1.4) * Math.cos(rig.phase * Math.PI * 4)
-    const hip = { x: 0, y: (crouch ? CROUCH_HIP : sizes.hipY) + bob }
+    const sink = crouch ? 0 : rig.walk * STRIDE_SINK
+    const hip = { x: 0, y: (crouch ? CROUCH_HIP : sizes.hipY) + sink }
     const lean = crouch
         ? CROUCH_LEAN
         : clamp(vx * 0.06, -0.18, 0.22) * rig.walk + (grounded ? 0 : -0.06)
