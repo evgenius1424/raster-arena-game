@@ -1,6 +1,7 @@
 import { Sound, WeaponId } from '../core/helpers'
 import { Projectiles } from './projectiles'
 import { Physics, PhysicsConstants } from './physics'
+import { random } from '../core/random'
 
 const HITSCAN_CONFIG = {
     [WeaponId.MACHINE]: { type: 'hitscan', sound: Sound.machinegun },
@@ -57,7 +58,7 @@ function fireShotgun(player) {
     const pellets = []
 
     for (let i = 0; i < c.SHOTGUN_PELLETS; i++) {
-        const angle = aimAngle + (Math.random() - 0.5) * c.SHOTGUN_SPREAD
+        const angle = aimAngle + (random() - 0.5) * c.SHOTGUN_SPREAD
         pellets.push({
             trace: rayTrace(x, y, angle, Physics.getHitscanRange(WeaponId.SHOTGUN)),
             damage: PhysicsConstants.getDamage(WeaponId.SHOTGUN),

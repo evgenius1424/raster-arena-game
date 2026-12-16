@@ -21,6 +21,7 @@ Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
 | 4   | Game UI (menus as overlays) | [phase-4-game-ui.md](phase-4-game-ui.md)           | Menu → match → menu without a reload                                                                                                                                                                             |
 | 5   | Feel and multiplayer        | to write                                           | Replay test identical on Rust and WASM                                                                                                                                                                           |
 | 6   | Wizard Duel theme + sound   | [phase-6-wizard-sound.md](phase-6-wizard-sound.md) | No borrowed sounds or names                                                                                                                                                                                      |
+| 7   | Bots that play like humans  | [phase-7-bots.md](phase-7-bots.md)                 | Bots indistinguishable from humans; new hard beats old hard 80%                                                                                                                                                  |
 
 ## Dev URL parameters
 

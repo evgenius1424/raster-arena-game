@@ -12,7 +12,11 @@
         "preview": "vite preview --host 0.0.0.0 --port 4173",
         "format": "prettier --write .",
         "lint": "prettier --check .",
-        "lab:shots": "node scripts/lab-shots.mjs"
+        "lab:shots": "node scripts/lab-shots.mjs",
+        "bots:bake": "node botlab/bake.mjs",
+        "bots:pursuit": "node botlab/pursuit.mjs",
+        "bots:duel": "node botlab/duel.mjs",
+        "bots:tune": "node botlab/tune.mjs"
     },
     "dependencies": {
         "@game/sprites": "*",

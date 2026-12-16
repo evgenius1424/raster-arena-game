@@ -14,6 +14,11 @@ pub use binary_protocol::wasm::{
 };
 
 const HOST_EXPORT_LEN: usize = 12;
+const ROLLOUT_STRIDE: usize = 5;
+const KEY_UP: u8 = 1;
+const KEY_DOWN: u8 = 2;
+const KEY_LEFT: u8 = 4;
+const KEY_RIGHT: u8 = 8;
 
 #[wasm_bindgen]
 pub struct WasmMap {
@@ -82,6 +87,22 @@ impl WasmPlayerState {
         }
     }
 
+    pub fn copy_from(&mut self, other: &WasmPlayerState) {
+        self.inner = other.inner.clone();
+    }
+
+    pub fn last_was_jump(&self) -> bool {
+        self.inner.last_was_jump
+    }
+
+    pub fn last_key_up(&self) -> bool {
+        self.inner.last_key_up
+    }
+
+    pub fn speed_jump_dir(&self) -> i32 {
+        self.inner.speed_jump_dir
+    }
+
     pub fn export_to_host(&self, out: &mut [f32]) {
         if out.len() < HOST_EXPORT_LEN {
             return;
@@ -142,6 +163,33 @@ impl WasmPhysicsKernel {
 
     pub fn step_player(&self, state: &mut WasmPlayerState, input: &WasmPlayerInput, map: &WasmMap) {
         step_player(&mut state.inner, input.inner, &map.inner);
+    }
+
+    pub fn rollout(
+        &self,
+        state: &mut WasmPlayerState,
+        keys: &[u8],
+        map: &WasmMap,
+        out: &mut [f32],
+    ) -> usize {
+        let ticks = keys.len().min(out.len() / ROLLOUT_STRIDE);
+        for (tick, &mask) in keys.iter().take(ticks).enumerate() {
+            let input = PlayerInput {
+                key_up: mask & KEY_UP != 0,
+                key_down: mask & KEY_DOWN != 0,
+                key_left: mask & KEY_LEFT != 0,
+                key_right: mask & KEY_RIGHT != 0,
+            };
+            step_player(&mut state.inner, input, &map.inner);
+            let p = &state.inner;
+            let base = tick * ROLLOUT_STRIDE;
+            out[base] = p.x;
+            out[base + 1] = p.y;
+            out[base + 2] = p.velocity_x;
+            out[base + 3] = p.velocity_y;
+            out[base + 4] = rollout_flags(p);
+        }
+        ticks
     }
 }
 
@@ -848,4 +896,19 @@ pub fn wasm_segment_aabb_t(
         max_y,
     };
     physics_core::segment_aabb_t(x0, y0, x1, y1, aabb).unwrap_or(-1.0)
+}
+
+fn rollout_flags(p: &PlayerState) -> f32 {
+    let mut flags = 0_u32;
+    if p.cache_on_ground {
+        flags |= 1;
+    }
+    if p.crouch {
+        flags |= 2;
+    }
+    if p.last_was_jump {
+        flags |= 4;
+    }
+    flags |= (p.speed_jump.clamp(0, 7) as u32) << 3;
+    flags as f32
 }

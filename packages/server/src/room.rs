@@ -11,8 +11,8 @@ use tokio::time::interval;
 use tracing::{debug, info, warn};
 
 use crate::binary::{
-    encode_player_joined, encode_player_left, encode_room_state,
-    player_snapshot_from_state, ItemSnapshot, SnapshotEncoder,
+    encode_player_joined, encode_player_left, encode_room_state, player_snapshot_from_state,
+    ItemSnapshot, SnapshotEncoder,
 };
 use crate::binary::{EffectEvent, PlayerSnapshot};
 use crate::constants::{
@@ -58,14 +58,12 @@ pub enum RoomStatus {
     Closed,
 }
 
-
 #[derive(Clone, Debug)]
 pub struct RoomConfig {
     pub name: String,
     pub max_players: usize,
     pub tick_rate: u64,
 }
-
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum JoinError {
@@ -672,6 +670,30 @@ impl RoomTask {
     }
 }
 
+fn facing_from_keys(input: &PlayerInput) -> bool {
+    if input.key_left != input.key_right {
+        input.key_left
+    } else {
+        input.facing_left
+    }
+}
+
+fn aim_within_facing(aim: f32, facing_left: bool) -> f32 {
+    if !aim.is_finite() {
+        return if facing_left {
+            std::f32::consts::PI
+        } else {
+            0.0
+        };
+    }
+    let looks_left = aim.cos() < 0.0;
+    if looks_left == facing_left {
+        aim
+    } else {
+        std::f32::consts::PI - aim
+    }
+}
+
 struct JoinResult {
     player_id: PlayerId,
     joined_name: String,
@@ -684,8 +706,8 @@ fn apply_input_to_state(input: &PlayerInput, state: &mut PlayerState) {
     state.key_down = input.key_down;
     state.key_left = input.key_left;
     state.key_right = input.key_right;
-    state.aim_angle = input.aim_angle;
-    state.facing_left = input.facing_left;
+    state.facing_left = facing_from_keys(input);
+    state.aim_angle = aim_within_facing(input.aim_angle, state.facing_left);
 
     if let Some(weapon) = input.weapon_switch {
         let idx = weapon as usize;
@@ -764,5 +786,28 @@ mod tests {
         room.leave(PlayerId(10));
         tokio::task::yield_now().await;
         assert!(!room.contains_player(PlayerId(10)).await);
+    }
+
+    #[test]
+    fn movement_keys_decide_facing_and_aim_stays_in_front() {
+        let mut state = physics_core::types::PlayerState::new(1);
+        let input = super::PlayerInput {
+            key_right: true,
+            aim_angle: 3.0,
+            facing_left: true,
+            ..Default::default()
+        };
+        super::apply_input_to_state(&input, &mut state);
+        assert!(!state.facing_left);
+        assert!(state.aim_angle.cos() > 0.0);
+
+        let idle = super::PlayerInput {
+            aim_angle: 3.0,
+            facing_left: true,
+            ..Default::default()
+        };
+        super::apply_input_to_state(&idle, &mut state);
+        assert!(state.facing_left);
+        assert!((state.aim_angle - 3.0).abs() < f32::EPSILON);
     }
 }

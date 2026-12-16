@@ -2,50 +2,38 @@ import { Input, Settings, Sound, WeaponId, Console } from '../core/helpers'
 import { Map } from '../game/map'
 import { Player } from '../game/player'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { getPlayerHitbox, segmentAabbT } from '../game/collision'
 import { Render } from '../render'
 import { Projectiles } from '../game/projectiles'
 import { loadAssets, ensureModelLoaded } from '../render/assets'
 import { Bot } from '../bot/bot'
 import { BotManager } from '../bot/manager'
+import { preloadNavGraph } from '../bot/nav/graph'
 import { NetworkClient } from '../net/client'
 import { getBackendWsUrl } from '../net/wsEndpoint'
 import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
+import { World } from '../game/world'
+import { applyWeaponInput } from '../game/input'
 import { mountOverlay } from '../ui/overlay'
+import { createRecorder } from '../game/recorder'
 
 const AIM_INPUT_SCALE = 0.5
-const PICKUP_RADIUS = PhysicsConstants.PICKUP_RADIUS
 const MAX_AIM_DELTA = 12
 const KEY_AIM_SPEED = 2.6
-const GAUNTLET_PLAYER_RADIUS = PhysicsConstants.GAUNTLET_PLAYER_RADIUS
 const GAUNTLET_SPARK_OFFSET = PhysicsConstants.GAUNTLET_RANGE
-
-const PROJECTILE_WEAPONS = new Set(['rocket', 'grenade', 'plasma', 'bfg'])
-const PROJECTILE_KIND = Object.freeze({ rocket: 0, grenade: 1, plasma: 2, bfg: 3 })
 const AUTOBOT_DIFFICULTIES = new Set(['easy', 'medium', 'hard'])
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
+const RECORD_KEY = 'F9'
+const AUTOBOT_MAX_CATCHUP = 3
 
 await loadAssets()
 await Map.loadFromQuery()
+await preloadNavGraph(new URLSearchParams(location.search).get('mapfile') ?? 'crucible')
 Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
 if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)
 
-const ITEM_DEFS = {
-    health5: { kind: 'health', amount: 5, max: PhysicsConstants.MAX_HEALTH, respawn: 300 },
-    health25: { kind: 'health', amount: 25, max: PhysicsConstants.MAX_HEALTH, respawn: 300 },
-    health50: { kind: 'health', amount: 50, max: PhysicsConstants.MAX_HEALTH, respawn: 600 },
-    health100: { kind: 'health', amount: 100, max: PhysicsConstants.MEGA_HEALTH, respawn: 900 },
-    armor50: { kind: 'armor', amount: 50, respawn: 600 },
-    armor100: { kind: 'armor', amount: 100, respawn: 900 },
-    quad: { kind: 'quad', respawn: 1200 },
-    weapon_machine: { kind: 'weapon', weaponId: WeaponId.MACHINE, respawn: 600 },
-    weapon_shotgun: { kind: 'weapon', weaponId: WeaponId.SHOTGUN, respawn: 600 },
-    weapon_grenade: { kind: 'weapon', weaponId: WeaponId.GRENADE, respawn: 600 },
-    weapon_rocket: { kind: 'weapon', weaponId: WeaponId.ROCKET, respawn: 600 },
-}
-
 const localPlayer = new Player()
+const recorder = setupRecorder()
 const network = new NetworkClient()
 let netDebugEnabled = false
 let lastNetDebugUpdateAt = 0
@@ -67,7 +55,8 @@ Render.renderMap()
 // doesn't flash at a random local spawn before the server position is known.
 if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 
-const state = { lastMouseY: Input.mouseY, lastMoveDir: 0, lastAimAt: 0 }
+const state = { lastMouseY: Input.mouseY, lastAimAt: 0 }
+const netPending = { weaponSwitch: -1, weaponScroll: 0 }
 
 BotManager.init(localPlayer)
 Match.register(localPlayer, { name: 'You', local: true })
@@ -75,7 +64,11 @@ const _autoBotsCount = window.__GAME_BOTS ?? 0
 for (let i = 0; i < _autoBotsCount; i++) BotManager.spawnBot('medium')
 spawnPlayer(localPlayer)
 setupPointerLock()
-setupExplosionHandlers()
+World.configure({
+    getPlayers: () => BotManager.getAllPlayers(),
+    onDamage: (victim, attacker) => BotManager.notifyDamage(victim, attacker),
+    localPlayer,
+})
 setupConsoleCommands()
 initNetwork()
 autoConnectFromLobby()
@@ -112,6 +105,7 @@ function setBots(count) {
 async function loadMap(name) {
     const loaded = await Map.loadFromName(name)
     if (!loaded) return false
+    await preloadNavGraph(name)
     Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
     Render.renderMap()
     restartMatch()
@@ -125,6 +119,31 @@ function restartMatch() {
     localPlayer.respawn()
     spawnPlayer(localPlayer)
     Match.reset()
+}
+
+function stepAutoBot(timestamp, players) {
+    const tick = Math.floor(timestamp / Physics.getFrameMs())
+    const due =
+        autoBot.lastTick == null ? 1 : Math.min(AUTOBOT_MAX_CATCHUP, tick - autoBot.lastTick)
+    autoBot.lastTick = tick
+    for (let i = 0; i < due; i++) autoBot.controller.update(players)
+}
+
+function setupRecorder() {
+    const params = new URLSearchParams(location.search)
+    if (params.get('record') !== '1') return null
+    const recorder = createRecorder({
+        map: params.get('mapfile') ?? 'crucible',
+        tickMillis: Physics.getFrameMs(),
+    })
+    window.__recorder = recorder
+    window.addEventListener('keydown', (event) => {
+        if (event.code !== RECORD_KEY) return
+        event.preventDefault()
+        recorder.download()
+    })
+    Console.writeText?.(`Recording play. Press ${RECORD_KEY} to save.`)
+    return recorder
 }
 
 function syncUrl(values) {
@@ -144,100 +163,9 @@ function setupPointerLock() {
     })
 }
 
-function setupExplosionHandlers() {
-    Projectiles.onExplosion((x, y, type, proj) => {
-        const projectileKind = PROJECTILE_KIND[type]
-        if (projectileKind == null) return
-
-        const ownerId = proj?.ownerId ?? -1
-        const attacker = BotManager.getAllPlayers().find((player) => player.id === ownerId)
-        const pushScale = attacker?.quadDamage ? PhysicsConstants.QUAD_MULTIPLIER : 1
-        const baseDamage = Physics.getExplosionBaseDamage(projectileKind)
-
-        for (const player of BotManager.getAllPlayers()) {
-            if (player.dead) continue
-
-            const falloff = Physics.applyExplosionKnockback(
-                player,
-                x,
-                y,
-                projectileKind,
-                ownerId,
-                pushScale,
-            )
-            if (falloff < 0) continue
-
-            const damage = baseDamage * falloff
-
-            if (damage > 0) {
-                applyDamage(player, damage, attacker)
-            }
-        }
-    })
-}
-
 function gameLoop(timestamp, player) {
     if (network.isActive()) {
-        network.flushSnapshots()
-        player.prevAimAngle = player.aimAngle
-
-        const remotePlayers = network.getRemotePlayers()
-        for (const remote of remotePlayers) {
-            remote.prevAimAngle = remote.aimAngle
-        }
-
-        let isFiring = Input.isFiring
-        let weaponSwitch = Input.weaponSwitch
-        let weaponScroll = Input.weaponScroll
-
-        if (autoBot.enabled) {
-            const botInput = updateAutoBotForNetworkPlayer(player, remotePlayers)
-            isFiring = botInput.isFiring
-            weaponSwitch = botInput.weaponSwitch
-            weaponScroll = botInput.weaponScroll
-        } else {
-            processMovementInput(player)
-            processAimInput(player)
-        }
-
-        applyWeaponInputPrediction(player, weaponSwitch, weaponScroll)
-
-        const didSendInput = network.sendInput(
-            {
-                tick: timestamp | 0,
-                key_up: player.keyUp,
-                key_down: player.keyDown,
-                key_left: player.keyLeft,
-                key_right: player.keyRight,
-                mouse_down: isFiring,
-                weapon_switch: weaponSwitch,
-                weapon_scroll: weaponScroll,
-                aim_angle: player.aimAngle,
-                facing_left: player.facingLeft,
-            },
-            timestamp,
-        )
-
-        if (didSendInput) {
-            if (!autoBot.enabled) {
-                Input.weaponSwitch = -1
-                Input.weaponScroll = 0
-            }
-        }
-
-        const steps = Physics.updateAllPlayers([player], timestamp)
-        if (steps > 0) {
-            for (let i = 0; i < steps; i++) {
-                player.update()
-                Projectiles.update(1)
-            }
-        }
-        player.decayVisualCorrection(0.85)
-
-        network.updateInterpolation()
-        updateNetDebugOverlay(timestamp)
-        const remoteBots = getRemoteBotWrappers(remotePlayers)
-        Render.renderGame(player, remoteBots)
+        stepNetworkFrame(timestamp, player)
         requestAnimationFrame((ts) => gameLoop(ts, player))
         return
     }
@@ -257,48 +185,77 @@ function gameLoop(timestamp, player) {
         p.prevAimAngle = p.aimAngle
     }
 
-    // Process local player input
-    processMovementInput(player)
-    processWeaponScroll(player)
-    processWeaponSwitch(player)
-    processAimInput(player)
+    readHumanInput(player)
+    World.applyInput(player)
     const steps = Physics.consumeTicks(timestamp)
-    if (steps > 0) {
-        for (let i = 0; i < steps; i++) {
-            processFiring(player)
-
-            BotManager.update()
-
-            for (const bot of BotManager.getBots()) {
-                const result = bot.applyFiring()
-                if (result) {
-                    processBotFireResult(bot.player, result)
-                }
-            }
-
-            player.update()
-            if (player.checkRespawn()) {
-                Sound.respawn()
-            }
-            for (const bot of BotManager.getBots()) {
-                bot.player.update()
-            }
-
-            Physics.stepPlayers(BotManager.getAllPlayers(), 1)
-            Projectiles.update(1)
-
-            for (const p of BotManager.getAllPlayers()) {
-                processProjectileHits(p)
-            }
-
-            for (const p of BotManager.getAllPlayers()) {
-                processItemPickups(p)
-            }
-        }
-    }
+    for (let i = 0; i < steps; i++) stepLocalTick(player)
 
     Render.renderGame(player, BotManager.getBots())
     requestAnimationFrame((ts) => gameLoop(ts, player))
+}
+
+function stepLocalTick(player) {
+    BotManager.update()
+    const players = BotManager.getAllPlayers()
+    for (const p of players) {
+        World.applyInput(p)
+        if (p.input.fire) World.fire(p)
+    }
+    for (const p of players) p.update()
+    if (player.checkRespawn()) Sound.respawn()
+    Physics.stepPlayers(players, 1)
+    World.stepProjectiles()
+    World.stepItems()
+    recorder?.capture(players, (p) => p !== localPlayer)
+}
+
+function stepNetworkFrame(timestamp, player) {
+    network.flushSnapshots()
+    player.prevAimAngle = player.aimAngle
+
+    const remotePlayers = network.getRemotePlayers()
+    for (const remote of remotePlayers) {
+        remote.prevAimAngle = remote.aimAngle
+    }
+
+    if (autoBot.enabled) stepAutoBot(timestamp, [player, ...remotePlayers])
+    else readHumanInput(player)
+
+    const input = player.input
+    if (input.weaponSwitch >= 0) netPending.weaponSwitch = input.weaponSwitch
+    netPending.weaponScroll += input.weaponScroll
+    World.applyInput(player)
+
+    const didSendInput = network.sendInput(
+        {
+            tick: timestamp | 0,
+            key_up: player.keyUp,
+            key_down: player.keyDown,
+            key_left: player.keyLeft,
+            key_right: player.keyRight,
+            mouse_down: input.fire,
+            weapon_switch: netPending.weaponSwitch,
+            weapon_scroll: netPending.weaponScroll,
+            aim_angle: player.aimAngle,
+            facing_left: player.facingLeft,
+        },
+        timestamp,
+    )
+    if (didSendInput) {
+        netPending.weaponSwitch = -1
+        netPending.weaponScroll = 0
+    }
+
+    const steps = Physics.updateAllPlayers([player], timestamp)
+    for (let i = 0; i < steps; i++) {
+        player.update()
+        Projectiles.update(1)
+    }
+    player.decayVisualCorrection(0.85)
+
+    network.updateInterpolation()
+    updateNetDebugOverlay(timestamp)
+    Render.renderGame(player, getRemoteBotWrappers(remotePlayers))
 }
 
 function getRemoteBotWrappers(remotePlayers) {
@@ -316,73 +273,40 @@ function getRemoteBotWrappers(remotePlayers) {
     return remoteBotWrappers
 }
 
-function processBotFireResult(botPlayer, result) {
-    processFireResult(botPlayer, result, BotManager.getOtherPlayers(botPlayer))
-}
-
-function processMovementInput(player) {
-    player.keyUp = Input.keyUp
-    player.keyDown = Input.keyDown
-    player.keyLeft = Input.keyLeft
-    player.keyRight = Input.keyRight
-}
-
-function processWeaponSwitch(player) {
-    if (Input.weaponSwitch < 0) return
-    applyWeaponInputPrediction(player, Input.weaponSwitch, 0)
-    Input.weaponSwitch = -1
-}
-
-function processWeaponScroll(player) {
-    if (Input.weaponScroll === 0) return
-    const direction = Input.weaponScroll < 0 ? -1 : 1
-    Input.weaponScroll = 0
-
-    applyWeaponInputPrediction(player, -1, direction)
-}
-
-function applyWeaponInputPrediction(player, weaponSwitch, weaponScroll) {
-    if (!player) return
-
-    if (Number.isInteger(weaponSwitch) && weaponSwitch >= 0) {
-        if (player.weapons[weaponSwitch]) {
-            player.switchWeapon(weaponSwitch)
-        }
-        return
+function readHumanInput(player) {
+    const input = player.input
+    input.up = Input.keyUp
+    input.down = Input.keyDown
+    input.left = Input.keyLeft
+    input.right = Input.keyRight
+    input.fire = Input.isFiring && !player.dead
+    input.pitchDelta += readAimDelta()
+    if (Input.weaponSwitch >= 0) {
+        input.weaponSwitch = Input.weaponSwitch
+        Input.weaponSwitch = -1
     }
-
-    if (!weaponScroll) return
-    const direction = weaponScroll < 0 ? -1 : 1
-    const total = player.weapons.length
-    for (let step = 1; step <= total; step++) {
-        const next = (player.currentWeapon + direction * step + total) % total
-        if (player.weapons[next]) {
-            player.switchWeapon(next)
-            return
-        }
+    if (Input.weaponScroll) {
+        input.weaponScroll = Input.weaponScroll < 0 ? -1 : 1
+        Input.weaponScroll = 0
     }
 }
 
-function processAimInput(player) {
+function readAimDelta() {
     const rawDelta = Input.pointerLocked ? extractPointerLockedDelta() : extractMouseDelta()
-
+    let delta = 0
     if (rawDelta !== 0) {
-        const cappedDelta = clamp(rawDelta, -MAX_AIM_DELTA, MAX_AIM_DELTA)
-        const aimDelta =
-            cappedDelta * Settings.aimSensitivity * AIM_INPUT_SCALE * (player.facingLeft ? -1 : 1)
-        player.updateAimAngle(aimDelta, player.facingLeft)
+        delta +=
+            clamp(rawDelta, -MAX_AIM_DELTA, MAX_AIM_DELTA) *
+            Settings.aimSensitivity *
+            AIM_INPUT_SCALE
     }
 
     const now = performance.now()
     const dt = state.lastAimAt ? Math.min(0.05, (now - state.lastAimAt) / 1000) : 0
     state.lastAimAt = now
     const keyAim = (Input.aimDown ? 1 : 0) - (Input.aimUp ? 1 : 0)
-    if (keyAim !== 0) {
-        const step = keyAim * KEY_AIM_SPEED * dt * (player.facingLeft ? -1 : 1)
-        player.updateAimAngle(step, player.facingLeft)
-    }
-
-    updateFacingDirection(player)
+    if (keyAim !== 0) delta += keyAim * KEY_AIM_SPEED * dt
+    return delta
 }
 
 function initNetwork() {
@@ -399,6 +323,7 @@ function initNetwork() {
             if (room?.map) {
                 const loaded = await Map.loadFromName(room.map)
                 if (loaded) {
+                    await preloadNavGraph(room.map)
                     Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
                     Render.renderMap()
                 }
@@ -923,28 +848,14 @@ function applyPredictedInput(player, input) {
         player.facingLeft = input.facing_left
     }
 
-    applyWeaponInputPrediction(player, input.weapon_switch, input.weapon_scroll)
+    applyWeaponInput(player, input.weapon_switch, input.weapon_scroll)
 }
 
 function setAutoBotEnabled(enabled, difficulty = autoBot.difficulty) {
     autoBot.enabled = enabled
     autoBot.difficulty = difficulty
     autoBot.controller = new Bot({ difficulty, player: localPlayer })
-
-    if (!enabled) {
-        autoBot.controller.clearInputs()
-    }
-}
-
-function updateAutoBotForNetworkPlayer(player, remotePlayers) {
-    const previousWeapon = player.currentWeapon
-    autoBot.controller.update([player, ...remotePlayers])
-
-    return {
-        isFiring: autoBot.controller.wantsToFire,
-        weaponSwitch: player.currentWeapon !== previousWeapon ? player.currentWeapon : -1,
-        weaponScroll: 0,
-    }
+    if (!enabled) autoBot.controller.clearInputs()
 }
 
 function updateNetDebugOverlay(now) {
@@ -982,297 +893,11 @@ function extractMouseDelta() {
     return delta
 }
 
-function updateFacingDirection(player) {
-    const aimDir = Input.aimLeft ? -1 : Input.aimRight ? 1 : 0
-    const moveDir = aimDir || (Input.keyLeft ? -1 : Input.keyRight ? 1 : 0)
-    if (moveDir === 0) return
-
-    const newFacingLeft = moveDir < 0
-
-    if (newFacingLeft !== player.facingLeft) {
-        player.aimAngle = normalizeAngle(Math.PI - player.aimAngle)
-        player.prevAimAngle = player.aimAngle // Skip interpolation on flip
-    }
-
-    player.facingLeft = newFacingLeft
-}
-
-function processFiring(player) {
-    if (!Input.isFiring || player.dead) return
-
-    const otherPlayers = BotManager.getOtherPlayers(player)
-    const couldFire = player.canFire()
-    const result = player.fire()
-
-    if (!couldFire && player.ammo[player.currentWeapon] === 0) {
-        Sound.noAmmo()
-    }
-
-    processFireResult(player, result, otherPlayers)
-}
-
-function processFireResult(player, result, otherPlayers) {
-    if (result?.type === 'rail') {
-        applyHitscanShot(player, result, otherPlayers, 'rail')
-    } else if (result?.type === 'shaft') {
-        applyHitscanShot(player, result, otherPlayers, 'shaft')
-    } else if (result?.type === 'hitscan') {
-        applyHitscanShot(player, result, otherPlayers, 'bullet', 2.5)
-    } else if (result?.type === 'shotgun') {
-        for (const pellet of result.pellets) {
-            const shot = {
-                startX: result.startX,
-                startY: result.startY,
-                trace: pellet.trace,
-                weaponId: WeaponId.SHOTGUN,
-            }
-            applyHitscanShot(player, { ...shot, damage: pellet.damage }, otherPlayers, 'bullet', 2)
-        }
-    } else if (result?.type === 'gauntlet') {
-        Sound.gauntlet('active')
-        const { x, y } = getWeaponTip(player, GAUNTLET_SPARK_OFFSET)
-        Render.addGauntletSpark(x, y, {
-            followPlayer: player,
-            weaponTipOffset: GAUNTLET_SPARK_OFFSET,
-        })
-        applyMeleeDamage(player, result, otherPlayers)
-    }
-}
-
-function processProjectileHits(player) {
-    for (const proj of Projectiles.getAll()) {
-        if (!proj.active || !Projectiles.checkPlayerCollision(player, proj)) continue
-
-        const baseDamage = PROJECTILE_WEAPONS.has(proj.type)
-            ? PhysicsConstants.getDamage(weaponIdFromType(proj.type))
-            : 0
-        if (baseDamage > 0) {
-            const multiplier =
-                proj.ownerId === localPlayer.id && localPlayer.quadDamage
-                    ? PhysicsConstants.QUAD_MULTIPLIER
-                    : 1
-            const attacker =
-                BotManager.getAllPlayers().find((entry) => entry.id === proj.ownerId) ?? null
-            applyDamage(player, baseDamage * multiplier, attacker)
-        }
-
-        Projectiles.explode(proj)
-    }
-}
-
-function processItemPickups(player) {
-    for (const item of Map.getItems()) {
-        if (!item.active) {
-            tickItemRespawn(item)
-            continue
-        }
-
-        if (!isPlayerNearItem(player, item)) continue
-
-        applyItemEffect(player, item)
-        item.active = false
-        item.respawnTimer = ITEM_DEFS[item.type]?.respawn ?? 300
-    }
-}
-
-function tickItemRespawn(item) {
-    if (--item.respawnTimer <= 0) {
-        item.active = true
-    }
-}
-
-function isPlayerNearItem(player, item) {
-    const x = item.col * PhysicsConstants.TILE_W + PhysicsConstants.TILE_W / 2
-    const y = item.row * PhysicsConstants.TILE_H + PhysicsConstants.TILE_H / 2
-    return Math.hypot(player.x - x, player.y - y) <= PICKUP_RADIUS
-}
-
-function applyItemEffect(player, item) {
-    const def = ITEM_DEFS[item.type]
-    if (!def) return
-
-    switch (def.kind) {
-        case 'health':
-            player.giveHealth(def.amount, def.max)
-            Sound.health(def.amount)
-            break
-        case 'armor':
-            player.giveArmor(def.amount)
-            if (def.amount < 50) Sound.shard()
-            else Sound.armor()
-            break
-        case 'quad':
-            player.quadDamage = true
-            player.quadTimer = PhysicsConstants.QUAD_DURATION
-            Sound.quad()
-            break
-        case 'weapon':
-            player.giveWeapon(def.weaponId, PhysicsConstants.PICKUP_AMMO[def.weaponId] ?? 0)
-            Sound.wpPickup()
-            break
-    }
-}
-
-function applyHitscanShot(attacker, shot, targets, effect, radius = 2.5) {
-    const impact = resolveHitscanImpact(attacker, shot, targets)
-    if (!impact) return
-
-    switch (effect) {
-        case 'rail':
-            Render.addRailShot({
-                startX: shot.startX,
-                startY: shot.startY,
-                trace: { x: impact.x, y: impact.y },
-            })
-            break
-        case 'shaft':
-            Render.addShaftShot({
-                startX: shot.startX,
-                startY: shot.startY,
-                trace: { x: impact.x, y: impact.y },
-            })
-            break
-        default:
-            Render.addBulletImpact(impact.x, impact.y, { radius })
-            break
-    }
-
-    applyHitscanDamage(attacker, shot.damage, impact)
-}
-
-function applyHitscanDamage(attacker, damage, impact) {
-    if (!impact?.target) return
-    const multiplier = attacker.quadDamage ? PhysicsConstants.QUAD_MULTIPLIER : 1
-    const finalDamage = computeShotDamage(damage, impact)
-    applyDamage(impact.target, finalDamage * multiplier, attacker)
-}
-
-function computeShotDamage(baseDamage, impact) {
-    const shot = impact?.shot
-    if (!shot) return baseDamage
-    if (shot.weaponId !== WeaponId.SHOTGUN) return baseDamage
-    const dist = Math.hypot(impact.x - shot.startX, impact.y - shot.startY)
-    const bonus = Math.min(
-        Math.trunc(PhysicsConstants.SHOTGUN_BONUS_BASE / Math.max(1, dist)),
-        PhysicsConstants.SHOTGUN_BONUS_MAX,
-    )
-    return baseDamage + bonus
-}
-
-function applyMeleeDamage(attacker, hit, targets) {
-    if (targets.length === 0) return
-
-    const target = findMeleeTarget(attacker, hit, targets)
-    if (!target) return
-
-    const multiplier = attacker.quadDamage ? PhysicsConstants.QUAD_MULTIPLIER : 1
-    applyDamage(target, hit.damage * multiplier, attacker)
-    // Alternate between r1 and r2 hit sounds
-    Sound.gauntlet(Math.random() < 0.5 ? 'hit1' : 'hit2')
-}
-
-function applyDamage(victim, damage, attacker = null) {
-    if (!victim || !Number.isFinite(damage) || damage <= 0) return
-    victim.takeDamage(damage, attacker?.id ?? victim.id)
-    if (attacker && attacker === localPlayer && victim !== attacker) Sound.hit()
-    BotManager.notifyDamage(victim, attacker)
-}
-
-function findMeleeTarget(attacker, hit, targets) {
-    const origin = { x: attacker.x, y: attacker.y }
-    const segX = hit.hitX - origin.x
-    const segY = hit.hitY - origin.y
-    const segLenSq = segX * segX + segY * segY || 1
-
-    let closest = null
-    let closestT = Infinity
-
-    for (const target of targets) {
-        if (!target || target.dead || target === attacker) continue
-
-        const t = clamp(
-            ((target.x - origin.x) * segX + (target.y - origin.y) * segY) / segLenSq,
-            0,
-            1,
-        )
-        const nearestX = origin.x + segX * t
-        const nearestY = origin.y + segY * t
-        const dx = target.x - nearestX
-        const dy = target.y - nearestY
-        const distSq = dx * dx + dy * dy
-
-        if (distSq > GAUNTLET_PLAYER_RADIUS * GAUNTLET_PLAYER_RADIUS) continue
-
-        if (t < closestT) {
-            closest = target
-            closestT = t
-        }
-    }
-
-    return closest
-}
-
-function resolveHitscanImpact(attacker, shot, targets) {
-    if (!shot?.trace) return null
-
-    const startX = shot.startX
-    const startY = shot.startY
-    const endX = shot.trace.x
-    const endY = shot.trace.y
-    const dx = endX - startX
-    const dy = endY - startY
-
-    if (!Array.isArray(targets) || targets.length === 0) {
-        return { x: endX, y: endY, target: null }
-    }
-
-    let closest = null
-    let closestT = Infinity
-
-    for (const target of targets) {
-        if (!target || target.dead || target === attacker) continue
-
-        // Preserve gameplay forgiveness after moving to geometric segment-vs-AABB checks.
-        const box = getPlayerHitbox(target, PhysicsConstants.HITSCAN_AABB_PADDING)
-        const t = segmentAabbT(startX, startY, endX, endY, box)
-        if (t == null) continue
-
-        if (t < closestT) {
-            closest = target
-            closestT = t
-        }
-    }
-
-    if (!closest) return { x: endX, y: endY, target: null }
-    return {
-        x: startX + dx * closestT,
-        y: startY + dy * closestT,
-        target: closest,
-        shot,
-    }
-}
-
 function getWeaponTip(player, offset) {
     const origin = Physics.fireOrigin(player)
     const x = origin.x + Math.cos(player.aimAngle) * offset
     const y = origin.y + Math.sin(player.aimAngle) * offset
     return { x, y }
-}
-
-function weaponIdFromType(type) {
-    const map = {
-        rocket: WeaponId.ROCKET,
-        grenade: WeaponId.GRENADE,
-        plasma: WeaponId.PLASMA,
-        bfg: WeaponId.BFG,
-    }
-    return map[type]
-}
-
-function normalizeAngle(angle) {
-    while (angle > Math.PI) angle -= Math.PI * 2
-    while (angle < -Math.PI) angle += Math.PI * 2
-    return angle
 }
 
 function round(value, digits = 2) {
