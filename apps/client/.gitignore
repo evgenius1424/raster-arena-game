@@ -2,3 +2,4 @@ apps/client/src/wasm/generated/
 .tanstack/
 *.timestamp_*.js
 .vercel
+lab-shots/

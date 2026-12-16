@@ -6,6 +6,10 @@ export default defineConfig({
     build: {
         cssCodeSplit: false,
         rollupOptions: {
+            input: {
+                main: 'index.html',
+                lab: 'lab.html',
+            },
             output: {
                 manualChunks(id) {
                     if (id.includes('/pixi.js/') || id.includes('/pixi.js@')) {

@@ -55,7 +55,7 @@ stage
 
 ## 3. Theme pack contract (skeleton only)
 
-Create `packages/themes` with the interface and a `classic` theme that wraps today's textures, so the new pipeline renders the current look.
+Themes live in `apps/client/src/themes/<id>` for now (they depend on client-only code); split into `packages/themes` once a second consumer exists. Create the interface and a `classic` theme that wraps today's textures, so the new pipeline renders the current look.
 
 ```ts
 interface ThemePack {

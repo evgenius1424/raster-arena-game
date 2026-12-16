@@ -1,79 +1,76 @@
+import * as PIXI from 'pixi.js'
 import { Map } from '../game/map'
 import { Physics, PhysicsConstants } from '../game/physics'
+import { createPixelPipeline } from './pipeline'
 
-const camera = { float: false, halfW: 0, halfH: 0, dx: 0, dy: 0, scale: 1 }
+const SMOOTH_HALF_LIFE_MS = 70
+const LOOK_AHEAD = 40
+const SNAP_DISTANCE = 220
 
+const camera = { x: 0, y: 0, initialized: false, lastTime: 0 }
+
+let pipeline = null
 let rendererRef = null
 let worldRef = null
 let hudRef = null
-let getBackgroundSprite = () => null
+let farSprite = null
+let parallax = 0.35
 
-export function initCamera({ renderer, world, hud, getBackgroundSprite: getBg }) {
+export function initCamera({ renderer, stage, worldRoot, world, hud }) {
     rendererRef = renderer
     worldRef = world
     hudRef = hud
-    if (getBg) getBackgroundSprite = getBg
+    pipeline = createPixelPipeline(renderer, stage, worldRoot)
+}
+
+export function setFarBackground(layer, texture, factor) {
+    farSprite?.destroy()
+    farSprite = new PIXI.TilingSprite({ texture, width: 1, height: 1 })
+    parallax = factor
+    layer.addChild(farSprite)
+    recalcCamera()
 }
 
 export function recalcCamera() {
-    if (!rendererRef || !worldRef || !hudRef) return
-
-    rendererRef.resize(innerWidth - 20, innerHeight)
-    const mapW = Map.getCols() * PhysicsConstants.TILE_W
-    const mapH = Map.getRows() * PhysicsConstants.TILE_H
-    camera.float = mapH > innerHeight || mapW > innerWidth - 20
-
-    if (camera.float) {
-        camera.halfW = ((innerWidth - 20) / 2) | 0
-        camera.halfH = (innerHeight / 2) | 0
-        camera.scale = 1
-    } else {
-        camera.scale = Math.min((innerWidth - 20) / mapW, innerHeight / mapH, 1.6)
-        camera.dx = ((innerWidth - 20 - mapW * camera.scale) / 2) | 0
-        camera.dy = ((innerHeight - mapH * camera.scale) / 2) | 0
+    if (!pipeline || !hudRef) return
+    rendererRef.resize(innerWidth, innerHeight)
+    pipeline.resize()
+    if (farSprite) {
+        farSprite.width = pipeline.state.target.width
+        farSprite.height = pipeline.state.target.height
     }
-
-    worldRef.scale.set(camera.scale)
-
-    const bgSprite = getBackgroundSprite()
-    if (bgSprite) {
-        bgSprite.width = innerWidth
-        bgSprite.height = innerHeight
-    }
-
-    hudRef.health.y = innerHeight - 50
-    hudRef.armor.y = innerHeight - 80
-    hudRef.weapon.x = innerWidth - 40
-    hudRef.weapon.y = innerHeight - 50
-    hudRef.ammo.x = innerWidth - 40
-    hudRef.ammo.y = innerHeight - 80
-    hudRef.netDebug.x = innerWidth - 20
-    hudRef.netDebug.y = 20
+    positionHud()
 }
 
 export function updateCamera(player) {
-    if (!worldRef) return
+    if (!pipeline || !worldRef) return
+    const { viewW, viewH } = pipeline.state
+    const target = cameraTarget(player)
+    const now = performance.now()
+    const dt = camera.lastTime ? now - camera.lastTime : 16
+    camera.lastTime = now
 
-    const { x: renderX, y: renderY } = getRenderPosition(player)
-    const bgSprite = getBackgroundSprite()
-
-    if (camera.float) {
-        worldRef.x = camera.halfW - renderX
-        worldRef.y = camera.halfH - renderY
-        if (bgSprite) {
-            bgSprite.tilePosition.x = -renderX * 0.3
-            bgSprite.tilePosition.y = -renderY * 0.3
-            bgSprite.x = renderX - camera.halfW
-            bgSprite.y = renderY - camera.halfH
-        }
+    const far = Math.hypot(target.x - camera.x, target.y - camera.y) > SNAP_DISTANCE
+    if (!camera.initialized || far) {
+        camera.x = target.x
+        camera.y = target.y
+        camera.initialized = true
     } else {
-        worldRef.x = camera.dx
-        worldRef.y = camera.dy
-        if (bgSprite) {
-            bgSprite.x = -camera.dx
-            bgSprite.y = -camera.dy
-        }
+        const k = 1 - Math.pow(0.5, dt / SMOOTH_HALF_LIFE_MS)
+        camera.x += (target.x - camera.x) * k
+        camera.y += (target.y - camera.y) * k
     }
+
+    const mapW = Map.getCols() * PhysicsConstants.TILE_W
+    const mapH = Map.getRows() * PhysicsConstants.TILE_H
+    const left = axisStart(camera.x, viewW, mapW)
+    const top = axisStart(camera.y, viewH, mapH)
+
+    if (farSprite) {
+        farSprite.tilePosition.x = -Math.round(left * parallax)
+        farSprite.tilePosition.y = -Math.round(top * parallax)
+    }
+    pipeline.render(worldRef, left, top)
 }
 
 export function getRenderPosition(player) {
@@ -88,6 +85,32 @@ export function getRenderPosition(player) {
         y: renderY,
         aimAngle: lerpAngle(prevAim, player.aimAngle, alpha),
     }
+}
+
+export function getViewInfo() {
+    return pipeline ? { ...pipeline.state, camX: camera.x, camY: camera.y } : null
+}
+
+function cameraTarget(player) {
+    const { x, y, aimAngle } = getRenderPosition(player)
+    if (player.dead) return { x, y }
+    return { x: x + Math.cos(aimAngle) * LOOK_AHEAD, y: y + Math.sin(aimAngle) * LOOK_AHEAD * 0.6 }
+}
+
+function axisStart(center, view, size) {
+    if (size <= view) return (size - view) / 2
+    return Math.min(Math.max(center - view / 2, 0), size - view)
+}
+
+function positionHud() {
+    hudRef.health.y = innerHeight - 50
+    hudRef.armor.y = innerHeight - 80
+    hudRef.weapon.x = innerWidth - 40
+    hudRef.weapon.y = innerHeight - 50
+    hudRef.ammo.x = innerWidth - 40
+    hudRef.ammo.y = innerHeight - 80
+    hudRef.netDebug.x = innerWidth - 20
+    hudRef.netDebug.y = 20
 }
 
 function lerpAngle(a, b, t) {

@@ -12,22 +12,24 @@ Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
 
 ## Phases
 
-| # | Phase | Spec | Gate |
-| --- | --- | --- | --- |
-| 0 | Instant play | (done in the first PR) | `npm run play` opens a bot match in under 1 s with no backend |
-| 1 | Foundation | [phase-1-foundation.md](phase-1-foundation.md) | Today's game runs on the new pipeline; Sprite Lab screenshots run headless |
-| 2 | Theme system + Neon Foundry | to write | No borrowed sprites in the build |
-| 3 | Light and FX | to write | 144 fps with 8 bots |
-| 4 | Game UI (menus as overlays) | to write | Menu → match → menu without a reload |
-| 5 | Feel and multiplayer | to write | Replay test identical on Rust and WASM |
-| 6 | Wizard Duel theme + sound | to write | No borrowed sounds or names |
+| #   | Phase                       | Spec                                           | Gate                                                                                                                                                               |
+| --- | --------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0   | Instant play                | (done in the first PR)                         | `npm run play` opens a bot match in under 1 s with no backend                                                                                                      |
+| 1   | Foundation                  | [phase-1-foundation.md](phase-1-foundation.md) | Today's game runs on the new pipeline; Sprite Lab screenshots run headless. Done: pixel pipeline, camera, sprite toolkit, Lab, Foundry map bake. Next: GameSession |
+| 2   | Theme system + Neon Foundry | to write                                       | No borrowed sprites in the build                                                                                                                                   |
+| 3   | Light and FX                | to write                                       | 144 fps with 8 bots                                                                                                                                                |
+| 4   | Game UI (menus as overlays) | to write                                       | Menu → match → menu without a reload                                                                                                                               |
+| 5   | Feel and multiplayer        | to write                                       | Replay test identical on Rust and WASM                                                                                                                             |
+| 6   | Wizard Duel theme + sound   | to write                                       | No borrowed sounds or names                                                                                                                                        |
 
 ## Dev URL parameters
 
-| Param | Default | Effect |
-| --- | --- | --- |
-| `bots` | `1` | Number of local bots, 0–7 |
-| `mapfile` | `dm2` | Map file from `public/maps` |
-| `maptext` | — | Inline map text (used by the map editor) |
-| `theme` | `foundry` | Theme pack id (phase 2+) |
-| `seed` | map name | Decoration seed (phase 2+) |
+| Param     | Default      | Effect                                   |
+| --------- | ------------ | ---------------------------------------- |
+| `bots`    | `1`          | Number of local bots, 0–7                |
+| `mapfile` | `dm2`        | Map file from `public/maps`              |
+| `maptext` | —            | Inline map text (used by the map editor) |
+| `theme`   | `foundry`    | Theme pack id                            |
+| `seed`    | map contents | Decoration seed                          |
+
+Sprite Lab: `http://localhost:8080/lab.html` (`?theme=&map=&zoom=&seed=`). `npm run lab:shots -w @game/client` writes PNGs to `apps/client/lab-shots/`.

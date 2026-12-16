@@ -1,34 +1,31 @@
 import * as PIXI from 'pixi.js'
+import { hashString } from '@game/sprites'
 import { Map } from '../game/map'
-import { getItemIcon, getTexture, getWeaponIcon } from './assets'
-import { app, items, tiles } from './app'
+import { getItemIcon, getWeaponIcon } from './assets'
+import { items, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
 import { recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
-const { isBrick } = Map
+import { bufferToTexture } from './textures'
+
+const TEAM_BY_COLOR = { 0xff4444: 'red', 0x4444ff: 'blue' }
 
 const itemSprites = []
+let bakedTexture = null
 
 export function renderMap() {
     tiles.removeChildren()
     items.removeChildren()
     itemSprites.length = 0
 
-    const rows = Map.getRows()
-    const cols = Map.getCols()
-    const brickTex = getTexture('brick')
-
-    for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < cols; col++) {
-            if (!isBrick(col, row)) continue
-            const sprite = new PIXI.Sprite(brickTex)
-            sprite.x = col * PhysicsConstants.TILE_W
-            sprite.y = row * PhysicsConstants.TILE_H
-            const tint = Map.getTileColor?.(col, row)
-            if (tint) sprite.tint = tint
-            tiles.addChild(sprite)
-        }
-    }
+    bakedTexture?.destroy(true)
+    const started = performance.now()
+    const buffer = theme.bakeMap(createMapGrid(), mapSeed())
+    bakedTexture = bufferToTexture(buffer)
+    tiles.addChild(new PIXI.Sprite(bakedTexture))
+    console.info(
+        `[map] baked ${buffer.width}x${buffer.height} in ${Math.round(performance.now() - started)} ms`,
+    )
 
     for (const item of Map.getItems()) {
         const tex = item.type.startsWith('weapon_')
@@ -47,7 +44,6 @@ export function renderMap() {
         items.addChild(sprite)
     }
 
-    app.render()
     recalcCamera()
 }
 
@@ -55,4 +51,24 @@ export function updateItemSprites() {
     for (const { item, sprite } of itemSprites) {
         sprite.visible = item.active
     }
+}
+
+function createMapGrid() {
+    return {
+        cols: Map.getCols(),
+        rows: Map.getRows(),
+        tileW: PhysicsConstants.TILE_W,
+        tileH: PhysicsConstants.TILE_H,
+        solid: (col, row) => Map.isBrick(col, row),
+        team: (col, row) => {
+            if (!Map.isBrick(col, row)) return null
+            return TEAM_BY_COLOR[Map.getTileColor(col, row)] ?? 'neutral'
+        },
+    }
+}
+
+function mapSeed() {
+    const param = new URLSearchParams(location.search).get('seed')
+    const source = param ?? `${Map.getCols()}x${Map.getRows()}:${Map.getBricksFlat().join('')}`
+    return hashString(source)
 }
