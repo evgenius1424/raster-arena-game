@@ -1,0 +1,33 @@
+# Raster Arena — Visual Overhaul Specs
+
+Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
+
+## Principles
+
+- **Gameplay is theme-agnostic.** Physics, netcode and bots only know tile values, weapon ids, item ids, positions, velocities and aim angles. Everything visual or audible comes from a theme pack.
+- **The grid is the source of truth.** Maps stay `.txt` grids. Polish comes from auto-tiling, rule-based decoration, an optional hand-made overlay, and baking the static map into a few textures.
+- **Instant feedback loop.** `npm run play` opens straight into a local bot match. No server, no menus, no network.
+- **Every visual is generated in code.** No borrowed sprites, sounds or names. The old Sarge model, skins and sounds get deleted once replacements exist.
+- **Fast in the browser.** Target 144 fps with 8 players on a mid-range laptop over WebGL2.
+
+## Phases
+
+| # | Phase | Spec | Gate |
+| --- | --- | --- | --- |
+| 0 | Instant play | (done in the first PR) | `npm run play` opens a bot match in under 1 s with no backend |
+| 1 | Foundation | [phase-1-foundation.md](phase-1-foundation.md) | Today's game runs on the new pipeline; Sprite Lab screenshots run headless |
+| 2 | Theme system + Neon Foundry | to write | No borrowed sprites in the build |
+| 3 | Light and FX | to write | 144 fps with 8 bots |
+| 4 | Game UI (menus as overlays) | to write | Menu → match → menu without a reload |
+| 5 | Feel and multiplayer | to write | Replay test identical on Rust and WASM |
+| 6 | Wizard Duel theme + sound | to write | No borrowed sounds or names |
+
+## Dev URL parameters
+
+| Param | Default | Effect |
+| --- | --- | --- |
+| `bots` | `1` | Number of local bots, 0–7 |
+| `mapfile` | `dm2` | Map file from `public/maps` |
+| `maptext` | — | Inline map text (used by the map editor) |
+| `theme` | `foundry` | Theme pack id (phase 2+) |
+| `seed` | map name | Decoration seed (phase 2+) |

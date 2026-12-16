@@ -17,12 +17,16 @@ Pick up weapons, hunt other players, dominate the scoreboard. Matches are instan
 
 ---
 
-## Game Modes
+## Quick Start
 
-| Mode | Description |
-|---|---|
-| Play with Bot | Solo deathmatch against an AI opponent — instant, no server needed |
-| Multiplayer | Create or join a room and fight real players in real time |
+```
+npm install
+npm run play
+```
+
+Opens straight into a local match against one bot at http://localhost:8080. Add `?bots=3` for more bots or `?mapfile=t4` for another map. No server needed.
+
+Multiplayer screens are being rebuilt; see [docs/spec](docs/spec/README.md).
 
 ---
 
