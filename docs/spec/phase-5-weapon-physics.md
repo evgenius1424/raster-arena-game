@@ -11,7 +11,7 @@ Shots now leave the drawn weapon, and the grenade behaves like a thrown object. 
 - Hitscan rays, projectiles and the gauntlet all start there. `PROJECTILE_OFFSET` and `WEAPON_ORIGIN_CROUCH_LIFT` are gone.
 - Melee hit tests still sweep from the body centre, so point-blank hits land.
 - The rig draws each gun anchored at its muzzle, at exactly the physics muzzle (`WEAPON_PIVOT` + `BARREL_LENGTH` from WASM). The barrel always lies on the fire line, standing, running or crouching, and the arms reach for the grips. Body facing follows the aim direction, like physics.
-- Against a wall the gun stays level. It slides back a little (5 units, up to 40% of the barrel when crouching), and the part of the barrel past the wall face is cropped, so the muzzle sits flush on the wall. The front hand moves back if its grip would be inside the wall.
+- Against a wall the gun never moves: the part of the barrel past the wall face is cropped (at least 8 units stay visible), so the tip sits on the wall. The crosshair is placed from the uncropped muzzle, so it stays at a fixed distance from the body near walls and corners.
 - The client no longer blends projectiles from the muzzle. Beams snap to the drawn muzzle only when it is within 10 units.
 
 ## Grenade

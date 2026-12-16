@@ -7,10 +7,7 @@ import { dustPuff, muzzleFlash, playerDeath, playerHit, playerSpawn, setMuzzle }
 
 const BACK_SHADE = 0.38
 const WALL_GAP = 1
-const MAX_SLIDE = 5
-const MIN_SHOWN = 0.6
-const MAX_SLIDE_SHARE = 0.4
-const WALL_EASE = 0.35
+const MIN_VISIBLE = 8
 const GRIP_MARGIN = 2
 const RECOIL_KICK = 3
 const RECOIL_DECAY = 0.75
@@ -156,11 +153,9 @@ export function updateRig(rig, player, pos) {
     const art = setWeapon(rig, player.currentWeapon)
     const grip = crouch ? PhysicsConstants.WEAPON_PIVOT.crouch : PhysicsConstants.WEAPON_PIVOT.stand
     const barrel = PhysicsConstants.getBarrelLength(player.currentWeapon)
-    const fit = wallFit(pos, facing, grip, localAim, barrel)
-    const ease = Math.min(1, WALL_EASE * dt)
-    rig.slide = (rig.slide ?? 0) + (fit.slide - (rig.slide ?? 0)) * ease
-    const reach = barrel - rig.slide - rig.recoil
-    const cut = Math.max(0, reach - fit.room)
+    const room = wallRoom(pos, facing, grip, localAim, barrel)
+    const reach = barrel - rig.recoil
+    const cut = clamp(reach - room, 0, Math.max(0, reach - MIN_VISIBLE))
     const dir = { x: Math.cos(localAim), y: Math.sin(localAim) }
     const tip = { x: grip.x + dir.x * reach, y: grip.y + dir.y * reach }
     cropWeapon(rig, art, cut)
@@ -170,7 +165,9 @@ export function updateRig(rig, player, pos) {
     const end = { x: tip.x - dir.x * cut, y: tip.y - dir.y * cut }
     const tipX = pos.x + end.x * facing
     const tipY = pos.y + end.y
-    setMuzzle(player.id, tipX, tipY)
+    const aimX = pos.x + (grip.x + dir.x * barrel) * facing
+    const aimY = pos.y + grip.y + dir.y * barrel
+    setMuzzle(player.id, tipX, tipY, aimX, aimY)
     if (fired) muzzleFlash(tipX, tipY, pos.aimAngle, player.currentWeapon)
 
     const rear = socket(tip, localAim, art.rearGrip, art.muzzle)
@@ -295,12 +292,10 @@ function facingOf(aim, facingLeft) {
     return c < 0 ? -1 : 1
 }
 
-function wallFit(pos, facing, grip, aim, barrel) {
+function wallRoom(pos, facing, grip, aim, barrel) {
     const world = facing === 1 ? aim : Math.PI - aim
     const hit = Physics.rayTrace(pos.x + grip.x * facing, pos.y + grip.y, world, barrel + WALL_GAP)
-    const room = hit.hitWall ? Math.max(0, hit.distance - WALL_GAP) : Infinity
-    const wanted = Math.max(MAX_SLIDE, barrel * MIN_SHOWN - room)
-    return { room, slide: Math.min(wanted, barrel * MAX_SLIDE_SHARE, Math.max(0, barrel - room)) }
+    return hit.hitWall ? Math.max(0, hit.distance - WALL_GAP) : Infinity
 }
 
 function keepVisible(point, rear, end, dir) {
