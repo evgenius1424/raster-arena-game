@@ -6,7 +6,7 @@ pub use physics_core::constants::{
     RESPAWN_TIME, SELF_DAMAGE_REDUCTION, SELF_HIT_GRACE, SHOTGUN_BONUS_BASE, SHOTGUN_BONUS_MAX,
     SHOTGUN_PELLETS, SHOTGUN_RANGE, SHOTGUN_SPREAD, SPAWN_OFFSET_X, SPAWN_PROTECTION, WEAPON_PUSH,
 };
-pub use physics_core::constants::{PLAYER_HALF_H, TILE_H, TILE_W};
+pub use physics_core::constants::{PLAYER_HALF_H, TICK_RATE_HZ, TILE_H, TILE_W};
 
 pub const DEFAULT_PORT: &str = "3001";
 pub const DEFAULT_ROOM_ID: &str = "room-1";

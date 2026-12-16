@@ -737,7 +737,7 @@ mod tests {
         RoomConfig {
             name: name.to_string(),
             max_players,
-            tick_rate: 60,
+            tick_rate: crate::constants::TICK_RATE_HZ,
         }
     }
 

@@ -527,7 +527,7 @@ async fn handle_client_msg(
             let config = RoomConfig {
                 name: room_ref.clone(),
                 max_players: state.max_players_per_room,
-                tick_rate: 60,
+                tick_rate: crate::constants::TICK_RATE_HZ,
             };
             let Ok(target_room) = state
                 .room_manager

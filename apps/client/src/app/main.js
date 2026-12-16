@@ -24,10 +24,12 @@ const GAUNTLET_SPARK_OFFSET = PhysicsConstants.GAUNTLET_RANGE
 const PROJECTILE_WEAPONS = new Set(['rocket', 'grenade', 'plasma', 'bfg'])
 const PROJECTILE_KIND = Object.freeze({ rocket: 0, grenade: 1, plasma: 2, bfg: 3 })
 const AUTOBOT_DIFFICULTIES = new Set(['easy', 'medium', 'hard'])
+const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 
 await loadAssets()
 await Map.loadFromQuery()
 Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)
 
 const ITEM_DEFS = {
     health5: { kind: 'health', amount: 5, max: PhysicsConstants.MAX_HEALTH, respawn: 300 },
