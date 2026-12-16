@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js'
 import { Map } from '../game/map'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { canvasTexture } from './textures'
+import { layoutHUD } from './hud'
 
 const MARGIN = 8
 const MAX_DENSITY = 4
@@ -104,15 +105,7 @@ function rebuildBackdrop() {
 }
 
 function positionHud() {
-    if (!hudRef) return
-    hudRef.health.y = innerHeight - 50
-    hudRef.armor.y = innerHeight - 80
-    hudRef.weapon.x = innerWidth - 40
-    hudRef.weapon.y = innerHeight - 50
-    hudRef.ammo.x = innerWidth - 40
-    hudRef.ammo.y = innerHeight - 80
-    hudRef.netDebug.x = innerWidth - 20
-    hudRef.netDebug.y = 20
+    if (hudRef) layoutHUD(hudRef, innerWidth, innerHeight)
 }
 
 function lerpAngle(a, b, t) {

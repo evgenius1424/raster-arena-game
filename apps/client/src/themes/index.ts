@@ -14,6 +14,7 @@ export type {
     ProjectileKind,
     ThemePack,
     TileTeam,
+    UiTokens,
     WeaponArt,
 } from './types'
 

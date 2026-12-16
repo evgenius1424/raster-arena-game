@@ -1,55 +1,148 @@
 import * as PIXI from 'pixi.js'
-import { theme } from './app'
+import { renderer, theme } from './app'
 import { particleCount } from './fx'
+import { canvasTexture } from './textures'
 
-const HEALTH_THRESHOLDS = [
-    { min: 100, color: 0x00aaff },
-    { min: 50, color: 0x00ff00 },
-    { min: 25, color: 0xffff00 },
-    { min: 0, color: 0xff0000 },
-]
+const ui = theme.ui
+const MARGIN = 20
+const PANEL_W = 236
+const PANEL_H = 100
+const BAR_W = 196
+const ART_DENSITY = 4
+const LOW_HEALTH = 25
 
-const STYLES = {
-    health: {
-        fontFamily: 'Arial',
-        fontSize: 32,
-        fontWeight: 'bold',
-        fill: 0x00ff00,
-        stroke: { color: 0x000000, width: 3 },
-    },
-    armor: {
-        fontFamily: 'Arial',
-        fontSize: 24,
-        fontWeight: 'bold',
-        fill: 0xffff00,
-        stroke: { color: 0x000000, width: 2 },
-    },
-    weapon: {
-        fontFamily: 'Arial',
-        fontSize: 20,
-        fill: 0xffffff,
-        stroke: { color: 0x000000, width: 2 },
-    },
-    ammo: {
-        fontFamily: 'Arial',
-        fontSize: 28,
-        fontWeight: 'bold',
-        fill: 0xffffff,
-        stroke: { color: 0x000000, width: 2 },
-    },
-    netDebug: {
-        fontFamily: 'monospace',
-        fontSize: 12,
-        fill: 0xa8e6ff,
-        stroke: { color: 0x000000, width: 2 },
-    },
+export function createHUD() {
+    const container = new PIXI.Container()
+    const left = panelGroup()
+    const right = panelGroup()
+    const power = panelGroup()
+    const netDebug = text('', 12, ui.accent, { family: 'monospace' })
+    netDebug.anchor.set(1, 0)
+    netDebug.visible = false
+
+    const health = {
+        icon: crossIcon(ui.health),
+        value: text('100', 46, ui.text, { weight: '700' }),
+        bar: new PIXI.Graphics(),
+    }
+    const armor = {
+        icon: shieldIcon(ui.armor),
+        value: text('0', 24, ui.text, { weight: '700' }),
+        bar: new PIXI.Graphics(),
+    }
+    health.icon.position.set(22, 34)
+    health.value.position.set(42, 8)
+    health.bar.position.set(20, 62)
+    armor.icon.position.set(22, 82)
+    armor.value.position.set(42, 68)
+    armor.bar.position.set(84, 80)
+    left.addChild(health.icon, health.value, health.bar, armor.icon, armor.value, armor.bar)
+
+    const weaponName = text('', 15, ui.dim, { weight: '600', spacing: 3 })
+    weaponName.anchor.set(1, 0)
+    weaponName.position.set(PANEL_W - 20, 14)
+    const ammo = text('', 46, ui.text, { weight: '700' })
+    ammo.anchor.set(1, 0)
+    ammo.position.set(PANEL_W - 18, 32)
+    const weaponArt = new PIXI.Sprite()
+    weaponArt.anchor.set(0, 0.5)
+    weaponArt.position.set(20, 62)
+    right.addChild(weaponName, ammo, weaponArt)
+
+    const powerLabel = text('', 14, ui.power, { weight: '700', spacing: 3 })
+    powerLabel.position.set(18, 10)
+    const powerBar = new PIXI.Graphics()
+    powerBar.position.set(18, 34)
+    power.addChild(powerLabel, powerBar)
+    power.visible = false
+
+    container.addChild(left, right, power, netDebug)
+
+    const hud = {
+        container,
+        netDebug,
+        left,
+        right,
+        power,
+        health,
+        armor,
+        weaponName,
+        ammo,
+        weaponArt,
+        powerLabel,
+        powerBar,
+        last: {},
+        scale: 1,
+    }
+    drawPanel(left.bg, PANEL_W, PANEL_H)
+    drawPanel(right.bg, PANEL_W, PANEL_H)
+    drawPanel(power.bg, PANEL_W, 48)
+    return hud
+}
+
+export function layoutHUD(hud, width, height) {
+    const s = Math.min(1.4, Math.max(0.65, height / 1080))
+    hud.scale = s
+    for (const part of [hud.left, hud.right, hud.power]) part.scale.set(s)
+    hud.left.position.set(MARGIN * s, height - (MARGIN + PANEL_H) * s)
+    hud.power.position.set(MARGIN * s, height - (MARGIN + PANEL_H + 8 + 48) * s)
+    hud.right.position.set(width - (MARGIN + PANEL_W) * s, height - (MARGIN + PANEL_H) * s)
+    hud.netDebug.position.set(width - 20, 20)
+    const res = renderer.resolution * s
+    hud.container.children.forEach((c) => setTextResolution(c, res))
+}
+
+export function updateHUD(player, hud) {
+    const hp = Math.max(0, player.health)
+    const armor = Math.max(0, player.armor)
+    const weapon = player.currentWeapon
+    const ammo = player.ammo[weapon]
+    const last = hud.last
+
+    if (last.hp !== hp) {
+        last.hp = hp
+        hud.health.value.text = String(hp)
+        hud.health.value.style.fill = hp <= LOW_HEALTH ? ui.danger : ui.text
+        drawBar(hud.health.bar, BAR_W, 6, hp / 100, hp <= LOW_HEALTH ? ui.danger : ui.health)
+    }
+    if (last.armor !== armor) {
+        last.armor = armor
+        hud.armor.value.text = String(armor)
+        drawBar(hud.armor.bar, BAR_W - 64, 4, armor / 100, ui.armor)
+        const on = armor > 0 ? 1 : 0.35
+        hud.armor.value.alpha = on
+        hud.armor.icon.alpha = on
+    }
+    if (last.weapon !== weapon) {
+        last.weapon = weapon
+        hud.weaponName.text = theme.weaponName(weapon).toUpperCase()
+        hud.weaponArt.texture = weaponTexture(weapon)
+        fitSprite(hud.weaponArt, 84, 30)
+        hud.weaponArt.tint = 0xffffff
+    }
+    if (last.ammo !== ammo) {
+        last.ammo = ammo
+        hud.ammo.text = ammo === -1 ? '∞' : String(ammo)
+        hud.ammo.style.fill = ammo === 0 ? ui.danger : ui.text
+    }
+
+    const powerTicks = player.quadDamage ? player.quadTimer : 0
+    hud.power.visible = powerTicks > 0
+    if (powerTicks > 0) {
+        const secs = Math.ceil((powerTicks * 16) / 1000)
+        if (last.power !== secs) {
+            last.power = secs
+            hud.powerLabel.text = `OVERDRIVE  ${secs}s`
+        }
+        drawBar(hud.powerBar, BAR_W, 4, powerTicks / 900, ui.power)
+    }
 }
 
 export function createFpsMeter() {
-    const text = createText('', STYLES.netDebug, { x: 12 })
-    text.y = 10
+    const label = text('', 12, ui.accent, { family: 'monospace' })
+    label.position.set(12, 10)
     const meter = {
-        text,
+        text: label,
         frames: 0,
         worst: 0,
         cpu: 0,
@@ -67,7 +160,7 @@ export function createFpsMeter() {
         if (now - meter.since < 500) return
         const fps = (meter.frames * 1000) / (now - meter.since)
         const n = meter.frames
-        text.text = `${fps.toFixed(0)} fps · worst ${meter.worst.toFixed(1)} ms · scene ${(meter.cpu / n).toFixed(2)} ms · draw ${(meter.gpu / n).toFixed(2)} ms · ${particleCount()} particles`
+        label.text = `${fps.toFixed(0)} fps · worst ${meter.worst.toFixed(1)} ms · scene ${(meter.cpu / n).toFixed(2)} ms · draw ${(meter.gpu / n).toFixed(2)} ms · ${particleCount()} particles`
         meter.cpu = 0
         meter.gpu = 0
         meter.frames = 0
@@ -77,45 +170,76 @@ export function createFpsMeter() {
     return meter
 }
 
-export function createHUD() {
-    const container = new PIXI.Container()
-
-    const health = createText('100', STYLES.health, { x: 20 })
-    const armor = createText('0', STYLES.armor, { x: 20 })
-    const weapon = createText('', STYLES.weapon, { anchorX: 1 })
-    const ammo = createText('100', STYLES.ammo, { anchorX: 1 })
-    const netDebug = createText('', STYLES.netDebug, { anchorX: 1 })
-    netDebug.visible = false
-
-    container.addChild(health, armor, weapon, ammo, netDebug)
-    return { container, health, armor, weapon, ammo, netDebug }
+function panelGroup() {
+    const group = new PIXI.Container()
+    group.bg = new PIXI.Graphics()
+    group.addChild(group.bg)
+    return group
 }
 
-export function updateHUD(player, hud) {
-    const hp = Math.max(0, player.health)
-    hud.health.text = hp.toString()
-    hud.health.style.fill = getHealthColor(hp)
-
-    hud.armor.text = player.armor.toString()
-    hud.armor.visible = player.armor > 0
-
-    hud.weapon.text = theme.weaponName(player.currentWeapon)
-
-    const ammo = player.ammo[player.currentWeapon]
-    hud.ammo.text = ammo === -1 ? '∞' : ammo.toString()
+function drawPanel(g, w, h) {
+    g.clear()
+    g.roundRect(0, 0, w, h, 10).fill({ color: ui.panel, alpha: 0.78 })
+    g.roundRect(0, 0, w, h, 10).stroke({ width: 1, color: ui.panelEdge, alpha: 0.18 })
+    g.roundRect(14, 0, w - 28, 2, 1).fill({ color: ui.panelEdge, alpha: 0.55 })
 }
 
-function createText(text, style, { x = 0, y = 0, anchorX = 0, anchorY = 0 } = {}) {
-    const t = new PIXI.Text({ text, style })
-    t.x = x
-    t.y = y
-    t.anchor.set(anchorX, anchorY)
-    return t
+function drawBar(g, w, h, fraction, color) {
+    const main = Math.max(0, Math.min(1, fraction))
+    const extra = Math.max(0, Math.min(1, fraction - 1))
+    g.clear()
+    g.roundRect(0, 0, w, h, h / 2).fill({ color: 0x000000, alpha: 0.45 })
+    if (main > 0) g.roundRect(0, 0, w * main, h, h / 2).fill({ color })
+    if (extra > 0) g.roundRect(0, 0, w * extra, h, h / 2).fill({ color: 0xffffff, alpha: 0.55 })
 }
 
-function getHealthColor(hp) {
-    for (const { min, color } of HEALTH_THRESHOLDS) {
-        if (hp > min) return color
-    }
-    return HEALTH_THRESHOLDS.at(-1).color
+function crossIcon(color) {
+    const g = new PIXI.Graphics()
+    g.roundRect(-3.5, -10, 7, 20, 2).fill({ color })
+    g.roundRect(-10, -3.5, 20, 7, 2).fill({ color })
+    return g
+}
+
+function shieldIcon(color) {
+    const g = new PIXI.Graphics()
+    g.moveTo(0, -8)
+        .lineTo(7, -5)
+        .lineTo(6, 3)
+        .quadraticCurveTo(4, 7, 0, 9)
+        .quadraticCurveTo(-4, 7, -6, 3)
+        .lineTo(-7, -5)
+        .closePath()
+        .fill({ color })
+    return g
+}
+
+function text(value, size, color, { weight = '600', spacing = 0, family = ui.font } = {}) {
+    return new PIXI.Text({
+        text: value,
+        style: {
+            fontFamily: family,
+            fontSize: size,
+            fontWeight: weight,
+            fill: color,
+            letterSpacing: spacing,
+            dropShadow: { color: 0x000000, alpha: 0.6, blur: 3, distance: 1, angle: Math.PI / 2 },
+        },
+    })
+}
+
+function weaponTexture(id) {
+    const cache = (weaponTexture.cache ??= new Map())
+    if (!cache.has(id)) cache.set(id, canvasTexture(theme.weapon(id, ART_DENSITY).canvas))
+    return cache.get(id)
+}
+
+function fitSprite(sprite, w, h) {
+    const tex = sprite.texture
+    const k = Math.min(w / tex.width, h / tex.height)
+    sprite.scale.set(k)
+}
+
+function setTextResolution(node, res) {
+    if (node instanceof PIXI.Text) node.resolution = res
+    for (const child of node.children ?? []) setTextResolution(child, res)
 }

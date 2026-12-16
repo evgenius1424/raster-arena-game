@@ -8,12 +8,20 @@ import { canvasTexture } from './textures'
 import { FX, burst, emit, light, rand, updateFx } from './fx'
 
 const CROUCH_Y_OFFSET = 4
+const RETICLE_RADIUS = 3
+const MUZZLE_MATCH = 30
+const MUZZLE_BLEND = 300
+const RETICLE_REACH = 64
+const PELLET_SPARK_BUDGET = 5
 const fx = theme.fx
 
-const state = { rails: [], shafts: [], melee: [], focus: null }
+const state = { rails: [], shafts: [], melee: [], focus: null, pellets: 0 }
 const pools = { body: [], glow: [] }
 const projectileTextures = new Map()
+const reticle = { glow: null, bloom: 0, cooldown: 0, last: 0 }
 const trailMarks = new WeakMap()
+const muzzles = new Map()
+const corrections = new WeakMap()
 
 Projectiles.onExplosion((x, y, type) => addExplosion(x, y, type))
 
@@ -90,7 +98,19 @@ export function addExplosion(x, y, type) {
     }))
 }
 
+export function setMuzzle(id, x, y, ox, oy) {
+    const m = muzzles.get(id)
+    if (m) {
+        m.x = x
+        m.y = y
+        m.ox = ox
+        m.oy = oy
+        m.t = performance.now()
+    } else muzzles.set(id, { x, y, ox, oy, t: performance.now() })
+}
+
 export function addRailShot(shot) {
+    shot = fromMuzzle(shot)
     state.rails.push({
         x1: shot.startX,
         y1: shot.startY,
@@ -132,6 +152,7 @@ export function addRailShot(shot) {
 }
 
 export function addShaftShot(shot) {
+    shot = fromMuzzle(shot)
     state.shafts.push({
         x1: shot.startX,
         y1: shot.startY,
@@ -144,8 +165,28 @@ export function addShaftShot(shot) {
 }
 
 export function addBulletImpact(x, y, options = {}) {
-    const scale = (options.radius ?? 2.5) / 2.5
-    impactSparks(x, y, fx.impact, 3, scale)
+    const radius = options.radius ?? 2.5
+    if (radius >= 2.5) return impactSparks(x, y, fx.impact, 3, radius / 2.5)
+    state.pellets++
+    if (state.pellets > PELLET_SPARK_BUDGET) return
+    emit({ x, y, size0: 5, size1: 6, color: fx.impact, alpha: 0.45, life: 4 })
+    if (state.pellets % 2) {
+        const a = rand(0, Math.PI * 2)
+        emit({
+            x,
+            y,
+            vx: Math.cos(a) * 1.5,
+            vy: Math.sin(a) * 1.5 - 0.4,
+            gravity: 0.12,
+            drag: 0.92,
+            tex: 'spark',
+            size0: 3.5,
+            size1: 1.5,
+            stretch: 0.4,
+            color: fx.impact,
+            life: rand(6, 10),
+        })
+    }
 }
 
 export function addGauntletSpark(x, y, options = {}) {
@@ -304,6 +345,7 @@ export function dustPuff(x, y, strength, dir) {
 
 export function renderEffects(player) {
     state.focus = player && !player.dead ? player : null
+    state.pellets = 0
     renderProjectiles()
     beams.clear()
     age(state.rails, drawRail)
@@ -324,8 +366,12 @@ function renderProjectiles() {
         const style = fx.projectile[proj.type] ?? fx.projectile.rocket
         const prevX = Number.isFinite(proj.prevX) ? proj.prevX : proj.x
         const prevY = Number.isFinite(proj.prevY) ? proj.prevY : proj.y
-        const x = prevX + (proj.x - prevX) * alpha
-        const y = prevY + (proj.y - prevY) * alpha
+        const fix = projectileCorrection(proj)
+        const k = fix
+            ? Math.max(0, 1 - Math.hypot(proj.x - fix.x0, proj.y - fix.y0) / MUZZLE_BLEND)
+            : 0
+        const x = prevX + (proj.x - prevX) * alpha + (fix ? fix.dx * k : 0)
+        const y = prevY + (proj.y - prevY) * alpha + (fix ? fix.dy * k : 0)
         const angle = Math.atan2(proj.velocityY, proj.velocityX)
 
         const pulse =
@@ -351,6 +397,39 @@ function renderProjectiles() {
         light(x, y, style.glowSize * 7, style.glow, 0.22, 1.5)
         trail(proj, style, x, y, angle)
     }
+}
+
+function fromMuzzle(shot) {
+    const m = nearestMuzzle(shot.startX, shot.startY, 6)
+    return m ? { ...shot, startX: m.x, startY: m.y } : shot
+}
+
+function projectileCorrection(proj) {
+    if (corrections.has(proj)) return corrections.get(proj)
+    const owner = muzzles.get(proj.ownerId)
+    const fresh = owner && performance.now() - owner.t < 250 ? owner : null
+    const m =
+        fresh && Math.hypot(proj.x - owner.ox, proj.y - owner.oy) < MUZZLE_MATCH
+            ? owner
+            : nearestMuzzle(proj.x, proj.y, MUZZLE_MATCH)
+    const fix = m ? { dx: m.x - proj.x, dy: m.y - proj.y, x0: proj.x, y0: proj.y } : null
+    corrections.set(proj, fix)
+    return fix
+}
+
+function nearestMuzzle(x, y, radius) {
+    const now = performance.now()
+    let best = null
+    let bestD = radius
+    for (const m of muzzles.values()) {
+        if (now - m.t > 250) continue
+        const d = Math.hypot(x - m.ox, y - m.oy)
+        if (d < bestD) {
+            bestD = d
+            best = m
+        }
+    }
+    return best
 }
 
 function trail(proj, style, x, y, angle) {
@@ -457,10 +536,10 @@ function impactSparks(x, y, color, count, scale) {
 function drawRail(shot) {
     const t = shot.age / shot.life
     const alpha = Settings.railProgressiveAlpha ? 1 - t : 1 - t * t
-    const width = Math.max(2, Settings.railWidth)
-    line(shot, width * 3.2, fx.rail.glow, alpha * 0.18)
-    line(shot, width * 1.4, fx.rail.glow, alpha * 0.45)
-    line(shot, Math.max(1, width * 0.45), fx.rail.core, alpha)
+    const k = Math.max(0.25, Settings.railWidth / 8)
+    line(shot, 5 * k, fx.rail.glow, alpha * 0.16)
+    line(shot, 2.2 * k, fx.rail.glow, alpha * 0.5)
+    line(shot, 0.8 * k, fx.rail.core, alpha)
 }
 
 function drawShaft(shot) {
@@ -500,6 +579,8 @@ function drawMelee(hit) {
 function meleeCenter(hit) {
     const player = hit.followPlayer
     if (!player || player.dead) return hit
+    const tip = muzzles.get(player.id)
+    if (tip) return tip
     const { x, y, aimAngle } = getRenderPosition(player)
     const offsetY = player.crouch ? CROUCH_Y_OFFSET : 0
     return {
@@ -510,21 +591,62 @@ function meleeCenter(hit) {
 
 function renderAimLine(player) {
     aimLine.clear()
-    if (!player || player.dead) return
+    const glow = reticle.glow ?? createReticleGlow()
+    glow.visible = false
+    if (!player || player.dead || player.currentWeapon === 0) return
+    const now = performance.now()
+    const dt = reticle.last ? Math.min(50, now - reticle.last) / 16.67 : 1
+    reticle.last = now
+    const cooldown = player.fireCooldown ?? 0
+    if (cooldown > reticle.cooldown + 1) reticle.bloom = 1
+    reticle.cooldown = cooldown
+    reticle.bloom *= Math.pow(0.82, dt)
+
     const { x, y, aimAngle } = getRenderPosition(player)
     const originY = player.crouch ? y + CROUCH_Y_OFFSET : y
     const dist = PhysicsConstants.TILE_W * 2.6
-    const half = Math.max(2, PhysicsConstants.TILE_W * 0.1)
-    const cx = x + Math.cos(aimAngle) * dist
-    const cy = originY + Math.sin(aimAngle) * dist
-    aimLine
-        .moveTo(cx - half, cy)
-        .lineTo(cx + half, cy)
-        .stroke({ width: 1, color: 0xffffff, alpha: 0.7 })
-    aimLine
-        .moveTo(cx, cy - half)
-        .lineTo(cx, cy + half)
-        .stroke({ width: 1, color: 0xffffff, alpha: 0.7 })
+    const tip = muzzles.get(player.id)
+    const cx = tip ? tip.x + Math.cos(aimAngle) * RETICLE_REACH : x + Math.cos(aimAngle) * dist
+    const cy = tip
+        ? tip.y + Math.sin(aimAngle) * RETICLE_REACH
+        : originY + Math.sin(aimAngle) * dist
+    const color = fx.muzzle[player.currentWeapon] ?? 0xffffff
+    const r = RETICLE_RADIUS + reticle.bloom * 2
+    const span = 0.5
+
+    for (let i = 0; i < 4; i++) {
+        const mid = Math.PI / 4 + (i * Math.PI) / 2
+        aimLine
+            .arc(cx, cy, r, mid - span, mid + span)
+            .stroke({ width: 2, color: 0x05070c, alpha: 0.55 })
+        aimLine.arc(cx, cy, r, mid - span, mid + span).stroke({ width: 0.9, color, alpha: 0.95 })
+    }
+    for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 2
+        const inner = r + 1
+        const outer = r + 2.2
+        aimLine
+            .moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner)
+            .lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer)
+            .stroke({ width: 0.8, color, alpha: 0.8 })
+    }
+    aimLine.circle(cx, cy, 1).fill({ color: 0x05070c, alpha: 0.6 })
+    aimLine.circle(cx, cy, 0.55).fill({ color: 0xffffff })
+
+    glow.visible = true
+    glow.position.set(cx, cy)
+    glow.tint = color
+    glow.alpha = 0.3 + reticle.bloom * 0.4
+    glow.scale.set((r * 3.5) / 128)
+}
+
+function createReticleGlow() {
+    const glow = new PIXI.Sprite(FX.glow)
+    glow.anchor.set(0.5)
+    glow.blendMode = 'add'
+    aimLine.parent.addChildAt(glow, aimLine.parent.getChildIndex(aimLine))
+    reticle.glow = glow
+    return glow
 }
 
 function line(s, width, color, alpha) {
