@@ -13,26 +13,16 @@ stage.addChild(backdrop, world)
 stage.visible = false
 
 export const tiles = new PIXI.Container()
-export const smokeLayer = new PIXI.Container()
 export const items = new PIXI.Container()
+export const fxSmoke = new PIXI.Container()
 export const projectiles = new PIXI.Container()
-export const explosionsLayer = new PIXI.Container()
+export const entities = new PIXI.Container()
+export const fxGlow = new PIXI.Container()
+export const beams = new PIXI.Graphics()
 export const aimLine = new PIXI.Graphics()
-export const railLines = new PIXI.Graphics()
-export const shaftLines = new PIXI.Graphics()
-export const bulletImpacts = new PIXI.Graphics()
-export const gauntletSparks = new PIXI.Graphics()
 
-world.addChild(tiles)
-world.addChild(smokeLayer)
-world.addChild(projectiles)
-world.addChild(items)
-world.addChild(explosionsLayer)
-world.addChild(aimLine)
-world.addChild(railLines)
-world.addChild(shaftLines)
-world.addChild(bulletImpacts)
-world.addChild(gauntletSparks)
+beams.blendMode = 'add'
+world.addChild(tiles, items, fxSmoke, projectiles, entities, fxGlow, beams, aimLine)
 
 async function initApp() {
     try {

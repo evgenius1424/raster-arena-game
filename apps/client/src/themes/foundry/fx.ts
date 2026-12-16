@@ -1,0 +1,80 @@
+import type { FxStyle } from '../types'
+
+export const FOUNDRY_WEAPON_NAMES = [
+    'Breaker',
+    'Stinger',
+    'Scatter',
+    'Lobber',
+    'Hornet',
+    'Lance',
+    'Ion',
+    'Arc',
+    'Nova',
+]
+
+export const FOUNDRY_FX: FxStyle = {
+    projectile: {
+        rocket: { glow: 0xff8a2e, glowSize: 16, trail: 'smoke', trailColor: 0xff9a3d },
+        plasma: { glow: 0x45f3ff, glowSize: 9, trail: 'sparks', trailColor: 0x45f3ff },
+        grenade: { glow: 0x7dff6a, glowSize: 6, trail: 'smoke', trailColor: 0x7dff6a },
+        bfg: { glow: 0x7dff6a, glowSize: 22, trail: 'sparks', trailColor: 0x7dff6a },
+    },
+    explosion: {
+        rocket: {
+            core: 0xfff2d1,
+            fire: 0xff8a2e,
+            edge: 0xff3d1f,
+            smoke: 0x5a6070,
+            radius: 38,
+            sparks: 18,
+        },
+        grenade: {
+            core: 0xfff2d1,
+            fire: 0xffa340,
+            edge: 0xff5a1f,
+            smoke: 0x5a6070,
+            radius: 38,
+            sparks: 16,
+        },
+        plasma: {
+            core: 0xe2feff,
+            fire: 0x45f3ff,
+            edge: 0x1f6fd6,
+            smoke: 0x34506a,
+            radius: 12,
+            sparks: 6,
+        },
+        bfg: {
+            core: 0xeaffdf,
+            fire: 0x7dff6a,
+            edge: 0x1f9e3a,
+            smoke: 0x3a6a44,
+            radius: 60,
+            sparks: 28,
+        },
+    },
+    muzzle: {
+        0: 0xffb347,
+        1: 0xffd27a,
+        2: 0xffb347,
+        3: 0x7dff6a,
+        4: 0xff8a2e,
+        5: 0x45f3ff,
+        6: 0x45f3ff,
+        7: 0xb36bff,
+        8: 0x7dff6a,
+    },
+    rail: { core: 0xe2feff, glow: 0x45f3ff },
+    shaft: { core: 0xf3e6ff, glow: 0xb36bff },
+    impact: 0xffd27a,
+    melee: 0xffb347,
+    item: {
+        health5: 0x7dff6a,
+        health25: 0xffd34d,
+        health50: 0xff8a3d,
+        health100: 0x45c8ff,
+        armor50: 0xffd34d,
+        armor100: 0xff4d5e,
+        quad: 0xb36bff,
+    },
+}

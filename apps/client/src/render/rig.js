@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js'
 import { activeTheme as theme } from '../themes/active'
 import { getView } from './camera'
 import { canvasTexture } from './textures'
+import { muzzleFlash } from './effects'
 
 const BACK_SHADE = 0.38
 const WEAPON_DROP = 6
@@ -131,7 +132,8 @@ export function updateRig(rig, player, pos) {
     rig.head.rotation = lean * 0.4 + clamp(localAim * HEAD_TURN, -HEAD_TURN_MAX, HEAD_TURN_MAX)
 
     const cooldown = player.fireCooldown ?? 0
-    if (cooldown > rig.lastCooldown + 1) rig.recoil = RECOIL_KICK
+    const fired = cooldown > rig.lastCooldown + 1
+    if (fired) rig.recoil = RECOIL_KICK
     rig.lastCooldown = cooldown
     rig.recoil *= Math.pow(RECOIL_DECAY, dt)
 
@@ -143,6 +145,10 @@ export function updateRig(rig, player, pos) {
     rig.weapon.position.set(pivot.x, pivot.y)
     rig.weapon.rotation = localAim
     rig.weapon.visible = true
+    if (fired) {
+        const tip = socket(pivot, localAim, art.muzzle, art.pivot)
+        muzzleFlash(pos.x + tip.x * facing, pos.y + tip.y, pos.aimAngle, player.currentWeapon)
+    }
 
     const rear = socket(pivot, localAim, art.rearGrip, art.pivot)
     const front = art.frontGrip ? socket(pivot, localAim, art.frontGrip, art.pivot) : rear

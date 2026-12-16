@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js'
-import { WeaponConstants } from '../core/helpers'
+import { theme } from './app'
 
 const HEALTH_THRESHOLDS = [
     { min: 100, color: 0x00aaff },
@@ -49,7 +49,7 @@ export function createHUD() {
 
     const health = createText('100', STYLES.health, { x: 20 })
     const armor = createText('0', STYLES.armor, { x: 20 })
-    const weapon = createText('Machinegun', STYLES.weapon, { anchorX: 1 })
+    const weapon = createText('', STYLES.weapon, { anchorX: 1 })
     const ammo = createText('100', STYLES.ammo, { anchorX: 1 })
     const netDebug = createText('', STYLES.netDebug, { anchorX: 1 })
     netDebug.visible = false
@@ -66,7 +66,7 @@ export function updateHUD(player, hud) {
     hud.armor.text = player.armor.toString()
     hud.armor.visible = player.armor > 0
 
-    hud.weapon.text = WeaponConstants.NAMES[player.currentWeapon]
+    hud.weapon.text = theme.weaponName(player.currentWeapon)
 
     const ammo = player.ammo[player.currentWeapon]
     hud.ammo.text = ammo === -1 ? '∞' : ammo.toString()

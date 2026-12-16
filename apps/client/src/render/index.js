@@ -11,18 +11,11 @@ import {
 import { renderMap, updateItemSprites } from './map'
 import {
     addBulletImpact,
-    addGauntletSpark,
     addExplosion,
+    addGauntletSpark,
     addRailShot,
     addShaftShot,
-    renderAimLine,
-    renderBulletImpacts,
-    renderExplosions,
-    renderGauntletSparks,
-    renderProjectiles,
-    renderRailShots,
-    renderShaftShots,
-    renderSmoke,
+    renderEffects as renderFx,
 } from './effects'
 import { initCamera, recalcCamera, updateCamera } from './camera'
 
@@ -77,12 +70,5 @@ function renderPlayers(player, bots) {
 
 function renderEffects(player) {
     updateItemSprites()
-    renderSmoke()
-    renderProjectiles()
-    renderExplosions()
-    renderRailShots()
-    renderShaftShots()
-    renderBulletImpacts()
-    renderGauntletSparks()
-    renderAimLine(player)
+    renderFx(player)
 }

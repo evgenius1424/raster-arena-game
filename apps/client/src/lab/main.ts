@@ -1,11 +1,21 @@
 import './lab.css'
 import { hashString } from '@game/sprites'
-import { getTheme, listThemes, type MapGrid } from '../themes'
+import { getTheme, listThemes, type ItemId, type MapGrid, type ProjectileKind } from '../themes'
 import { mountCharacters } from './characters'
 
 const TILE_W = 32
 const TILE_H = 16
 const MAPS = ['dm2', 't4']
+const ITEMS: ItemId[] = [
+    'health5',
+    'health25',
+    'health50',
+    'health100',
+    'armor50',
+    'armor100',
+    'quad',
+]
+const PROJECTILES: ProjectileKind[] = ['rocket', 'plasma', 'grenade', 'bfg']
 const SOLID: Record<string, 'neutral' | 'red' | 'blue'> = {
     '0': 'neutral',
     '1': 'red',
@@ -35,6 +45,17 @@ async function render() {
     const chars = section('Characters and weapons', [])
     root.append(chars)
     await mountCharacters(chars.querySelector('.row') as HTMLElement)
+
+    root.append(
+        section(
+            'Items',
+            ITEMS.map((id) => figure(copy(theme.item(id, 6).canvas), 1, id)),
+        ),
+        section(
+            'Projectiles',
+            PROJECTILES.map((kind) => figure(copy(theme.projectile(kind, 6).canvas), 1, kind)),
+        ),
+    )
 
     const started = performance.now()
     const baked = theme.bakeMap(grid, seed, state.zoom)
@@ -138,6 +159,14 @@ function figure(canvas: HTMLCanvasElement, zoom: number, caption: string) {
     meta.textContent = caption
     wrap.append(canvas, meta)
     return wrap
+}
+
+function copy(source: HTMLCanvasElement) {
+    const canvas = document.createElement('canvas')
+    canvas.width = source.width
+    canvas.height = source.height
+    canvas.getContext('2d')?.drawImage(source, 0, 0)
+    return canvas
 }
 
 function parseMap(text: string): MapGrid {

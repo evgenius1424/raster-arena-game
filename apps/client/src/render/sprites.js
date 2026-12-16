@@ -1,6 +1,6 @@
 import { DEFAULT_SKIN } from '../core/models'
 import { getRenderPosition } from './camera'
-import { world } from './app'
+import { entities } from './app'
 import { createRig, destroyRig, updateRig } from './rig'
 
 const local = { rig: null }
@@ -8,7 +8,7 @@ const remoteRigs = new Map()
 
 export function initPlayerSprites(player) {
     local.rig = createRig(player?.skin ?? DEFAULT_SKIN)
-    world.addChild(local.rig.root)
+    entities.addChild(local.rig.root)
 }
 
 export function setPlayerColor(color) {
@@ -38,7 +38,7 @@ export function updateBotSprites(bots) {
             if (rig) destroyRig(rig)
             rig = createRig(player.skin ?? DEFAULT_SKIN)
             remoteRigs.set(player.id, rig)
-            world.addChild(rig.root)
+            entities.addChild(rig.root)
         }
         rig.root.visible = true
         updateRig(rig, player, getRenderPosition(player))
