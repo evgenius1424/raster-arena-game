@@ -3,6 +3,7 @@ import { Map } from '../game/map'
 import { Render } from '../render'
 import { PhysicsConstants } from '../game/physics'
 import { ensureModelLoaded } from '../render/assets'
+import { Match } from '../game/match'
 
 const MIN_SPAWN_DISTANCE = 100
 const SPAWN_PROTECTION_FRAMES = PhysicsConstants.SPAWN_PROTECTION
@@ -29,6 +30,7 @@ class BotManagerClass {
         void ensureModelLoaded(bot.player.model, bot.player.skin)
         this.bots.push(bot)
         this.allPlayers.push(bot.player)
+        Match.register(bot.player)
 
         const spawn = this.findSafeSpawn()
         this.initializePlayerAtSpawn(bot.player, spawn)
@@ -39,6 +41,7 @@ class BotManagerClass {
 
     removeBot(bot) {
         Render.cleanupBotSprite(bot.player.id)
+        Match.unregister(bot.player)
         this.bots = this.bots.filter((b) => b !== bot)
         this.allPlayers = this.allPlayers.filter((p) => p !== bot.player)
     }
@@ -91,7 +94,8 @@ class BotManagerClass {
                 ? this.bots.find((entry) => entry.player === attacker)
                 : null
         if (attackerBot?.onFrag) attackerBot.onFrag(victim)
-        if (victimBot?.onKilledBy) victimBot.onKilledBy(attacker && attacker !== victim ? attacker : null)
+        if (victimBot?.onKilledBy)
+            victimBot.onKilledBy(attacker && attacker !== victim ? attacker : null)
     }
 
     respawnBot(bot) {
@@ -302,7 +306,10 @@ class BotManagerClass {
                     .map(
                         (h) =>
                             h.intensity /
-                            Math.max(1, Math.hypot(h.x - centerX, h.y - centerY) / PhysicsConstants.TILE_W),
+                            Math.max(
+                                1,
+                                Math.hypot(h.x - centerX, h.y - centerY) / PhysicsConstants.TILE_W,
+                            ),
                     )
                     .reduce((sum, v) => sum + v, 0)
                 zones.push({
@@ -333,8 +340,8 @@ class BotManagerClass {
                 (entry) => Math.hypot(entry.x - p.x, entry.y - p.y) < PhysicsConstants.TILE_W * 2,
             )
             if (existing) {
-                existing.x = (existing.x * 0.7 + p.x * 0.3)
-                existing.y = (existing.y * 0.7 + p.y * 0.3)
+                existing.x = existing.x * 0.7 + p.x * 0.3
+                existing.y = existing.y * 0.7 + p.y * 0.3
                 existing.intensity = Math.min(2, existing.intensity + p.amount)
                 existing.ttl = Math.max(existing.ttl, 240)
             } else {

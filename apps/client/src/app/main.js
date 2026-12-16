@@ -12,6 +12,8 @@ import { BotManager } from '../bot/manager'
 import { NetworkClient } from '../net/client'
 import { getBackendWsUrl } from '../net/wsEndpoint'
 import { getGameTicket } from '../lib/api'
+import { Match } from '../game/match'
+import { mountOverlay } from '../ui/overlay'
 
 const AIM_INPUT_SCALE = 0.5
 const PICKUP_RADIUS = PhysicsConstants.PICKUP_RADIUS
@@ -67,6 +69,7 @@ if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 const state = { lastMouseY: Input.mouseY, lastMoveDir: 0, lastAimAt: 0 }
 
 BotManager.init(localPlayer)
+Match.register(localPlayer, { name: 'You', local: true })
 const _autoBotsCount = window.__GAME_BOTS ?? 0
 for (let i = 0; i < _autoBotsCount; i++) BotManager.spawnBot('medium')
 spawnPlayer(localPlayer)
@@ -75,6 +78,8 @@ setupExplosionHandlers()
 setupConsoleCommands()
 initNetwork()
 autoConnectFromLobby()
+Match.setActions({ setBots, loadMap, restartMatch, isOnline: () => network.isActive() })
+mountOverlay()
 
 requestAnimationFrame((ts) => gameLoop(ts, localPlayer))
 
@@ -90,6 +95,37 @@ function spawnPlayer(player) {
     player.prevAimAngle = 0
     player.facingLeft = false
     player.spawnProtection = PhysicsConstants.SPAWN_PROTECTION
+}
+
+function setBots(count) {
+    const target = Math.max(0, Math.min(7, Math.floor(count)))
+    while (BotManager.getBots().length < target) BotManager.spawnBot('medium')
+    while (BotManager.getBots().length > target) BotManager.removeBot(BotManager.getBots().at(-1))
+    syncUrl({ bots: String(target) })
+}
+
+async function loadMap(name) {
+    const loaded = await Map.loadFromName(name)
+    if (!loaded) return false
+    Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+    Render.renderMap()
+    restartMatch()
+    syncUrl({ mapfile: name })
+    return true
+}
+
+function restartMatch() {
+    Projectiles.clear()
+    for (const bot of BotManager.getBots()) BotManager.respawnBot(bot)
+    localPlayer.respawn()
+    spawnPlayer(localPlayer)
+    Match.reset()
+}
+
+function syncUrl(values) {
+    const params = new URLSearchParams(location.search)
+    for (const [key, value] of Object.entries(values)) params.set(key, value)
+    history.replaceState(null, '', `?${params}`)
 }
 
 function setupPointerLock() {
@@ -204,6 +240,13 @@ function gameLoop(timestamp, player) {
 
     if (netDebugEnabled) {
         Render.setNetDebugOverlay('', false)
+    }
+
+    if (Match.paused) {
+        Physics.consumeTicks(timestamp)
+        Render.renderGame(player, BotManager.getBots())
+        requestAnimationFrame((ts) => gameLoop(ts, player))
+        return
     }
 
     for (const p of BotManager.getAllPlayers()) {
