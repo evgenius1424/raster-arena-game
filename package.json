@@ -1,31 +1,40 @@
 {
-  "name": "raster-arena",
-  "version": "0.0.0",
-  "description": "Raster Arena - 2D arena deathmatch",
-  "private": true,
-  "packageManager": "npm@11.9.0",
-  "workspaces": ["apps/*", "packages/*"],
-  "scripts": {
-    "build": "turbo run build",
-    "dev": "turbo run dev",
-    "preview": "turbo run preview",
-    "test": "turbo run test",
-    "lint": "turbo run lint",
-    "format": "turbo run format",
-    "format:check": "prettier --check ."
-  },
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/evgenius1424/raster-arena"
-  },
-  "keywords": ["nfk", "quake3", "2d", "game"],
-  "author": "evgenius1424",
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/evgenius1424/raster-arena/issues"
-  },
-  "devDependencies": {
-    "prettier": "^3.8.0",
-    "turbo": "^2.5.4"
-  }
+    "name": "raster-arena",
+    "version": "0.0.0",
+    "description": "Raster Arena - 2D arena deathmatch",
+    "private": true,
+    "packageManager": "npm@11.9.0",
+    "workspaces": [
+        "apps/*",
+        "packages/*"
+    ],
+    "scripts": {
+        "play": "npm run dev -w @game/client",
+        "build": "turbo run build",
+        "dev": "turbo run dev",
+        "preview": "turbo run preview",
+        "test": "turbo run test",
+        "lint": "turbo run lint",
+        "format": "turbo run format",
+        "format:check": "prettier --check ."
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/evgenius1424/raster-arena"
+    },
+    "keywords": [
+        "nfk",
+        "quake3",
+        "2d",
+        "game"
+    ],
+    "author": "evgenius1424",
+    "license": "MIT",
+    "bugs": {
+        "url": "https://github.com/evgenius1424/raster-arena/issues"
+    },
+    "devDependencies": {
+        "prettier": "^3.8.0",
+        "turbo": "^2.5.4"
+    }
 }
