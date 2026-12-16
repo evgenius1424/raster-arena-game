@@ -12,6 +12,8 @@ const PROJECTILE_KIND_OF = {
     [WeaponId.BFG]: 3,
 }
 
+export const CONTINUOUS_WEAPONS = new Set([WeaponId.MACHINE, WeaponId.PLASMA, WeaponId.SHAFT])
+
 export const WEAPON_PROFILE = {
     [WeaponId.GAUNTLET]: { ideal: 10, near: 0, far: 34, accuracy: 0.9 },
     [WeaponId.MACHINE]: { ideal: 160, near: 0, far: 600, accuracy: 0.55 },
@@ -62,17 +64,18 @@ export function bestWeapon(player, distance, target) {
     return { weapon: best, value: bestValue }
 }
 
-export function aimPoint(weaponId, origin, target) {
+export function aimPoint(weaponId, origin, target, lead = 1) {
     const speed = PhysicsConstants.getProjectileSpeed(weaponId)
     if (weaponId === WeaponId.GRENADE) return { x: target.x, y: target.y + 16, lob: true }
-    if (!speed) return { x: target.x + target.vx * 0.5, y: target.y - (target.crouch ? -6 : 4) }
+    if (!speed)
+        return { x: target.x + target.vx * 0.5 * lead, y: target.y - (target.crouch ? -6 : 4) }
 
     let x = target.x
     let y = target.y
     for (let i = 0; i < 3; i++) {
         const t = Math.hypot(x - origin.x, y - origin.y) / speed
-        x = target.x + target.vx * t
-        y = target.grounded ? target.y : target.y + target.vy * t + 0.028 * t * t
+        x = target.x + target.vx * t * lead
+        y = target.grounded ? target.y : target.y + (target.vy * t + 0.028 * t * t) * lead
     }
     const splash = PhysicsConstants.getSplashRadius(weaponId)
     if (splash > 0 && target.grounded) y += 18
@@ -102,12 +105,13 @@ export function lineClear(fromX, fromY, toX, toY, slack = 6) {
     return !trace.hitWall || trace.distance >= dist - slack
 }
 
-export function shotWindow(player, weaponId, angle, pitchError, distance, aim) {
-    if (player.fireCooldown > 0 || !hasAmmo(player, weaponId)) return false
+export function shotWindow(player, weaponId, angle, pitchError, distance, aim, looseness = 1) {
+    if (!hasAmmo(player, weaponId)) return false
     const profile = WEAPON_PROFILE[weaponId]
     if (distance > profile.far) return false
     const splash = PhysicsConstants.getSplashRadius(weaponId)
-    const tolerance = HIT_HALF + splash * 0.5 + (weaponId === WeaponId.SHOTGUN ? 18 : 0)
+    const tolerance =
+        (HIT_HALF + splash * 0.5 + (weaponId === WeaponId.SHOTGUN ? 18 : 0)) * looseness
     if (Math.abs(Math.sin(pitchError)) * distance > tolerance) return false
     if (splash > 0 && !aim.lob) {
         const origin = Physics.fireOrigin(player, weaponId)

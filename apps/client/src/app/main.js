@@ -15,6 +15,7 @@ import { Match } from '../game/match'
 import { World } from '../game/world'
 import { applyWeaponInput } from '../game/input'
 import { mountOverlay } from '../ui/overlay'
+import { createRecorder } from '../game/recorder'
 
 const AIM_INPUT_SCALE = 0.5
 const MAX_AIM_DELTA = 12
@@ -22,6 +23,8 @@ const KEY_AIM_SPEED = 2.6
 const GAUNTLET_SPARK_OFFSET = PhysicsConstants.GAUNTLET_RANGE
 const AUTOBOT_DIFFICULTIES = new Set(['easy', 'medium', 'hard'])
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
+const RECORD_KEY = 'F9'
+const AUTOBOT_MAX_CATCHUP = 3
 
 await loadAssets()
 await Map.loadFromQuery()
@@ -30,6 +33,7 @@ Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
 if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)
 
 const localPlayer = new Player()
+const recorder = setupRecorder()
 const network = new NetworkClient()
 let netDebugEnabled = false
 let lastNetDebugUpdateAt = 0
@@ -117,6 +121,31 @@ function restartMatch() {
     Match.reset()
 }
 
+function stepAutoBot(timestamp, players) {
+    const tick = Math.floor(timestamp / Physics.getFrameMs())
+    const due =
+        autoBot.lastTick == null ? 1 : Math.min(AUTOBOT_MAX_CATCHUP, tick - autoBot.lastTick)
+    autoBot.lastTick = tick
+    for (let i = 0; i < due; i++) autoBot.controller.update(players)
+}
+
+function setupRecorder() {
+    const params = new URLSearchParams(location.search)
+    if (params.get('record') !== '1') return null
+    const recorder = createRecorder({
+        map: params.get('mapfile') ?? 'crucible',
+        tickMillis: Physics.getFrameMs(),
+    })
+    window.__recorder = recorder
+    window.addEventListener('keydown', (event) => {
+        if (event.code !== RECORD_KEY) return
+        event.preventDefault()
+        recorder.download()
+    })
+    Console.writeText?.(`Recording play. Press ${RECORD_KEY} to save.`)
+    return recorder
+}
+
 function syncUrl(values) {
     const params = new URLSearchParams(location.search)
     for (const [key, value] of Object.entries(values)) params.set(key, value)
@@ -177,6 +206,7 @@ function stepLocalTick(player) {
     Physics.stepPlayers(players, 1)
     World.stepProjectiles()
     World.stepItems()
+    recorder?.capture(players, (p) => p !== localPlayer)
 }
 
 function stepNetworkFrame(timestamp, player) {
@@ -188,7 +218,7 @@ function stepNetworkFrame(timestamp, player) {
         remote.prevAimAngle = remote.aimAngle
     }
 
-    if (autoBot.enabled) autoBot.controller.update([player, ...remotePlayers])
+    if (autoBot.enabled) stepAutoBot(timestamp, [player, ...remotePlayers])
     else readHumanInput(player)
 
     const input = player.input

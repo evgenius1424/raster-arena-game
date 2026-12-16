@@ -95,7 +95,7 @@ When the executor diverges (knockback, a blocked landing), run at most 24 rollou
 
 ## Human likeness
 
-- **Recorder.** `?record=1` saves every `InputFrame` and player state per tick to a JSONL file. Ask Evgenii (and anyone else) for 20–30 minutes of matches against bots on both maps.
+- **Recorder.** `?record=1` records every player's keys, fire, pitch and state per tick; F9 saves `raster-record-<map>-<time>.json`. `node botlab/human.mjs <file or folder> [map]` compares the human streams with a fresh bot match. Ask Evgenii (and anyone else) for 20–30 minutes of matches against bots on both maps.
 - **Features per 1 s window:** key press durations, presses per second, time between direction reversals, facing flips per second, aim angular speed and acceleration profile, overshoot on target acquisition, reaction time from target appearing to first aim move, jump usage (single/double/chain ratio), crouch use, fire burst lengths, weapon switch rate, distance kept per weapon, time standing still.
 - **Distance:** per-feature two-sample KS statistic, averaged. Target ≤ 0.1.
 - **Discriminator gate:** a logistic regression trained on 70% of windows, tested on 30%. Gate: AUC ≤ 0.60 (close to a coin flip) for each difficulty against human windows of similar skill.
@@ -121,8 +121,23 @@ When the executor diverges (knockback, a blocked landing), run at most 24 rollou
 | 7.5   | Brain, combat and humanizer on `BotParams`; behaviour hill climb with champion pool                               | New hard beats old hard ≥ 80%; humanness KS ≤ 0.1                                                                      |
 | 7.6   | Same controller drives online `autobot`; tick-indexed inputs; 1, 4, 8 bot profiling                               | 8 bots ≤ 1 ms p95 per tick; discriminator AUC ≤ 0.60; blind test ≤ 60%                                                 |
 
-## What I need from Evgenii
+## Status (implementation in PR 31)
 
-- Human recordings once 7.2 lands.
-- A pickup test map, or permission to add item spawns to `crucible` and `spire` (they have none today).
-- A call on one human loophole: holding an arrow key while running the other way lets a human run backwards today (`updateFacingDirection` prefers the arrow keys). Bots will never do it. Keep it for humans, or make movement always win?
+Done:
+
+- Rule zero everywhere: facing comes only from left/right movement keys for humans, bots and the server (`room.rs` `facing_from_keys`, aim mirrored into the facing half-plane). Arrow Left/Right no longer aim. Up/Down only pitch.
+- `InputFrame` in `game/input.js`, one `World.applyInput` + `World.fire` path for the local player, bots and prediction.
+- Kernel `rollout()` in WASM (5 floats per tick) used by the graph builder, the executor's live verify/repair and the evasion search.
+- Route graph: standable nodes, walk edges, air edges from a script library (single, double, speed-jump chains, mid-air switch, crouch landings), certified under position/velocity noise, trap nodes marked. Baked per map with `npm run bots:bake` into `public/maps/<map>.nav.json` after an edge-timing hill climb (crucible improved 370 of 624 jumps). Restore takes ~15 ms vs ~900 ms to build.
+- Executor: brakes by coasting like a player instead of tapping the opposite key (that dither caused ~18 facing flips per second; now ~1 per second), live repair by shifting key changes, hop chains.
+- Brain/combat/humanizer on `BotParams` (`bot/params.js`, difficulty overrides, `bot/tuned.json`), reaction delay through a perception buffer, minimum-jerk aim motor, lead errors, held fire on spray weapons, splash shots around cover, projectile evasion via rollouts.
+- Item spawns on crucible and spire; a step brick in spire's bottom-right pocket (it trapped players).
+- Headless lab (`apps/client/botlab`): `bots:pursuit` fixtures (all reachable fixtures 8/8, 0 failures, 0 loops), `bots:duel`, `bots:tune` (behaviour hill climb vs a champion pool with fresh seeds each round and held-out validation), `human.mjs` report.
+- Online `autobot` steps once per simulation tick instead of once per rendered frame.
+- Cost: 8 bots ≈ 0.09 ms mean, ≤ 0.4 ms p99 per tick headless.
+
+Open:
+
+- Humanness gates need Evgenii's recordings (`?record=1`, F9). Until then features are only compared bot vs bot.
+- Rocket jumps are not used: self damage kills at current constants.
+- Bots never crouch outside crawl spaces; real recordings will show whether humans do.

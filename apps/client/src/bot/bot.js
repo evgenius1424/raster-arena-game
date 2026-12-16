@@ -1,17 +1,18 @@
 import { Player } from '../game/player'
-import { Physics, ROLLOUT_STRIDE } from '../game/physics'
+import { Physics, PhysicsConstants, ROLLOUT_STRIDE } from '../game/physics'
 import { Projectiles } from '../game/projectiles'
 import { aimPitch, clearInputFrame, KeyBit } from '../game/input'
 import { createRandom } from '../core/random'
 import { SkinId } from '../core/models'
 import { resolveParams } from './params'
 import { Perception } from './perception'
-import { AimMotor } from './aim'
+import { AimMotor, gaussian } from './aim'
 import { Executor, ExecEvent, setKeys } from './nav/executor'
 import { getNavGraph, locateNode, nearestNode, EdgeKind } from './nav/graph'
 import { shortestPaths, routeTo } from './nav/planner'
 import { Mode, bestGoal, chooseMode, itemBenefit, itemsByNode, scoreGoals } from './brain'
 import {
+    CONTINUOUS_WEAPONS,
     aimPoint,
     bestWeapon,
     grenadePitch,
@@ -60,6 +61,7 @@ export class Bot {
         this.pendingWeapon = -1
         this.weaponTimer = 0
         this.triggerTimer = 0
+        this.holdTimer = 0
         this.evasion = null
         this.evadedProjectiles = new Set()
         this.nextJuke = 0
@@ -259,12 +261,14 @@ export class Bot {
         if (!target) {
             input.pitchDelta = this.motor.step(pitch, 0, 0)
             this.triggerTimer = 0
+            this.holdTimer = 0
             return
         }
 
+        const p = this.params
         const weapon = player.currentWeapon
         const origin = Physics.fireOrigin(player, weapon)
-        const aim = aimPoint(weapon, origin, target)
+        const aim = aimPoint(weapon, origin, target, this.leadFor(target))
         let targetPitch
         if (aim.lob) {
             const solved = grenadePitch(origin, facingLeft, target)
@@ -281,16 +285,42 @@ export class Bot {
         const distance = Math.hypot(aim.x - origin.x, aim.y - origin.y)
         const nextPitch = clamp(pitch + delta, -Math.PI / 2, Math.PI / 2)
         const angle = facingLeft ? Math.PI - nextPitch : nextPitch
+        const reachable =
+            aim.lob ||
+            PhysicsConstants.getSplashRadius(weapon) > 0 ||
+            lineClear(origin.x, origin.y, target.x, target.y, 10)
         const open =
             inFront &&
-            (aim.lob || lineClear(origin.x, origin.y, target.x, target.y, 10)) &&
-            shotWindow(player, weapon, angle, targetPitch - nextPitch, distance, aim)
-        if (open && !this.passive) {
-            this.triggerTimer++
-            input.fire = this.triggerTimer > this.params.triggerDelay
+            reachable &&
+            shotWindow(
+                player,
+                weapon,
+                angle,
+                targetPitch - nextPitch,
+                distance,
+                aim,
+                p.fireTolerance,
+            )
+        if (open) {
+            this.triggerTimer = this.holdTimer > 0 ? p.triggerDelay + 1 : this.triggerTimer + 1
+            if (this.triggerTimer > p.triggerDelay) {
+                this.holdTimer = CONTINUOUS_WEAPONS.has(weapon) ? p.fireHold : 2
+            }
         } else {
             this.triggerTimer = 0
+            if (this.holdTimer > 0) this.holdTimer--
         }
+        const holding = this.holdTimer > 0 && inFront && CONTINUOUS_WEAPONS.has(weapon)
+        input.fire = !this.passive && ((open && this.triggerTimer > p.triggerDelay) || holding)
+    }
+
+    leadFor(target) {
+        if (this.leadTarget !== target.id || this.tick >= this.leadUntil) {
+            this.leadTarget = target.id
+            this.leadUntil = this.tick + 25 + Math.floor(this.random() * 40)
+            this.lead = Math.max(0, 1 + gaussian(this.random) * this.params.leadNoise)
+        }
+        return this.lead
     }
 
     handleWeapon(target) {

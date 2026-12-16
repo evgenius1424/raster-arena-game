@@ -1,3 +1,5 @@
+import TUNED from './tuned.json'
+
 export const DEFAULT_PARAMS = Object.freeze({
     reactionTicks: 10,
     reactionJitter: 3,
@@ -10,8 +12,10 @@ export const DEFAULT_PARAMS = Object.freeze({
     tremor: 0.004,
     aimSettle: 0.025,
     correctionDelay: 2,
-    fireTolerance: 1,
+    fireTolerance: 1.8,
+    leadNoise: 0.35,
     triggerDelay: 2,
+    fireHold: 8,
 
     weaponSwitchMargin: 0.25,
     weaponSwitchDelay: 6,
@@ -48,6 +52,9 @@ export const DIFFICULTY = Object.freeze({
         aimSettle: 0.05,
         correctionDelay: 4,
         triggerDelay: 5,
+        fireHold: 4,
+        fireTolerance: 2.4,
+        leadNoise: 0.55,
         weaponSwitchDelay: 12,
         goalNoise: 0.6,
         dodgeSkill: 0.25,
@@ -67,6 +74,9 @@ export const DIFFICULTY = Object.freeze({
         aimSettle: 0.018,
         correctionDelay: 1,
         triggerDelay: 1,
+        fireHold: 10,
+        fireTolerance: 1.4,
+        leadNoise: 0.2,
         weaponSwitchDelay: 4,
         goalNoise: 0.15,
         dodgeSkill: 0.9,
@@ -75,7 +85,7 @@ export const DIFFICULTY = Object.freeze({
     },
 })
 
-let tuned = {}
+let tuned = { ...TUNED.params }
 
 export function setTunedParams(params) {
     tuned = { ...params }

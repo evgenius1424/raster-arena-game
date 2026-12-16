@@ -24,6 +24,7 @@ const GROUND_ACCEL = 0.35
 const LANDING_SLACK = 8
 const HOP_MIN_AIR = 3
 const REVERSE_DECEL = 1.15
+const GROUND_FRICTION = 1.14
 
 export class Executor {
     constructor(player) {
@@ -154,11 +155,8 @@ export class Executor {
 
         const speed = edge.dir * player.velocityX
         const mustStop = next && next.kind === EdgeKind.AIR && next.start === Start.STILL
-        if (mustStop && speed > STILL_SPEED && remaining <= brakeDistance(speed)) {
-            setDir(this.keys, -edge.dir)
-        } else {
-            setDir(this.keys, edge.dir)
-        }
+        const action = mustStop ? stopAction(remaining, speed) : 1
+        if (action !== 0) setDir(this.keys, action * edge.dir)
         this.keys.down = edge.crouch
     }
 
@@ -173,14 +171,9 @@ export class Executor {
             return
         }
         const towards = Math.sign(dx)
-        const speedTowards = towards * vx
-        if (speedTowards > STILL_SPEED && Math.abs(dx) <= brakeDistance(speedTowards)) {
-            setDir(this.keys, -towards)
-        } else if (Math.abs(dx) > LAUNCH_TOLERANCE_X) {
-            setDir(this.keys, towards)
-        } else if (Math.abs(vx) >= STILL_SPEED) {
-            setDir(this.keys, -Math.sign(vx))
-        }
+        const action =
+            Math.abs(dx) <= LAUNCH_TOLERANCE_X ? 0 : stopAction(Math.abs(dx), towards * vx)
+        if (action !== 0) setDir(this.keys, action * towards)
         this.keys.down = from.crouch
     }
 
@@ -320,6 +313,24 @@ export function setKeys(keys, mask) {
 function setDir(keys, dir) {
     keys.left = dir < 0
     keys.right = dir > 0
+}
+
+function stopAction(distance, speed) {
+    if (speed <= STILL_SPEED) return 1
+    const coast = coastDistance(speed)
+    if (coast <= distance - LAUNCH_TOLERANCE_X) return 1
+    if (coast > distance + LAUNCH_TOLERANCE_X && brakeDistance(speed) >= distance) return -1
+    return 0
+}
+
+function coastDistance(speed) {
+    let distance = 0
+    let v = speed
+    while (v > 0.2) {
+        v /= GROUND_FRICTION
+        distance += v
+    }
+    return distance
 }
 
 function brakeDistance(speed) {

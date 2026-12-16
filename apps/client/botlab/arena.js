@@ -9,6 +9,7 @@ import { getNavGraph, nearestNode } from '../src/bot/nav/graph'
 import { setTunedParams } from '../src/bot/params'
 
 export { getNavGraph, nearestNode, setTunedParams, Physics, PhysicsConstants }
+export { registerBakedGraph } from '../src/bot/nav/graph'
 
 export function createArena({ mapText, seed = 1 }) {
     seedRandom(seed)
@@ -117,3 +118,5 @@ function spawnPoint(arena, salt) {
 export { scoreGoals, Mode } from '../src/bot/brain'
 export { shortestPaths } from '../src/bot/nav/planner'
 export { lineClear } from '../src/bot/combat'
+export { DEFAULT_PARAMS } from '../src/bot/params'
+export { createRecorder } from '../src/game/recorder'
