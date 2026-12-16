@@ -25,7 +25,7 @@ export const DEFAULT_PARAMS = Object.freeze({
     goalStickiness: 0.35,
     goalNoise: 0.25,
     retreatHealth: 45,
-    pressureHealth: 110,
+    pressureHealth: 80,
 
     dodgeSkill: 0.7,
     dodgeHorizon: 36,

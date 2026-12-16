@@ -482,9 +482,9 @@ export class Bot {
         return due <= travel + 20 && due > -60 ? benefit * 0.8 : 0
     }
 
-    hasUsefulItem(kind) {
+    hasUsefulItem() {
         for (const item of itemsByNode(getNavGraph()).values()) {
-            if (item.type.startsWith(kind) && item.active) return true
+            if (item.active && itemBenefit(this.player, item) > 0.3) return true
         }
         return false
     }

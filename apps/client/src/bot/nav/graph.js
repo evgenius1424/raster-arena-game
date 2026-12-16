@@ -12,7 +12,7 @@ const TILE_W = PhysicsConstants.TILE_W
 const TILE_H = PhysicsConstants.TILE_H
 const HALF_H = PhysicsConstants.PLAYER_HALF_H
 const MIN_AIR_TICKS = 3
-const KEEP_PER_LINK = 4
+const KEEP_PER_LINK = 10
 const PERTURB_X = [-6, 6]
 const PERTURB_VX = [-0.45, 0.25]
 const SWITCH_TICKS = [0, 3, 6, 10, 15, 21, 28, 36]
@@ -20,33 +20,198 @@ const STILL_JUMP_TICKS = [0, 3, 7, 12]
 const RUN_JUMP_TICKS = [-1, 0, 2]
 const CROUCH_SPEED = 2
 
+const baked = new globalThis.Map()
 let cached = null
 
 export function getNavGraph() {
     const key = mapKey()
-    if (cached?.key !== key) cached = { key, graph: buildNavGraph() }
+    if (cached?.key !== key) {
+        const data = baked.get(key)
+        cached = { key, graph: (data && restoreNavGraph(data)) || buildNavGraph() }
+    }
     return cached.graph
+}
+
+export function registerBakedGraph(data) {
+    if (data?.key) baked.set(data.key, data)
+}
+
+export async function preloadNavGraph(mapName) {
+    try {
+        const response = await fetch(`/maps/${mapName}.nav.json`)
+        if (response.ok) registerBakedGraph(await response.json())
+    } catch {}
 }
 
 export function buildNavGraph(options = {}) {
     const rollout = Physics.createRollout(MAX_SCRIPT_TICKS)
-    const graph = {
-        cols: Map.getCols(),
-        rows: Map.getRows(),
-        nodes: [],
-        nodeAt: new Int32Array(Map.getCols() * (Map.getRows() + 1)).fill(-1),
-        out: [],
-        edges: [],
-    }
+    const graph = emptyGraph()
     findNodes(graph, rollout)
     for (const node of graph.nodes) graph.out[node.id] = []
     addWalkEdges(graph, rollout)
     addAirEdges(graph, rollout, options)
+    markTraps(graph)
     return graph
 }
 
-export function nodeCenter(node) {
-    return { x: node.x, y: node.y }
+export function serializeNavGraph(graph) {
+    const edges = graph.edges
+        .filter((edge) => edge.kind === EdgeKind.AIR)
+        .map((edge) => [
+            edge.from,
+            edge.to,
+            edge.start,
+            edge.dir,
+            edge.crouch ? 1 : 0,
+            encodeKeys(edge.keys),
+        ])
+    return { key: mapKey(), nodes: graph.nodes.length, edges }
+}
+
+export function restoreNavGraph(data) {
+    const rollout = Physics.createRollout(MAX_SCRIPT_TICKS + 16)
+    const graph = emptyGraph()
+    findNodes(graph, rollout)
+    if (graph.nodes.length !== data.nodes) return null
+    for (const node of graph.nodes) graph.out[node.id] = []
+    addWalkEdges(graph, rollout)
+    let dropped = 0
+    for (const [from, to, start, dir, crouch, encoded] of data.edges) {
+        const keys = decodeKeys(encoded)
+        const node = graph.nodes[from]
+        const result = replayKeys(
+            graph,
+            rollout,
+            node,
+            { start, dir, velocityX: start === Start.RUN ? dir * RUN_SPEED : 0 },
+            keys,
+        )
+        if (!result || result.node !== to) {
+            dropped++
+            continue
+        }
+        addEdge(graph, {
+            kind: EdgeKind.AIR,
+            from,
+            to,
+            dir,
+            start,
+            crouch: !!crouch,
+            cost: result.ticks,
+            keys: keys.slice(0, result.ticks),
+            path: result.path,
+            landX: result.landX,
+        })
+    }
+    if (dropped > data.edges.length * 0.2) return null
+    markTraps(graph)
+    return graph
+}
+
+export function replayKeys(graph, rollout, node, variant, keys, dx = 0, dvx = 0) {
+    const ticks = Math.min(rollout.keys.length, keys.length + 8)
+    rollout.keys.set(keys)
+    rollout.keys.fill(keys[keys.length - 1] & ~KeyBit.UP, keys.length, ticks)
+    Physics.rolloutFromState(
+        rollout,
+        {
+            x: node.x + dx,
+            y: node.y,
+            velocityX: variant.velocityX === 0 ? 0 : variant.velocityX + dvx * variant.dir,
+            crouch: node.crouch,
+        },
+        ticks,
+    )
+    const landing = findFinalLanding(rollout.out, ticks, lastUpTick(keys))
+    if (landing < 0) return null
+    const base = landing * ROLLOUT_STRIDE
+    const at = locateNode(graph, rollout.out[base], rollout.out[base + 1])
+    if (at < 0) return null
+    return {
+        node: at,
+        ticks: landing + 1,
+        landX: rollout.out[base],
+        path: copyPath(rollout.out, landing + 1),
+    }
+}
+
+export function findFinalLanding(out, ticks, after) {
+    let air = 0
+    for (let t = 0; t < ticks; t++) {
+        if ((out[t * ROLLOUT_STRIDE + 4] & 1) === 0) {
+            air++
+            continue
+        }
+        if (air >= MIN_AIR_TICKS && t > after) return t
+        air = 0
+    }
+    return -1
+}
+
+export function lastUpTick(keys) {
+    for (let t = keys.length - 1; t >= 0; t--) {
+        if (keys[t] & KeyBit.UP) return t
+    }
+    return -1
+}
+
+export function encodeKeys(keys) {
+    let text = ''
+    for (let t = 0; t < keys.length; ) {
+        let run = 1
+        while (t + run < keys.length && keys[t + run] === keys[t]) run++
+        text += keys[t].toString(16) + run.toString(36) + '.'
+        t += run
+    }
+    return text
+}
+
+export function decodeKeys(text) {
+    const values = []
+    for (const part of text.split('.')) {
+        if (!part) continue
+        const mask = Number.parseInt(part[0], 16)
+        const run = Number.parseInt(part.slice(1), 36)
+        for (let i = 0; i < run; i++) values.push(mask)
+    }
+    return Uint8Array.from(values)
+}
+
+export function mapKey() {
+    const bricks = Map.getBricksFlat()
+    let hash = 2166136261
+    for (let i = 0; i < bricks.length; i++) {
+        hash ^= bricks[i]
+        hash = Math.imul(hash, 16777619)
+    }
+    return `${Map.getRows()}x${Map.getCols()}:${hash >>> 0}`
+}
+
+export function addEdge(graph, edge) {
+    edge.id = graph.edges.length
+    graph.edges.push(edge)
+    graph.out[edge.from].push(edge.id)
+}
+
+export function markTraps(graph) {
+    const n = graph.nodes.length
+    graph.trap = new Uint8Array(n)
+    for (const node of graph.nodes) {
+        const seen = new Uint8Array(n)
+        const stack = [node.id]
+        seen[node.id] = 1
+        let count = 1
+        while (stack.length) {
+            for (const edgeId of graph.out[stack.pop()]) {
+                const to = graph.edges[edgeId].to
+                if (seen[to]) continue
+                seen[to] = 1
+                count++
+                stack.push(to)
+            }
+        }
+        graph.trap[node.id] = count < n * 0.5 ? 1 : 0
+    }
 }
 
 export function locateNode(graph, x, y) {
@@ -86,16 +251,6 @@ export function nearestNode(graph, x, y, maxRows = 40) {
 function nodeIndex(graph, col, row) {
     if (col < 0 || col >= graph.cols || row < 0 || row > graph.rows) return -1
     return graph.nodeAt[row * graph.cols + col]
-}
-
-function mapKey() {
-    const bricks = Map.getBricksFlat()
-    let hash = 2166136261
-    for (let i = 0; i < bricks.length; i++) {
-        hash ^= bricks[i]
-        hash = Math.imul(hash, 16777619)
-    }
-    return `${Map.getRows()}x${Map.getCols()}:${hash >>> 0}`
 }
 
 function findNodes(graph, rollout) {
@@ -168,7 +323,7 @@ function addAirEdges(graph, rollout, options) {
     const links = new globalThis.Map()
 
     for (const node of graph.nodes) {
-        for (const variant of startVariants(node)) {
+        for (const variant of startVariants(graph, node)) {
             for (const script of scriptLibrary(variant)) {
                 writeScript(script, keys, MAX_SCRIPT_TICKS)
                 const landing = simulate(graph, rollout, node, variant, keys, script)
@@ -200,17 +355,21 @@ function keepCandidate(links, node, variant, script, landing) {
     const link = `${node.id}:${landing.node}:${variant.start}:${variant.dir}`
     const list = links.get(link) ?? []
     if (list.length >= KEEP_PER_LINK && list.at(-1).ticks <= landing.ticks) return
+    if (list.some((c) => c.ticks === landing.ticks && Math.abs(c.landX - landing.landX) < 1)) return
     list.push({ ...landing, fromNode: node, variant, script })
     list.sort((a, b) => a.ticks - b.ticks)
     if (list.length > KEEP_PER_LINK) list.length = KEEP_PER_LINK
     links.set(link, list)
 }
 
-function startVariants(node) {
+function startVariants(graph, node) {
     const variants = [{ start: Start.STILL, dir: 0, velocityX: 0 }]
-    if (!node.crouch) {
-        variants.push({ start: Start.RUN, dir: -1, velocityX: -RUN_SPEED })
-        variants.push({ start: Start.RUN, dir: 1, velocityX: RUN_SPEED })
+    if (node.crouch) return variants
+    for (const dir of [-1, 1]) {
+        const behind = nodeIndex(graph, node.col - dir, node.row)
+        if (behind >= 0 && !graph.nodes[behind].crouch) {
+            variants.push({ start: Start.RUN, dir, velocityX: dir * RUN_SPEED })
+        }
     }
     return variants
 }
@@ -334,8 +493,13 @@ function toEdge(candidate, keys) {
     }
 }
 
-function addEdge(graph, edge) {
-    edge.id = graph.edges.length
-    graph.edges.push(edge)
-    graph.out[edge.from].push(edge.id)
+function emptyGraph() {
+    return {
+        cols: Map.getCols(),
+        rows: Map.getRows(),
+        nodes: [],
+        nodeAt: new Int32Array(Map.getCols() * (Map.getRows() + 1)).fill(-1),
+        out: [],
+        edges: [],
+    }
 }

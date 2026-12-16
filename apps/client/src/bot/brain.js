@@ -20,7 +20,7 @@ export function chooseMode(bot, target) {
     const strength = p.health + p.armor * 0.67
     if (!target) return Mode.ROAM
     if (strength < params.retreatHealth) return Mode.RETREAT
-    if (strength < params.pressureHealth && bot.hasUsefulItem('health')) return Mode.COLLECT
+    if (strength < params.pressureHealth && bot.hasUsefulItem()) return Mode.COLLECT
     return Mode.ENGAGE
 }
 
@@ -42,7 +42,7 @@ export function scoreGoals(bot, graph, paths, target, mode) {
             const dy = target.y - node.y
             const dist = Math.hypot(dx, dy)
             const sight = lineClear(node.x, node.y + EYE_OFFSET, target.x, target.y, 8)
-            if (mode === Mode.ENGAGE) {
+            if (mode === Mode.ENGAGE || mode === Mode.COLLECT) {
                 const rangeFit = Math.exp(
                     -(((dist - profile.ideal) / Math.max(80, profile.ideal)) ** 2),
                 )

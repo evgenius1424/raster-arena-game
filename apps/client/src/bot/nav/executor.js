@@ -1,6 +1,13 @@
 import { Physics, ROLLOUT_STRIDE } from '../../game/physics'
 import { KeyBit } from '../../game/input'
-import { EdgeKind, MAX_SCRIPT_TICKS, Start, locateNode } from './graph'
+import {
+    EdgeKind,
+    MAX_SCRIPT_TICKS,
+    Start,
+    findFinalLanding,
+    lastUpTick,
+    locateNode,
+} from './graph'
 
 export const ExecEvent = Object.freeze({ NONE: 0, ARRIVED: 1, FAILED: 2, DISTURBED: 3 })
 
@@ -15,7 +22,7 @@ const REPAIR_SHIFTS = [1, -1, 2, -2, 3, -3, 4, -4]
 const MAX_REPAIRS = 24
 const GROUND_ACCEL = 0.35
 const LANDING_SLACK = 8
-const MIN_AIR_TICKS = 3
+const HOP_MIN_AIR = 3
 const REVERSE_DECEL = 1.15
 
 export class Executor {
@@ -73,7 +80,7 @@ export class Executor {
                 air++
                 continue
             }
-            if (air >= MIN_AIR_TICKS) {
+            if (air >= HOP_MIN_AIR) {
                 const node = locateNode(graph, out[base], out[base + 1])
                 if (!allowed.has(node)) break
                 if (dir * (target.x - out[base]) < -4) break
@@ -185,8 +192,14 @@ export class Executor {
         const speed = dir * player.velocityX
 
         if (this.backingUp) {
-            if (ahead >= BACKUP_RUNWAY) this.backingUp = false
-            else {
+            const blocked = Math.abs(player.velocityX) < 0.5 && ++this.backupStall > 3
+            if (ahead >= BACKUP_RUNWAY || blocked) {
+                this.backingUp = false
+                if (blocked) {
+                    this.launch(graph, edge)
+                    return
+                }
+            } else {
                 setDir(this.keys, -dir)
                 return
             }
@@ -322,26 +335,6 @@ function brakeDistance(speed) {
 function reachableSpeed(speed, distance) {
     if (distance <= 0) return speed
     return Math.sqrt(Math.max(0, speed) ** 2 + 2 * GROUND_ACCEL * distance)
-}
-
-export function findFinalLanding(out, ticks, after) {
-    let air = 0
-    for (let t = 0; t < ticks; t++) {
-        if ((out[t * ROLLOUT_STRIDE + 4] & 1) === 0) {
-            air++
-            continue
-        }
-        if (air >= MIN_AIR_TICKS && t > after) return t
-        air = 0
-    }
-    return -1
-}
-
-function lastUpTick(keys) {
-    for (let t = keys.length - 1; t >= 0; t--) {
-        if (keys[t] & KeyBit.UP) return t
-    }
-    return -1
 }
 
 function changePoints(keys) {

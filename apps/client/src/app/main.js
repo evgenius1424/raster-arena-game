@@ -7,6 +7,7 @@ import { Projectiles } from '../game/projectiles'
 import { loadAssets, ensureModelLoaded } from '../render/assets'
 import { Bot } from '../bot/bot'
 import { BotManager } from '../bot/manager'
+import { preloadNavGraph } from '../bot/nav/graph'
 import { NetworkClient } from '../net/client'
 import { getBackendWsUrl } from '../net/wsEndpoint'
 import { getGameTicket } from '../lib/api'
@@ -24,6 +25,7 @@ const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 
 await loadAssets()
 await Map.loadFromQuery()
+await preloadNavGraph(new URLSearchParams(location.search).get('mapfile') ?? 'crucible')
 Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
 if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)
 
@@ -99,6 +101,7 @@ function setBots(count) {
 async function loadMap(name) {
     const loaded = await Map.loadFromName(name)
     if (!loaded) return false
+    await preloadNavGraph(name)
     Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
     Render.renderMap()
     restartMatch()
@@ -290,6 +293,7 @@ function initNetwork() {
             if (room?.map) {
                 const loaded = await Map.loadFromName(room.map)
                 if (loaded) {
+                    await preloadNavGraph(room.map)
                     Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
                     Render.renderMap()
                 }
