@@ -130,8 +130,6 @@ function openMenu() {
         'keyRight',
         'aimUp',
         'aimDown',
-        'aimLeft',
-        'aimRight',
         'mouseDown',
         'fireKeyDown',
     ] as const) {

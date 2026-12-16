@@ -1,4 +1,5 @@
 import { Console, MapEditor } from '../core/helpers'
+import { random } from '../core/random'
 
 const TEAM_COLORS = { neutral: null, red: 0xff4444, blue: 0x4444ff }
 
@@ -42,6 +43,10 @@ export const Map = {
         return false
     },
 
+    loadFromText(mapText) {
+        parseMapText(mapText)
+    },
+
     isBrick(col, row) {
         const { rows, cols, bricks } = state
         return row < 0 || col < 0 || row >= rows || col >= cols || bricks[row][col]
@@ -60,7 +65,7 @@ export const Map = {
 
     getRandomRespawn() {
         const { respawns } = state
-        return respawns[(Math.random() * respawns.length) | 0]
+        return respawns[(random() * respawns.length) | 0]
     },
     setItemStates(itemStates) {
         if (!Array.isArray(itemStates) || itemStates.length !== state.items.length) return

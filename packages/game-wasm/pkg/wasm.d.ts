@@ -12,6 +12,7 @@ export class WasmPhysicsKernel {
     free(): void;
     [Symbol.dispose](): void;
     constructor();
+    rollout(state: WasmPlayerState, keys: Uint8Array, map: WasmMap, out: Float32Array): number;
     step_player(state: WasmPlayerState, input: WasmPlayerInput, map: WasmMap): void;
 }
 
@@ -25,9 +26,13 @@ export class WasmPlayerInput {
 export class WasmPlayerState {
     free(): void;
     [Symbol.dispose](): void;
+    copy_from(other: WasmPlayerState): void;
     export_to_host(out: Float32Array): void;
     import_host_state(x: number, y: number, prev_x: number, prev_y: number, velocity_x: number, velocity_y: number, crouch: boolean, doublejump_countdown: number, speed_jump: number, dead: boolean, map: WasmMap): void;
+    last_key_up(): boolean;
+    last_was_jump(): boolean;
     constructor(id: bigint);
+    speed_jump_dir(): number;
 }
 
 export class WasmProjectile {
@@ -304,12 +309,17 @@ export interface InitOutput {
     readonly wasm_segment_aabb_t: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
     readonly wasmmap_new: (a: number, b: number) => number;
     readonly wasmmap_upload_bricks: (a: number, b: number, c: number) => void;
+    readonly wasmphysicskernel_rollout: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => number;
     readonly wasmphysicskernel_step_player: (a: number, b: number, c: number, d: number) => void;
     readonly wasmplayerinput_new: () => number;
     readonly wasmplayerinput_set: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly wasmplayerstate_copy_from: (a: number, b: number) => void;
     readonly wasmplayerstate_export_to_host: (a: number, b: number, c: number, d: any) => void;
     readonly wasmplayerstate_import_host_state: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
+    readonly wasmplayerstate_last_key_up: (a: number) => number;
+    readonly wasmplayerstate_last_was_jump: (a: number) => number;
     readonly wasmplayerstate_new: (a: bigint) => number;
+    readonly wasmplayerstate_speed_jump_dir: (a: number) => number;
     readonly wasmprojectile_did_explode: (a: number) => number;
     readonly wasmprojectile_export_to_host: (a: number, b: number, c: number, d: any) => void;
     readonly wasmprojectile_get_age: (a: number) => number;

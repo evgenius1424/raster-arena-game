@@ -3,6 +3,7 @@ import { PhysicsConstants } from './physics'
 import { Map } from './map'
 import { DEFAULT_MODEL, DEFAULT_SKIN } from '../core/models'
 import { Weapons } from './weapons'
+import { createInputFrame } from './input'
 import { Match } from './match'
 
 const HALF_PI = Math.PI / 2
@@ -50,6 +51,7 @@ export class Player {
     ammo = createAmmoArray()
     currentWeapon = WeaponId.ROCKET
     fireCooldown = 0
+    input = createInputFrame()
 
     quadDamage = false
     quadTimer = 0

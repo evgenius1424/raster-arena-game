@@ -51,6 +51,23 @@ export class WasmPhysicsKernel {
     }
     /**
      * @param {WasmPlayerState} state
+     * @param {Uint8Array} keys
+     * @param {WasmMap} map
+     * @param {Float32Array} out
+     * @returns {number}
+     */
+    rollout(state, keys, map, out) {
+        _assertClass(state, WasmPlayerState);
+        const ptr0 = passArray8ToWasm0(keys, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        _assertClass(map, WasmMap);
+        var ptr1 = passArrayF32ToWasm0(out, wasm.__wbindgen_malloc);
+        var len1 = WASM_VECTOR_LEN;
+        const ret = wasm.wasmphysicskernel_rollout(this.__wbg_ptr, state.__wbg_ptr, ptr0, len0, map.__wbg_ptr, ptr1, len1, out);
+        return ret >>> 0;
+    }
+    /**
+     * @param {WasmPlayerState} state
      * @param {WasmPlayerInput} input
      * @param {WasmMap} map
      */
@@ -104,6 +121,13 @@ export class WasmPlayerState {
         wasm.__wbg_wasmplayerstate_free(ptr, 0);
     }
     /**
+     * @param {WasmPlayerState} other
+     */
+    copy_from(other) {
+        _assertClass(other, WasmPlayerState);
+        wasm.wasmplayerstate_copy_from(this.__wbg_ptr, other.__wbg_ptr);
+    }
+    /**
      * @param {Float32Array} out
      */
     export_to_host(out) {
@@ -129,6 +153,20 @@ export class WasmPlayerState {
         wasm.wasmplayerstate_import_host_state(this.__wbg_ptr, x, y, prev_x, prev_y, velocity_x, velocity_y, crouch, doublejump_countdown, speed_jump, dead, map.__wbg_ptr);
     }
     /**
+     * @returns {boolean}
+     */
+    last_key_up() {
+        const ret = wasm.wasmplayerstate_last_key_up(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {boolean}
+     */
+    last_was_jump() {
+        const ret = wasm.wasmplayerstate_last_was_jump(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
      * @param {bigint} id
      */
     constructor(id) {
@@ -136,6 +174,13 @@ export class WasmPlayerState {
         this.__wbg_ptr = ret >>> 0;
         WasmPlayerStateFinalization.register(this, this.__wbg_ptr, this);
         return this;
+    }
+    /**
+     * @returns {number}
+     */
+    speed_jump_dir() {
+        const ret = wasm.wasmplayerstate_speed_jump_dir(this.__wbg_ptr);
+        return ret;
     }
 }
 if (Symbol.dispose) WasmPlayerState.prototype[Symbol.dispose] = WasmPlayerState.prototype.free;

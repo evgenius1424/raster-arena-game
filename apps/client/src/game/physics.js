@@ -1,6 +1,7 @@
 import { getWasmModuleSync, initWasm } from '../wasm/client'
 
 const MAX_TICKS_PER_FRAME = 5
+export const ROLLOUT_STRIDE = 5
 
 const runtime = {
     time: 0,
@@ -187,6 +188,44 @@ export const Physics = {
         return runtime.alpha
     },
 
+    createRollout(maxTicks = 160) {
+        return {
+            state: new runtime.WasmPlayerState(0n),
+            keys: new Uint8Array(maxTicks),
+            out: new Float32Array(maxTicks * ROLLOUT_STRIDE),
+            ticks: 0,
+        }
+    },
+
+    rolloutFromPlayer(rollout, player, ticks) {
+        rollout.state.copy_from(syncedEntry(player).state)
+        return runRollout(rollout, ticks)
+    },
+
+    rolloutFromState(rollout, start, ticks) {
+        runtime.blankState ??= new runtime.WasmPlayerState(0n)
+        rollout.state.copy_from(runtime.blankState)
+        rollout.state.import_host_state(
+            start.x,
+            start.y,
+            start.x,
+            start.y,
+            start.velocityX ?? 0,
+            start.velocityY ?? 0,
+            !!start.crouch,
+            start.doublejumpCountdown ?? 0,
+            start.speedJump ?? 0,
+            false,
+            runtime.map,
+        )
+        return runRollout(rollout, ticks)
+    },
+
+    jumpLatch(player) {
+        const state = syncedEntry(player).state
+        return { lastWasJump: state.last_was_jump(), lastKeyUp: state.last_key_up() }
+    },
+
     hasMap() {
         return !!runtime.map
     },
@@ -306,6 +345,42 @@ export const Physics = {
         applyOutput(player, entry.mirror, runtime.scratchOutput)
         return falloff
     },
+}
+
+function runRollout(rollout, ticks) {
+    const n = Math.min(ticks, rollout.keys.length)
+    rollout.ticks = runtime.kernel.rollout(
+        rollout.state,
+        rollout.keys.subarray(0, n),
+        runtime.map,
+        rollout.out,
+    )
+    return rollout.ticks
+}
+
+function syncedEntry(player) {
+    let entry = runtime.playerStates.get(player.id)
+    if (!entry) {
+        entry = createEntry(player)
+        runtime.playerStates.set(player.id, entry)
+    }
+    if (hasHostDiverged(player, entry.mirror)) {
+        entry.state.import_host_state(
+            player.x,
+            player.y,
+            player.prevX,
+            player.prevY,
+            player.velocityX,
+            player.velocityY,
+            player.crouch,
+            player.doublejumpCountdown,
+            player.speedJump,
+            player.dead,
+            runtime.map,
+        )
+        entry.mirror.dead = player.dead
+    }
+    return entry
 }
 
 function stepPlayer(player) {
