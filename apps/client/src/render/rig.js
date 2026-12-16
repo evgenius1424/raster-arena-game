@@ -107,7 +107,7 @@ export function updateRig(rig, player, pos) {
     rig.deadSince = 0
     rig.body.rotation = 0
     rig.body.y = 0
-    rig.root.alpha = player.spawnProtection > 0 && Math.floor(now / 90) % 2 === 0 ? 0.45 : 1
+    rig.root.alpha = 1
 
     const crouch = !!player.crouch
     const stride = sizes.stride * (crouch ? 0.55 : 1)

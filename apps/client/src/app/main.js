@@ -16,6 +16,7 @@ import { getGameTicket } from '../lib/api'
 const AIM_INPUT_SCALE = 0.5
 const PICKUP_RADIUS = PhysicsConstants.PICKUP_RADIUS
 const MAX_AIM_DELTA = 12
+const KEY_AIM_SPEED = 2.6
 const GAUNTLET_PLAYER_RADIUS = PhysicsConstants.GAUNTLET_PLAYER_RADIUS
 const GAUNTLET_SPARK_OFFSET = PhysicsConstants.GAUNTLET_RANGE
 
@@ -63,7 +64,7 @@ Render.renderMap()
 // doesn't flash at a random local spawn before the server position is known.
 if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 
-const state = { lastMouseY: Input.mouseY, lastMoveDir: 0 }
+const state = { lastMouseY: Input.mouseY, lastMoveDir: 0, lastAimAt: 0 }
 
 BotManager.init(localPlayer)
 const _autoBotsCount = window.__GAME_BOTS ?? 0
@@ -323,6 +324,15 @@ function processAimInput(player) {
         const aimDelta =
             cappedDelta * Settings.aimSensitivity * AIM_INPUT_SCALE * (player.facingLeft ? -1 : 1)
         player.updateAimAngle(aimDelta, player.facingLeft)
+    }
+
+    const now = performance.now()
+    const dt = state.lastAimAt ? Math.min(0.05, (now - state.lastAimAt) / 1000) : 0
+    state.lastAimAt = now
+    const keyAim = (Input.aimDown ? 1 : 0) - (Input.aimUp ? 1 : 0)
+    if (keyAim !== 0) {
+        const step = keyAim * KEY_AIM_SPEED * dt * (player.facingLeft ? -1 : 1)
+        player.updateAimAngle(step, player.facingLeft)
     }
 
     updateFacingDirection(player)
@@ -926,7 +936,8 @@ function extractMouseDelta() {
 }
 
 function updateFacingDirection(player) {
-    const moveDir = Input.keyLeft ? -1 : Input.keyRight ? 1 : 0
+    const aimDir = Input.aimLeft ? -1 : Input.aimRight ? 1 : 0
+    const moveDir = aimDir || (Input.keyLeft ? -1 : Input.keyRight ? 1 : 0)
     if (moveDir === 0) return
 
     const newFacingLeft = moveDir < 0
@@ -993,7 +1004,8 @@ function processProjectileHits(player) {
                 proj.ownerId === localPlayer.id && localPlayer.quadDamage
                     ? PhysicsConstants.QUAD_MULTIPLIER
                     : 1
-            const attacker = BotManager.getAllPlayers().find((entry) => entry.id === proj.ownerId) ?? null
+            const attacker =
+                BotManager.getAllPlayers().find((entry) => entry.id === proj.ownerId) ?? null
             applyDamage(player, baseDamage * multiplier, attacker)
         }
 
