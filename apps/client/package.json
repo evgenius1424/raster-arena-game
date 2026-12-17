@@ -16,7 +16,9 @@
         "bots:bake": "node botlab/bake.mjs",
         "bots:pursuit": "node botlab/pursuit.mjs",
         "bots:duel": "node botlab/duel.mjs",
-        "bots:tune": "node botlab/tune.mjs"
+        "bots:tune": "node botlab/tune.mjs",
+        "test": "tsx --test src/audio/audio.test.ts",
+        "sound:report": "tsx scripts/sound-report.ts"
     },
     "dependencies": {
         "@game/sprites": "*",

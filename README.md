@@ -32,7 +32,7 @@ Multiplayer screens are being rebuilt; see [docs/spec](docs/spec/README.md).
 
 ## Themes
 
-Every sprite and sound is generated in code, and a theme decides how the same nine weapons look, sound and are named. Pick one in the `Esc` menu or with `?theme=`.
+Every sprite and sound is generated in code, and a theme decides how the same nine weapons look, sound and are named. Sound is positional: enemies are heard from their side and distance, muffled through walls, with a theme reverb (see `docs/spec/phase-8-audio.md`). Pick one in the `Esc` menu or with `?theme=`.
 
 - **Neon Foundry** (`foundry`) — Breaker · Stinger · Scatter · Lobber · Hornet · Lance · Ion · Arc · Nova
 - **Wizard Duel** (`wizard`) — Staff · Sparks · Shards · Flask · Fireball · Bolt · Orbs · Sunbeam · Curse

@@ -2,7 +2,7 @@ import './lab.css'
 import { hashString } from '@game/sprites'
 import { getTheme, listThemes, type ItemId, type MapGrid, type ProjectileKind } from '../themes'
 import { mountCharacters } from './characters'
-import { soundCards } from './sounds'
+import { soundBoard, spatialPad } from './sounds'
 
 const TILE_W = 32
 const TILE_H = 16
@@ -56,7 +56,8 @@ async function render() {
             'Projectiles',
             PROJECTILES.map((kind) => figure(copy(theme.projectile(kind, 6).canvas), 1, kind)),
         ),
-        section('Sounds', soundCards(theme)),
+        section('Sounds', soundBoard(theme)),
+        section('Spatial audio', [spatialPad(theme, grid)]),
     )
 
     const started = performance.now()
