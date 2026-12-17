@@ -440,6 +440,6 @@ function readVolume() {
 
 function listenForGesture() {
     const go = () => unlock()
-    for (const type of ['pointerdown', 'keydown', 'touchstart'])
+    for (const type of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'])
         window.addEventListener(type, go, { capture: true, passive: true })
 }

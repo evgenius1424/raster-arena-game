@@ -96,12 +96,18 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
     }
 
     function unlock() {
+        preferPlayback()
         if (!state.ctx) build()
-        if (state.ctx!.state === 'suspended') void state.ctx!.resume()
+        const ctx = state.ctx!
+        if (ctx.state !== 'running') void ctx.resume()
+        primeOutput(ctx)
     }
 
     function build() {
-        const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'interactive' })
+        const Context =
+            window.AudioContext ??
+            (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext!
+        const ctx = new Context({ latencyHint: 'interactive' })
         const limiter = ctx.createDynamicsCompressor()
         limiter.threshold.value = -6
         limiter.knee.value = 4
@@ -122,8 +128,8 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         }
         const reverb = ctx.createConvolver()
         reverb.normalize = false
-        const ir = impulseResponse(theme.room, SAMPLE_RATE)
-        const buffer = ctx.createBuffer(2, ir[0]!.length, SAMPLE_RATE)
+        const ir = impulseResponse(theme.room, ctx.sampleRate)
+        const buffer = ctx.createBuffer(2, ir[0]!.length, ctx.sampleRate)
         ir.forEach((ch, i) => buffer.copyToChannel(ch as Float32Array<ArrayBuffer>, i))
         reverb.buffer = buffer
         const wet = ctx.createGain()
@@ -412,6 +418,18 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         }
         idle(next)
     }
+}
+
+function preferPlayback() {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session && session.type !== 'playback') session.type = 'playback'
+}
+
+function primeOutput(ctx: AudioContext) {
+    const source = ctx.createBufferSource()
+    source.buffer = ctx.createBuffer(1, 1, ctx.sampleRate)
+    source.connect(ctx.destination)
+    source.start(0)
 }
 
 function resolve(at: PlayOptions['at']) {
