@@ -223,7 +223,7 @@ function switchTheme(id: string) {
 
 function setVolume(delta: number) {
     Sound.setVolume(Sound.getVolume() + delta)
-    Sound.play('pickupShard')
+    Sound.play('uiTick')
     renderMenu()
 }
 

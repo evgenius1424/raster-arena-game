@@ -30,15 +30,18 @@ await loadAssets()
 await Map.loadFromQuery()
 await preloadNavGraph(new URLSearchParams(location.search).get('mapfile') ?? 'crucible')
 Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+Sound.setGrid(soundGrid())
 if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)
 
 const localPlayer = new Player()
+Sound.attach(localPlayer, PhysicsConstants.PLAYER_HALF_H)
 const recorder = setupRecorder()
 const network = new NetworkClient()
 let netDebugEnabled = false
 let lastNetDebugUpdateAt = 0
 let cachedNetDebugText = ''
 let lastAppliedWorldSnapshotTick = -1
+let seenItemStates = false
 let remoteBotWrappers = []
 let remoteBotWrapperSource = null
 const autoBot = {
@@ -73,9 +76,10 @@ setupConsoleCommands()
 initNetwork()
 autoConnectFromLobby()
 Match.setActions({ setBots, loadMap, restartMatch, isOnline: () => network.isActive() })
+listenForMatchSounds()
 mountOverlay()
 if (import.meta.env.DEV) {
-    window.__ra = { localPlayer, Physics }
+    window.__ra = { localPlayer, Physics, Sound }
     void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
 }
 
@@ -107,6 +111,7 @@ async function loadMap(name) {
     if (!loaded) return false
     await preloadNavGraph(name)
     Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+    Sound.setGrid(soundGrid())
     Render.renderMap()
     restartMatch()
     syncUrl({ mapfile: name })
@@ -119,6 +124,58 @@ function restartMatch() {
     localPlayer.respawn()
     spawnPlayer(localPlayer)
     Match.reset()
+    Sound.matchStart()
+}
+
+function soundGrid() {
+    return {
+        cols: Map.getCols(),
+        rows: Map.getRows(),
+        tileW: PhysicsConstants.TILE_W,
+        tileH: PhysicsConstants.TILE_H,
+        solid: (col, row) => Map.isBrick(col, row),
+    }
+}
+
+function listenForMatchSounds() {
+    let leading = false
+    Match.onKill((event) => {
+        if (event.attackerLocal) Sound.kill()
+    })
+    Match.onChange(() => {
+        const local = Match.standings().find((entry) => entry.local)
+        if (!local) return
+        const others = Match.standings().filter((entry) => !entry.local)
+        const best = Math.max(0, ...others.map((entry) => entry.frags))
+        const lead = local.frags > 0 && local.frags > best
+        if (lead && !leading) Sound.lead(true)
+        if (!lead && leading && best > 0 && best >= local.frags) Sound.lead(false)
+        leading = lead
+    })
+}
+
+function playFrameSounds(players) {
+    Sound.frame({
+        players,
+        projectiles: Projectiles.getAll(),
+        tickMs: Physics.getFrameMs(),
+    })
+}
+
+function announceItemChanges(before) {
+    if (!before) return
+    Map.getItems().forEach((item, i) => {
+        if (before[i] === item.active) return
+        const at = World.itemPosition(item)
+        if (item.active) {
+            Sound.itemRespawn(item.type, at)
+            return
+        }
+        const near =
+            Math.hypot(localPlayer.x - at.x, localPlayer.y - at.y) <=
+            PhysicsConstants.PICKUP_RADIUS * 1.5
+        Sound.pickup(item.type, at, near ? localPlayer : null)
+    })
 }
 
 function stepAutoBot(timestamp, players) {
@@ -177,6 +234,7 @@ function gameLoop(timestamp, player) {
     if (Match.paused) {
         Physics.consumeTicks(timestamp)
         Render.renderGame(player, BotManager.getBots())
+        playFrameSounds(BotManager.getAllPlayers())
         requestAnimationFrame((ts) => gameLoop(ts, player))
         return
     }
@@ -191,6 +249,7 @@ function gameLoop(timestamp, player) {
     for (let i = 0; i < steps; i++) stepLocalTick(player)
 
     Render.renderGame(player, BotManager.getBots())
+    playFrameSounds(BotManager.getAllPlayers())
     requestAnimationFrame((ts) => gameLoop(ts, player))
 }
 
@@ -202,7 +261,7 @@ function stepLocalTick(player) {
         if (p.input.fire) World.fire(p)
     }
     for (const p of players) p.update()
-    if (player.checkRespawn()) Sound.respawn()
+    player.checkRespawn()
     Physics.stepPlayers(players, 1)
     World.stepProjectiles()
     World.stepItems()
@@ -256,6 +315,7 @@ function stepNetworkFrame(timestamp, player) {
     network.updateInterpolation()
     updateNetDebugOverlay(timestamp)
     Render.renderGame(player, getRemoteBotWrappers(remotePlayers))
+    playFrameSounds([player, ...remotePlayers])
 }
 
 function getRemoteBotWrappers(remotePlayers) {
@@ -325,6 +385,7 @@ function initNetwork() {
                 if (loaded) {
                     await preloadNavGraph(room.map)
                     Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+                    Sound.setGrid(soundGrid())
                     Render.renderMap()
                 }
             }
@@ -336,7 +397,12 @@ function initNetwork() {
                 if (tick <= lastAppliedWorldSnapshotTick) return
                 lastAppliedWorldSnapshotTick = tick
             }
-            if (snapshot?.items) Map.setItemStates(snapshot.items)
+            if (snapshot?.items) {
+                const before = seenItemStates ? Map.getItems().map((item) => item.active) : null
+                Map.setItemStates(snapshot.items)
+                announceItemChanges(before)
+                seenItemStates = true
+            }
             if (snapshot?.events) applySnapshotEvents(snapshot.events)
         },
         onPlayerLeft: (playerId) => {
@@ -706,7 +772,7 @@ function applySnapshotEvents(events) {
         if (!event?.type) continue
         switch (event.type) {
             case 'weapon_fired':
-                playWeaponSound(event.weapon_id)
+                Sound.fire(getPlayerById(event.player_id), event.weapon_id)
                 if (event.weapon_id === WeaponId.GAUNTLET) {
                     pendingGauntletAttackers.push(event.player_id)
                 }
@@ -730,6 +796,7 @@ function applySnapshotEvents(events) {
                 break
             case 'bullet_impact':
                 Render.addBulletImpact(event.x, event.y, { radius: event.radius ?? 2.5 })
+                Sound.impact(event.x, event.y)
                 break
             case 'gauntlet':
                 {
@@ -755,7 +822,7 @@ function applySnapshotEvents(events) {
                 break
             case 'explosion':
                 Render.addExplosion(event.x, event.y, event.kind)
-                playExplosionSound(event.kind)
+                Sound.explode(event.kind, event.x, event.y)
                 break
             case 'damage':
                 handleDamageEvent(event)
@@ -774,10 +841,13 @@ function handleDamageEvent(event) {
 
     if (!target) return
 
+    const byLocal = event.attacker_id === localPlayer.id && target !== localPlayer
+    if (byLocal) Sound.hit(event.amount)
     if (event.killed) {
-        Sound.death(target.model)
+        Sound.death(target, event.amount)
+        if (byLocal) Sound.kill()
     } else {
-        Sound.pain(target.model, event.amount)
+        Sound.pain(target, event.amount)
     }
 }
 
@@ -785,54 +855,6 @@ function getPlayerById(playerId) {
     if (!playerId) return null
     if (playerId === localPlayer?.id) return localPlayer
     return network.getRemotePlayers().find((p) => p.id === playerId) ?? null
-}
-
-function playWeaponSound(weaponId) {
-    switch (weaponId) {
-        case WeaponId.MACHINE:
-            Sound.machinegun()
-            break
-        case WeaponId.SHOTGUN:
-            Sound.shotgun()
-            break
-        case WeaponId.GRENADE:
-            Sound.grenade()
-            break
-        case WeaponId.ROCKET:
-            Sound.rocket()
-            break
-        case WeaponId.RAIL:
-            Sound.railgun()
-            break
-        case WeaponId.PLASMA:
-            Sound.plasma()
-            break
-        case WeaponId.SHAFT:
-            Sound.shaft()
-            break
-        case WeaponId.BFG:
-            Sound.bfg()
-            break
-        default:
-            break
-    }
-}
-
-function playExplosionSound(kind) {
-    switch (kind) {
-        case 'rocket':
-            Sound.rocketExplode()
-            break
-        case 'grenade':
-            Sound.grenadeExplode()
-            break
-        case 'plasma':
-        case 'bfg':
-            Sound.plasmaHit()
-            break
-        default:
-            break
-    }
 }
 
 function applyPredictedInput(player, input) {

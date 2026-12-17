@@ -34,6 +34,8 @@ export const Match = {
             attacker: suicide ? null : attackerEntry.name,
             weapon: suicide ? null : (attackerEntry.player.currentWeapon ?? null),
             localInvolved: !!(victimEntry?.local || (!suicide && attackerEntry.local)),
+            attackerLocal: !suicide && !!attackerEntry?.local,
+            victimLocal: !!victimEntry?.local,
         }
         for (const fn of killListeners) fn(event)
         emitChange()

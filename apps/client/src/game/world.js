@@ -1,5 +1,4 @@
 import { Sound, WeaponId } from '../core/helpers'
-import { random } from '../core/random'
 import { Render } from '../render'
 import { Map } from './map'
 import { Physics, PhysicsConstants } from './physics'
@@ -60,9 +59,12 @@ export const World = {
         const couldFire = player.canFire()
         const result = player.fire()
         if (!couldFire && player.ammo[player.currentWeapon] === 0 && player === hooks.localPlayer) {
-            Sound.noAmmo()
+            Sound.dryFire(player)
         }
-        if (result) processFireResult(player, result, otherPlayers(player))
+        if (result) {
+            Sound.fire(player, player.currentWeapon)
+            processFireResult(player, result, otherPlayers(player))
+        }
         return result
     },
 
@@ -75,7 +77,10 @@ export const World = {
         const players = hooks.getPlayers()
         for (const item of Map.getItems()) {
             if (!item.active) {
-                if (--item.respawnTimer <= 0) item.active = true
+                if (--item.respawnTimer <= 0) {
+                    item.active = true
+                    Sound.itemRespawn(item.type, itemPosition(item))
+                }
                 continue
             }
             for (const player of players) {
@@ -149,7 +154,6 @@ function processFireResult(player, result, targets) {
             applyHitscanShot(player, shot, targets, 'bullet', 2)
         }
     } else if (result.type === 'gauntlet') {
-        Sound.gauntlet('active')
         const { x, y } = weaponTip(player, GAUNTLET_SPARK_OFFSET)
         Render.addGauntletSpark(x, y, {
             followPlayer: player,
@@ -186,23 +190,19 @@ function applyItemEffect(player, item) {
     switch (def.kind) {
         case 'health':
             player.giveHealth(def.amount, def.max)
-            Sound.health(def.amount)
             break
         case 'armor':
             player.giveArmor(def.amount)
-            if (def.amount < 50) Sound.shard()
-            else Sound.armor()
             break
         case 'quad':
             player.quadDamage = true
             player.quadTimer = PhysicsConstants.QUAD_DURATION
-            Sound.quad()
             break
         case 'weapon':
             player.giveWeapon(def.weaponId, PhysicsConstants.PICKUP_AMMO[def.weaponId] ?? 0)
-            Sound.wpPickup()
             break
     }
+    Sound.pickup(item.type, itemPosition(item), player)
 }
 
 function applyHitscanShot(attacker, shot, targets, effect, radius = 2.5) {
@@ -216,6 +216,7 @@ function applyHitscanShot(attacker, shot, targets, effect, radius = 2.5) {
         Render.addShaftShot({ startX: shot.startX, startY: shot.startY, trace })
     } else {
         Render.addBulletImpact(impact.x, impact.y, { radius })
+        if (!impact.target) Sound.impact(impact.x, impact.y)
     }
 
     if (!impact.target) return
@@ -238,13 +239,13 @@ function applyMeleeDamage(attacker, hit, targets) {
     if (!target) return
     const multiplier = attacker.quadDamage ? PhysicsConstants.QUAD_MULTIPLIER : 1
     applyDamage(target, hit.damage * multiplier, attacker)
-    Sound.gauntlet(random() < 0.5 ? 'hit1' : 'hit2')
+    Sound.meleeHit(attacker)
 }
 
 function applyDamage(victim, damage, attacker = null) {
     if (!victim || !Number.isFinite(damage) || damage <= 0) return
     victim.takeDamage(damage, attacker?.id ?? victim.id)
-    if (attacker && attacker === hooks.localPlayer && victim !== attacker) Sound.hit()
+    if (attacker && attacker === hooks.localPlayer && victim !== attacker) Sound.hit(damage)
     hooks.onDamage(victim, attacker)
 }
 

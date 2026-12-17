@@ -1,20 +1,20 @@
-import { Sound, WeaponId } from '../core/helpers'
+import { WeaponId } from '../core/helpers'
 import { Projectiles } from './projectiles'
 import { Physics, PhysicsConstants } from './physics'
 import { random } from '../core/random'
 
 const HITSCAN_CONFIG = {
-    [WeaponId.MACHINE]: { type: 'hitscan', sound: Sound.machinegun },
-    [WeaponId.RAIL]: { type: 'rail', sound: Sound.railgun },
-    [WeaponId.SHAFT]: { type: 'shaft', sound: Sound.shaft },
+    [WeaponId.MACHINE]: { type: 'hitscan' },
+    [WeaponId.RAIL]: { type: 'rail' },
+    [WeaponId.SHAFT]: { type: 'shaft' },
 }
 
-const PROJECTILE_SOUND = {
-    [WeaponId.GRENADE]: Sound.grenade,
-    [WeaponId.ROCKET]: Sound.rocket,
-    [WeaponId.PLASMA]: Sound.plasma,
-    [WeaponId.BFG]: Sound.bfg,
-}
+const PROJECTILE_WEAPONS = new Set([
+    WeaponId.GRENADE,
+    WeaponId.ROCKET,
+    WeaponId.PLASMA,
+    WeaponId.BFG,
+])
 
 const KIND_TO_TYPE = Object.freeze(['rocket', 'grenade', 'plasma', 'bfg'])
 
@@ -23,7 +23,7 @@ export const Weapons = {
         if (weaponId === WeaponId.GAUNTLET) return fireGauntlet(player)
         if (weaponId === WeaponId.SHOTGUN) return fireShotgun(player)
 
-        if (PROJECTILE_SOUND[weaponId]) return fireProjectile(player, weaponId)
+        if (PROJECTILE_WEAPONS.has(weaponId)) return fireProjectile(player, weaponId)
 
         const hitCfg = HITSCAN_CONFIG[weaponId]
         if (hitCfg) return fireHitscan(player, weaponId, hitCfg)
@@ -52,7 +52,6 @@ function fireGauntlet(player) {
 
 function fireShotgun(player) {
     const c = PhysicsConstants
-    Sound.shotgun()
     const { aimAngle } = player
     const { x, y } = Physics.fireOrigin(player)
     const pellets = []
@@ -69,7 +68,6 @@ function fireShotgun(player) {
 }
 
 function fireProjectile(player, weaponId) {
-    PROJECTILE_SOUND[weaponId]?.()
     const { aimAngle, id } = player
     const { x, y } = Physics.fireOrigin(player)
     const spawn = Physics.computeProjectileSpawn(weaponId, x, y, aimAngle)
@@ -82,7 +80,6 @@ function fireProjectile(player, weaponId) {
 }
 
 function fireHitscan(player, weaponId, cfg) {
-    cfg.sound()
     const { aimAngle } = player
     const { x, y } = Physics.fireOrigin(player)
     return {
