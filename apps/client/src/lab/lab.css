@@ -1,3 +1,11 @@
+html:has(#lab),
+html:has(#lab) body {
+    cursor: auto;
+    overflow: auto;
+    height: auto;
+    background: #0b0d14;
+}
+
 body {
     margin: 0;
     background: #0b0d14;
