@@ -1,3 +1,11 @@
+html:has(#lab),
+html:has(#lab) body {
+    cursor: auto;
+    overflow: auto;
+    height: auto;
+    background: #0b0d14;
+}
+
 body {
     margin: 0;
     background: #0b0d14;
@@ -75,14 +83,78 @@ canvas.px {
     margin-top: 6px;
 }
 
-button.sound {
+.sound-group {
+    width: 100%;
+}
+
+.sound-group h3 {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #6b7890;
+    margin: 14px 0 8px;
+}
+
+.sound {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    align-items: flex-start;
-    cursor: pointer;
+    padding: 6px;
+    border: 1px solid #1f2636;
+    background: #10141f;
 }
 
-button.sound:hover {
-    border-color: #7ab8ff;
+.sound[data-rating='keep'] {
+    border-color: #3fae6a;
+}
+
+.sound[data-rating='redo'] {
+    border-color: #d0574e;
+}
+
+.sound .controls {
+    display: flex;
+    gap: 4px;
+}
+
+.sound .controls button {
+    padding: 2px 6px;
+}
+
+.sound[data-rating='keep'] .rate.keep {
+    background: #1f5a37;
+}
+
+.sound[data-rating='redo'] .rate.redo {
+    background: #6a2621;
+}
+
+.toolbar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    width: 100%;
+}
+
+.pad {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+}
+
+.pad canvas {
+    cursor: crosshair;
+    border: 1px solid #1f2636;
+}
+
+.pad-side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 280px;
+}
+
+.readout {
+    margin: 0;
+    color: #c9d3e6;
 }

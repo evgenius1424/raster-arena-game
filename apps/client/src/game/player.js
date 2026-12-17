@@ -173,14 +173,14 @@ export class Player {
             this.die()
             Match.recordKill(this, attackerId)
         } else if (rounded > 0) {
-            Sound.pain(this.model, rounded)
+            Sound.pain(this, rounded)
         }
     }
 
     die() {
         this.dead = true
         this.respawnTimer = PhysicsConstants.RESPAWN_TIME
-        Sound.death(this.model)
+        Sound.death(this, this.health <= PhysicsConstants.GIB_THRESHOLD)
     }
 
     respawn() {

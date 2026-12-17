@@ -114,56 +114,115 @@ export interface Voice {
     wave: Wave
     freq: number
     to?: number
+    glide?: number
+    snap?: [number, number]
+    step?: [number, number]
     attack?: number
     hold?: number
     release: number
+    curve?: 'exp' | 'lin'
     volume?: number
     duty?: number
     vibrato?: [number, number]
+    tremolo?: [number, number]
+    fm?: [number, number, number?]
+    color?: 'white' | 'pink' | 'brown'
     lowpass?: number | [number, number]
+    q?: number
     highpass?: number
+    bandpass?: number | [number, number]
+    bq?: number
     drive?: number
     crush?: number
     delay?: number
-    step?: [number, number]
 }
 
 export interface SoundPreset {
     voices: Voice[]
     gain?: number
     vary?: number
+    spread?: number
     echo?: [number, number]
     limit?: number
+    loop?: boolean
 }
 
-export type SoundId =
-    | 'melee'
-    | 'meleeHit'
-    | 'machine'
-    | 'shotgun'
-    | 'grenade'
-    | 'rocket'
-    | 'rail'
-    | 'plasma'
-    | 'shaft'
-    | 'bfg'
-    | 'explodeRocket'
-    | 'explodeGrenade'
-    | 'explodePlasma'
-    | 'hit'
-    | 'pain'
-    | 'death'
-    | 'jump'
-    | 'respawn'
-    | 'noAmmo'
-    | 'pickupWeapon'
-    | 'pickupHealth'
-    | 'pickupMega'
-    | 'pickupArmor'
-    | 'pickupShard'
-    | 'pickupPower'
-    | 'matchStart'
-    | 'matchEnd'
+export interface RoomStyle {
+    seconds: number
+    tone: number
+    early: number
+    level: number
+}
+
+export type SoundId = (typeof SOUND_IDS)[number]
+
+export const SOUND_IDS = [
+    'melee',
+    'meleeHit',
+    'machine',
+    'shotgun',
+    'shotgunRack',
+    'grenade',
+    'rocket',
+    'rail',
+    'railHum',
+    'plasma',
+    'shaftStart',
+    'shaftLoop',
+    'shaftStop',
+    'bfg',
+    'noAmmo',
+    'weaponSwitch',
+    'ricochet',
+    'rocketFly',
+    'plasmaFly',
+    'bfgFly',
+    'grenadeBounce',
+    'explodeRocket',
+    'explodeGrenade',
+    'explodePlasma',
+    'explodeBfg',
+    'footstep',
+    'jump',
+    'land',
+    'pain25',
+    'pain50',
+    'pain75',
+    'pain100',
+    'death',
+    'gib',
+    'respawn',
+    'pickupHealth5',
+    'pickupHealth25',
+    'pickupHealth50',
+    'pickupMega',
+    'pickupArmor',
+    'pickupArmorHeavy',
+    'pickupWeapon',
+    'pickupPower',
+    'powerHum',
+    'powerFire',
+    'powerWarn',
+    'powerEnd',
+    'itemRespawn',
+    'itemRespawnBig',
+    'hit',
+    'kill',
+    'matchStart',
+    'leadTaken',
+    'leadLost',
+    'matchEnd',
+    'teleportIn',
+    'teleportOut',
+    'teleportHum',
+    'jumpPad',
+    'lavaLoop',
+    'lavaSizzle',
+    'splashIn',
+    'splashOut',
+    'ambience',
+    'uiTick',
+] as const
 
 export interface ThemePack {
     id: string
@@ -181,4 +240,5 @@ export interface ThemePack {
     fx: FxStyle
     ui: UiTokens
     sound: Record<SoundId, SoundPreset>
+    room: RoomStyle
 }

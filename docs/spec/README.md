@@ -22,16 +22,20 @@ Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
 | 5   | Feel and multiplayer        | to write                                           | Replay test identical on Rust and WASM                                                                                                                                                                           |
 | 6   | Wizard Duel theme + sound   | [phase-6-wizard-sound.md](phase-6-wizard-sound.md) | No borrowed sounds or names                                                                                                                                                                                      |
 | 7   | Bots that play like humans  | [phase-7-bots.md](phase-7-bots.md)                 | Bots indistinguishable from humans; new hard beats old hard 80%                                                                                                                                                  |
+| 8   | Positional audio            | [phase-8-audio.md](phase-8-audio.md)               | Enemy sounds placed by side, distance and walls; every event has its own sound; Lab rating board                                                                                                                 |
 
 ## Dev URL parameters
 
-| Param     | Default      | Effect                                   |
-| --------- | ------------ | ---------------------------------------- |
-| `bots`    | `1`          | Number of local bots, 0–7                |
-| `mapfile` | `crucible`   | Map file from `public/maps`              |
-| `maptext` | —            | Inline map text (used by the map editor) |
-| `theme`   | `foundry`    | Theme pack id (`foundry`, `wizard`)      |
-| `seed`    | map contents | Decoration seed                          |
+| Param      | Default      | Effect                                   |
+| ---------- | ------------ | ---------------------------------------- |
+| `bots`     | `1`          | Number of local bots, 0–7                |
+| `mapfile`  | `crucible`   | Map file from `public/maps`              |
+| `maptext`  | —            | Inline map text (used by the map editor) |
+| `theme`    | `foundry`    | Theme pack id (`foundry`, `wizard`)      |
+| `seed`     | map contents | Decoration seed                          |
+| `sound`    | —            | `legacy` plays the phase 6 synth sounds  |
+| `mix`      | —            | `flat` turns off positional audio        |
+| `ambience` | on           | `0` mutes the theme's background bed     |
 
 Sprite Lab: `http://localhost:8080/lab.html` (`?theme=&map=&zoom=&seed=`). `npm run lab:shots -w @game/client` writes PNGs to `apps/client/lab-shots/`.
 

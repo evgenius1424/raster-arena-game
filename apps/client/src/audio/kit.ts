@@ -1,0 +1,134 @@
+import type { Voice } from '../themes/types'
+
+type Extra = Partial<Voice>
+
+export function thump(freq: number, release: number, volume = 1, extra: Extra = {}): Voice {
+    return { wave: 'sine', freq, snap: [3, 0.012], release, volume, ...extra }
+}
+
+export function boom(freq: number, release: number, volume = 1, extra: Extra = {}): Voice {
+    return { wave: 'sine', freq, snap: [2.2, 0.04], to: freq * 0.5, release, volume, ...extra }
+}
+
+export function crack(center: number, release: number, volume = 1, extra: Extra = {}): Voice {
+    return {
+        wave: 'noise',
+        freq: 44100,
+        color: 'white',
+        bandpass: center,
+        bq: 1.2,
+        attack: 0.0008,
+        release,
+        volume,
+        ...extra,
+    }
+}
+
+export function hiss(
+    from: number,
+    to: number,
+    release: number,
+    volume = 1,
+    extra: Extra = {},
+): Voice {
+    return {
+        wave: 'noise',
+        freq: 44100,
+        color: 'white',
+        lowpass: [from, to],
+        release,
+        volume,
+        ...extra,
+    }
+}
+
+export function rumble(from: number, to: number, release: number, volume = 1, extra: Extra = {}) {
+    return {
+        wave: 'noise',
+        freq: 44100,
+        color: 'brown',
+        lowpass: [from, to],
+        release,
+        volume,
+        ...extra,
+    } satisfies Voice
+}
+
+export function tone(freq: number, release: number, volume = 1, extra: Extra = {}): Voice {
+    return { wave: 'sine', freq, release, volume, ...extra }
+}
+
+export function bell(freq: number, release: number, volume = 1, extra: Extra = {}): Voice {
+    return { wave: 'sine', freq, fm: [3.5, 0.8, release * 0.4], release, volume, ...extra }
+}
+
+export function metal(freq: number, release: number, volume = 1, extra: Extra = {}): Voice {
+    return { wave: 'sine', freq, fm: [1.41, 2.4, release * 0.3], release, volume, ...extra }
+}
+
+export function buzz(freq: number, release: number, volume = 1, extra: Extra = {}): Voice {
+    return {
+        wave: 'saw',
+        freq,
+        lowpass: Math.min(freq * 6, 3200),
+        q: 1.2,
+        release,
+        volume,
+        ...extra,
+    }
+}
+
+export function arpeggio(
+    notes: number[],
+    gap: number,
+    release: number,
+    volume: number,
+    extra: Extra = {},
+) {
+    return notes.map((freq, i) => tone(freq, release, volume, { delay: i * gap, ...extra }))
+}
+
+export function chimes(notes: number[], gap: number, release: number, volume: number) {
+    return notes.map((freq, i) => bell(freq, release, volume, { delay: i * gap }))
+}
+
+export function note(semitones: number, base = 440) {
+    return base * Math.pow(2, semitones / 12)
+}
+
+export function grunt(f0: number, formant: number, release: number, volume = 1, extra: Extra = {}) {
+    return [
+        {
+            wave: 'saw',
+            freq: f0,
+            to: f0 * 0.78,
+            bandpass: formant,
+            bq: 3,
+            attack: 0.012,
+            release,
+            drive: 1.4,
+            vibrato: [9, 0.02],
+            volume,
+            ...extra,
+        },
+        {
+            wave: 'saw',
+            freq: f0,
+            to: f0 * 0.78,
+            bandpass: formant * 2.3,
+            bq: 4,
+            attack: 0.012,
+            release: release * 0.8,
+            volume: volume * 0.45,
+            ...extra,
+        },
+    ] satisfies Voice[]
+}
+
+export function loopVoice(voice: Voice, seconds: number): Voice {
+    return { attack: 0.01, ...voice, hold: seconds, release: 0.05 }
+}
+
+export function crackle(rate: number, release: number, volume = 1, extra: Extra = {}): Voice {
+    return { wave: 'noise', freq: rate, highpass: 1500, release, volume, ...extra }
+}

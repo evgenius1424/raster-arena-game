@@ -22,6 +22,8 @@ export type {
     WeaponArt,
 } from './types'
 
+export { SOUND_IDS } from './types'
+
 export const DEFAULT_THEME = 'foundry'
 
 const THEMES: Record<string, ThemePack> = { foundry, wizard }

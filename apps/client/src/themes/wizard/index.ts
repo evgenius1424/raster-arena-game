@@ -5,7 +5,7 @@ import { WIZARD_SIZES, wizardCharacter, wizardSkinColor } from './character'
 import { wizardWeapon } from './weapons'
 import { wizardItem } from './items'
 import { wizardProjectile } from './projectiles'
-import { WIZARD_SOUND } from './sound'
+import { WIZARD_ROOM, WIZARD_SOUND } from './sound'
 import { WIZARD_FX, WIZARD_UI, WIZARD_WEAPON_NAMES } from './fx'
 
 export const wizard: ThemePack = {
@@ -24,4 +24,5 @@ export const wizard: ThemePack = {
     fx: WIZARD_FX,
     ui: WIZARD_UI,
     sound: WIZARD_SOUND,
+    room: WIZARD_ROOM,
 }

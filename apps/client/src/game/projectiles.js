@@ -2,13 +2,6 @@ import { Sound } from '../core/helpers'
 import { Physics, PhysicsConstants } from './physics'
 import { getPlayerHitbox } from './collision'
 
-const EXPLODE_SOUND = {
-    rocket: Sound.rocketExplode,
-    grenade: Sound.grenadeExplode,
-    plasma: Sound.plasmaHit,
-    bfg: Sound.plasmaHit,
-}
-
 const PROJECTILE_KIND = Object.freeze({ rocket: 0, grenade: 1, plasma: 2, bfg: 3 })
 const KIND_TO_TYPE = Object.freeze(['rocket', 'grenade', 'plasma', 'bfg'])
 
@@ -73,7 +66,7 @@ export const Projectiles = {
                 false,
             )
         }
-        EXPLODE_SOUND[proj.type]?.()
+        Sound.explode(proj.type, proj.x, proj.y)
         for (const cb of state.explosionCallbacks) {
             cb(proj.x, proj.y, proj.type, proj)
         }
@@ -206,7 +199,7 @@ export const Projectiles = {
             proj.active = false
             state.projectiles.splice(i, 1)
             if (emitEffects) {
-                EXPLODE_SOUND[proj.type]?.()
+                Sound.explode(proj.type, proj.x, proj.y)
                 for (const cb of state.explosionCallbacks) {
                     cb(proj.x, proj.y, proj.type, proj)
                 }
