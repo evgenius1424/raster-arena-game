@@ -3,6 +3,7 @@ members = [
   "packages/game-wasm",
   "packages/server",
   "crates/binary_protocol",
+  "crates/game_sim",
   "crates/physics_core",
 ]
 resolver = "2"

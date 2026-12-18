@@ -8,9 +8,9 @@ use bytes::Bytes;
 use tokio::sync::{mpsc, Mutex, RwLock};
 use uuid::Uuid;
 
-use crate::binary::encode_join_rejected;
-use crate::map::GameMap;
 use crate::room::{PlayerId, RoomConfig, RoomHandle, RoomId};
+use game_sim::snapshot::encode_join_rejected;
+use game_sim::GameMap;
 
 pub const ROOM_MAX_PLAYERS_HARD_CAP: usize = 8;
 
@@ -88,7 +88,9 @@ impl RoomManager {
         }
 
         if rooms.len() >= self.max_rooms {
-            return Err(RoomCreateError::Other("server room limit reached".to_string()));
+            return Err(RoomCreateError::Other(
+                "server room limit reached".to_string(),
+            ));
         }
 
         let room_id = RoomId::from(Uuid::new_v4().simple().to_string());
@@ -154,8 +156,8 @@ mod tests {
     use tokio::sync::mpsc;
 
     use super::RoomManager;
-    use crate::map::GameMap;
     use crate::room::{PlayerId, RoomConfig};
+    use game_sim::GameMap;
 
     fn map() -> GameMap {
         GameMap {

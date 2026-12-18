@@ -3,9 +3,9 @@ use bytes::{BufMut, Bytes, BytesMut};
 use crate::constants::SNAPSHOT_BUFFER_RING;
 
 pub use binary_protocol::{
-    decode_client_message, encode_join_rejected, encode_player_joined,
-    encode_player_left, encode_pong, encode_welcome, ClientMsg, EffectEvent,
-    ItemSnapshot, PlayerSnapshot, ProjectileSnapshot,
+    decode_client_message, encode_join_rejected, encode_player_joined, encode_player_left,
+    encode_pong, encode_welcome, ClientMsg, EffectEvent, ItemSnapshot, PlayerSnapshot,
+    ProjectileSnapshot,
 };
 
 use binary_protocol::{write_event, write_player_record, MSG_SNAPSHOT};
@@ -125,7 +125,7 @@ pub fn encode_room_state(
     room_id: &str,
     map_name: &str,
     tick_rate: u64,
-    players: &[crate::room::PlayerConn],
+    players: &[crate::sim::PlayerSlot],
     player_states: &[crate::physics::PlayerState],
 ) -> Vec<u8> {
     assert_eq!(
@@ -135,11 +135,11 @@ pub fn encode_room_state(
     );
     let players_data: Vec<(String, PlayerSnapshot)> = players
         .iter()
-        .enumerate()
-        .map(|(idx, player)| {
+        .zip(player_states)
+        .map(|(player, state)| {
             (
                 player.username.clone(),
-                player_snapshot_from_state(player.last_input_seq, &player_states[idx]),
+                player_snapshot_from_state(player.last_input_seq, state),
             )
         })
         .collect();
