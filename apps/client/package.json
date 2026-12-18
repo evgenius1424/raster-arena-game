@@ -17,13 +17,14 @@
         "bots:pursuit": "node botlab/pursuit.mjs",
         "bots:duel": "node botlab/duel.mjs",
         "bots:tune": "node botlab/tune.mjs",
-        "test": "tsx --test src/audio/audio.test.ts src/net/host/hostSim.test.ts",
+        "test": "tsx --test src/audio/audio.test.ts src/net/host/hostSim.test.ts src/net/p2p/signaling.test.ts",
         "sound:report": "tsx scripts/sound-report.ts"
     },
     "dependencies": {
-        "@game/sprites": "*",
         "@game/host-wasm": "*",
+        "@game/sprites": "*",
         "@game/wasm": "*",
+        "@supabase/realtime-js": "^2.120.1",
         "pixi.js": "^8.17.1",
         "react": "^19.2.0",
         "react-dom": "^19.2.0"

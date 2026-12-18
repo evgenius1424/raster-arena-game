@@ -4,7 +4,13 @@ import { startHostSim } from './hostSim'
 const HOST_PEER = 1
 const PEER_TIMEOUT_MS = 5000
 
-export async function startHostSession({ mapName, roomId, signaling, maxPlayers = 8 }) {
+export async function startHostSession({
+    mapName,
+    roomId,
+    signaling,
+    maxPlayers = 8,
+    onPeersChange = () => {},
+}) {
     const peers = new Map()
     let nextPeer = HOST_PEER + 1
 
@@ -29,6 +35,7 @@ export async function startHostSession({ mapName, roomId, signaling, maxPlayers 
         peers.delete(peer)
         sim.disconnect(peer)
         entry.pc?.close()
+        onPeersChange()
     }
 
     const watchdog = setInterval(() => {
@@ -59,6 +66,7 @@ export async function startHostSession({ mapName, roomId, signaling, maxPlayers 
             const onOpen = () => {
                 peers.set(peer, entry)
                 sim.connect(peer)
+                onPeersChange()
             }
             if (channel.readyState === 'open') onOpen()
             else channel.addEventListener('open', onOpen, { once: true })

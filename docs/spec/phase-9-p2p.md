@@ -16,6 +16,12 @@ Goal: one player opens a match and shares a link; friends join from their browse
 
 `net/host/hostSession.js` answers guests' WebRTC offers, routes reliable frames to the `control` channel and snapshots to `game`, and drops a guest that has sent nothing for 5 s. The host plays through an in-memory loopback link. `net/p2p/signaling.js` defines the signaling interface (`exchange(offerSdp)` for guests, `serve(handler)` for the host) over any `{ post, listen, close }` transport.
 
+## Lobby and online signaling
+
+Esc menu → "Host a match and get a link" reloads the page as `?host=<code>` and shows the invite link (`/?join=<code>`) with a copy button. Players set their name in the same menu (saved in localStorage). Guests whose host leaves see "The host ended the match."
+
+Signaling uses Supabase Realtime broadcast on channel `raster-arena:<code>` when `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set at build time (Vercel env vars). Without them it falls back to the same-browser `BroadcastChannel` and the menu says "Test mode". The Supabase project needs no tables; Realtime must allow public channels (the default). Only `@supabase/realtime-js` is loaded, lazily, by players who open a room link.
+
 ## Phases
 
 | #   | Step                                                    | Gate                                                           |

@@ -9,13 +9,21 @@ import { Bot } from '../bot/bot'
 import { BotManager } from '../bot/manager'
 import { preloadNavGraph } from '../bot/nav/graph'
 import { NetworkClient } from '../net/client'
-import { createLocalSignaling } from '../net/p2p/signaling'
+import {
+    hasOnlineSignaling,
+    inviteLink,
+    newRoomCode,
+    openSignaling,
+    playerName,
+    readRoomParams,
+    savePlayerName,
+} from '../net/p2p/room'
 import { getBackendWsUrl } from '../net/wsEndpoint'
 import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
 import { World } from '../game/world'
 import { applyWeaponInput } from '../game/input'
-import { mountOverlay } from '../ui/overlay'
+import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
 import { createRecorder } from '../game/recorder'
 
 const AIM_INPUT_SCALE = 0.5
@@ -43,6 +51,7 @@ let lastNetDebugUpdateAt = 0
 let cachedNetDebugText = ''
 let lastAppliedWorldSnapshotTick = -1
 let seenItemStates = false
+const p2p = { room: null, session: null }
 let remoteBotWrappers = []
 let remoteBotWrapperSource = null
 const autoBot = {
@@ -77,7 +86,17 @@ setupConsoleCommands()
 initNetwork()
 autoConnectFromLobby()
 autoConnectPeerToPeer()
-Match.setActions({ setBots, loadMap, restartMatch, isOnline: () => network.isActive() })
+Match.setActions({
+    setBots,
+    loadMap,
+    restartMatch,
+    isOnline: () => network.isActive(),
+    room: roomInfo,
+    hostGame,
+    leaveGame,
+    playerName,
+    savePlayerName,
+})
 listenForMatchSounds()
 mountOverlay()
 if (import.meta.env.DEV) {
@@ -381,6 +400,10 @@ function initNetwork() {
         },
         onClose: () => {
             lastAppliedWorldSnapshotTick = -1
+            if (p2p.room?.status === 'joined') {
+                p2p.room.status = 'closed'
+                showMenu()
+            }
         },
         onRoomState: async (room) => {
             await syncTickRateFromRoom(room)
@@ -446,38 +469,62 @@ async function autoConnectFromLobby() {
 }
 
 async function autoConnectPeerToPeer() {
-    const params = new URLSearchParams(location.search)
-    const hostCode = params.get('host')
-    const joinCode = params.get('join')
-    const roomCode = hostCode || joinCode
-    if (!roomCode) return
+    const room = readRoomParams()
+    if (!room) return
+    p2p.room = { ...room, status: 'connecting', link: inviteLink(room.code) }
+    window.addEventListener('pagehide', () => {
+        network.disconnect()
+        p2p.session?.stop()
+    })
 
-    const username = params.get('name') || (hostCode ? 'host' : `guest-${randomTag()}`)
-    const signaling = createLocalSignaling(roomCode)
-    window.addEventListener('pagehide', () => network.disconnect())
-
+    const username = playerName()
     try {
-        if (hostCode) {
+        const signaling = await openSignaling(room.code)
+        if (room.role === 'host') {
             const { startHostSession } = await import('../net/host/hostSession')
-            const session = await startHostSession({
-                mapName: params.get('mapfile') ?? 'crucible',
-                roomId: roomCode,
+            p2p.session = await startHostSession({
+                mapName: room.mapName,
+                roomId: room.code,
                 signaling,
+                onPeersChange: refreshMenu,
             })
-            window.__hostSession = session
-            await network.connect({ username, roomId: roomCode, link: session.localLink })
-            Console.writeText(`[p2p] Hosting ${roomCode}`)
+            if (import.meta.env.DEV) window.__hostSession = p2p.session
+            await network.connect({ username, roomId: room.code, link: p2p.session.localLink })
+            p2p.room.status = 'hosting'
+            showMenu()
         } else {
-            await network.connect({ username, roomId: roomCode, signaling })
-            Console.writeText(`[p2p] Joined ${roomCode}`)
+            await network.connect({ username, roomId: room.code, signaling })
+            p2p.room.status = 'joined'
+            signaling.close()
         }
     } catch (err) {
-        Console.writeText(`[p2p] ${err.message}`)
+        p2p.room.status = 'failed'
+        p2p.room.error = err.message
+        showMenu()
     }
 }
 
-function randomTag() {
-    return Math.random().toString(36).slice(2, 6)
+function roomInfo() {
+    if (!p2p.room) return null
+    return {
+        ...p2p.room,
+        players: p2p.session ? p2p.session.peerCount : null,
+        online: hasOnlineSignaling(),
+    }
+}
+
+function hostGame() {
+    const params = new URLSearchParams(location.search)
+    params.delete('join')
+    params.set('host', newRoomCode())
+    location.search = params.toString()
+}
+
+function leaveGame() {
+    const params = new URLSearchParams(location.search)
+    params.delete('host')
+    params.delete('join')
+    location.search = params.toString()
 }
 
 async function syncTickRateFromRoom(room) {
