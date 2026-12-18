@@ -8,6 +8,8 @@ export function createInputFrame() {
         down: false,
         left: false,
         right: false,
+        lookLeft: false,
+        lookRight: false,
         pitchDelta: 0,
         fire: false,
         weaponSwitch: -1,
@@ -20,6 +22,8 @@ export function clearInputFrame(frame) {
     frame.down = false
     frame.left = false
     frame.right = false
+    frame.lookLeft = false
+    frame.lookRight = false
     frame.pitchDelta = 0
     frame.fire = false
     frame.weaponSwitch = -1
@@ -32,13 +36,13 @@ export function applyMovementInput(player, frame) {
     player.keyDown = frame.down
     player.keyLeft = frame.left
     player.keyRight = frame.right
-    updateFacing(player)
+    updateFacing(player, frame.lookLeft, frame.lookRight)
     if (frame.pitchDelta) setAimPitch(player, aimPitch(player) + frame.pitchDelta)
 }
 
-export function updateFacing(player) {
-    if (player.keyLeft === player.keyRight) return
-    const left = player.keyLeft
+export function updateFacing(player, lookLeft = false, lookRight = false) {
+    const left = facingFromKeys(player, lookLeft, lookRight)
+    if (left === null) return
     if (left !== player.facingLeft) {
         player.aimAngle = normalizeAngle(Math.PI - player.aimAngle)
         player.prevAimAngle = player.aimAngle
@@ -81,6 +85,12 @@ export function frameKeyMask(frame) {
         (frame.left ? KeyBit.LEFT : 0) |
         (frame.right ? KeyBit.RIGHT : 0)
     )
+}
+
+function facingFromKeys(player, lookLeft, lookRight) {
+    if (lookLeft !== lookRight) return lookLeft
+    if (player.keyLeft !== player.keyRight) return player.keyLeft
+    return null
 }
 
 function normalizeAngle(angle) {

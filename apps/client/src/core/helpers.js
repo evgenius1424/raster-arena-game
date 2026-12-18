@@ -21,6 +21,8 @@ export const Input = {
     keyRight: false,
     aimUp: false,
     aimDown: false,
+    lookLeft: false,
+    lookRight: false,
     mouseX: 0,
     mouseY: 0,
     mouseDeltaX: 0,
@@ -135,6 +137,8 @@ function initInputHandlers() {
     const KEY_MAP = {
         ArrowUp: 'aimUp',
         ArrowDown: 'aimDown',
+        ArrowLeft: 'lookLeft',
+        ArrowRight: 'lookRight',
         w: 'keyUp',
         s: 'keyDown',
         a: 'keyLeft',
