@@ -9,6 +9,7 @@ import { Bot } from '../bot/bot'
 import { BotManager } from '../bot/manager'
 import { preloadNavGraph } from '../bot/nav/graph'
 import { NetworkClient } from '../net/client'
+import { createLocalSignaling } from '../net/p2p/signaling'
 import { getBackendWsUrl } from '../net/wsEndpoint'
 import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
@@ -75,11 +76,12 @@ World.configure({
 setupConsoleCommands()
 initNetwork()
 autoConnectFromLobby()
+autoConnectPeerToPeer()
 Match.setActions({ setBots, loadMap, restartMatch, isOnline: () => network.isActive() })
 listenForMatchSounds()
 mountOverlay()
 if (import.meta.env.DEV) {
-    window.__ra = { localPlayer, Physics, Sound }
+    window.__ra = { localPlayer, Physics, Sound, network }
     void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
 }
 
@@ -441,6 +443,41 @@ async function autoConnectFromLobby() {
     } catch (err) {
         Console.writeText(`[mp] Auto-connect failed: ${err.message}`)
     }
+}
+
+async function autoConnectPeerToPeer() {
+    const params = new URLSearchParams(location.search)
+    const hostCode = params.get('host')
+    const joinCode = params.get('join')
+    const roomCode = hostCode || joinCode
+    if (!roomCode) return
+
+    const username = params.get('name') || (hostCode ? 'host' : `guest-${randomTag()}`)
+    const signaling = createLocalSignaling(roomCode)
+    window.addEventListener('pagehide', () => network.disconnect())
+
+    try {
+        if (hostCode) {
+            const { startHostSession } = await import('../net/host/hostSession')
+            const session = await startHostSession({
+                mapName: params.get('mapfile') ?? 'crucible',
+                roomId: roomCode,
+                signaling,
+            })
+            window.__hostSession = session
+            await network.connect({ username, roomId: roomCode, link: session.localLink })
+            Console.writeText(`[p2p] Hosting ${roomCode}`)
+        } else {
+            await network.connect({ username, roomId: roomCode, signaling })
+            Console.writeText(`[p2p] Joined ${roomCode}`)
+        }
+    } catch (err) {
+        Console.writeText(`[p2p] ${err.message}`)
+    }
+}
+
+function randomTag() {
+    return Math.random().toString(36).slice(2, 6)
 }
 
 async function syncTickRateFromRoom(room) {
