@@ -88,8 +88,8 @@ export function frameKeyMask(frame) {
 }
 
 function facingFromKeys(player, lookLeft, lookRight) {
-    if (lookLeft !== lookRight) return lookLeft
     if (player.keyLeft !== player.keyRight) return player.keyLeft
+    if (lookLeft !== lookRight) return lookLeft
     return null
 }
 

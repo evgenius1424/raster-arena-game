@@ -380,7 +380,7 @@ fn apply_input_to_state(input: &PlayerInput, state: &mut PlayerState) {
     state.key_down = input.key_down;
     state.key_left = input.key_left;
     state.key_right = input.key_right;
-    state.facing_left = input.facing_left;
+    state.facing_left = facing_from_keys(input);
     state.aim_angle = aim_within_facing(input.aim_angle, state.facing_left);
 
     if let Some(weapon) = input.weapon_switch {
@@ -399,6 +399,14 @@ fn apply_input_to_state(input: &PlayerInput, state: &mut PlayerState) {
                 break;
             }
         }
+    }
+}
+
+fn facing_from_keys(input: &PlayerInput) -> bool {
+    if input.key_left != input.key_right {
+        input.key_left
+    } else {
+        input.facing_left
     }
 }
 
@@ -530,24 +538,15 @@ mod tests {
     }
 
     #[test]
-    fn client_facing_wins_and_aim_stays_in_front() {
+    fn movement_keys_decide_facing_and_aim_stays_in_front() {
         let mut state = PlayerState::new(1);
-        let backpedal = PlayerInput {
+        let input = PlayerInput {
             key_right: true,
             aim_angle: 3.0,
             facing_left: true,
             ..Default::default()
         };
-        apply_input_to_state(&backpedal, &mut state);
-        assert!(state.facing_left);
-        assert!((state.aim_angle - 3.0).abs() < f32::EPSILON);
-
-        let mismatched = PlayerInput {
-            aim_angle: 3.0,
-            facing_left: false,
-            ..Default::default()
-        };
-        apply_input_to_state(&mismatched, &mut state);
+        apply_input_to_state(&input, &mut state);
         assert!(!state.facing_left);
         assert!(state.aim_angle.cos() > 0.0);
 
