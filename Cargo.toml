@@ -1,6 +1,7 @@
 [workspace]
 members = [
   "packages/game-wasm",
+  "packages/host-wasm",
   "packages/server",
   "crates/binary_protocol",
   "crates/game_sim",
