@@ -1,4 +1,4 @@
-import { buildIceServers, waitForIceGatheringComplete } from '../rtc'
+import { loadIceServers, loadRtcConfig, waitForIceGatheringComplete } from '../rtc'
 import { startHostSim } from './hostSim'
 
 const HOST_PEER = 1
@@ -11,6 +11,7 @@ export async function startHostSession({
     maxPlayers = 8,
     onPeersChange = () => {},
 }) {
+    void loadIceServers()
     const peers = new Map()
     let nextPeer = HOST_PEER + 1
 
@@ -47,7 +48,7 @@ export async function startHostSession({
 
     signaling.serve(async (offerSdp) => {
         const peer = nextPeer++
-        const pc = new RTCPeerConnection({ iceServers: buildIceServers() })
+        const pc = new RTCPeerConnection(await loadRtcConfig())
         const entry = { pc, control: null, game: null, lastSeen: performance.now() }
 
         pc.addEventListener('connectionstatechange', () => {

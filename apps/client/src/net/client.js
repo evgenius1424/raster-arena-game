@@ -10,7 +10,12 @@ import {
     initProtocolWasm,
 } from './protocol'
 import { getBackendWsUrl } from './wsEndpoint'
-import { buildIceServers, waitForDataChannelOpen, waitForIceGatheringComplete } from './rtc'
+import {
+    connectionRoute,
+    loadRtcConfig,
+    waitForDataChannelOpen,
+    waitForIceGatheringComplete,
+} from './rtc'
 
 const DEFAULT_SERVER_URL = getBackendWsUrl()
 const DEFAULT_MAP = 'crucible'
@@ -340,6 +345,10 @@ export class NetworkClient {
         this.handleTransportClosed()
     }
 
+    getRoute() {
+        return connectionRoute(this.peerConnection)
+    }
+
     sendInput(input, now = performance.now()) {
         if (!this.connected) return false
         if (!this.gameDataChannel) return false
@@ -385,7 +394,7 @@ export class NetworkClient {
             ? (sdp) => signaling.exchange(sdp)
             : (sdp) => exchangeWithServer(url, ticket, sdp)
 
-        this.peerConnection = new RTCPeerConnection({ iceServers: buildIceServers() })
+        this.peerConnection = new RTCPeerConnection(await loadRtcConfig())
         this.peerConnection.addEventListener('connectionstatechange', () => {
             const state = this.peerConnection?.connectionState
             if (state === 'failed' || state === 'closed') {

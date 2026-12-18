@@ -496,6 +496,7 @@ async function autoConnectPeerToPeer() {
             await network.connect({ username, roomId: room.code, signaling })
             p2p.room.status = 'joined'
             signaling.close()
+            setTimeout(() => void updateRoute(), 1000)
         }
     } catch (err) {
         p2p.room.status = 'failed'
@@ -506,11 +507,19 @@ async function autoConnectPeerToPeer() {
 
 function roomInfo() {
     if (!p2p.room) return null
+    const joined = p2p.room.status === 'joined'
     return {
         ...p2p.room,
         players: p2p.session ? p2p.session.peerCount : null,
         online: hasOnlineSignaling(),
+        pingMs: joined ? Math.round(network.getNetStats().rttMs) : null,
     }
+}
+
+async function updateRoute() {
+    if (!p2p.room) return
+    p2p.room.route = await network.getRoute().catch(() => null)
+    refreshMenu()
 }
 
 function hostGame() {
