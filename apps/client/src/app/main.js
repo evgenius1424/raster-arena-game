@@ -339,6 +339,8 @@ function readHumanInput(player) {
     input.down = Input.keyDown
     input.left = Input.keyLeft
     input.right = Input.keyRight
+    input.lookLeft = Input.lookLeft
+    input.lookRight = Input.lookRight
     input.fire = Input.isFiring && !player.dead
     input.pitchDelta += readAimDelta()
     if (Input.weaponSwitch >= 0) {

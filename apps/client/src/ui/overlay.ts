@@ -23,7 +23,7 @@ const FEED_TTL_MS = 4500
 const CONTROLS: [string, string][] = [
     ['W A S D', 'move, jump, crouch'],
     ['Mouse or ↑ ↓', 'aim'],
-    ['← →', 'face left or right'],
+    ['← →', 'look left or right'],
     ['Click or Space', 'fire'],
     ['1 – 9 or wheel', 'switch weapon'],
     ['Tab', 'scores'],
@@ -130,6 +130,8 @@ function openMenu() {
         'keyRight',
         'aimUp',
         'aimDown',
+        'lookLeft',
+        'lookRight',
         'mouseDown',
         'fireKeyDown',
     ] as const) {
