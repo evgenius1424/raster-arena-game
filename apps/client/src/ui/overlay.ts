@@ -264,6 +264,9 @@ function friendsSection(a: Actions) {
     if (!room.online) {
         section.append(span('Test mode: the link only works in this browser.', 'ra-note'))
     }
+    if (room.status === 'hosting') {
+        section.append(span('Your browser runs this match. Keep this tab open.', 'ra-note'))
+    }
     if (room.status === 'hosting' || room.status === 'joined') {
         const linkInput = el('input', 'ra-input ra-link') as HTMLInputElement
         linkInput.readOnly = true

@@ -26,6 +26,10 @@ Signaling uses Supabase Realtime broadcast on channel `raster-arena:<code>` when
 
 `api/turn.ts` is a Vercel function. With `CLOUDFLARE_TURN_KEY_ID` and `CLOUDFLARE_TURN_API_TOKEN` set, it returns Cloudflare TURN credentials (6 h TTL, including `turns:` on 443) from `generate-ice-servers`; otherwise, or on error, STUN only. The client fetches it once per 4 h (`net/rtc.js`), and `window.__NFK_ICE_SERVERS__` still overrides it. `?relay=1` forces relay-only ICE to check that TURN works from a given network. A guest's menu shows the route (direct or relayed) and ping.
 
+## Polish
+
+ICE gathering waits at most 3 s, then sends the candidates it has, so a slow or unreachable STUN/TURN URL can't stall joining. A full room (8 players) answers with `join_rejected`; the guest's menu says "the match is full". The host's menu reminds them that their tab runs the match. Host migration is out of scope.
+
 ## Phases
 
 | #   | Step                                                    | Gate                                                           |
