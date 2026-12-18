@@ -10,6 +10,7 @@ import {
     initProtocolWasm,
 } from './protocol'
 import { getBackendWsUrl } from './wsEndpoint'
+import { buildIceServers, waitForDataChannelOpen, waitForIceGatheringComplete } from './rtc'
 
 const DEFAULT_SERVER_URL = getBackendWsUrl()
 const DEFAULT_MAP = 'crucible'
@@ -91,7 +92,6 @@ const AUTO_TUNE_INTERVAL_MS = 1000
 
 export class NetworkClient {
     constructor() {
-        this.signalSocket = null
         this.peerConnection = null
         this.controlDataChannel = null
         this.gameDataChannel = null
@@ -303,7 +303,15 @@ export class NetworkClient {
         return true
     }
 
-    connect({ url = DEFAULT_SERVER_URL, username, roomId, map = DEFAULT_MAP, ticket = null } = {}) {
+    connect({
+        url = DEFAULT_SERVER_URL,
+        username,
+        roomId,
+        map = DEFAULT_MAP,
+        ticket = null,
+        signaling = null,
+        link = null,
+    } = {}) {
         if (this.connected) return Promise.resolve()
         if (!username) return Promise.reject(new Error('Username required'))
 
@@ -314,7 +322,17 @@ export class NetworkClient {
                 await ensureModelLoaded(this.localPlayer.model, skin)
                 this.localPlayer.skin = skin
             }
-            await this.connectWebRtc({ url, username, roomId, map, ticket })
+            if (link) {
+                this.bindChannels(link.control, link.game)
+                this.finishOpen(username, roomId, map)
+                return
+            }
+            try {
+                await this.connectWebRtc({ url, username, roomId, map, ticket, signaling })
+            } catch (err) {
+                this.handleTransportClosed()
+                throw err
+            }
         })
     }
 
@@ -358,99 +376,76 @@ export class NetworkClient {
         this.gameDataChannel.send(payload)
     }
 
-    async connectWebRtc({ url, username, roomId, map, ticket }) {
-        try {
-            if (typeof RTCPeerConnection === 'undefined') {
-                throw new Error('WebRTC not supported by this browser')
-            }
-
-            const signalingUrl = toRtcSignalingUrl(url)
-            const wsUrl = ticket ? `${signalingUrl}?ticket=${encodeURIComponent(ticket)}` : signalingUrl
-            this.signalSocket = new WebSocket(wsUrl)
-            this.signalSocket.binaryType = 'arraybuffer'
-
-            await waitForWebSocketOpen(this.signalSocket)
-
-            this.peerConnection = new RTCPeerConnection({ iceServers: buildIceServers() })
-
-            this.peerConnection.addEventListener('connectionstatechange', () => {
-                const state = this.peerConnection?.connectionState
-                if (state === 'failed' || state === 'closed') {
-                    this.handleTransportClosed()
-                }
-            })
-
-            this.controlDataChannel = this.peerConnection.createDataChannel('control')
-            this.gameDataChannel = this.peerConnection.createDataChannel('game', {
-                ordered: false,
-                maxRetransmits: 0,
-            })
-            this.controlDataChannel.binaryType = 'arraybuffer'
-            this.gameDataChannel.binaryType = 'arraybuffer'
-
-            const onChannelMessage = (event) => {
-                const data =
-                    event.data instanceof ArrayBuffer
-                        ? event.data
-                        : new Uint8Array(event.data).buffer
-                const msg = decodeServerMessage(data)
-                if (msg) this.handleMessage(msg)
-            }
-
-            this.controlDataChannel.addEventListener('message', onChannelMessage)
-            this.gameDataChannel.addEventListener('message', onChannelMessage)
-            this.controlDataChannel.addEventListener('close', () => {
-                this.handleTransportClosed()
-            })
-            this.gameDataChannel.addEventListener('close', () => {
-                this.handleTransportClosed()
-            })
-
-            const channelsOpenPromise = Promise.all([
-                waitForDataChannelOpen(this.controlDataChannel),
-                waitForDataChannelOpen(this.gameDataChannel),
-            ])
-
-            const offer = await this.peerConnection.createOffer()
-            await this.peerConnection.setLocalDescription(offer)
-            await waitForIceGatheringComplete(this.peerConnection)
-
-            this.signalSocket.send(
-                JSON.stringify({
-                    type: 'offer',
-                    sdp: this.peerConnection.localDescription?.sdp ?? offer.sdp,
-                }),
-            )
-
-            const answerSdp = await waitForRtcAnswer(this.signalSocket, 10000)
-            await this.peerConnection.setRemoteDescription({
-                type: 'answer',
-                sdp: answerSdp,
-            })
-
-            this.signalSocket.close()
-            this.signalSocket = null
-
-            await channelsOpenPromise
-            this.connected = true
-            this.lastInputSentAt = -Infinity
-            this.lastPingSentAt = -Infinity
-            this.lastAckProgressAtMs = performance.now()
-            this.lastAckedInputSeq = 0
-            this.lastSentInputSignature = ''
-            this.currentInputSendHz = INPUT_SEND_RATE_HZ
-            this.sendControl(encodeHello(username))
-            this.sendControl(encodeJoinRoom(roomId ?? '', map))
-            this.handlers.onOpen?.()
-        } catch (err) {
-            if (this.signalSocket) {
-                try {
-                    this.signalSocket.close()
-                } catch {}
-                this.signalSocket = null
-            }
-            throw err
+    async connectWebRtc({ url, username, roomId, map, ticket, signaling }) {
+        if (typeof RTCPeerConnection === 'undefined') {
+            throw new Error('WebRTC not supported by this browser')
         }
+
+        const exchange = signaling
+            ? (sdp) => signaling.exchange(sdp)
+            : (sdp) => exchangeWithServer(url, ticket, sdp)
+
+        this.peerConnection = new RTCPeerConnection({ iceServers: buildIceServers() })
+        this.peerConnection.addEventListener('connectionstatechange', () => {
+            const state = this.peerConnection?.connectionState
+            if (state === 'failed' || state === 'closed') {
+                this.handleTransportClosed()
+            }
+        })
+
+        const control = this.peerConnection.createDataChannel('control')
+        const game = this.peerConnection.createDataChannel('game', {
+            ordered: false,
+            maxRetransmits: 0,
+        })
+        control.binaryType = 'arraybuffer'
+        game.binaryType = 'arraybuffer'
+        this.bindChannels(control, game)
+
+        const channelsOpenPromise = Promise.all([
+            waitForDataChannelOpen(control),
+            waitForDataChannelOpen(game),
+        ])
+
+        const offer = await this.peerConnection.createOffer()
+        await this.peerConnection.setLocalDescription(offer)
+        await waitForIceGatheringComplete(this.peerConnection)
+
+        const answerSdp = await exchange(this.peerConnection.localDescription?.sdp ?? offer.sdp)
+        await this.peerConnection.setRemoteDescription({ type: 'answer', sdp: answerSdp })
+
+        await channelsOpenPromise
+        this.finishOpen(username, roomId, map)
+    }
+
+    bindChannels(control, game) {
+        this.controlDataChannel = control
+        this.gameDataChannel = game
+
+        const onChannelMessage = (event) => {
+            const data =
+                event.data instanceof ArrayBuffer ? event.data : new Uint8Array(event.data).buffer
+            const msg = decodeServerMessage(data)
+            if (msg) this.handleMessage(msg)
+        }
+
+        for (const channel of [control, game]) {
+            channel.addEventListener('message', onChannelMessage)
+            channel.addEventListener('close', () => this.handleTransportClosed())
+        }
+    }
+
+    finishOpen(username, roomId, map) {
+        this.connected = true
+        this.lastInputSentAt = -Infinity
+        this.lastPingSentAt = -Infinity
+        this.lastAckProgressAtMs = performance.now()
+        this.lastAckedInputSeq = 0
+        this.lastSentInputSignature = ''
+        this.currentInputSendHz = INPUT_SEND_RATE_HZ
+        this.sendControl(encodeHello(username))
+        this.sendControl(encodeJoinRoom(roomId ?? '', map))
+        this.handlers.onOpen?.()
     }
 
     resetConnectionState() {
@@ -954,10 +949,7 @@ export class NetworkClient {
 
         for (const [key, value] of Object.entries(target)) {
             const current = this.tuning[key]
-            const next =
-                typeof current === 'number'
-                    ? current + (value - current) * 0.35
-                    : value
+            const next = typeof current === 'number' ? current + (value - current) * 0.35 : value
             this.setTuningValue(key, next)
         }
         this.tuningProfile = 'adaptive'
@@ -1143,14 +1135,6 @@ function quantize(value, scale) {
     return Math.round(value * scale) / scale
 }
 
-function buildIceServers() {
-    const configured = globalThis?.__NFK_ICE_SERVERS__
-    if (Array.isArray(configured) && configured.length > 0) {
-        return configured
-    }
-    return [{ urls: ['stun:stun.l.google.com:19302'] }]
-}
-
 function toRtcSignalingUrl(baseUrl) {
     try {
         const url = new URL(baseUrl, window.location.href)
@@ -1178,52 +1162,20 @@ function waitForWebSocketOpen(socket) {
     })
 }
 
-function waitForIceGatheringComplete(peerConnection) {
-    if (peerConnection.iceGatheringState === 'complete') {
-        return Promise.resolve()
+async function exchangeWithServer(url, ticket, offerSdp) {
+    const signalingUrl = toRtcSignalingUrl(url)
+    const wsUrl = ticket ? `${signalingUrl}?ticket=${encodeURIComponent(ticket)}` : signalingUrl
+    const socket = new WebSocket(wsUrl)
+    socket.binaryType = 'arraybuffer'
+    try {
+        await waitForWebSocketOpen(socket)
+        socket.send(JSON.stringify({ type: 'offer', sdp: offerSdp }))
+        return await waitForRtcAnswer(socket, 10000)
+    } finally {
+        try {
+            socket.close()
+        } catch {}
     }
-    return new Promise((resolve) => {
-        const onChange = () => {
-            if (peerConnection.iceGatheringState === 'complete') {
-                peerConnection.removeEventListener('icegatheringstatechange', onChange)
-                resolve()
-            }
-        }
-        peerConnection.addEventListener('icegatheringstatechange', onChange)
-    })
-}
-
-function waitForDataChannelOpen(dataChannel) {
-    if (dataChannel.readyState === 'open') {
-        return Promise.resolve()
-    }
-    return new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error('RTC datachannel open timeout')), 15000)
-        dataChannel.addEventListener(
-            'open',
-            () => {
-                clearTimeout(timeout)
-                resolve()
-            },
-            { once: true },
-        )
-        dataChannel.addEventListener(
-            'close',
-            () => {
-                clearTimeout(timeout)
-                reject(new Error('RTC datachannel closed before open'))
-            },
-            { once: true },
-        )
-        dataChannel.addEventListener(
-            'error',
-            () => {
-                clearTimeout(timeout)
-                reject(new Error('RTC datachannel error before open'))
-            },
-            { once: true },
-        )
-    })
 }
 
 function waitForRtcAnswer(signalSocket, timeoutMs) {

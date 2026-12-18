@@ -10,6 +10,12 @@ Goal: one player opens a match and shares a link; friends join from their browse
 - **Signaling**: Supabase Realtime broadcast, one channel per room code (`/play#r=<code>`). No tables.
 - **TURN**: Cloudflare TURN (1,000 GB/month free) for networks that block UDP. A Vercel function mints short-lived credentials, including TURN over TLS on 443.
 
+## Trying it locally
+
+`npm run play`, then open `http://localhost:8080/?host=abc` in one tab and `http://localhost:8080/?join=abc` in another tab of the same browser. Until phase 4 the tabs find each other through a `BroadcastChannel`, so both must be in one browser profile. Add `&name=you` to set a player name and `&mapfile=spire` on the host to pick the map.
+
+`net/host/hostSession.js` answers guests' WebRTC offers, routes reliable frames to the `control` channel and snapshots to `game`, and drops a guest that has sent nothing for 5 s. The host plays through an in-memory loopback link. `net/p2p/signaling.js` defines the signaling interface (`exchange(offerSdp)` for guests, `serve(handler)` for the host) over any `{ post, listen, close }` transport.
+
 ## Phases
 
 | #   | Step                                                    | Gate                                                           |
