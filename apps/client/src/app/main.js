@@ -398,6 +398,12 @@ function initNetwork() {
         onOpen: () => {
             BotManager.removeAllBots()
         },
+        onJoinRejected: (reason) => {
+            if (!p2p.room) return
+            p2p.room.status = 'failed'
+            p2p.room.error = reason === 'room_full' ? 'the match is full' : reason
+            showMenu()
+        },
         onClose: () => {
             lastAppliedWorldSnapshotTick = -1
             if (p2p.room?.status === 'joined') {

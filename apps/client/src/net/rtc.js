@@ -1,6 +1,7 @@
 const DEFAULT_ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302'] }]
 const ICE_ENDPOINT = '/api/turn'
 const ICE_REFRESH_MS = 4 * 60 * 60 * 1000
+const ICE_GATHER_TIMEOUT_MS = 3000
 
 let iceServersPromise = null
 let iceServersFetchedAt = 0
@@ -60,17 +61,20 @@ async function fetchIceServers() {
     }
 }
 
-export function waitForIceGatheringComplete(peerConnection) {
+export function waitForIceGatheringComplete(peerConnection, timeoutMs = ICE_GATHER_TIMEOUT_MS) {
     if (peerConnection.iceGatheringState === 'complete') {
         return Promise.resolve()
     }
     return new Promise((resolve) => {
-        const onChange = () => {
-            if (peerConnection.iceGatheringState === 'complete') {
-                peerConnection.removeEventListener('icegatheringstatechange', onChange)
-                resolve()
-            }
+        const done = () => {
+            clearTimeout(timeout)
+            peerConnection.removeEventListener('icegatheringstatechange', onChange)
+            resolve()
         }
+        const onChange = () => {
+            if (peerConnection.iceGatheringState === 'complete') done()
+        }
+        const timeout = setTimeout(done, timeoutMs)
         peerConnection.addEventListener('icegatheringstatechange', onChange)
     })
 }

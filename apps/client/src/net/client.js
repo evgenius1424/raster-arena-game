@@ -19,6 +19,7 @@ import {
 
 const DEFAULT_SERVER_URL = getBackendWsUrl()
 const DEFAULT_MAP = 'crucible'
+const MSG_JOIN_REJECTED = 0x87
 const INPUT_SEND_RATE_HZ = 60
 const INPUT_SEND_INTERVAL_MS = 1000 / INPUT_SEND_RATE_HZ
 const DEFAULT_SERVER_TICK_MILLIS = 20
@@ -434,6 +435,11 @@ export class NetworkClient {
         const onChannelMessage = (event) => {
             const data =
                 event.data instanceof ArrayBuffer ? event.data : new Uint8Array(event.data).buffer
+            if (new Uint8Array(data)[0] === MSG_JOIN_REJECTED) {
+                this.handlers.onJoinRejected?.(decodeReason(data))
+                this.handleTransportClosed()
+                return
+            }
             const msg = decodeServerMessage(data)
             if (msg) this.handleMessage(msg)
         }
@@ -1169,6 +1175,11 @@ function waitForWebSocketOpen(socket) {
         socket.addEventListener('open', onOpen, { once: true })
         socket.addEventListener('error', onError, { once: true })
     })
+}
+
+function decodeReason(buffer) {
+    const bytes = new Uint8Array(buffer)
+    return new TextDecoder().decode(bytes.subarray(2, 2 + bytes[1]))
 }
 
 async function exchangeWithServer(url, ticket, offerSdp) {
