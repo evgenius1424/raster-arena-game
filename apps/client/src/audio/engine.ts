@@ -121,13 +121,9 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         const masterFilter = ctx.createBiquadFilter()
         masterFilter.type = 'lowpass'
         masterFilter.frequency.value = 22000
-        const treble = ctx.createBiquadFilter()
-        treble.type = 'highshelf'
-        treble.frequency.value = 3000
-        treble.gain.value = -5
         const master = ctx.createGain()
         master.gain.value = state.volume
-        master.connect(masterFilter).connect(treble).connect(limiter).connect(ctx.destination)
+        master.connect(masterFilter).connect(limiter).connect(ctx.destination)
         for (const [bus, level] of Object.entries(BUSES) as [Bus, number][]) {
             const g = ctx.createGain()
             g.gain.value = level

@@ -138,7 +138,8 @@ export function blast(base: number, decay: number, volume = 1): Voice[] {
         boom(base, decay, volume),
         tone(base * 0.5, decay * 1.6, volume * 0.7, { attack: 0.006 }),
         rumble(520, 60, decay * 1.8, volume * 0.9, { hold: 0.05 }),
-        hiss(1300, 120, decay * 0.9, volume * 0.22, { attack: 0.005 }),
+        crack(450, 0.06, volume * 0.6, { bq: 0.7 }),
+        hiss(2800, 150, decay * 0.8, volume * 0.3, { attack: 0.004 }),
         thump(base * 1.7, 0.12, volume * 0.6),
     ]
 }
