@@ -77,6 +77,10 @@ impl GameMap {
         Ok(parse_map(&content, map_name))
     }
 
+    pub fn parse(map_text: &str, map_name: &str) -> Self {
+        parse_map(map_text, map_name)
+    }
+
     #[inline]
     fn idx(&self, col: i32, row: i32) -> usize {
         row as usize * self.cols as usize + col as usize

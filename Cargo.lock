@@ -864,6 +864,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "game_sim"
+version = "0.1.0"
+dependencies = [
+ "binary_protocol",
+ "bytes",
+ "physics_core",
+ "rand",
+ "rand_chacha",
+ "smallvec",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1577,10 +1589,9 @@ dependencies = [
  "binary_protocol",
  "bytes",
  "futures-util",
+ "game_sim",
  "hmac",
  "physics_core",
- "rand",
- "rand_chacha",
  "serde",
  "serde_json",
  "sha2",

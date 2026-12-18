@@ -3,31 +3,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use rand::SeedableRng;
-use rand_chacha::ChaCha8Rng;
+use game_sim::sim::{JoinError, Sim, SimConfig};
 use smallvec::SmallVec;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::interval;
 use tracing::{debug, info, warn};
 
-use crate::binary::{
-    encode_player_joined, encode_player_left, encode_room_state, player_snapshot_from_state,
-    ItemSnapshot, SnapshotEncoder,
-};
-use crate::binary::{EffectEvent, PlayerSnapshot};
-use crate::constants::{
-    PLAYER_HALF_H, ROOM_COMMAND_CAPACITY, SNAPSHOT_INTERVAL_TICKS, SPAWN_OFFSET_X, TILE_H, TILE_W,
-};
-use crate::game::{
-    apply_explosions, apply_hit_actions, apply_projectile_hits, process_item_pickups,
-    respawn_if_ready_with_rng, try_fire, update_projectiles, EventVec, Explosion, HitAction, IdGen,
-    Projectile, WeaponId,
-};
-use crate::map::{GameMap, MapItem};
-use crate::physics::{step_player, PlayerState};
+use crate::constants::ROOM_COMMAND_CAPACITY;
+use game_sim::GameMap;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
-pub struct PlayerId(pub u64);
+pub use game_sim::sim::{PlayerId, PlayerInput};
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct RoomId(pub Arc<str>);
@@ -50,81 +35,11 @@ impl From<&str> for RoomId {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum RoomStatus {
-    Created,
-    Running,
-    Closing,
-    Closed,
-}
-
 #[derive(Clone, Debug)]
 pub struct RoomConfig {
     pub name: String,
     pub max_players: usize,
     pub tick_rate: u64,
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum JoinError {
-    RoomFull,
-    RoomClosing,
-}
-
-impl JoinError {
-    pub fn reason(self) -> &'static str {
-        match self {
-            Self::RoomFull => "room_full",
-            Self::RoomClosing => "room_closing",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Tick(pub u64);
-
-#[derive(Clone, Copy, Default)]
-pub struct PlayerInput {
-    pub key_up: bool,
-    pub key_down: bool,
-    pub key_left: bool,
-    pub key_right: bool,
-    pub mouse_down: bool,
-    pub weapon_switch: Option<WeaponId>,
-    pub weapon_scroll: i8,
-    pub aim_angle: f32,
-    pub facing_left: bool,
-}
-
-#[derive(Clone)]
-pub struct PlayerConn {
-    pub id: PlayerId,
-    pub username: String,
-    pub tx: mpsc::Sender<Bytes>,
-    pub input: PlayerInput,
-    pub last_input_seq: u64,
-}
-
-enum RoomCmd {
-    Join {
-        player_id: PlayerId,
-        username: String,
-        tx: mpsc::Sender<Bytes>,
-        response: oneshot::Sender<Result<Bytes, JoinError>>,
-    },
-    Leave {
-        player_id: PlayerId,
-    },
-    Input {
-        player_id: PlayerId,
-        seq: u64,
-        input: PlayerInput,
-    },
-    #[cfg(test)]
-    ContainsPlayer {
-        player_id: PlayerId,
-        response: oneshot::Sender<bool>,
-    },
 }
 
 pub struct RoomHandle {
@@ -142,11 +57,11 @@ impl RoomHandle {
         let (tx, rx) = mpsc::channel(ROOM_COMMAND_CAPACITY);
         let handle = Arc::new(Self { id, tx });
 
-        let task_handle = Arc::clone(&handle);
+        let room_id = handle.id.clone();
         tokio::spawn(async move {
-            let mut task =
-                RoomTask::new(task_handle.id.clone(), map, config, rx, server_started_at);
-            task.run().await;
+            RoomTask::new(room_id, map, config, rx, server_started_at)
+                .run()
+                .await;
         });
 
         handle
@@ -205,146 +120,68 @@ impl RoomHandle {
     }
 }
 
+enum RoomCmd {
+    Join {
+        player_id: PlayerId,
+        username: String,
+        tx: mpsc::Sender<Bytes>,
+        response: oneshot::Sender<Result<Bytes, JoinError>>,
+    },
+    Leave {
+        player_id: PlayerId,
+    },
+    Input {
+        player_id: PlayerId,
+        seq: u64,
+        input: PlayerInput,
+    },
+    #[cfg(test)]
+    ContainsPlayer {
+        player_id: PlayerId,
+        response: oneshot::Sender<bool>,
+    },
+}
+
 struct RoomTask {
     room_id: RoomId,
-    map: Arc<GameMap>,
-    config: RoomConfig,
-    status: RoomStatus,
+    sim: Sim,
+    closing: bool,
     server_started_at: Instant,
     rx: mpsc::Receiver<RoomCmd>,
-    tick: Tick,
-    items: Vec<MapItem>,
-    projectiles: Vec<Projectile>,
-    next_projectile_id: IdGen,
-    player_store: PlayerStore,
-    snapshot_encoder: SnapshotEncoder,
-    rng: ChaCha8Rng,
-    scratch_player_snapshots: Vec<PlayerSnapshot>,
-    scratch_item_snapshots: Vec<ItemSnapshot>,
-    scratch_events: EventVec,
-    pending_snapshot_events: EventVec,
-    scratch_hit_actions: Vec<HitAction>,
-    scratch_explosions: Vec<Explosion>,
-    scratch_pending_hits: Vec<(u64, u64, f32)>,
+    outbound: HashMap<PlayerId, mpsc::Sender<Bytes>>,
     scratch_disconnected: SmallVec<[PlayerId; 4]>,
-}
-
-struct PlayerStore {
-    conns: Vec<PlayerConn>,
-    states: Vec<PlayerState>,
-    player_index: HashMap<PlayerId, usize>,
-}
-
-impl PlayerStore {
-    fn new() -> Self {
-        Self {
-            conns: Vec::new(),
-            states: Vec::new(),
-            player_index: HashMap::new(),
-        }
-    }
-
-    fn len(&self) -> usize {
-        self.conns.len()
-    }
-
-    fn is_empty(&self) -> bool {
-        self.conns.is_empty()
-    }
-
-    fn player_mut_by_id(&mut self, player_id: PlayerId) -> Option<&mut PlayerConn> {
-        let idx = self.player_index.get(&player_id).copied()?;
-        Some(&mut self.conns[idx])
-    }
-
-    fn states_mut(&mut self) -> &mut [PlayerState] {
-        &mut self.states
-    }
-
-    fn states(&self) -> &[PlayerState] {
-        &self.states
-    }
-
-    fn conns(&self) -> &[PlayerConn] {
-        &self.conns
-    }
-
-    fn contains(&self, player_id: PlayerId) -> bool {
-        self.player_index.contains_key(&player_id)
-    }
-
-    fn insert(&mut self, player: PlayerConn, state: PlayerState) {
-        let idx = self.conns.len();
-        self.player_index.insert(player.id, idx);
-        self.conns.push(player);
-        self.states.push(state);
-    }
-
-    fn remove(&mut self, player_id: PlayerId) -> bool {
-        let Some(idx) = self.player_index.remove(&player_id) else {
-            return false;
-        };
-
-        let last_idx = self.conns.len() - 1;
-        self.conns.swap_remove(idx);
-        self.states.swap_remove(idx);
-
-        if idx != last_idx {
-            let moved_id = self.conns[idx].id;
-            self.player_index.insert(moved_id, idx);
-        }
-
-        true
-    }
-
-    fn validate(&self) {
-        debug_assert_eq!(self.conns.len(), self.states.len());
-        debug_assert_eq!(self.conns.len(), self.player_index.len());
-        for (idx, player) in self.conns.iter().enumerate() {
-            debug_assert_eq!(self.player_index.get(&player.id), Some(&idx));
-        }
-    }
 }
 
 impl RoomTask {
     fn new(
         room_id: RoomId,
-        mut map: GameMap,
+        map: GameMap,
         config: RoomConfig,
         rx: mpsc::Receiver<RoomCmd>,
         server_started_at: Instant,
     ) -> Self {
-        let seed = room_id.as_str().bytes().fold(0_u64, |acc, byte| {
-            acc.wrapping_mul(31).wrapping_add(byte as u64)
-        });
+        let sim = Sim::new(
+            map,
+            SimConfig {
+                room_id: room_id.as_str().to_string(),
+                max_players: config.max_players,
+                tick_rate: config.tick_rate,
+            },
+        );
 
         Self {
             room_id,
-            items: map.take_items(),
-            map: Arc::new(map),
-            config,
-            status: RoomStatus::Created,
+            sim,
+            closing: false,
             server_started_at,
             rx,
-            tick: Tick(0),
-            projectiles: Vec::new(),
-            next_projectile_id: IdGen::default(),
-            player_store: PlayerStore::new(),
-            snapshot_encoder: SnapshotEncoder::new(),
-            rng: ChaCha8Rng::seed_from_u64(seed),
-            scratch_player_snapshots: Vec::new(),
-            scratch_item_snapshots: Vec::new(),
-            scratch_events: EventVec::new(),
-            pending_snapshot_events: EventVec::new(),
-            scratch_hit_actions: Vec::new(),
-            scratch_explosions: Vec::new(),
-            scratch_pending_hits: Vec::new(),
+            outbound: HashMap::new(),
             scratch_disconnected: SmallVec::new(),
         }
     }
 
     async fn run(&mut self) {
-        let tick_hz = self.config.tick_rate.max(1);
+        let tick_hz = self.sim.tick_rate().max(1);
         let tick_period = Duration::from_secs_f64(1.0 / tick_hz as f64);
         let mut tick_interval = interval(tick_period);
         loop {
@@ -353,33 +190,28 @@ impl RoomTask {
                     let Some(cmd) = maybe_cmd else {
                         break;
                     };
-                    if self.handle_cmd(cmd) {
-                        break;
-                    }
+                    self.handle_cmd(cmd);
                     self.drain_commands();
                 }
                 _ = tick_interval.tick() => {
                     self.drain_commands();
                     self.simulate_tick();
-                    if self.status == RoomStatus::Closing {
+                    if self.closing {
                         break;
                     }
                 }
             }
         }
-        self.status = RoomStatus::Closed;
         info!(room_id = self.room_id.as_str(), "room closed");
     }
 
     fn drain_commands(&mut self) {
         while let Ok(cmd) = self.rx.try_recv() {
-            if self.handle_cmd(cmd) {
-                break;
-            }
+            self.handle_cmd(cmd);
         }
     }
 
-    fn handle_cmd(&mut self, cmd: RoomCmd) -> bool {
+    fn handle_cmd(&mut self, cmd: RoomCmd) {
         match cmd {
             RoomCmd::Join {
                 player_id,
@@ -387,348 +219,109 @@ impl RoomTask {
                 tx,
                 response,
             } => {
-                if matches!(self.status, RoomStatus::Closing | RoomStatus::Closed) {
+                if self.closing {
                     let _ = response.send(Err(JoinError::RoomClosing));
-                    return false;
+                    return;
                 }
-                if self.player_store.len() >= self.config.max_players
-                    && !self.player_store.contains(player_id)
-                {
-                    let _ = response.send(Err(JoinError::RoomFull));
-                    return false;
-                }
-                let join_result = self.handle_join(player_id, username, tx);
-                let _ = response.send(Ok(join_result.room_state.clone()));
-                if join_result.broadcast_join {
-                    self.broadcast_except(
-                        Bytes::from(encode_player_joined(
-                            join_result.player_id.0,
-                            &join_result.joined_name,
-                        )),
-                        join_result.player_id,
-                    );
+                match self.sim.join(player_id, username) {
+                    Ok(outcome) => {
+                        self.outbound.insert(player_id, tx);
+                        let _ = response.send(Ok(outcome.room_state));
+                        if let Some(joined) = outcome.joined_broadcast {
+                            self.broadcast_except(joined, player_id);
+                        }
+                    }
+                    Err(err) => {
+                        let _ = response.send(Err(err));
+                    }
                 }
             }
             RoomCmd::Leave { player_id } => {
-                if self.remove_player(player_id) {
-                    self.broadcast(encode_player_left(player_id.0).into());
-                    self.transition_empty_if_needed();
+                self.outbound.remove(&player_id);
+                if let Some(left) = self.sim.leave(player_id) {
+                    self.broadcast_and_prune(left);
+                    self.close_if_empty();
                 }
             }
             RoomCmd::Input {
                 player_id,
                 seq,
                 input,
-            } => {
-                if let Some(player) = self.player_store.player_mut_by_id(player_id) {
-                    if seq >= player.last_input_seq {
-                        player.last_input_seq = seq;
-                        player.input = input;
-                    }
-                }
-            }
+            } => self.sim.set_input(player_id, seq, input),
             #[cfg(test)]
             RoomCmd::ContainsPlayer {
                 player_id,
                 response,
             } => {
-                let _ = response.send(self.player_store.contains(player_id));
+                let _ = response.send(self.sim.contains(player_id));
             }
         }
-        false
     }
 
-    fn handle_join(
-        &mut self,
-        player_id: PlayerId,
-        username: String,
-        tx: mpsc::Sender<Bytes>,
-    ) -> JoinResult {
-        let joined_name = username.clone();
-        let broadcast_join = if let Some(player) = self.player_store.player_mut_by_id(player_id) {
-            player.username = username;
-            player.tx = tx;
-            false
-        } else {
-            let mut state = PlayerState::new(player_id.0);
-            if let Some((row, col)) = self.map.random_respawn_with_rng(&mut self.rng) {
-                let x = col as f32 * TILE_W + SPAWN_OFFSET_X;
-                let y = row as f32 * TILE_H - PLAYER_HALF_H;
-                state.set_xy(x, y, self.map.as_ref());
-                state.prev_x = state.x;
-                state.prev_y = state.y;
-            }
-
-            self.player_store.insert(
-                PlayerConn {
-                    id: player_id,
-                    username: username.clone(),
-                    tx,
-                    input: PlayerInput::default(),
-                    last_input_seq: 0,
-                },
-                state,
-            );
-            self.player_store.validate();
-            true
-        };
-
-        self.status = RoomStatus::Running;
-
-        let room_state = Bytes::from(encode_room_state(
-            self.room_id.as_str(),
-            self.map.name.as_str(),
-            self.config.tick_rate,
-            self.player_store.conns(),
-            self.player_store.states(),
-        ));
-
-        JoinResult {
-            player_id,
-            joined_name,
-            room_state,
-            broadcast_join,
-        }
-    }
-
-    fn remove_player(&mut self, player_id: PlayerId) -> bool {
-        let removed = self.player_store.remove(player_id);
-        if removed {
-            self.player_store.validate();
-        }
-        removed
-    }
-
-    fn transition_empty_if_needed(&mut self) {
-        if self.player_store.is_empty() {
-            self.status = RoomStatus::Closing;
+    fn close_if_empty(&mut self) {
+        if self.sim.is_empty() {
+            self.closing = true;
         }
     }
 
     fn simulate_tick(&mut self) {
-        if self.player_store.is_empty() || self.status != RoomStatus::Running {
-            return;
-        }
-
-        self.tick.0 = self.tick.0.wrapping_add(1);
-        let map = self.map.as_ref();
-        self.scratch_events.clear();
-        self.scratch_hit_actions.clear();
-        self.scratch_explosions.clear();
-
-        for idx in 0..self.player_store.len() {
-            let input = self.player_store.conns()[idx].input;
-            let state = &mut self.player_store.states_mut()[idx];
-            apply_input_to_state(&input, state);
-
-            if !state.dead && input.mouse_down {
-                try_fire(
-                    state,
-                    &mut self.projectiles,
-                    map,
-                    &mut self.next_projectile_id,
-                    &mut self.scratch_hit_actions,
-                    &mut self.scratch_events,
-                    &mut self.rng,
-                );
-            }
-
-            step_player(state, map);
-            respawn_if_ready_with_rng(state, map, &mut self.rng);
-        }
-
-        apply_hit_actions(
-            &self.scratch_hit_actions,
-            self.player_store.states_mut(),
-            &mut self.scratch_events,
-        );
-
-        update_projectiles(
-            map,
-            &mut self.projectiles,
-            &mut self.scratch_events,
-            &mut self.scratch_explosions,
-        );
-        apply_projectile_hits(
-            &mut self.projectiles,
-            self.player_store.states_mut(),
-            &mut self.scratch_events,
-            &mut self.scratch_explosions,
-        );
-        apply_explosions(
-            &self.scratch_explosions,
-            self.player_store.states_mut(),
-            &mut self.scratch_events,
-            &mut self.scratch_pending_hits,
-        );
-
-        for explosion in &self.scratch_explosions {
-            self.scratch_events.push(EffectEvent::Explosion {
-                x: explosion.x,
-                y: explosion.y,
-                kind: explosion.kind.as_u8(),
-            });
-        }
-
-        process_item_pickups(self.player_store.states_mut(), &mut self.items);
-
-        self.pending_snapshot_events
-            .extend(self.scratch_events.drain(..));
-
-        if self.tick.0 % SNAPSHOT_INTERVAL_TICKS != 0 {
-            return;
-        }
-
         let server_time_ms = self.server_started_at.elapsed().as_millis() as u64;
-        self.build_snapshot_buffers();
-        let payload = self.snapshot_encoder.encode_snapshot(
-            self.tick.0,
-            server_time_ms,
-            &self.scratch_player_snapshots,
-            &self.scratch_item_snapshots,
-            &[],
-            &self.pending_snapshot_events,
-        );
-        self.pending_snapshot_events.clear();
-        self.broadcast(payload);
-    }
-
-    fn build_snapshot_buffers(&mut self) {
-        self.scratch_player_snapshots.clear();
-        self.scratch_item_snapshots.clear();
-
-        self.scratch_player_snapshots
-            .reserve(self.player_store.len());
-        for (idx, player) in self.player_store.conns().iter().enumerate() {
-            self.scratch_player_snapshots
-                .push(player_snapshot_from_state(
-                    player.last_input_seq,
-                    &self.player_store.states()[idx],
-                ));
-        }
-
-        self.scratch_item_snapshots.reserve(self.items.len());
-        for item in &self.items {
-            self.scratch_item_snapshots.push(ItemSnapshot {
-                active: item.active,
-                respawn_timer: item.respawn_timer as i16,
-            });
+        if let Some(snapshot) = self.sim.step(server_time_ms) {
+            self.broadcast_and_prune(snapshot);
+            self.close_if_empty();
         }
     }
 
-    fn broadcast(&mut self, payload: Bytes) {
+    fn broadcast_and_prune(&mut self, payload: Bytes) {
         self.scratch_disconnected.clear();
-        for player in self.player_store.conns() {
-            match player.tx.try_send(payload.clone()) {
+        for player_id in self.sim.player_ids() {
+            let Some(tx) = self.outbound.get(&player_id) else {
+                continue;
+            };
+            match tx.try_send(payload.clone()) {
                 Ok(()) => {}
-                Err(err) => {
-                    let disconnected_id = player.id;
-                    match err {
-                        mpsc::error::TrySendError::Full(_) => {
-                            warn!(
-                                player_id = disconnected_id.0,
-                                room_id = self.room_id.as_str(),
-                                "dropping slow client: outbound channel full"
-                            );
-                        }
-                        mpsc::error::TrySendError::Closed(_) => {
-                            debug!(
-                                player_id = disconnected_id.0,
-                                room_id = self.room_id.as_str(),
-                                "removing disconnected client: outbound channel closed"
-                            );
-                        }
-                    }
-                    self.scratch_disconnected.push(disconnected_id);
+                Err(mpsc::error::TrySendError::Full(_)) => {
+                    warn!(
+                        player_id = player_id.0,
+                        room_id = self.room_id.as_str(),
+                        "dropping slow client: outbound channel full"
+                    );
+                    self.scratch_disconnected.push(player_id);
+                }
+                Err(mpsc::error::TrySendError::Closed(_)) => {
+                    debug!(
+                        player_id = player_id.0,
+                        room_id = self.room_id.as_str(),
+                        "removing disconnected client: outbound channel closed"
+                    );
+                    self.scratch_disconnected.push(player_id);
                 }
             }
         }
 
-        while let Some(disconnected_id) = self.scratch_disconnected.pop() {
-            if self.remove_player(disconnected_id) {
-                let left_payload = Bytes::from(encode_player_left(disconnected_id.0));
-                self.broadcast_after_disconnect(left_payload);
+        while let Some(player_id) = self.scratch_disconnected.pop() {
+            self.outbound.remove(&player_id);
+            if let Some(left) = self.sim.leave(player_id) {
+                self.broadcast_all(left);
             }
         }
-
-        self.transition_empty_if_needed();
     }
 
-    fn broadcast_after_disconnect(&mut self, payload: Bytes) {
-        for player in self.player_store.conns() {
-            let _ = player.tx.try_send(payload.clone());
+    fn broadcast_all(&self, payload: Bytes) {
+        for player_id in self.sim.player_ids() {
+            if let Some(tx) = self.outbound.get(&player_id) {
+                let _ = tx.try_send(payload.clone());
+            }
         }
     }
 
-    fn broadcast_except(&mut self, payload: Bytes, skip_player_id: PlayerId) {
-        for player in self.player_store.conns() {
-            if player.id == skip_player_id {
+    fn broadcast_except(&self, payload: Bytes, skip_player_id: PlayerId) {
+        for player_id in self.sim.player_ids() {
+            if player_id == skip_player_id {
                 continue;
             }
-            let _ = player.tx.try_send(payload.clone());
-        }
-    }
-}
-
-fn facing_from_keys(input: &PlayerInput) -> bool {
-    if input.key_left != input.key_right {
-        input.key_left
-    } else {
-        input.facing_left
-    }
-}
-
-fn aim_within_facing(aim: f32, facing_left: bool) -> f32 {
-    if !aim.is_finite() {
-        return if facing_left {
-            std::f32::consts::PI
-        } else {
-            0.0
-        };
-    }
-    let looks_left = aim.cos() < 0.0;
-    if looks_left == facing_left {
-        aim
-    } else {
-        std::f32::consts::PI - aim
-    }
-}
-
-struct JoinResult {
-    player_id: PlayerId,
-    joined_name: String,
-    room_state: Bytes,
-    broadcast_join: bool,
-}
-
-fn apply_input_to_state(input: &PlayerInput, state: &mut PlayerState) {
-    state.key_up = input.key_up;
-    state.key_down = input.key_down;
-    state.key_left = input.key_left;
-    state.key_right = input.key_right;
-    state.facing_left = facing_from_keys(input);
-    state.aim_angle = aim_within_facing(input.aim_angle, state.facing_left);
-
-    if let Some(weapon) = input.weapon_switch {
-        let idx = weapon as usize;
-        if state.weapons[idx] {
-            state.current_weapon = weapon as i32;
-        }
-    } else if input.weapon_scroll != 0 {
-        let dir = if input.weapon_scroll < 0 { -1 } else { 1 };
-        let total = crate::constants::WEAPON_COUNT as i32;
-
-        for step in 1..=total {
-            let mut next = state.current_weapon + dir * step;
-            if next < 0 {
-                next += total;
-            }
-            if next >= total {
-                next -= total;
-            }
-            if state.weapons[next as usize] {
-                state.current_weapon = next;
-                break;
+            if let Some(tx) = self.outbound.get(&player_id) {
+                let _ = tx.try_send(payload.clone());
             }
         }
     }
@@ -742,7 +335,7 @@ mod tests {
     use tokio::sync::mpsc;
 
     use super::{PlayerId, RoomConfig, RoomHandle, RoomId};
-    use crate::map::GameMap;
+    use game_sim::GameMap;
 
     fn simple_map() -> GameMap {
         GameMap {
@@ -786,28 +379,5 @@ mod tests {
         room.leave(PlayerId(10));
         tokio::task::yield_now().await;
         assert!(!room.contains_player(PlayerId(10)).await);
-    }
-
-    #[test]
-    fn movement_keys_decide_facing_and_aim_stays_in_front() {
-        let mut state = physics_core::types::PlayerState::new(1);
-        let input = super::PlayerInput {
-            key_right: true,
-            aim_angle: 3.0,
-            facing_left: true,
-            ..Default::default()
-        };
-        super::apply_input_to_state(&input, &mut state);
-        assert!(!state.facing_left);
-        assert!(state.aim_angle.cos() > 0.0);
-
-        let idle = super::PlayerInput {
-            aim_angle: 3.0,
-            facing_left: true,
-            ..Default::default()
-        };
-        super::apply_input_to_state(&idle, &mut state);
-        assert!(state.facing_left);
-        assert!((state.aim_angle - 3.0).abs() < f32::EPSILON);
     }
 }

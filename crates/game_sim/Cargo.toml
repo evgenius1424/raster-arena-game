@@ -1,0 +1,15 @@
+[package]
+name = "game_sim"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+binary_protocol = { path = "../binary_protocol", features = ["server"] }
+bytes = "1"
+physics_core = { path = "../physics_core" }
+rand = { version = "0.8", default-features = false }
+rand_chacha = "0.3"
+smallvec = "1"

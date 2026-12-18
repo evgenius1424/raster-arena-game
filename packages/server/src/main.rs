@@ -26,29 +26,25 @@ use webrtc::api::interceptor_registry::register_default_interceptors;
 use webrtc::api::media_engine::MediaEngine;
 use webrtc::api::setting_engine::SettingEngine;
 use webrtc::api::APIBuilder;
-use webrtc::ice::mdns::MulticastDnsMode;
 use webrtc::data_channel::data_channel_message::DataChannelMessage;
+use webrtc::ice::mdns::MulticastDnsMode;
 use webrtc::ice_transport::ice_credential_type::RTCIceCredentialType;
 use webrtc::ice_transport::ice_server::RTCIceServer;
 use webrtc::peer_connection::configuration::RTCConfiguration;
 use webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
 use webrtc::peer_connection::sdp::session_description::RTCSessionDescription;
 
-mod binary;
 mod constants;
-mod game;
-mod map;
-mod physics;
 mod room;
 mod room_manager;
 
-use crate::binary::{decode_client_message, encode_pong, encode_welcome, ClientMsg};
+use game_sim::snapshot::{decode_client_message, encode_pong, encode_welcome, ClientMsg};
+use game_sim::{GameMap, WeaponId};
+
 use crate::constants::{
     DEFAULT_MAP_DIR, DEFAULT_MAP_NAME, DEFAULT_PORT, DEFAULT_ROOM_ID, OUTBOUND_CHANNEL_CAPACITY,
     ROOM_COMMAND_CAPACITY,
 };
-use crate::game::WeaponId;
-use crate::map::GameMap;
 use crate::room::{PlayerId, PlayerInput, RoomConfig, RoomHandle};
 use crate::room_manager::RoomManager;
 
@@ -99,7 +95,6 @@ struct RtcSignalOut {
     #[serde(skip_serializing_if = "Option::is_none")]
     message: Option<String>,
 }
-
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
@@ -166,7 +161,6 @@ async fn main() -> std::io::Result<()> {
     .await
 }
 
-
 async fn rtc_ws_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(state): State<Arc<AppState>>,
@@ -221,7 +215,12 @@ fn verify_game_ticket(token: &str, secret: &str) -> Option<TicketClaims> {
 }
 
 /// Outer handler: enforces per-IP connection limit, then delegates to inner.
-async fn handle_rtc_socket(state: Arc<AppState>, socket: WebSocket, client_ip: IpAddr, claimed_room_id: Option<String>) {
+async fn handle_rtc_socket(
+    state: Arc<AppState>,
+    socket: WebSocket,
+    client_ip: IpAddr,
+    claimed_room_id: Option<String>,
+) {
     {
         let mut ip_conns = state.ip_connections.lock().await;
         let count = ip_conns.entry(client_ip).or_insert(0);
@@ -250,7 +249,11 @@ async fn handle_rtc_socket(state: Arc<AppState>, socket: WebSocket, client_ip: I
     }
 }
 
-async fn handle_rtc_socket_inner(state: Arc<AppState>, socket: WebSocket, claimed_room_id: Option<String>) {
+async fn handle_rtc_socket_inner(
+    state: Arc<AppState>,
+    socket: WebSocket,
+    claimed_room_id: Option<String>,
+) {
     let (mut ws_sender, mut ws_receiver) = socket.split();
 
     let Some(Ok(Message::Text(offer_text))) = ws_receiver.next().await else {
@@ -600,7 +603,6 @@ async fn handle_client_msg(
         }
     }
 }
-
 
 fn load_map(map_dir: &Path, map_name: &str) -> Option<GameMap> {
     match GameMap::load(map_dir, map_name) {
