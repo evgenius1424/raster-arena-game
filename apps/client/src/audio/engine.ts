@@ -3,7 +3,7 @@ import { BUSES, SOUND_META, type Bus } from './catalog'
 import { legacyPreset, renderLegacy } from './legacy'
 import { impulseResponse } from './reverb'
 import { CENTRED, PathField, place, type Placement, type Point, type SoundGrid } from './spatial'
-import { SAMPLE_RATE, renderPreset } from './synth'
+import { SAMPLE_RATE, biquadStatic, renderPreset } from './synth'
 
 export interface PlayOptions {
     at?: Point | (() => Point | null)
@@ -34,6 +34,9 @@ const LOOP_FADE_IN = 0.05
 const LOOP_FADE_OUT = 0.12
 const DUCK_HOLD = 0.3
 const UNDERWATER_CUTOFF = 650
+const RECORDINGS_URL = '/sounds/'
+const FAR_CUTOFF = 1500
+const FAR_BOOST = 1.4
 
 interface Live {
     id: SoundId
@@ -63,6 +66,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         field: null as PathField | null,
         samples: new Map<string, Float32Array>(),
         buffers: new Map<string, AudioBuffer>(),
+        recordings: new Map<string, Float32Array>(),
         voices: [] as Live[],
         loops: new Map<string, Live & { touched: boolean }>(),
         rounds: new Map<SoundId, number>(),
@@ -117,9 +121,13 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         const masterFilter = ctx.createBiquadFilter()
         masterFilter.type = 'lowpass'
         masterFilter.frequency.value = 22000
+        const treble = ctx.createBiquadFilter()
+        treble.type = 'highshelf'
+        treble.frequency.value = 3000
+        treble.gain.value = -5
         const master = ctx.createGain()
         master.gain.value = state.volume
-        master.connect(masterFilter).connect(limiter).connect(ctx.destination)
+        master.connect(masterFilter).connect(treble).connect(limiter).connect(ctx.destination)
         for (const [bus, level] of Object.entries(BUSES) as [Bus, number][]) {
             const g = ctx.createGain()
             g.gain.value = level
@@ -139,6 +147,19 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         state.master = master
         state.masterFilter = masterFilter
         state.reverb = reverb
+        loadRecordings(ctx)
+    }
+
+    function loadRecordings(ctx: AudioContext) {
+        if (options.legacy) return
+        const paths = new Set(Object.values(theme.sound).flatMap((p) => p.samples ?? []))
+        for (const path of paths) {
+            fetch(`${RECORDINGS_URL}${path}`)
+                .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
+                .then((bytes) => ctx.decodeAudioData(bytes))
+                .then((decoded) => state.recordings.set(path, toMono(decoded)))
+                .catch(() => {})
+        }
     }
 
     function setVolume(value: number) {
@@ -381,12 +402,40 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
     }
 
     function bufferFor(id: SoundId, variant: number, far: boolean) {
+        const recorded = recordedBuffer(id, variant, far)
+        if (recorded) return recorded
         const key = `${id}:${variant}:${far ? 1 : 0}`
         let buffer = state.buffers.get(key)
         if (buffer) return buffer
         const data = samplesFor(id, variant, far)
         buffer = state.ctx!.createBuffer(1, data.length, SAMPLE_RATE)
         buffer.copyToChannel(data as Float32Array<ArrayBuffer>, 0)
+        state.buffers.set(key, buffer)
+        return buffer
+    }
+
+    function recordedBuffer(id: SoundId, variant: number, far: boolean) {
+        const preset = theme.sound[id]
+        const paths = preset.samples
+        if (!paths?.length || options.legacy || !state.ctx) return null
+        const path = paths[variant % paths.length]!
+        const recording = state.recordings.get(path)
+        if (!recording) return null
+        const key = `${id}:${variant}:${far ? 1 : 0}:rec`
+        let buffer = state.buffers.get(key)
+        if (buffer) return buffer
+        const rate = state.ctx.sampleRate
+        const layer = renderPreset(preset, { variant, far, rate })
+        const out = new Float32Array(Math.max(recording.length, layer.length))
+        const level = preset.sampleGain ?? 1
+        for (let i = 0; i < recording.length; i++) out[i] = recording[i]! * level
+        if (far) {
+            biquadStatic(out, 'lowpass', FAR_CUTOFF, 0.6, rate)
+            for (let i = 0; i < out.length; i++) out[i]! *= FAR_BOOST
+        }
+        if (preset.voices.length) for (let i = 0; i < layer.length; i++) out[i]! += layer[i]!
+        buffer = state.ctx.createBuffer(1, out.length, rate)
+        buffer.copyToChannel(out, 0)
         state.buffers.set(key, buffer)
         return buffer
     }
@@ -418,6 +467,15 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         }
         idle(next)
     }
+}
+
+function toMono(decoded: AudioBuffer) {
+    const out = new Float32Array(decoded.length)
+    for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
+        const data = decoded.getChannelData(ch)
+        for (let i = 0; i < out.length; i++) out[i]! += data[i]! / decoded.numberOfChannels
+    }
+    return out
 }
 
 function preferPlayback() {

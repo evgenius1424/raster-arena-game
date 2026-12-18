@@ -20,7 +20,7 @@ for (const [theme, table] of Object.entries(THEMES)) {
         'sec'.padStart(5),
         'peak'.padStart(6),
         'rms dB'.padStart(7),
-        'hi%'.padStart(5),
+        '>1k2%'.padStart(6),
         'ms'.padStart(5),
     )
     for (const id of SOUND_IDS) {
@@ -44,7 +44,7 @@ for (const [theme, table] of Object.entries(THEMES)) {
             (data.length / SAMPLE_RATE).toFixed(2).padStart(5),
             stats.peak.toFixed(2).padStart(6),
             stats.rmsDb.toFixed(1).padStart(7),
-            (stats.high * 100).toFixed(0).padStart(5),
+            (stats.high * 100).toFixed(0).padStart(6),
             ms.toFixed(1).padStart(5),
         )
     }
@@ -65,7 +65,8 @@ function measure(data: Float32Array) {
     }
     const rms = Math.sqrt(sum / Math.max(1, data.length))
     const high = data.slice()
-    biquadStatic(high, 'highpass', 4000, 0.707)
+    biquadStatic(high, 'highpass', 1200, 0.707)
+    biquadStatic(high, 'highpass', 1200, 0.707)
     let hsum = 0
     for (const s of high) hsum += s * s
     const seam = Math.abs(data[0]! - data[data.length - 1]!)

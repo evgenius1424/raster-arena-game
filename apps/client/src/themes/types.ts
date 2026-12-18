@@ -145,6 +145,8 @@ export interface SoundPreset {
     echo?: [number, number]
     limit?: number
     loop?: boolean
+    samples?: string[]
+    sampleGain?: number
 }
 
 export interface RoomStyle {

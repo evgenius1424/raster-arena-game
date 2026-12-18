@@ -1,6 +1,6 @@
 import {
-    arpeggio,
     bell,
+    blast,
     boom,
     buzz,
     chimes,
@@ -13,6 +13,7 @@ import {
     rumble,
     thump,
     tone,
+    zap,
 } from '../../audio/kit'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 
@@ -28,103 +29,82 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         gain: 1.8,
     },
     meleeHit: {
-        voices: [thump(220, 0.08, 0.8), crack(1200, 0.04, 0.5, { bq: 3 }), bell(660, 0.22, 0.14)],
+        voices: [thump(180, 0.12, 0.9), crack(700, 0.04, 0.3, { bq: 1.5 }), bell(330, 0.22, 0.1)],
     },
     machine: {
-        voices: [
-            bell(2400, 0.06, 0.22),
-            crack(6000, 0.02, 0.32),
-            thump(160, 0.05, 0.4),
-            tone(1800, 0.05, 0.16, { to: 900 }),
-        ],
+        voices: [zap(620, 310, 0.08, 0.3), thump(150, 0.06, 0.6), tone(1240, 0.04, 0.05)],
         vary: 0.05,
         limit: 6,
     },
     shotgun: {
         voices: [
-            crack(4000, 0.08, 0.75, { bq: 0.8 }),
-            ...chimes([2637, 3136, 3520, 2794], 0.012, 0.3, 0.1),
-            boom(90, 0.25, 0.8),
-            hiss(8000, 1500, 0.3, 0.38),
+            boom(85, 0.3, 1),
+            rumble(900, 120, 0.35, 0.6),
+            ...chimes([523, 659, 784], 0.015, 0.3, 0.07),
+            hiss(1500, 300, 0.25, 0.25),
         ],
         limit: 3,
     },
     shotgunRack: {
-        voices: [...chimes([1760, 2093], 0.05, 0.2, 0.08), hiss(2000, 7000, 0.15, 0.08)],
+        voices: [...chimes([440, 523], 0.05, 0.2, 0.08), thump(200, 0.04, 0.3)],
         limit: 2,
     },
     grenade: {
         voices: [
-            thump(300, 0.06, 0.6, { snap: [2.5, 0.006] }),
-            crack(1500, 0.03, 0.4),
-            bell(1320, 0.15, 0.1, { delay: 0.05 }),
+            thump(220, 0.1, 0.7, { snap: [2.5, 0.006] }),
+            tone(330, 0.12, 0.18, { to: 200 }),
             slosh(0.12, 0.14),
         ],
         limit: 3,
     },
     rocket: {
         voices: [
-            hiss(1200, 2500, 0.4, 0.6, { attack: 0.02, hold: 0.05, bandpass: 1400, bq: 0.7 }),
-            rumble(700, 200, 0.45, 0.6),
-            boom(90, 0.25, 0.65),
-            crackle(900, 0.3, 0.14),
+            rumble(700, 200, 0.45, 0.8, { attack: 0.02, hold: 0.05 }),
+            boom(80, 0.3, 0.7),
+            hiss(1200, 600, 0.35, 0.25, { attack: 0.02, bandpass: 800, bq: 0.7 }),
+            crackle(400, 0.3, 0.08, { highpass: 600 }),
         ],
         limit: 3,
     },
     rail: {
         voices: [
-            crack(3000, 0.04, 0.95, { bq: 0.6, drive: 2 }),
-            { wave: 'noise', freq: 2500, highpass: 800, release: 0.25, volume: 0.3 },
-            boom(70, 0.6, 0.8, { delay: 0.03 }),
-            rumble(600, 80, 1.2, 0.5, { delay: 0.05 }),
+            boom(60, 0.7, 1),
+            rumble(900, 70, 1.3, 0.8, { hold: 0.04 }),
+            zap(600, 120, 0.3, 0.3),
+            hiss(1400, 200, 0.4, 0.2),
         ],
         echo: [0.11, 0.22],
         limit: 2,
     },
     railHum: {
-        voices: [
-            {
-                wave: 'noise',
-                freq: 1500,
-                bandpass: 3000,
-                bq: 1.5,
-                attack: 0.2,
-                release: 0.3,
-                volume: 0.1,
-                tremolo: [20, 0.7],
-            },
-        ],
+        voices: [tone(98, 0.35, 0.2, { to: 196, attack: 0.2, tremolo: [12, 0.4] })],
         limit: 1,
     },
     plasma: {
-        voices: [
-            tone(900, 0.1, 0.38, { to: 500, fm: [1.5, 1, 0.05] }),
-            tone(1800, 0.05, 0.1),
-            thump(240, 0.04, 0.22),
-        ],
+        voices: [tone(440, 0.12, 0.38, { to: 220, fm: [1.5, 0.6, 0.05] }), thump(200, 0.05, 0.3)],
         vary: 0.05,
         limit: 6,
     },
     shaftStart: {
         voices: [
-            tone(523, 0.12, 0.18, { attack: 0.03 }),
-            tone(784, 0.12, 0.14, { attack: 0.03 }),
-            crack(5000, 0.02, 0.2),
+            tone(262, 0.12, 0.18, { attack: 0.03 }),
+            tone(392, 0.12, 0.12, { attack: 0.03 }),
+            thump(160, 0.05, 0.3),
         ],
         limit: 2,
     },
     shaftLoop: {
         voices: [
-            ...[523, 659, 784].map((f) =>
+            ...[262, 330, 392].map((f) =>
                 loopVoice(tone(f, 0, 0.11, { vibrato: [5, 0.006] }), 1.5),
             ),
-            loopVoice(tone(261, 0, 0.12), 1.5),
+            loopVoice(tone(131, 0, 0.14), 1.5),
             loopVoice(
                 {
                     wave: 'noise',
                     freq: 44100,
-                    color: 'white',
-                    bandpass: 6000,
+                    color: 'pink',
+                    bandpass: 1200,
                     bq: 3,
                     release: 0,
                     volume: 0.06,
@@ -137,52 +117,47 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         gain: 0.75,
     },
     shaftStop: {
-        voices: [tone(784, 0.2, 0.18, { to: 523 }), tone(523, 0.25, 0.13)],
+        voices: [tone(392, 0.2, 0.18, { to: 262 }), tone(262, 0.25, 0.13)],
         limit: 2,
     },
     bfg: {
         voices: [
             tone(55, 0.6, 0.9, { to: 80, attack: 0.15, hold: 0.1 }),
-            buzz(110, 0.4, 0.18, { lowpass: [300, 1200], q: 4, attack: 0.2, vibrato: [6, 0.05] }),
-            hiss(800, 3000, 0.3, 0.24, { attack: 0.15 }),
-            boom(60, 0.6, 0.9, { delay: 0.2 }),
-            bell(233, 1, 0.13, { delay: 0.2 }),
-            bell(330, 1, 0.1, { delay: 0.2 }),
+            buzz(110, 0.4, 0.16, { lowpass: [300, 900], q: 3, attack: 0.2, vibrato: [6, 0.05] }),
+            rumble(300, 1200, 0.3, 0.3, { attack: 0.15 }),
+            boom(55, 0.7, 1, { delay: 0.2 }),
+            bell(233, 1, 0.1, { delay: 0.2 }),
         ],
         echo: [0.14, 0.28],
         limit: 2,
     },
     noAmmo: {
         voices: [
-            hiss(3000, 800, 0.1, 0.24, { tremolo: [30, 0.6] }),
-            tone(400, 0.08, 0.14, { to: 200 }),
+            hiss(900, 400, 0.1, 0.22, { tremolo: [30, 0.6] }),
+            tone(260, 0.08, 0.16, { to: 150 }),
         ],
         limit: 1,
     },
     weaponSwitch: {
-        voices: [hiss(1500, 4000, 0.08, 0.14), bell(1760, 0.15, 0.09, { delay: 0.06 })],
+        voices: [hiss(500, 1200, 0.08, 0.14), bell(440, 0.15, 0.1, { delay: 0.06 })],
         limit: 1,
     },
     ricochet: {
-        voices: [bell(3200, 0.08, 0.11), crack(6000, 0.01, 0.2)],
+        voices: [bell(880, 0.08, 0.1), thump(260, 0.03, 0.2)],
         vary: 0.12,
         limit: 4,
     },
     rocketFly: {
         voices: [
-            loopVoice(rumble(900, 900, 0, 0.35), 1.2),
-            loopVoice(
-                hiss(1500, 1500, 0, 0.22, { bandpass: 1500, bq: 0.8, tremolo: [11, 0.4] }),
-                1.2,
-            ),
-            loopVoice(crackle(700, 0, 0.07, { highpass: 2000 }), 1.2),
+            loopVoice(rumble(700, 700, 0, 0.4), 1.2),
+            loopVoice(hiss(900, 900, 0, 0.18, { bandpass: 900, bq: 0.8, tremolo: [11, 0.4] }), 1.2),
         ],
         loop: true,
     },
     plasmaFly: {
         voices: [
-            loopVoice(tone(660, 0, 0.15, { vibrato: [7, 0.04] }), 1),
-            loopVoice(tone(990, 0, 0.05, { tremolo: [7, 0.5] }), 1),
+            loopVoice(tone(330, 0, 0.16, { vibrato: [7, 0.04] }), 1),
+            loopVoice(tone(495, 0, 0.04, { tremolo: [7, 0.5] }), 1),
         ],
         loop: true,
     },
@@ -196,73 +171,47 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         gain: 0.5,
     },
     grenadeBounce: {
-        voices: [bell(1760, 0.1, 0.18), crack(3000, 0.01, 0.24), thump(250, 0.03, 0.2)],
+        voices: [bell(440, 0.1, 0.14), thump(230, 0.05, 0.4)],
         vary: 0.08,
         limit: 4,
     },
     explodeRocket: {
-        voices: [
-            crack(800, 0.05, 1, { bq: 0.7, drive: 2 }),
-            boom(60, 0.7, 1),
-            hiss(5000, 250, 0.9, 0.8, { drive: 1.5 }),
-            rumble(900, 80, 1.3, 0.75, { hold: 0.1 }),
-            crackle(600, 0.7, 0.18, { delay: 0.05 }),
-        ],
+        voices: [...blast(55, 0.8), crackle(300, 0.6, 0.08, { highpass: 500, delay: 0.05 })],
         gain: 0.9,
         limit: 4,
     },
     explodeGrenade: {
-        voices: [
-            crack(4000, 0.05, 0.65),
-            ...chimes([3520, 2960, 3951, 2637], 0.02, 0.25, 0.07),
-            boom(65, 0.55, 1),
-            hiss(4000, 200, 0.7, 0.7),
-            slosh(0.4, 0.3),
-        ],
+        voices: [...blast(50, 0.85), ...chimes([392, 330, 262], 0.03, 0.3, 0.05), slosh(0.4, 0.3)],
         gain: 0.9,
         limit: 4,
     },
     explodePlasma: {
-        voices: [
-            bell(1200, 0.15, 0.18),
-            crack(5000, 0.02, 0.28),
-            tone(900, 0.1, 0.22, { to: 300 }),
-        ],
+        voices: [bell(330, 0.2, 0.16), thump(150, 0.1, 0.5), tone(440, 0.12, 0.22, { to: 160 })],
         limit: 6,
     },
     explodeBfg: {
         voices: [
-            boom(40, 1.3, 1),
-            rumble(600, 50, 1.8, 1, { hold: 0.2 }),
-            hiss(4000, 150, 1.2, 0.75),
-            buzz(220, 1, 0.22, { to: 55, lowpass: [1500, 150], q: 5 }),
-            bell(207, 1.5, 0.14),
-            bell(293, 1.5, 0.12),
+            ...blast(38, 1.3),
+            buzz(110, 1, 0.18, { to: 45, lowpass: [700, 120], q: 4 }),
+            bell(207, 1.5, 0.12),
+            bell(147, 1.5, 0.1),
         ],
         echo: [0.16, 0.28],
         gain: 0.9,
         limit: 2,
     },
     footstep: {
-        voices: [
-            thump(100, 0.05, 0.38),
-            crack(900, 0.03, 0.28, { bq: 2 }),
-            hiss(2000, 500, 0.04, 0.07),
-        ],
+        voices: [thump(100, 0.05, 0.42), crack(600, 0.03, 0.2, { bq: 1.5 })],
         vary: 0.08,
         spread: 0.06,
         limit: 8,
     },
     jump: {
-        voices: [hiss(1200, 3000, 0.12, 0.17, { attack: 0.02 }), tone(200, 0.06, 0.1, { to: 260 })],
+        voices: [hiss(600, 1200, 0.12, 0.15, { attack: 0.02 }), tone(200, 0.06, 0.1, { to: 260 })],
         limit: 3,
     },
     land: {
-        voices: [
-            thump(85, 0.14, 0.7),
-            crack(700, 0.05, 0.32, { bq: 1.5 }),
-            hiss(1500, 300, 0.1, 0.14),
-        ],
+        voices: [thump(85, 0.14, 0.8), crack(500, 0.05, 0.25, { bq: 1.5 })],
         limit: 3,
     },
     pain25: {
@@ -274,79 +223,73 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 2,
     },
     pain75: {
-        voices: [...grunt(140, 520, 0.22, 0.36), thump(130, 0.1, 0.48), bell(880, 0.12, 0.05)],
+        voices: [...grunt(140, 520, 0.22, 0.36), thump(130, 0.1, 0.48)],
         limit: 2,
     },
     pain100: {
-        voices: [
-            ...grunt(125, 480, 0.3, 0.4, { drive: 2 }),
-            thump(110, 0.14, 0.58),
-            bell(740, 0.16, 0.06),
-        ],
+        voices: [...grunt(125, 480, 0.3, 0.4, { drive: 2 }), thump(110, 0.14, 0.58)],
         limit: 2,
     },
     death: {
         voices: [
             ...grunt(160, 560, 0.6, 0.36, { to: 55 }),
-            ...chimes([1046, 880, 698, 587], 0.08, 0.4, 0.07),
-            thump(90, 0.3, 0.65),
+            ...chimes([523, 440, 349, 294], 0.08, 0.4, 0.06),
+            thump(90, 0.3, 0.7),
         ],
         limit: 3,
     },
     gib: {
         voices: [
-            crack(700, 0.1, 1, { bq: 0.7, drive: 2 }),
-            boom(70, 0.4, 0.9),
-            hiss(8000, 2000, 0.4, 0.3),
-            ...chimes([2349, 2794, 3136], 0.03, 0.3, 0.06),
+            boom(65, 0.5, 1),
+            rumble(700, 80, 0.5, 0.6),
+            ...chimes([587, 698, 784], 0.03, 0.3, 0.05),
             slosh(0.3, 0.38),
         ],
         limit: 3,
     },
     respawn: {
         voices: [
-            ...chimes([1046, 1318, 1568, 2093], 0.05, 0.5, 0.11),
-            tone(260, 0.4, 0.18, { to: 520, attack: 0.1 }),
-            hiss(4000, 8000, 0.3, 0.08, { highpass: 4000, attack: 0.2 }),
+            ...chimes([262, 330, 392, 523], 0.05, 0.5, 0.11),
+            tone(130, 0.4, 0.2, { to: 260, attack: 0.1 }),
         ],
         echo: [0.12, 0.25],
         limit: 2,
     },
     pickupHealth5: {
-        voices: [bubble(500, 0), bell(1568, 0.1, 0.13, { delay: 0.03 })],
+        voices: [bubble(300, 0), bell(784, 0.1, 0.12, { delay: 0.03 })],
     },
     pickupHealth25: {
-        voices: [bubble(450, 0), bubble(600, 0.05), ...chimes([1318, 1760], 0.05, 0.14, 0.12)],
+        voices: [bubble(280, 0), bubble(360, 0.05), ...chimes([659, 880], 0.05, 0.14, 0.11)],
     },
     pickupHealth50: {
         voices: [
-            bubble(400, 0),
-            bubble(550, 0.05),
-            bubble(700, 0.1),
-            ...chimes([1046, 1318, 1568], 0.06, 0.2, 0.12),
+            bubble(250, 0),
+            bubble(330, 0.05),
+            bubble(420, 0.1),
+            ...chimes([523, 659, 784], 0.06, 0.2, 0.11),
         ],
     },
     pickupMega: {
         voices: [
-            hiss(800, 3000, 0.4, 0.3, { bandpass: 1500, bq: 0.8, attack: 0.05 }),
-            ...chimes([523, 659, 784, 1046, 1318, 1568], 0.05, 0.4, 0.12),
+            hiss(400, 1200, 0.4, 0.25, { bandpass: 700, bq: 0.8, attack: 0.05 }),
+            ...chimes([262, 330, 392, 523, 659, 784], 0.05, 0.4, 0.11),
             boom(80, 0.4, 0.5),
         ],
         echo: [0.13, 0.28],
     },
     pickupArmor: {
-        voices: [metal(440, 0.25, 0.22), bell(880, 0.35, 0.14, { delay: 0.04 })],
+        voices: [metal(220, 0.25, 0.2), bell(440, 0.35, 0.12, { delay: 0.04 })],
     },
     pickupArmorHeavy: {
         voices: [
-            metal(330, 0.4, 0.26),
-            bell(660, 0.5, 0.14, { delay: 0.05 }),
-            bell(990, 0.5, 0.11, { delay: 0.1 }),
+            metal(165, 0.4, 0.24),
+            bell(330, 0.5, 0.13, { delay: 0.05 }),
+            bell(495, 0.5, 0.1, { delay: 0.1 }),
             boom(80, 0.35, 0.55),
         ],
     },
     pickupWeapon: {
-        voices: [hiss(800, 3000, 0.15, 0.24), bell(587, 0.3, 0.17, { delay: 0.05 })],
+        voices: [hiss(400, 1200, 0.15, 0.22), bell(294, 0.3, 0.16, { delay: 0.05 })],
     },
     pickupPower: {
         voices: [
@@ -354,12 +297,12 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
                 wave: 'noise',
                 freq: 44100,
                 color: 'pink',
-                lowpass: 3000,
+                lowpass: 1200,
                 release: 0.3,
-                volume: 0.24,
+                volume: 0.22,
                 tremolo: [40, 0.7],
             },
-            ...[440, 554, 659, 880].map((f) =>
+            ...[220, 277, 330, 440].map((f) =>
                 tone(f, 0.7, 0.1, { attack: 0.12, hold: 0.15, vibrato: [5, 0.005] }),
             ),
             boom(70, 0.4, 0.55),
@@ -368,43 +311,42 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
     },
     powerHum: {
         voices: [
-            loopVoice(tone(220, 0, 0.12, { tremolo: [4, 0.3] }), 1.5),
-            loopVoice(tone(330, 0, 0.08, { tremolo: [4, 0.3] }), 1.5),
-            loopVoice(hiss(3000, 3000, 0, 0.04, { bandpass: 3000, bq: 4 }), 1.5),
+            loopVoice(tone(110, 0, 0.14, { tremolo: [4, 0.3] }), 1.5),
+            loopVoice(tone(165, 0, 0.08, { tremolo: [4, 0.3] }), 1.5),
         ],
         loop: true,
         gain: 0.7,
     },
     powerFire: {
-        voices: [bell(880, 0.2, 0.14), tone(1760, 0.1, 0.11, { to: 880 })],
+        voices: [bell(440, 0.2, 0.14), tone(660, 0.1, 0.1, { to: 330 })],
         limit: 3,
     },
     powerWarn: {
-        voices: chimes([1760, 1760, 1760], 0.15, 0.08, 0.18),
+        voices: chimes([880, 880, 880], 0.15, 0.08, 0.16),
         limit: 1,
     },
     powerEnd: {
-        voices: chimes([880, 659, 523, 440], 0.07, 0.3, 0.12),
+        voices: chimes([440, 330, 262, 220], 0.07, 0.3, 0.12),
         limit: 1,
     },
     itemRespawn: {
-        voices: [...chimes([2093, 2637], 0.04, 0.2, 0.09), hiss(4000, 9000, 0.15, 0.05)],
+        voices: chimes([523, 659], 0.04, 0.2, 0.1),
     },
     itemRespawnBig: {
         voices: [
-            hiss(600, 4000, 0.4, 0.2, { attack: 0.1 }),
+            hiss(400, 1500, 0.4, 0.18, { attack: 0.1 }),
             boom(80, 0.4, 0.45),
-            ...chimes([523, 784, 1046], 0.08, 0.6, 0.13),
+            ...chimes([262, 392, 523], 0.08, 0.6, 0.13),
         ],
         echo: [0.13, 0.28],
     },
     hit: {
-        voices: [tone(1600, 0.045, 0.3), tone(2400, 0.04, 0.11, { delay: 0.012 })],
+        voices: [tone(880, 0.045, 0.3), tone(1320, 0.04, 0.1, { delay: 0.012 })],
         vary: 0.01,
         limit: 3,
     },
     kill: {
-        voices: [bell(1175, 0.3, 0.2), bell(1760, 0.4, 0.2, { delay: 0.07 })],
+        voices: [bell(587, 0.3, 0.2), bell(880, 0.4, 0.18, { delay: 0.07 })],
         vary: 0,
         limit: 2,
     },
@@ -417,11 +359,11 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         vary: 0,
     },
     leadTaken: {
-        voices: chimes([659, 988, 1318], 0.07, 0.4, 0.16),
+        voices: chimes([330, 494, 659], 0.07, 0.4, 0.16),
         vary: 0,
     },
     leadLost: {
-        voices: chimes([988, 784, 622], 0.1, 0.4, 0.15),
+        voices: chimes([494, 392, 311], 0.1, 0.4, 0.15),
         vary: 0,
     },
     matchEnd: {
@@ -430,13 +372,13 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         vary: 0,
     },
     teleportIn: {
-        voices: [hiss(400, 6000, 0.35, 0.26), ...chimes([784, 1046, 1568], 0.08, 0.3, 0.1)],
+        voices: [rumble(300, 1500, 0.35, 0.3), ...chimes([392, 523, 784], 0.08, 0.3, 0.1)],
     },
     teleportOut: {
         voices: [
-            ...chimes([1568, 1046, 784], 0.05, 0.3, 0.1),
+            ...chimes([784, 523, 392], 0.05, 0.3, 0.1),
             boom(100, 0.25, 0.45),
-            hiss(6000, 600, 0.3, 0.2),
+            hiss(1500, 400, 0.3, 0.18),
         ],
     },
     teleportHum: {
@@ -449,8 +391,8 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
     jumpPad: {
         voices: [
             boom(90, 0.25, 0.7),
-            hiss(1000, 5000, 0.25, 0.28),
-            bell(1175, 0.3, 0.1, { delay: 0.05 }),
+            rumble(400, 1400, 0.25, 0.3),
+            bell(587, 0.3, 0.1, { delay: 0.05 }),
         ],
     },
     lavaLoop: {
@@ -469,26 +411,23 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
                 },
                 2,
             ),
-            loopVoice(crackle(400, 0, 0.04, { highpass: 3000 }), 2),
+            loopVoice(crackle(400, 0, 0.04, { highpass: 900 }), 2),
         ],
         loop: true,
     },
     lavaSizzle: {
-        voices: [
-            hiss(9000, 3000, 0.5, 0.42, { highpass: 2000, tremolo: [40, 0.5] }),
-            thump(80, 0.1, 0.4),
-        ],
+        voices: [hiss(2500, 900, 0.5, 0.32, { tremolo: [40, 0.5] }), thump(80, 0.1, 0.4)],
     },
     splashIn: {
         voices: [
-            hiss(3000, 600, 0.35, 0.52, { attack: 0.005, tremolo: [25, 0.5] }),
+            hiss(1800, 400, 0.35, 0.48, { attack: 0.005, tremolo: [25, 0.5] }),
             thump(90, 0.15, 0.42),
-            bubble(700, 0.1),
-            bubble(900, 0.16),
+            bubble(350, 0.1),
+            bubble(450, 0.16),
         ],
     },
     splashOut: {
-        voices: [hiss(4000, 1500, 0.2, 0.3, { tremolo: [25, 0.5] }), bubble(1500, 0.15)],
+        voices: [hiss(2000, 900, 0.2, 0.26, { tremolo: [25, 0.5] }), bubble(600, 0.15)],
     },
     ambience: {
         voices: [
@@ -497,7 +436,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
                     wave: 'noise',
                     freq: 44100,
                     color: 'pink',
-                    bandpass: 500,
+                    bandpass: 400,
                     bq: 1.5,
                     release: 0,
                     volume: 0.28,
@@ -505,13 +444,13 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
                 },
                 4,
             ),
-            loopVoice(crackle(300, 0, 0.02, { highpass: 3000 }), 4),
+            loopVoice(crackle(300, 0, 0.02, { highpass: 900 }), 4),
             loopVoice(tone(65, 0, 0.06), 4),
         ],
         loop: true,
     },
     uiTick: {
-        voices: [bell(1760, 0.05, 0.12)],
+        voices: [bell(660, 0.05, 0.12)],
         vary: 0,
         limit: 2,
     },

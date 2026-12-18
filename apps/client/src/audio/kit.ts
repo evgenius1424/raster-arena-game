@@ -132,3 +132,35 @@ export function loopVoice(voice: Voice, seconds: number): Voice {
 export function crackle(rate: number, release: number, volume = 1, extra: Extra = {}): Voice {
     return { wave: 'noise', freq: rate, highpass: 1500, release, volume, ...extra }
 }
+
+export function blast(base: number, decay: number, volume = 1): Voice[] {
+    return [
+        boom(base, decay, volume),
+        tone(base * 0.5, decay * 1.6, volume * 0.7, { attack: 0.006 }),
+        rumble(520, 60, decay * 1.8, volume * 0.9, { hold: 0.05 }),
+        hiss(1300, 120, decay * 0.9, volume * 0.22, { attack: 0.005 }),
+        thump(base * 1.7, 0.12, volume * 0.6),
+    ]
+}
+
+export function zap(
+    from: number,
+    to: number,
+    release: number,
+    volume = 1,
+    extra: Extra = {},
+): Voice {
+    return {
+        wave: 'sine',
+        freq: from,
+        to,
+        fm: [0.5, 0.7, release * 0.5],
+        release,
+        volume,
+        ...extra,
+    }
+}
+
+export function tick(release: number, volume = 1, extra: Extra = {}): Voice {
+    return hiss(1500, 400, release, volume, { attack: 0.002, ...extra })
+}

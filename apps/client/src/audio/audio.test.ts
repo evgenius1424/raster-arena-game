@@ -46,6 +46,7 @@ test('every sound renders finite audio in both themes', () => {
     for (const table of [FOUNDRY_SOUND, WIZARD_SOUND]) {
         for (const id of SOUND_IDS) {
             assert.ok(SOUND_META[id], id)
+            if (table[id].samples?.length && !table[id].voices.length) continue
             const data = renderPreset(table[id], { variant: 1 })
             let peak = 0
             for (const s of data) peak = Math.max(peak, Math.abs(s))
