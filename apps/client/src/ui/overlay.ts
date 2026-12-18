@@ -10,11 +10,25 @@ type KillEvent = {
     weapon: number | null
     localInvolved: boolean
 }
+type RoomInfo = {
+    role: 'host' | 'guest'
+    code: string
+    link: string
+    status: 'connecting' | 'hosting' | 'joined' | 'failed' | 'closed'
+    error?: string
+    players: number | null
+    online: boolean
+}
 type Actions = {
     setBots(count: number): void
     loadMap(name: string): Promise<boolean>
     restartMatch(): void
     isOnline(): boolean
+    room(): RoomInfo | null
+    hostGame(): void
+    leaveGame(): void
+    playerName(): string
+    savePlayerName(name: string): void
 }
 
 const MAPS = ['crucible', 'spire']
@@ -117,6 +131,15 @@ function renderBoard() {
     ui.board.replaceChildren(heading('Scores'), table)
 }
 
+export function showMenu() {
+    if (menuOpen()) renderMenu()
+    else openMenu()
+}
+
+export function refreshMenu() {
+    if (menuOpen()) renderMenu()
+}
+
 function menuOpen() {
     return !!ui.menu && !ui.menu.classList.contains('ra-hidden')
 }
@@ -157,7 +180,7 @@ function renderMenu() {
 
     const panel = el('div', 'ra-panel')
     const resume = button('Resume', () => closeMenu(), 'ra-primary')
-    panel.append(heading(online ? 'Menu' : 'Paused'), resume)
+    panel.append(heading(online ? 'Menu' : 'Paused'), resume, friendsSection(a))
 
     if (!online) {
         const botRow = row('Bots')
@@ -214,6 +237,70 @@ function renderMenu() {
     }
     panel.append(heading('Controls', 'h3'), controls)
     ui.menu.replaceChildren(panel)
+}
+
+function friendsSection(a: Actions) {
+    const section = el('div', 'ra-friends')
+    const room = a.room()
+    const nameRow = row('Name')
+    const nameInput = el('input', 'ra-input') as HTMLInputElement
+    nameInput.value = a.playerName()
+    nameInput.maxLength = 24
+    nameInput.addEventListener('change', () => a.savePlayerName(nameInput.value))
+    nameRow.append(nameInput)
+
+    if (!room) {
+        section.append(
+            heading('Play with friends', 'h3'),
+            nameRow,
+            button('Host a match and get a link', () => a.hostGame()),
+        )
+        return section
+    }
+
+    section.append(heading('Friends match', 'h3'), span(roomStatus(room), 'ra-status'))
+    if (!room.online) {
+        section.append(span('Test mode: the link only works in this browser.', 'ra-note'))
+    }
+    if (room.status === 'hosting' || room.status === 'joined') {
+        const linkInput = el('input', 'ra-input ra-link') as HTMLInputElement
+        linkInput.readOnly = true
+        linkInput.value = room.link
+        linkInput.addEventListener('focus', () => linkInput.select())
+        const copy = button('Copy invite link', () => {
+            void copyText(room.link, linkInput).then(() => {
+                copy.textContent = 'Copied'
+                setTimeout(() => (copy.textContent = 'Copy invite link'), 1500)
+            })
+        })
+        section.append(linkInput, copy)
+    }
+    section.append(button(room.role === 'host' ? 'End match' : 'Leave match', () => a.leaveGame()))
+    return section
+}
+
+function roomStatus(room: RoomInfo) {
+    switch (room.status) {
+        case 'connecting':
+            return room.role === 'host' ? 'Starting…' : 'Joining…'
+        case 'hosting':
+            return `You are hosting · ${room.players ?? 1} in match`
+        case 'joined':
+            return 'Connected to the host'
+        case 'failed':
+            return `Could not connect: ${room.error ?? 'unknown error'}`
+        case 'closed':
+            return 'The host ended the match.'
+    }
+}
+
+async function copyText(text: string, input: HTMLInputElement) {
+    try {
+        await navigator.clipboard.writeText(text)
+    } catch {
+        input.select()
+        document.execCommand('copy')
+    }
 }
 
 function switchTheme(id: string) {
@@ -317,11 +404,15 @@ function injectStyle() {
 .ra-overlay h2 { margin: 0 0 14px; font-size: 14px; letter-spacing: 4px; text-transform: uppercase; color: ${hex(t.accent)}; }
 .ra-overlay h3 { margin: 22px 0 10px; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: ${hex(t.dim)}; }
 .ra-menu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(3,5,9,.55); backdrop-filter: blur(3px); pointer-events: auto; }
-.ra-panel { width: 360px; padding: 26px 28px; border-radius: 16px; background: ${rgba(t.panel, 0.94)}; border: 1px solid ${rgba(t.panelEdge, 0.25)}; box-shadow: 0 24px 80px rgba(0,0,0,.6); }
+.ra-panel { width: 360px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 26px 28px; border-radius: 16px; background: ${rgba(t.panel, 0.94)}; border: 1px solid ${rgba(t.panelEdge, 0.25)}; box-shadow: 0 24px 80px rgba(0,0,0,.6); }
 .ra-panel button { font: inherit; font-weight: 700; color: ${hex(t.text)}; background: ${rgba(t.panelEdge, 0.08)}; border: 1px solid ${rgba(t.panelEdge, 0.25)}; border-radius: 10px; padding: 10px 14px; cursor: pointer; width: 100%; margin-top: 8px; font-size: 15px; letter-spacing: 1px; }
 .ra-panel button:hover { background: ${rgba(t.panelEdge, 0.18)}; }
 .ra-panel button.ra-primary { background: ${hex(t.accent)}; color: ${hex(t.panel)}; border-color: transparent; }
 .ra-panel button.ra-small, .ra-panel button.ra-chip { width: auto; margin: 0; padding: 6px 12px; }
+.ra-panel .ra-input { font: inherit; color: ${hex(t.text)}; background: ${rgba(t.panelEdge, 0.08)}; border: 1px solid ${rgba(t.panelEdge, 0.25)}; border-radius: 10px; padding: 8px 10px; flex: 1; min-width: 0; }
+.ra-panel .ra-link { width: 100%; box-sizing: border-box; margin-top: 8px; font-size: 13px; }
+.ra-panel .ra-status { display: block; margin-top: 4px; }
+.ra-panel .ra-note { display: block; margin-top: 4px; font-size: 12px; opacity: 0.7; }
 .ra-panel button.ra-on { border-color: ${hex(t.accent)}; color: ${hex(t.accent)}; }
 .ra-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .ra-stack .ra-label { flex-basis: 100%; }
