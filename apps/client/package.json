@@ -17,11 +17,12 @@
         "bots:pursuit": "node botlab/pursuit.mjs",
         "bots:duel": "node botlab/duel.mjs",
         "bots:tune": "node botlab/tune.mjs",
-        "test": "tsx --test src/audio/audio.test.ts",
+        "test": "tsx --test src/audio/audio.test.ts src/net/host/hostSim.test.ts",
         "sound:report": "tsx scripts/sound-report.ts"
     },
     "dependencies": {
         "@game/sprites": "*",
+        "@game/host-wasm": "*",
         "@game/wasm": "*",
         "pixi.js": "^8.17.1",
         "react": "^19.2.0",

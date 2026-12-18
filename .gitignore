@@ -9,6 +9,8 @@ target
 **/pkg/
 !packages/game-wasm/pkg
 !packages/game-wasm/pkg/**
+!packages/host-wasm/pkg
+!packages/host-wasm/pkg/**
 
 # Turborepo
 .turbo

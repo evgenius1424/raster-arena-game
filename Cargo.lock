@@ -965,6 +965,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "host_wasm"
+version = "0.1.0"
+dependencies = [
+ "game_sim",
+ "physics_core",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "http"
 version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
