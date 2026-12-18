@@ -18,6 +18,8 @@ type RoomInfo = {
     error?: string
     players: number | null
     online: boolean
+    route?: 'direct' | 'relayed' | null
+    pingMs: number | null
 }
 type Actions = {
     setBots(count: number): void
@@ -286,7 +288,13 @@ function roomStatus(room: RoomInfo) {
         case 'hosting':
             return `You are hosting · ${room.players ?? 1} in match`
         case 'joined':
-            return 'Connected to the host'
+            return [
+                'Connected to the host',
+                room.route,
+                room.pingMs === null ? null : `${room.pingMs} ms`,
+            ]
+                .filter(Boolean)
+                .join(' · ')
         case 'failed':
             return `Could not connect: ${room.error ?? 'unknown error'}`
         case 'closed':
