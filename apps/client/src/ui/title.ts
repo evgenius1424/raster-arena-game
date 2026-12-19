@@ -75,9 +75,9 @@ function injectStyle() {
 .rt-strip.rt-gone { opacity: 0; transform: translate(-50%, 12px); pointer-events: none; }
 .rt-brand { font-size: 34px; font-weight: 800; letter-spacing: 11px; text-transform: uppercase; }
 .rt-actions { display: flex; gap: 8px; }
-.rt-actions button { font: inherit; font-size: 15px; font-weight: 600; padding: 11px 24px; border-radius: 9px; cursor: pointer; color: #ededf0; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08); outline: none; transition: background .12s, border-color .12s; }
+.rt-actions button { font: inherit; font-size: 15px; font-weight: 600; padding: 11px 24px; border-radius: 9px; color: #ededf0; background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.08); outline: none; transition: background .12s, border-color .12s; }
 .rt-actions button:hover, .rt-actions button:focus { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.32); }
-.rt-actions button:focus-visible { box-shadow: 0 0 0 2px #0e0f11, 0 0 0 4px #ededf0; }
+.rt-actions button:focus { box-shadow: 0 0 0 2px #0e0f11, 0 0 0 4px #ededf0; }
 .rt-actions .rt-play { background: #ededf0; color: #0e0f11; border-color: transparent; font-weight: 700; }
 .rt-actions .rt-play:hover, .rt-actions .rt-play:focus { background: #fff; }
 .rt-hints { display: flex; gap: 16px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 12px; color: #8e929b; }
