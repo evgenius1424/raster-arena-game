@@ -141,7 +141,6 @@ impl RoomManager {
         }
     }
 
-    #[cfg(test)]
     pub async fn current_players(&self) -> usize {
         self.player_rooms.lock().await.len()
     }

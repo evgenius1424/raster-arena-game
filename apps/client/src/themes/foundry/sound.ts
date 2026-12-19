@@ -407,6 +407,26 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         echo: [0.12, 0.25],
         vary: 0,
     },
+    countdownTick: {
+        voices: [tone(440, 0.12, 0.24, { wave: 'triangle', hold: 0.08 })],
+        vary: 0,
+    },
+    fight: {
+        voices: [
+            tone(880, 0.35, 0.26, { wave: 'triangle', hold: 0.2 }),
+            tone(1320, 0.3, 0.14, { wave: 'triangle', hold: 0.15 }),
+        ],
+        echo: [0.1, 0.2],
+        vary: 0,
+    },
+    clockWarn: {
+        voices: arpeggio([660, 660], 0.12, 0.12, 0.2, { wave: 'triangle' }),
+        vary: 0,
+    },
+    readyUp: {
+        voices: arpeggio([523, 784], 0.05, 0.12, 0.18, { wave: 'triangle' }),
+        vary: 0,
+    },
     teleportIn: {
         voices: [
             tone(200, 0.35, 0.28, { to: 2000, fm: [1.5, 1, 0.1] }),

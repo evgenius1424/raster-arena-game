@@ -9,6 +9,7 @@ crate-type = ["rlib"]
 [dependencies]
 binary_protocol = { path = "../binary_protocol", features = ["server"] }
 bytes = "1"
+match_rules = { path = "../match_rules" }
 physics_core = { path = "../physics_core" }
 rand = { version = "0.8", default-features = false }
 rand_chacha = "0.3"

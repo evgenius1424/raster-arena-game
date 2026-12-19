@@ -106,7 +106,7 @@ export class Player {
 
     // Check and handle respawn for local player
     checkRespawn() {
-        if (this.dead && this.respawnTimer <= 0) {
+        if (this.dead && this.respawnTimer <= 0 && Match.canRespawn(this.id)) {
             this.respawn()
             return true
         }
@@ -153,6 +153,8 @@ export class Player {
 
     takeDamage(damage, attackerId) {
         if (this.dead || this.spawnProtection > 0) return
+        const team = Match.teamOf(this.id)
+        if (attackerId !== this.id && team !== 0 && team === Match.teamOf(attackerId)) return
 
         let actual =
             attackerId === this.id ? damage * PhysicsConstants.SELF_DAMAGE_REDUCTION : damage
@@ -166,7 +168,10 @@ export class Player {
             actual -= armorDamage
         }
 
-        const rounded = Math.floor(actual)
+        let rounded = Math.floor(actual)
+        if (Match.rules.instakill && attackerId !== this.id && rounded > 0) {
+            rounded = Math.max(rounded, this.health)
+        }
         this.health -= rounded
 
         if (this.health <= 0) {
@@ -205,7 +210,20 @@ export class Player {
         this.currentWeapon = WeaponId.ROCKET
         this.quadDamage = false
         this.quadTimer = 0
-        this.spawnProtection = PhysicsConstants.SPAWN_PROTECTION // ~2 seconds of spawn protection
+        this.spawnProtection = PhysicsConstants.SPAWN_PROTECTION
+        this.applyLoadout(Match.rules.loadout)
+    }
+
+    applyLoadout(loadout) {
+        if (loadout === 'lance') {
+            this.weapons = Array(PhysicsConstants.WEAPON_COUNT).fill(false)
+            this.weapons[WeaponId.RAIL] = true
+            this.ammo[WeaponId.RAIL] = -1
+            this.currentWeapon = WeaponId.RAIL
+            this.armor = 0
+        } else if (loadout === 'full') {
+            this.armor = 100
+        }
     }
 
     updateAimAngle(delta, facingLeft) {

@@ -34,6 +34,10 @@ impl Host {
         &self.sim
     }
 
+    pub fn set_recipe(&mut self, recipe: match_rules::Recipe) {
+        self.sim.set_recipe(recipe);
+    }
+
     pub fn connect(&mut self, peer: PlayerId) {
         self.peers
             .entry(peer)
@@ -87,6 +91,7 @@ impl Host {
                 };
                 self.sim.set_input(peer, seq, input);
             }
+            ClientMsg::MatchCmd(cmd) => self.sim.match_command(peer, cmd),
             ClientMsg::Ping { client_time_ms } => {
                 self.push(
                     peer,
@@ -100,6 +105,9 @@ impl Host {
     pub fn step(&mut self, now_ms: u64) {
         if let Some(snapshot) = self.sim.step(now_ms) {
             self.push_all(false, snapshot);
+        }
+        if let Some(update) = self.sim.take_match_update() {
+            self.push_all(true, update);
         }
     }
 
@@ -146,7 +154,10 @@ impl Host {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use binary_protocol::{encode_hello, encode_input, encode_join_room, encode_ping};
+    use binary_protocol::{
+        encode_hello, encode_input, encode_join_room, encode_match_cmd, encode_ping, MatchCmd,
+        MSG_MATCH, MSG_SNAPSHOT,
+    };
 
     fn host() -> Host {
         Host::new(
@@ -216,8 +227,52 @@ mod tests {
         host.step(20);
         host.step(40);
         let out = drained(&mut host);
-        assert_eq!(out.len(), 2);
-        assert!(out.iter().all(|(_, reliable, _)| !reliable));
+        let snapshots: Vec<_> = out
+            .iter()
+            .filter(|(_, _, kind)| *kind == MSG_SNAPSHOT)
+            .collect();
+        assert_eq!(snapshots.len(), 2);
+        assert!(snapshots.iter().all(|(_, reliable, _)| !reliable));
+    }
+
+    #[test]
+    fn match_state_goes_to_every_player_reliably() {
+        let mut host = host();
+        join(&mut host, 1, "a");
+        join(&mut host, 2, "b");
+        drained(&mut host);
+        host.step(20);
+        let updates: Vec<_> = drained(&mut host)
+            .into_iter()
+            .filter(|(_, _, kind)| *kind == MSG_MATCH)
+            .collect();
+        assert_eq!(updates.len(), 2);
+        assert!(updates.iter().all(|(_, reliable, _)| *reliable));
+        host.step(40);
+        assert!(drained(&mut host)
+            .iter()
+            .all(|(_, _, kind)| *kind != MSG_MATCH));
+    }
+
+    #[test]
+    fn ready_votes_start_the_countdown_and_only_the_owner_sets_the_mode() {
+        let mut host = host();
+        join(&mut host, 1, "a");
+        join(&mut host, 2, "b");
+        let lance = MatchCmd::Recipe {
+            mode: "lance".into(),
+            time_limit_s: 60,
+            frag_limit: 5,
+        };
+        host.receive(PlayerId(2), &encode_match_cmd(&lance), 0);
+        assert_eq!(host.sim().game().recipe().mode, match_rules::Mode::Ffa);
+        host.receive(PlayerId(1), &encode_match_cmd(&lance), 0);
+        assert_eq!(host.sim().game().recipe().mode, match_rules::Mode::Lance);
+        for peer in [1, 2] {
+            host.receive(PlayerId(peer), &encode_match_cmd(&MatchCmd::Ready(true)), 0);
+        }
+        host.step(20);
+        assert_eq!(host.sim().game().phase(), match_rules::Phase::Countdown);
     }
 
     #[test]

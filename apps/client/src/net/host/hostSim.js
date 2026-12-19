@@ -1,6 +1,6 @@
 const FRAME_HEADER_LEN = 9
 
-export async function startHostSim({ mapName, roomId, maxPlayers = 8, onSend }) {
+export async function startHostSim({ mapName, recipe, roomId, maxPlayers = 8, onSend }) {
     const mapText = await loadMapText(mapName)
     const worker = new Worker(new URL('./hostWorker.js', import.meta.url), { type: 'module' })
     let tick = 0
@@ -21,7 +21,7 @@ export async function startHostSim({ mapName, roomId, maxPlayers = 8, onSend }) 
         }
     })
 
-    worker.postMessage({ type: 'init', mapText, mapName, roomId, maxPlayers })
+    worker.postMessage({ type: 'init', mapText, mapName, recipe, roomId, maxPlayers })
     const tickMillis = await ready
 
     return {
@@ -30,6 +30,7 @@ export async function startHostSim({ mapName, roomId, maxPlayers = 8, onSend }) 
             return tick
         },
         connect: (peer) => worker.postMessage({ type: 'connect', peer }),
+        setRecipe: (recipe) => worker.postMessage({ type: 'recipe', ...recipe }),
         receive: (peer, bytes) => {
             const copy = bytes.slice().buffer
             worker.postMessage({ type: 'receive', peer, bytes: copy }, [copy])

@@ -416,6 +416,23 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         echo: [0.13, 0.28],
         vary: 0,
     },
+    countdownTick: {
+        voices: [bell(440, 0.3, 0.18)],
+        vary: 0,
+    },
+    fight: {
+        voices: [bell(880, 0.8, 0.22), bell(1318, 0.6, 0.12)],
+        echo: [0.13, 0.28],
+        vary: 0,
+    },
+    clockWarn: {
+        voices: chimes([659, 659], 0.14, 0.3, 0.14),
+        vary: 0,
+    },
+    readyUp: {
+        voices: chimes([523, 784], 0.06, 0.3, 0.12),
+        vary: 0,
+    },
     teleportIn: {
         voices: [hiss(400, 6000, 0.35, 0.26), ...chimes([784, 1046, 1568], 0.08, 0.3, 0.1)],
     },

@@ -24,6 +24,11 @@ impl WasmHost {
         WasmHost { host }
     }
 
+    pub fn set_recipe(&mut self, mode: &str, time_limit_s: u32, frag_limit: u32) {
+        self.host
+            .set_recipe(match_rules::Recipe::parse(mode, time_limit_s, frag_limit));
+    }
+
     pub fn connect(&mut self, peer: u32) {
         self.host.connect(PlayerId(peer as u64));
     }

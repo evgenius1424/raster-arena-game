@@ -9,15 +9,15 @@ All styling comes from `ThemePack.ui`:
 ```ts
 interface UiTokens {
     font: string
-    panel: number        // panel fill
-    panelEdge: number    // panel outline / accent line
+    panel: number // panel fill
+    panelEdge: number // panel outline / accent line
     text: number
     dim: number
     accent: number
     health: number
     armor: number
     danger: number
-    power: number        // power-up timer
+    power: number // power-up timer
 }
 ```
 

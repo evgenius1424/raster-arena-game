@@ -1,4 +1,5 @@
 import { Input, Settings, Sound, WeaponId, Console } from '../core/helpers'
+import { SkinId } from '../core/models'
 import { Map } from '../game/map'
 import { Player } from '../game/player'
 import { Physics, PhysicsConstants } from '../game/physics'
@@ -19,11 +20,13 @@ import {
     savePlayerName,
 } from '../net/p2p/room'
 import { getBackendWsUrl } from '../net/wsEndpoint'
+import { chooseTransport, probeServer, transportPreference } from '../net/lobby'
 import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
 import { World } from '../game/world'
-import { applyWeaponInput } from '../game/input'
+import { applyWeaponInput, clearInputFrame } from '../game/input'
 import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
+import { mountTitle } from '../ui/title'
 import { createRecorder } from '../game/recorder'
 
 const AIM_INPUT_SCALE = 0.5
@@ -51,7 +54,8 @@ let lastNetDebugUpdateAt = 0
 let cachedNetDebugText = ''
 let lastAppliedWorldSnapshotTick = -1
 let seenItemStates = false
-const p2p = { room: null, session: null }
+const p2p = { room: null, session: null, moved: false, mapName: null }
+let pendingRecipe = null
 let remoteBotWrappers = []
 let remoteBotWrapperSource = null
 const autoBot = {
@@ -71,8 +75,11 @@ if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 const state = { lastMouseY: Input.mouseY, lastAimAt: 0 }
 const netPending = { weaponSwitch: -1, weaponScroll: 0 }
 
+Match.init(...readMatchParams())
+Match.onReset(respawnEveryone)
+Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
-Match.register(localPlayer, { name: 'You', local: true })
+Match.register(localPlayer, { name: playerName() || 'You', local: true })
 const _autoBotsCount = window.__GAME_BOTS ?? 0
 for (let i = 0; i < _autoBotsCount; i++) BotManager.spawnBot('medium')
 spawnPlayer(localPlayer)
@@ -85,9 +92,10 @@ World.configure({
 setupConsoleCommands()
 initNetwork()
 autoConnectFromLobby()
-autoConnectPeerToPeer()
+autoConnectRoom()
 Match.setActions({
     setBots,
+    setMode,
     loadMap,
     restartMatch,
     isOnline: () => network.isActive(),
@@ -96,15 +104,26 @@ Match.setActions({
     leaveGame,
     playerName,
     savePlayerName,
+    currentMap,
 })
 listenForMatchSounds()
 mountOverlay()
+if (!readRoomParams()) mountTitle()
 if (import.meta.env.DEV) {
-    window.__ra = { localPlayer, Physics, Sound, network }
+    window.__ra = { localPlayer, Physics, Sound, network, Match }
     void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
 }
 
 requestAnimationFrame((ts) => gameLoop(ts, localPlayer))
+
+function readMatchParams() {
+    const params = new URLSearchParams(location.search)
+    const number = (key) => Math.max(0, Math.floor(Number(params.get(key)) || 0))
+    return [
+        params.get('mode') ?? 'practice',
+        { timeLimitS: number('time'), fragLimit: number('frags') },
+    ]
+}
 
 function spawnPlayer(player) {
     const { col, row } = Map.getRandomRespawn()
@@ -140,12 +159,21 @@ async function loadMap(name) {
 }
 
 function restartMatch() {
+    Match.reset()
+    respawnEveryone()
+    Sound.matchStart()
+}
+
+function setMode(mode) {
+    Match.setMode(mode)
+    syncUrl({ mode })
+}
+
+function respawnEveryone() {
     Projectiles.clear()
     for (const bot of BotManager.getBots()) BotManager.respawnBot(bot)
     localPlayer.respawn()
     spawnPlayer(localPlayer)
-    Match.reset()
-    Sound.matchStart()
 }
 
 function soundGrid() {
@@ -159,19 +187,8 @@ function soundGrid() {
 }
 
 function listenForMatchSounds() {
-    let leading = false
     Match.onKill((event) => {
         if (event.attackerLocal) Sound.kill()
-    })
-    Match.onChange(() => {
-        const local = Match.standings().find((entry) => entry.local)
-        if (!local) return
-        const others = Match.standings().filter((entry) => !entry.local)
-        const best = Math.max(0, ...others.map((entry) => entry.frags))
-        const lead = local.frags > 0 && local.frags > best
-        if (lead && !leading) Sound.lead(true)
-        if (!lead && leading && best > 0 && best >= local.frags) Sound.lead(false)
-        leading = lead
     })
 }
 
@@ -265,18 +282,31 @@ function gameLoop(timestamp, player) {
     }
 
     readHumanInput(player)
+    if (Match.frozen) clearInputFrame(player.input)
     World.applyInput(player)
     const steps = Physics.consumeTicks(timestamp)
     for (let i = 0; i < steps; i++) stepLocalTick(player)
 
+    applyTeamSkins(BotManager.getAllPlayers())
     Render.renderGame(player, BotManager.getBots())
     playFrameSounds(BotManager.getAllPlayers())
     requestAnimationFrame((ts) => gameLoop(ts, player))
 }
 
+function applyTeamSkins(players) {
+    const teams = Match.state.teams
+    for (const p of players) {
+        p.baseSkin ??= p.skin
+        const team = teams ? Match.teamOf(p.id) : 0
+        const skin = team === 1 ? SkinId.RED : team === 2 ? SkinId.BLUE : p.baseSkin
+        if (p.skin !== skin) p.skin = skin
+    }
+}
+
 function stepLocalTick(player) {
     BotManager.update()
     const players = BotManager.getAllPlayers()
+    if (Match.frozen) for (const p of players) clearInputFrame(p.input)
     for (const p of players) {
         World.applyInput(p)
         if (p.input.fire) World.fire(p)
@@ -286,6 +316,7 @@ function stepLocalTick(player) {
     Physics.stepPlayers(players, 1)
     World.stepProjectiles()
     World.stepItems()
+    Match.advance(Physics.getFrameMs())
     recorder?.capture(players, (p) => p !== localPlayer)
 }
 
@@ -335,6 +366,7 @@ function stepNetworkFrame(timestamp, player) {
 
     network.updateInterpolation()
     updateNetDebugOverlay(timestamp)
+    applyTeamSkins([player, ...remotePlayers])
     Render.renderGame(player, getRemoteBotWrappers(remotePlayers))
     playFrameSounds([player, ...remotePlayers])
 }
@@ -404,16 +436,23 @@ function initNetwork() {
             p2p.room.error = reason === 'room_full' ? 'the match is full' : reason
             showMenu()
         },
+        onMatch: (json) => {
+            Match.applyRemote(json, localPlayer.id)
+            applyPendingRecipe()
+        },
         onClose: () => {
+            const recipe = { mode: Match.state.mode }
+            Match.leaveRemote()
             lastAppliedWorldSnapshotTick = -1
-            if (p2p.room?.status === 'joined') {
-                p2p.room.status = 'closed'
-                showMenu()
-            }
+            if (p2p.room?.status !== 'joined') return
+            p2p.room.status = 'closed'
+            showMenu()
+            if (p2p.room.role === 'guest') void moveToServer(p2p.room, recipe)
         },
         onRoomState: async (room) => {
             await syncTickRateFromRoom(room)
             if (room?.map) {
+                p2p.mapName = room.map
                 const loaded = await Map.loadFromName(room.map)
                 if (loaded) {
                     await preloadNavGraph(room.map)
@@ -474,41 +513,128 @@ async function autoConnectFromLobby() {
     }
 }
 
-async function autoConnectPeerToPeer() {
+async function autoConnectRoom() {
     const room = readRoomParams()
     if (!room) return
-    p2p.room = { ...room, status: 'connecting', link: inviteLink(room.code) }
+    p2p.room = { ...room, status: 'connecting', link: inviteLink(room.code, room.via) }
     window.addEventListener('pagehide', () => {
         network.disconnect()
         p2p.session?.stop()
     })
-
-    const username = playerName()
+    if (room.via === 'p2p') void probeServer()
     try {
-        const signaling = await openSignaling(room.code)
-        if (room.role === 'host') {
-            const { startHostSession } = await import('../net/host/hostSession')
-            p2p.session = await startHostSession({
-                mapName: room.mapName,
-                roomId: room.code,
-                signaling,
-                onPeersChange: refreshMenu,
-            })
-            if (import.meta.env.DEV) window.__hostSession = p2p.session
-            await network.connect({ username, roomId: room.code, link: p2p.session.localLink })
-            p2p.room.status = 'hosting'
-            showMenu()
-        } else {
-            await network.connect({ username, roomId: room.code, signaling })
-            p2p.room.status = 'joined'
-            signaling.close()
-            setTimeout(() => void updateRoute(), 1000)
-        }
+        if (room.via === 'server') await joinServerRoom(room)
+        else if (room.role === 'host') await hostPeerRoom(room)
+        else await joinPeerRoom(room)
     } catch (err) {
+        if (room.role === 'guest' && (await moveToServer(room))) return
         p2p.room.status = 'failed'
         p2p.room.error = err.message
         showMenu()
     }
+}
+
+async function hostPeerRoom(room) {
+    const signaling = await openSignaling(room.code)
+    const { startHostSession } = await import('../net/host/hostSession')
+    p2p.session = await startHostSession({
+        mapName: room.mapName,
+        recipe: { mode: room.mode, timeLimitS: room.timeLimitS, fragLimit: room.fragLimit },
+        roomId: room.code,
+        signaling,
+        onPeersChange: refreshMenu,
+    })
+    if (import.meta.env.DEV) window.__hostSession = p2p.session
+    await network.connect({
+        username: playerName(),
+        roomId: room.code,
+        link: p2p.session.localLink,
+    })
+    p2p.room.status = 'hosting'
+    showMenu()
+}
+
+async function joinPeerRoom(room) {
+    const signaling = await openSignaling(room.code)
+    try {
+        await network.connect({ username: playerName(), roomId: room.code, signaling })
+    } finally {
+        signaling.close()
+    }
+    p2p.room.status = 'joined'
+    setTimeout(() => void updateRoute(), 1000)
+}
+
+async function joinServerRoom(room) {
+    pendingRecipe = { mode: room.mode, timeLimitS: room.timeLimitS, fragLimit: room.fragLimit }
+    await network.connect({
+        url: getBackendWsUrl(),
+        username: playerName(),
+        roomId: `friends-${room.code}`,
+        map: room.mapName,
+    })
+    p2p.room.status = 'joined'
+    p2p.room.route = 'server'
+    refreshMenu()
+}
+
+async function moveToServer(room, recipe = null) {
+    if (p2p.moved) return false
+    p2p.moved = true
+    const probe = await probeServer({ force: true })
+    if (chooseTransport(probe, 'server') !== 'server') return false
+    const moved = {
+        ...room,
+        ...(recipe ?? {}),
+        via: 'server',
+        role: 'member',
+        mapName: p2p.mapName ?? room.mapName,
+    }
+    p2p.room = {
+        ...moved,
+        status: 'connecting',
+        link: inviteLink(room.code, 'server'),
+        notice: recipe ? 'The host left, so the match moved to the server.' : null,
+    }
+    history.replaceState(null, '', `?${roomSearch(moved)}`)
+    try {
+        await joinServerRoom(moved)
+        return true
+    } catch (err) {
+        p2p.room.status = 'failed'
+        p2p.room.error = err.message
+        showMenu()
+        return true
+    }
+}
+
+function applyPendingRecipe() {
+    if (!pendingRecipe || !Match.canChangeRecipe) return
+    const recipe = pendingRecipe
+    pendingRecipe = null
+    if (Match.standings().length > 1) return
+    const state = Match.state
+    const differs =
+        state.mode !== recipe.mode ||
+        (recipe.timeLimitS > 0 && state.timeLimitMs !== recipe.timeLimitS * 1000) ||
+        (recipe.fragLimit > 0 && state.fragLimit !== recipe.fragLimit)
+    if (differs) Match.setMode(recipe.mode)
+}
+
+function roomSearch(room) {
+    const params = new URLSearchParams(location.search)
+    params.delete('host')
+    params.delete('join')
+    params.delete('via')
+    if (room.via === 'server') {
+        params.set('join', room.code)
+        params.set('via', 'server')
+    } else {
+        params.set('host', room.code)
+    }
+    params.set('mode', room.mode)
+    params.set('mapfile', room.mapName)
+    return params.toString()
 }
 
 function roomInfo() {
@@ -517,28 +643,37 @@ function roomInfo() {
     return {
         ...p2p.room,
         players: p2p.session ? p2p.session.peerCount : null,
-        online: hasOnlineSignaling(),
+        online: p2p.room.via === 'server' || hasOnlineSignaling(),
         pingMs: joined ? Math.round(network.getNetStats().rttMs) : null,
     }
 }
 
 async function updateRoute() {
-    if (!p2p.room) return
+    if (!p2p.room || p2p.room.via === 'server') return
     p2p.room.route = await network.getRoute().catch(() => null)
     refreshMenu()
 }
 
-function hostGame() {
-    const params = new URLSearchParams(location.search)
-    params.delete('join')
-    params.set('host', newRoomCode())
-    location.search = params.toString()
+async function hostGame({ mode, map } = {}) {
+    const probe = await probeServer()
+    const via = chooseTransport(probe, transportPreference())
+    location.search = roomSearch({
+        code: newRoomCode(),
+        via,
+        mode: mode ?? Match.state.mode,
+        mapName: map ?? currentMap(),
+    })
+}
+
+function currentMap() {
+    return p2p.mapName ?? new URLSearchParams(location.search).get('mapfile') ?? 'crucible'
 }
 
 function leaveGame() {
     const params = new URLSearchParams(location.search)
     params.delete('host')
     params.delete('join')
+    params.delete('via')
     location.search = params.toString()
 }
 
@@ -945,8 +1080,8 @@ function handleDamageEvent(event) {
     const byLocal = event.attacker_id === localPlayer.id && target !== localPlayer
     if (byLocal) Sound.hit(event.amount)
     if (event.killed) {
+        Match.remoteKill(targetId, event.attacker_id)
         Sound.death(target, event.amount)
-        if (byLocal) Sound.kill()
     } else {
         Sound.pain(target, event.amount)
     }

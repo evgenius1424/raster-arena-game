@@ -428,6 +428,7 @@ name = "client_wasm"
 version = "0.1.0"
 dependencies = [
  "binary_protocol",
+ "match_rules",
  "physics_core",
  "wasm-bindgen",
 ]
@@ -869,6 +870,7 @@ version = "0.1.0"
 dependencies = [
  "binary_protocol",
  "bytes",
+ "match_rules",
  "physics_core",
  "rand",
  "rand_chacha",
@@ -969,6 +971,7 @@ name = "host_wasm"
 version = "0.1.0"
 dependencies = [
  "game_sim",
+ "match_rules",
  "physics_core",
  "wasm-bindgen",
 ]
@@ -1245,6 +1248,10 @@ name = "log"
 version = "0.4.29"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5e5032e24019045c762d3c0f28f5b6b8bbf38563a65908389bf7978758920897"
+
+[[package]]
+name = "match_rules"
+version = "0.1.0"
 
 [[package]]
 name = "matchit"

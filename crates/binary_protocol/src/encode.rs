@@ -97,6 +97,29 @@ pub fn encode_ping(client_time_ms: u64) -> Vec<u8> {
     out
 }
 
+pub fn encode_match_cmd(cmd: &crate::types::MatchCmd) -> Vec<u8> {
+    let mut out = vec![MSG_MATCH_CMD];
+    match cmd {
+        crate::types::MatchCmd::Ready(ready) => {
+            out.push(MATCH_CMD_READY);
+            out.push(*ready as u8);
+        }
+        crate::types::MatchCmd::Recipe {
+            mode,
+            time_limit_s,
+            frag_limit,
+        } => {
+            let mode = &mode.as_bytes()[..mode.len().min(MAX_MODE_LEN)];
+            out.push(MATCH_CMD_RECIPE);
+            out.push(mode.len() as u8);
+            out.extend_from_slice(mode);
+            out.extend_from_slice(&time_limit_s.to_le_bytes());
+            out.extend_from_slice(&frag_limit.to_le_bytes());
+        }
+    }
+    out
+}
+
 pub fn encode_welcome(player_id: u64) -> Vec<u8> {
     let mut out = Vec::with_capacity(9);
     out.push(MSG_WELCOME);

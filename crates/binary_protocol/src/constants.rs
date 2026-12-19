@@ -3,6 +3,10 @@ pub const MSG_HELLO: u8 = 0x01;
 pub const MSG_JOIN_ROOM: u8 = 0x02;
 pub const MSG_INPUT: u8 = 0x03;
 pub const MSG_PING: u8 = 0x04;
+pub const MSG_MATCH_CMD: u8 = 0x05;
+pub const MATCH_CMD_READY: u8 = 0x01;
+pub const MATCH_CMD_RECIPE: u8 = 0x02;
+pub const MAX_MODE_LEN: usize = 16;
 pub const MSG_WELCOME: u8 = 0x81;
 pub const MSG_ROOM_STATE: u8 = 0x82;
 pub const MSG_PLAYER_JOINED: u8 = 0x83;
@@ -12,6 +16,7 @@ pub const MSG_PONG: u8 = 0x86;
 pub const MSG_JOIN_REJECTED: u8 = 0x87;
 pub const MSG_ROOM_CLOSED: u8 = 0x88;
 pub const MSG_KICKED: u8 = 0x89;
+pub const MSG_MATCH: u8 = 0x8a;
 
 // Event type constants
 pub const EVENT_WEAPON_FIRED: u8 = 0x01;

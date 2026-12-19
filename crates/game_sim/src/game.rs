@@ -457,6 +457,10 @@ fn apply_damage(
     players: &mut [PlayerState],
     events: &mut EventVec,
 ) {
+    let attacker_team = players
+        .iter()
+        .find(|p| p.id == attacker_id)
+        .map_or(0, |p| p.team);
     let attacker_quad = has_quad_damage(players, attacker_id);
     let multiplier = if attacker_quad { QUAD_MULTIPLIER } else { 1.0 };
     let mut actual = damage * multiplier;
@@ -465,6 +469,10 @@ fn apply_damage(
         return;
     };
     if player.dead || player.spawn_protection > 0 {
+        return;
+    }
+    let teammate = player.team != 0 && player.team == attacker_team;
+    if teammate && attacker_id != target_id {
         return;
     }
     if attacker_id == target_id {
@@ -478,7 +486,10 @@ fn apply_damage(
         actual -= absorbed as f32;
     }
 
-    let rounded = actual.floor() as i32;
+    let mut rounded = actual.floor() as i32;
+    if player.one_shot && attacker_id != target_id && rounded > 0 {
+        rounded = rounded.max(player.health);
+    }
     player.health -= rounded;
     let killed = player.health <= 0;
     if killed {

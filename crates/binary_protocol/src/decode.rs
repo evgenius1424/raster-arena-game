@@ -1,5 +1,5 @@
 use crate::constants::*;
-use crate::types::{ClientMsg, DecodeError};
+use crate::types::{ClientMsg, DecodeError, MatchCmd};
 
 pub fn decode_client_message(bytes: &[u8]) -> Result<ClientMsg, DecodeError> {
     let first = *bytes.first().ok_or(DecodeError::Empty)?;
@@ -8,8 +8,31 @@ pub fn decode_client_message(bytes: &[u8]) -> Result<ClientMsg, DecodeError> {
         MSG_JOIN_ROOM => decode_join_room(bytes),
         MSG_INPUT => decode_input(bytes),
         MSG_PING => decode_ping(bytes),
+        MSG_MATCH_CMD => decode_match_cmd(bytes),
         _ => Err(DecodeError::UnknownType(first)),
     }
+}
+
+fn decode_match_cmd(bytes: &[u8]) -> Result<ClientMsg, DecodeError> {
+    let action = *bytes.get(1).ok_or(DecodeError::OutOfBounds)?;
+    let cmd = match action {
+        MATCH_CMD_READY => MatchCmd::Ready(*bytes.get(2).ok_or(DecodeError::OutOfBounds)? != 0),
+        MATCH_CMD_RECIPE => {
+            let mode_len = *bytes.get(2).ok_or(DecodeError::OutOfBounds)? as usize;
+            if mode_len > MAX_MODE_LEN || bytes.len() < 3 + mode_len + 8 {
+                return Err(DecodeError::OutOfBounds);
+            }
+            let mode = read_string(bytes, 3, mode_len)?;
+            let offset = 3 + mode_len;
+            MatchCmd::Recipe {
+                mode,
+                time_limit_s: read_u32(bytes, offset)?,
+                frag_limit: read_u32(bytes, offset + 4)?,
+            }
+        }
+        _ => return Err(DecodeError::UnknownType(action)),
+    };
+    Ok(ClientMsg::MatchCmd(cmd))
 }
 
 fn decode_hello(bytes: &[u8]) -> Result<ClientMsg, DecodeError> {
@@ -79,6 +102,13 @@ fn decode_ping(bytes: &[u8]) -> Result<ClientMsg, DecodeError> {
     Ok(ClientMsg::Ping {
         client_time_ms: read_u64(bytes, 1)?,
     })
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, DecodeError> {
+    let slice = bytes
+        .get(offset..offset + 4)
+        .ok_or(DecodeError::OutOfBounds)?;
+    Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
 fn read_u64(bytes: &[u8], offset: usize) -> Result<u64, DecodeError> {

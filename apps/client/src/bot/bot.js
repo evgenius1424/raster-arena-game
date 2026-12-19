@@ -1,4 +1,5 @@
 import { Player } from '../game/player'
+import { Match } from '../game/match'
 import { Physics, PhysicsConstants, ROLLOUT_STRIDE } from '../game/physics'
 import { Projectiles } from '../game/projectiles'
 import { aimPitch, clearInputFrame, KeyBit } from '../game/input'
@@ -109,7 +110,10 @@ export class Bot {
         this.perception.record(allPlayers, player)
         const graph = getNavGraph()
         const view = this.perception.observe(this.reaction)
-        const enemies = view.filter((e) => !e.dead && !e.protected)
+        const team = Match.teamOf(player.id)
+        const enemies = view.filter(
+            (e) => !e.dead && !e.protected && (team === 0 || Match.teamOf(e.id) !== team),
+        )
         const target = this.pickTarget(enemies)
 
         this.updateFight(target)

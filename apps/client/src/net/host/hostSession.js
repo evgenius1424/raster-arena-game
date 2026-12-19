@@ -6,6 +6,7 @@ const PEER_TIMEOUT_MS = 5000
 
 export async function startHostSession({
     mapName,
+    recipe,
     roomId,
     signaling,
     maxPlayers = 8,
@@ -17,6 +18,7 @@ export async function startHostSession({
 
     const sim = await startHostSim({
         mapName,
+        recipe,
         roomId,
         maxPlayers,
         onSend: (peer, bytes, reliable) => {

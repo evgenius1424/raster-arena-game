@@ -5,6 +5,7 @@ members = [
   "packages/server",
   "crates/binary_protocol",
   "crates/game_sim",
+  "crates/match_rules",
   "crates/physics_core",
 ]
 resolver = "2"

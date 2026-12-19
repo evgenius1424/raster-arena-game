@@ -17,8 +17,14 @@ interface ThemePack {
 }
 
 interface FxStyle {
-    projectile: Record<ProjectileKind, { glow: number; glowSize: number; trail: 'smoke' | 'sparks' | 'none'; trailColor: number }>
-    explosion: Record<ProjectileKind, { core: number; fire: number; edge: number; smoke: number; radius: number; sparks: number }>
+    projectile: Record<
+        ProjectileKind,
+        { glow: number; glowSize: number; trail: 'smoke' | 'sparks' | 'none'; trailColor: number }
+    >
+    explosion: Record<
+        ProjectileKind,
+        { core: number; fire: number; edge: number; smoke: number; radius: number; sparks: number }
+    >
     muzzle: Record<number, number>
     rail: { core: number; glow: number }
     shaft: { core: number; glow: number }

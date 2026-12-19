@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use binary_protocol::MatchCmd;
 use bytes::Bytes;
 use game_sim::sim::{JoinError, Sim, SimConfig};
 use smallvec::SmallVec;
@@ -102,6 +103,10 @@ impl RoomHandle {
         });
     }
 
+    pub fn match_command(&self, player_id: PlayerId, cmd: MatchCmd) {
+        let _ = self.tx.try_send(RoomCmd::Match { player_id, cmd });
+    }
+
     #[cfg(test)]
     pub async fn contains_player(&self, player_id: PlayerId) -> bool {
         let (response_tx, response_rx) = oneshot::channel();
@@ -134,6 +139,10 @@ enum RoomCmd {
         player_id: PlayerId,
         seq: u64,
         input: PlayerInput,
+    },
+    Match {
+        player_id: PlayerId,
+        cmd: MatchCmd,
     },
     #[cfg(test)]
     ContainsPlayer {
@@ -248,6 +257,7 @@ impl RoomTask {
                 seq,
                 input,
             } => self.sim.set_input(player_id, seq, input),
+            RoomCmd::Match { player_id, cmd } => self.sim.match_command(player_id, cmd),
             #[cfg(test)]
             RoomCmd::ContainsPlayer {
                 player_id,
@@ -269,6 +279,9 @@ impl RoomTask {
         if let Some(snapshot) = self.sim.step(server_time_ms) {
             self.broadcast_and_prune(snapshot);
             self.close_if_empty();
+        }
+        if let Some(update) = self.sim.take_match_update() {
+            self.broadcast_all(update);
         }
     }
 
