@@ -20,13 +20,14 @@ import {
     savePlayerName,
 } from '../net/p2p/room'
 import { getBackendWsUrl } from '../net/wsEndpoint'
-import { chooseTransport, probeServer, transportPreference } from '../net/lobby'
+import { chooseTransport, lastProbe, probeServer, transportPreference } from '../net/lobby'
 import { MAX_ONLINE_BOTS, createBotPeers, isBotName } from '../net/botPeers'
 import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
 import { World } from '../game/world'
 import { applyWeaponInput, clearInputFrame } from '../game/input'
 import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
+import { copyText } from '../ui/clipboard'
 import { mountTitle } from '../ui/title'
 import { createRecorder } from '../game/recorder'
 import { mountDevPanel } from '../ui/devPanel'
@@ -67,6 +68,7 @@ const botFill = {
     target: Math.max(0, Math.min(8, Number(new URLSearchParams(location.search).get('fill')) || 0)),
     adding: false,
 }
+const CREATED_KEY = 'ra-created'
 const p2p = { room: null, session: null, moved: false, mapName: null }
 let pendingRecipe = null
 let remoteBotWrappers = []
@@ -137,6 +139,7 @@ Match.setActions({
 listenForMatchSounds()
 mountOverlay()
 if (!readRoomParams()) mountTitle()
+else if (p2p.room?.created) showMenu('friends')
 if (import.meta.env.DEV) {
     window.__ra = { localPlayer, Physics, Sound, network, Match }
     void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
@@ -503,7 +506,7 @@ function initNetwork() {
             if (!p2p.room) return
             p2p.room.status = 'failed'
             p2p.room.error = reason === 'room_full' ? 'the match is full' : reason
-            showMenu()
+            showMenu('friends')
         },
         onMatch: (json) => {
             Match.applyRemote(json, localPlayer.id)
@@ -515,7 +518,7 @@ function initNetwork() {
             lastAppliedWorldSnapshotTick = -1
             if (p2p.room?.status !== 'joined') return
             p2p.room.status = 'closed'
-            showMenu()
+            showMenu('friends')
             if (p2p.room.role === 'guest') void moveToServer(p2p.room, recipe)
         },
         onRoomState: async (room) => {
@@ -619,7 +622,8 @@ async function autoConnectFromLobby() {
 async function autoConnectRoom() {
     const room = readRoomParams()
     if (!room) return
-    p2p.room = { ...room, status: 'connecting', link: inviteLink(room.code, room.via) }
+    const created = sessionStorage.getItem(CREATED_KEY) === room.code
+    p2p.room = { ...room, created, status: 'connecting', link: inviteLink(room.code, room.via) }
     window.addEventListener('pagehide', () => {
         network.disconnect()
         p2p.session?.stop()
@@ -631,9 +635,10 @@ async function autoConnectRoom() {
         else await joinPeerRoom(room)
     } catch (err) {
         if (room.role === 'guest' && (await moveToServer(room))) return
+        if (room.via === 'server' && (await moveToBrowser(room, created))) return
         p2p.room.status = 'failed'
         p2p.room.error = err.message
-        showMenu()
+        showMenu('friends')
     }
 }
 
@@ -654,7 +659,8 @@ async function hostPeerRoom(room) {
         link: p2p.session.localLink,
     })
     p2p.room.status = 'hosting'
-    showMenu()
+    if (p2p.room.created) showMenu('friends')
+    else refreshMenu()
 }
 
 async function joinPeerRoom(room) {
@@ -706,9 +712,34 @@ async function moveToServer(room, recipe = null) {
     } catch (err) {
         p2p.room.status = 'failed'
         p2p.room.error = err.message
-        showMenu()
+        showMenu('friends')
         return true
     }
+}
+
+async function moveToBrowser(room, created) {
+    const moved = { ...room, via: 'p2p', role: created ? 'host' : 'guest' }
+    p2p.moved = true
+    p2p.room = {
+        ...p2p.room,
+        ...moved,
+        status: 'connecting',
+        error: null,
+        notice: created
+            ? 'The game server is unreachable, so your browser hosts this match instead.'
+            : 'The game server is unreachable, so you join the host’s browser instead.',
+    }
+    refreshMenu()
+    if (created) history.replaceState(null, '', `?${roomSearch(moved)}`)
+    try {
+        if (created) await hostPeerRoom(moved)
+        else await joinPeerRoom(moved)
+    } catch (err) {
+        p2p.room.status = 'failed'
+        p2p.room.error = err.message
+        showMenu('friends')
+    }
+    return true
 }
 
 function applyPendingRecipe() {
@@ -758,14 +789,16 @@ async function updateRoute() {
 }
 
 async function hostGame({ mode, map } = {}) {
-    const probe = await probeServer()
-    const via = chooseTransport(probe, transportPreference())
-    location.search = roomSearch({
+    const probe = lastProbe() ?? (await probeServer())
+    const room = {
         code: newRoomCode(),
-        via,
+        via: chooseTransport(probe, transportPreference()),
         mode: mode ?? Match.state.mode,
         mapName: map ?? currentMap(),
-    })
+    }
+    await copyText(inviteLink(room.code, room.via))
+    sessionStorage.setItem(CREATED_KEY, room.code)
+    location.search = roomSearch(room)
 }
 
 function currentMap() {
