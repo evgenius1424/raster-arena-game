@@ -168,7 +168,11 @@ export const Match = {
             round: s.round ?? 0,
             eliminated: s.eliminated ?? [],
             rules: s.rules ?? EMPTY_STATE.rules,
+            drain: !!s.drain,
         }
+    },
+    get draining() {
+        return !!state.snapshot.drain
     },
     get rules() {
         return state.snapshot.rules ?? EMPTY_STATE.rules

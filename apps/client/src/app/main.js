@@ -37,6 +37,7 @@ const AUTOBOT_DIFFICULTIES = new Set(['easy', 'medium', 'hard'])
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
 const AUTOBOT_MAX_CATCHUP = 3
+const DRAIN_HP_PER_S = 10
 
 await loadAssets()
 await Map.loadFromQuery()
@@ -72,7 +73,7 @@ Render.renderMap()
 // doesn't flash at a random local spawn before the server position is known.
 if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 
-const state = { lastMouseY: Input.mouseY, lastAimAt: 0 }
+const state = { lastMouseY: Input.mouseY, lastAimAt: 0, drainMs: 0 }
 const netPending = { weaponSwitch: -1, weaponScroll: 0 }
 
 Match.init(...readMatchParams())
@@ -317,7 +318,19 @@ function stepLocalTick(player) {
     World.stepProjectiles()
     World.stepItems()
     Match.advance(Physics.getFrameMs())
+    drainPlayers(players)
     recorder?.capture(players, (p) => p !== localPlayer)
+}
+
+function drainPlayers(players) {
+    if (!Match.draining) {
+        state.drainMs = 0
+        return
+    }
+    state.drainMs += Physics.getFrameMs()
+    if (state.drainMs < 1000) return
+    state.drainMs -= 1000
+    for (const p of players) p.drain(DRAIN_HP_PER_S)
 }
 
 function stepNetworkFrame(timestamp, player) {

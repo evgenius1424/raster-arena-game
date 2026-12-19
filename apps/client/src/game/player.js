@@ -182,6 +182,16 @@ export class Player {
         }
     }
 
+    drain(amount) {
+        if (this.dead) return
+        const fromArmor = Math.min(this.armor, amount)
+        this.armor -= fromArmor
+        this.health -= amount - fromArmor
+        if (this.health > 0) return
+        this.die()
+        Match.recordKill(this, this.id)
+    }
+
     die() {
         this.dead = true
         this.respawnTimer = PhysicsConstants.RESPAWN_TIME

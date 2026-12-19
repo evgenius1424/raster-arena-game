@@ -268,3 +268,21 @@ fn json_carries_rules_and_rounds() {
     assert!(json.contains("\"rounds\":1"));
     assert!(json.contains("\"round\":1"));
 }
+
+#[test]
+fn arena_round_drains_after_the_round_clock_and_never_ends_the_match_on_time() {
+    let mut game = arena(2, 3);
+    let live = go_live(&mut game);
+    let round = game.recipe().round_ms;
+    game.step(live + round - 1);
+    assert!(!game.draining());
+    assert_eq!(game.remaining_ms(), Some(1));
+    game.step(live + round);
+    assert!(game.draining());
+    assert!(game.to_json().contains("\"drain\":true"));
+    game.step(live + 20 * round);
+    assert_eq!(game.phase(), Phase::Live);
+    game.record_kill(1, Some(1));
+    assert_eq!(game.phase(), Phase::Countdown);
+    assert!(!game.draining());
+}
