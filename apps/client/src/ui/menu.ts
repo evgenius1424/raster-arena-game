@@ -11,6 +11,8 @@ import {
     transportPreference,
 } from '../net/lobby'
 import { isFullscreen, toggleFullscreen } from './fullscreen'
+import crucibleMap from '/maps/crucible.txt?raw'
+import spireMap from '/maps/spire.txt?raw'
 
 export type Screen = 'hub' | 'practice' | 'friends' | 'settings'
 
@@ -84,6 +86,7 @@ const CONTROLS: [string, string][] = [
     ['F', 'fullscreen'],
 ]
 const thumbs = new Map<string, string>()
+const mapSources: Record<string, string> = { crucible: crucibleMap, spire: spireMap }
 const draft = { mode: '', map: '' }
 
 export function renderScreen(screen: Screen, ctx: MenuContext) {
@@ -355,17 +358,17 @@ function mapCards(selected: string, onPick: (id: string) => void) {
         )
         const img = el('img', 'ra-thumb') as HTMLImageElement
         img.alt = m.name
-        void mapThumb(m.id).then((src) => (img.src = src))
+        img.src = mapThumb(m.id)
         card.append(img, span(m.name, 'ra-card-name'), span(m.size, 'ra-card-meta'))
         grid.append(card)
     }
     return grid
 }
 
-async function mapThumb(id: string) {
+function mapThumb(id: string) {
     const cached = thumbs.get(id)
     if (cached) return cached
-    const text = await fetch(`/maps/${id}.txt`).then((r) => r.text())
+    const text = mapSources[id]!
     const rows = text.replace(/\r/g, '').split('\n').filter(Boolean)
     const cols = Math.max(...rows.map((r) => r.length))
     const cell = 6
