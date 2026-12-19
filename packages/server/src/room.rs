@@ -72,6 +72,10 @@ impl RoomHandle {
         &self.id
     }
 
+    pub fn is_closed(&self) -> bool {
+        self.tx.is_closed()
+    }
+
     pub async fn join(
         &self,
         player_id: PlayerId,
@@ -228,10 +232,7 @@ impl RoomTask {
                 tx,
                 response,
             } => {
-                if self.closing {
-                    let _ = response.send(Err(JoinError::RoomClosing));
-                    return;
-                }
+                self.closing = false;
                 match self.sim.join(player_id, username) {
                     Ok(outcome) => {
                         self.outbound.insert(player_id, tx);

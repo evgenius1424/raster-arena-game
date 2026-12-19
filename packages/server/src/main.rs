@@ -166,6 +166,7 @@ async fn rtc_ws_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(state): State<Arc<AppState>>,
     Query(query): Query<RtcQuery>,
+    headers: axum::http::HeaderMap,
     ws: WebSocketUpgrade,
 ) -> axum::response::Response {
     let claimed_room_id = if let Some(secret) = &state.game_secret {
@@ -180,7 +181,7 @@ async fn rtc_ws_handler(
         None
     };
 
-    let client_ip = addr.ip();
+    let client_ip = client_ip(addr.ip(), &headers);
     ws.on_upgrade(move |socket| handle_rtc_socket(state, socket, client_ip, claimed_room_id))
         .into_response()
 }
@@ -200,6 +201,18 @@ async fn health_handler(State(state): State<Arc<AppState>>) -> axum::response::R
         axum::Json(body),
     )
         .into_response()
+}
+
+fn client_ip(peer: IpAddr, headers: &axum::http::HeaderMap) -> IpAddr {
+    if !peer.is_loopback() {
+        return peer;
+    }
+    headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(peer)
 }
 
 fn verify_game_ticket(token: &str, secret: &str) -> Option<TicketClaims> {
@@ -379,8 +392,8 @@ async fn handle_rtc_socket_inner(
             }
         }
 
-        if let Some(room) = current_room.take() {
-            room.leave(player_id);
+        if current_room.take().is_some() {
+            state_for_session.room_manager.leave_player(player_id).await;
         }
     });
 
