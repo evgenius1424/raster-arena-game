@@ -21,6 +21,7 @@ import {
 } from '../net/p2p/room'
 import { getBackendWsUrl } from '../net/wsEndpoint'
 import { chooseTransport, probeServer, transportPreference } from '../net/lobby'
+import { MAX_ONLINE_BOTS, createBotPeers, isBotName } from '../net/botPeers'
 import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
 import { World } from '../game/world'
@@ -38,6 +39,7 @@ const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
 const AUTOBOT_MAX_CATCHUP = 3
 const DRAIN_HP_PER_S = 10
+const BOT_FILL_CHECK_MS = 1000
 const SLOW_MO_MS = 1800
 const SLOW_MO_EASE_MS = 600
 const SLOW_MO_SCALE = 0.25
@@ -59,6 +61,11 @@ let cachedNetDebugText = ''
 let lastAppliedWorldSnapshotTick = -1
 let seenItemStates = false
 const slowMo = { last: 0, time: 0, until: 0 }
+const botPeers = createBotPeers({ openLink: openBotLink, predict: predictNetworkInput })
+const botFill = {
+    target: Math.max(0, Math.min(8, Number(new URLSearchParams(location.search).get('fill')) || 0)),
+    adding: false,
+}
 const p2p = { room: null, session: null, moved: false, mapName: null }
 let pendingRecipe = null
 let remoteBotWrappers = []
@@ -107,6 +114,8 @@ Match.setActions({
     isOnline: () => network.isActive(),
     room: roomInfo,
     hostGame,
+    botFill: () => botFill.target,
+    setBotFill,
     leaveGame,
     playerName,
     savePlayerName,
@@ -407,6 +416,7 @@ function stepNetworkFrame(timestamp, player) {
         player.update()
         Projectiles.update(1)
     }
+    botPeers.step(timestamp, steps)
     player.decayVisualCorrection(0.85)
 
     network.updateInterpolation()
@@ -526,11 +536,46 @@ function initNetwork() {
             Render.cleanupBotSprite(playerId)
         },
     })
-    network.setPredictor((player, input) => {
-        applyPredictedInput(player, input)
-        player.update()
-        Physics.stepPlayers([player], 1)
-    })
+    network.setPredictor(predictNetworkInput)
+    setInterval(syncBotFill, BOT_FILL_CHECK_MS)
+}
+
+function predictNetworkInput(player, input) {
+    applyPredictedInput(player, input)
+    player.update()
+    Physics.stepPlayers([player], 1)
+}
+
+async function openBotLink() {
+    if (p2p.session) return { link: p2p.session.addLocalPeer(), roomId: p2p.room.code }
+    return { url: getBackendWsUrl(), roomId: `friends-${p2p.room.code}`, map: currentMap() }
+}
+
+function syncBotFill() {
+    if (!p2p.room || !network.isActive() || !Match.canChangeRecipe) {
+        if (botPeers.count) botPeers.clear()
+        return
+    }
+    const ours = new Set(botPeers.ids())
+    const humans = Match.standings().filter((s) => !ours.has(s.id) && !isBotName(s.name)).length
+    const wanted = Math.max(0, Math.min(MAX_ONLINE_BOTS, botFill.target - humans))
+    if (botPeers.count < wanted && !botFill.adding) {
+        botFill.adding = true
+        void botPeers.add().finally(() => {
+            botFill.adding = false
+            refreshMenu()
+        })
+    } else if (botPeers.count > wanted) {
+        botPeers.removeOne()
+        refreshMenu()
+    }
+}
+
+function setBotFill(target) {
+    botFill.target = Math.max(0, Math.min(8, target))
+    syncUrl({ fill: botFill.target })
+    syncBotFill()
+    refreshMenu()
 }
 
 async function autoConnectFromLobby() {

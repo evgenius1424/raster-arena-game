@@ -83,6 +83,19 @@ export async function startHostSession({
 
     return {
         localLink,
+        addLocalPeer() {
+            const peer = nextPeer++
+            const link = createLoopbackLink((bytes) => sim.receive(peer, bytes))
+            const close = link.control.close.bind(link.control)
+            link.control.close = () => {
+                close()
+                dropPeer(peer)
+            }
+            peers.set(peer, link.hostSide)
+            sim.connect(peer)
+            onPeersChange()
+            return link
+        },
         get peerCount() {
             return peers.size
         },

@@ -337,6 +337,7 @@ const MENU_STYLE = `
 .ra-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 .ra-stack .ra-label { flex-basis: 100%; }
 .ra-label { flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; color: var(--ra-dim); }
+.ra-value.ra-fill { min-width: 84px; font-size: 15px; }
 .ra-value { min-width: 44px; text-align: center; font-size: 17px; font-weight: 700; }
 .ra-controls { display: grid; gap: 2px; }
 .ra-control { display: flex; justify-content: space-between; font-size: 13.5px; padding: 6px 0; border-top: 1px solid var(--ra-line); }
