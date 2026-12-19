@@ -196,7 +196,7 @@ function back() {
 
 function renderMenu(force = false) {
     if (!ui.menu) return
-    const memory = rememberFocus(ui.menu, ui.screen)
+    const memory = rememberFocus(ui.menu, ui.menu.dataset.screen ?? '')
     if (!force && document.activeElement instanceof HTMLInputElement && memory) return
     const panel = renderScreen(ui.screen, {
         actions: actions(),
@@ -206,6 +206,7 @@ function renderMenu(force = false) {
     })
     panel.append(navHint())
     ui.menu.replaceChildren(panel)
+    ui.menu.dataset.screen = ui.screen
     restoreFocus(ui.menu, ui.screen, memory)
 }
 

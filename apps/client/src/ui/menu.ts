@@ -416,6 +416,9 @@ function linkBox(link: string) {
     input.readOnly = true
     input.value = link
     input.addEventListener('focus', () => input.select())
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') copy.click()
+    })
     const copy = button(
         'Copy link',
         () => {
@@ -424,7 +427,7 @@ function linkBox(link: string) {
                 setTimeout(() => (copy.textContent = 'Copy link'), 1500)
             })
         },
-        'ra-small',
+        'ra-small ra-primary',
     )
     box.append(input, copy)
     return box
