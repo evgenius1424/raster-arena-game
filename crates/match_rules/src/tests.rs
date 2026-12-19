@@ -286,3 +286,18 @@ fn arena_round_drains_after_the_round_clock_and_never_ends_the_match_on_time() {
     assert_eq!(game.phase(), Phase::Countdown);
     assert!(!game.draining());
 }
+
+#[test]
+fn accuracy_counts_only_live_shots_and_never_exceeds_shots() {
+    let mut game = ffa(600, 10);
+    game.record_shot(1);
+    assert_eq!(game.entries()[0].shots, 0);
+    go_live(&mut game);
+    game.record_shot(1);
+    game.record_shot(1);
+    game.record_hit(1);
+    game.record_hit(1);
+    game.record_hit(1);
+    assert_eq!((game.entries()[0].shots, game.entries()[0].hits), (2, 2));
+    assert!(game.to_json().contains("\"shots\":2,\"hits\":2"));
+}

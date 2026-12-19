@@ -74,6 +74,12 @@ export class WasmMatch {
         return this;
     }
     /**
+     * @param {number} id
+     */
+    record_hit(id) {
+        wasm.wasmmatch_record_hit(this.__wbg_ptr, id);
+    }
+    /**
      * @param {number} victim
      * @param {number} attacker
      * @returns {boolean}
@@ -81,6 +87,12 @@ export class WasmMatch {
     record_kill(victim, attacker) {
         const ret = wasm.wasmmatch_record_kill(this.__wbg_ptr, victim, attacker);
         return ret !== 0;
+    }
+    /**
+     * @param {number} id
+     */
+    record_shot(id) {
+        wasm.wasmmatch_record_shot(this.__wbg_ptr, id);
     }
     /**
      * @param {number} id

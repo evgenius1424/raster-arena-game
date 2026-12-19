@@ -949,6 +949,14 @@ impl WasmMatch {
         self.inner.set_ready(id as u64, ready);
     }
 
+    pub fn record_shot(&mut self, id: f64) {
+        self.inner.record_shot(id as u64);
+    }
+
+    pub fn record_hit(&mut self, id: f64) {
+        self.inner.record_hit(id as u64);
+    }
+
     pub fn record_kill(&mut self, victim: f64, attacker: f64) -> bool {
         let attacker = (attacker >= 0.0).then_some(attacker as u64);
         self.inner.record_kill(victim as u64, attacker)
