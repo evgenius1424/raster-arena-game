@@ -44,7 +44,7 @@ export function restoreFocus(root: HTMLElement, screen: string, memory: FocusMem
 
 export function handleMenuKey(root: HTMLElement, e: KeyboardEvent, onBack: () => void) {
     const active = document.activeElement as HTMLElement | null
-    const typing = active instanceof HTMLInputElement && root.contains(active)
+    const typing = active instanceof HTMLInputElement && root.contains(active) && !active.readOnly
     if (e.key === 'Escape') {
         e.preventDefault()
         e.stopImmediatePropagation()
@@ -55,7 +55,9 @@ export function handleMenuKey(root: HTMLElement, e: KeyboardEvent, onBack: () =>
     if (e.key === 'Tab') return false
     const direction = DIRECTIONS[typing ? arrowOnly(e.key) : e.key]
     if (direction) {
-        if (typing && direction[1] === 0) return true
+        if (typing && direction[1] === 0 && !atEdge(active as HTMLInputElement, direction[0])) {
+            return true
+        }
         e.preventDefault()
         e.stopImmediatePropagation()
         moveFocus(root, direction)
@@ -132,6 +134,13 @@ function moveFocus(root: HTMLElement, [dx, dy]: [number, number]) {
 function overlapGap(a0: number, a1: number, b0: number, b1: number, ac: number, bc: number) {
     if (b1 >= a0 && b0 <= a1) return 0
     return Math.abs(ac - bc)
+}
+
+function atEdge(input: HTMLInputElement, dx: number) {
+    const start = input.selectionStart ?? 0
+    const end = input.selectionEnd ?? 0
+    if (start !== end) return false
+    return dx > 0 ? end >= input.value.length : start <= 0
 }
 
 function arrowOnly(key: string) {
