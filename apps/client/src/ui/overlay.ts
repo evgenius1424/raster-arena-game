@@ -1,8 +1,8 @@
 import { Input, Sound } from '../core/helpers'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
-import { listThemes } from '../themes'
 import { MODE_NAMES, TEAM_COLORS, mountMatchHud } from './matchHud'
+import { renderScreen, type MenuActions, type Screen } from './menu'
 
 type Standing = {
     id: number
@@ -19,49 +19,15 @@ type KillEvent = {
     weapon: number | null
     localInvolved: boolean
 }
-type RoomInfo = {
-    role: 'host' | 'guest'
-    code: string
-    link: string
-    status: 'connecting' | 'hosting' | 'joined' | 'failed' | 'closed'
-    error?: string
-    players: number | null
-    online: boolean
-    route?: 'direct' | 'relayed' | null
-    pingMs: number | null
-}
-type Actions = {
-    setBots(count: number): void
-    setMode(mode: string): void
-    loadMap(name: string): Promise<boolean>
-    restartMatch(): void
-    isOnline(): boolean
-    room(): RoomInfo | null
-    hostGame(): void
-    leaveGame(): void
-    playerName(): string
-    savePlayerName(name: string): void
-}
-
-const MAPS = ['crucible', 'spire']
-const LOCAL_MODES = ['practice', 'ffa', 'duel', 'team', 'lance', 'arena']
 const FEED_LIMIT = 5
 const FEED_TTL_MS = 4500
-const CONTROLS: [string, string][] = [
-    ['W A S D', 'move, jump, crouch'],
-    ['Mouse or ↑ ↓', 'aim'],
-    ['← →', 'look left or right'],
-    ['Click or Space', 'fire'],
-    ['1 – 9 or wheel', 'switch weapon'],
-    ['Tab', 'scores'],
-    ['Esc', 'menu'],
-]
 
 const ui = {
     root: null as HTMLElement | null,
     feed: null as HTMLElement | null,
     board: null as HTMLElement | null,
     menu: null as HTMLElement | null,
+    screen: 'hub' as Screen,
 }
 
 export function mountOverlay() {
@@ -94,8 +60,9 @@ export function mountOverlay() {
             showBoard(true)
         } else if (e.key === 'Escape') {
             e.preventDefault()
-            if (menuOpen()) closeMenu()
-            else openMenu()
+            if (!menuOpen()) openMenu()
+            else if (ui.screen !== 'hub') goTo('hub')
+            else closeMenu()
         }
     })
     document.addEventListener('keyup', (e) => {
@@ -165,7 +132,8 @@ function renderBoard() {
     ui.board.replaceChildren(heading('Scores'), span(matchLine(), 'ra-note'), table)
 }
 
-export function showMenu() {
+export function showMenu(screen: Screen = ui.screen) {
+    ui.screen = screen
     if (menuOpen()) renderMenu()
     else openMenu()
 }
@@ -202,180 +170,30 @@ function openMenu() {
 
 function closeMenu() {
     ui.menu?.classList.add('ra-hidden')
+    ui.screen = 'hub'
     Match.setPaused(false)
 }
 
 function renderMenu() {
     if (!ui.menu) return
-    const a = actions()
-    const online = a.isOnline()
-    const bots = (Match.standings() as Standing[]).filter((s) => !s.local).length
-    const currentMap = new URLSearchParams(location.search).get('mapfile') ?? 'crucible'
-
-    const panel = el('div', 'ra-panel')
-    const resume = button('Resume', () => closeMenu(), 'ra-primary')
-    panel.append(heading(online ? 'Menu' : 'Paused'), resume, friendsSection(a))
-
-    if (!online) {
-        const botRow = row('Bots')
-        botRow.append(
-            button('−', () => a.setBots(bots - 1), 'ra-small'),
-            span(String(bots), 'ra-value'),
-            button('+', () => a.setBots(bots + 1), 'ra-small'),
-        )
-        const modeRow = row('Mode')
-        for (const id of LOCAL_MODES) {
-            const name = MODE_NAMES[id] ?? id
-            modeRow.append(
-                button(
-                    name,
-                    () => {
-                        a.setMode(id)
-                        renderMenu()
-                    },
-                    id === Match.state.mode ? 'ra-chip ra-on' : 'ra-chip',
-                ),
-            )
-        }
-        const mapRow = row('Map')
-        for (const name of MAPS) {
-            mapRow.append(
-                button(
-                    name,
-                    () => void a.loadMap(name).then(renderMenu),
-                    name === currentMap ? 'ra-chip ra-on' : 'ra-chip',
-                ),
-            )
-        }
-        const themeRow = row('Theme', 'ra-row ra-stack')
-        for (const t of listThemes()) {
-            themeRow.append(
-                button(
-                    t.name,
-                    () => switchTheme(t.id),
-                    t.id === theme.id ? 'ra-chip ra-on' : 'ra-chip',
-                ),
-            )
-        }
-        panel.append(
-            modeRow,
-            botRow,
-            mapRow,
-            themeRow,
-            button('Restart match', () => {
-                a.restartMatch()
-                closeMenu()
-            }),
-        )
-    }
-
-    const volume = Math.round(Sound.getVolume() * 100)
-    const volumeRow = row('Volume')
-    volumeRow.append(
-        button('−', () => setVolume(-0.1), 'ra-small'),
-        span(`${volume}%`, 'ra-value'),
-        button('+', () => setVolume(0.1), 'ra-small'),
+    ui.menu.replaceChildren(
+        renderScreen(ui.screen, {
+            actions: actions(),
+            close: closeMenu,
+            go: goTo,
+            rerender: renderMenu,
+        }),
     )
-    panel.append(volumeRow)
-
-    const controls = el('div', 'ra-controls')
-    for (const [keys, what] of CONTROLS) {
-        const line = el('div', 'ra-control')
-        line.append(span(keys, 'ra-keys'), span(what, 'ra-what'))
-        controls.append(line)
-    }
-    panel.append(heading('Controls', 'h3'), controls)
-    ui.menu.replaceChildren(panel)
 }
 
-function friendsSection(a: Actions) {
-    const section = el('div', 'ra-friends')
-    const room = a.room()
-    const nameRow = row('Name')
-    const nameInput = el('input', 'ra-input') as HTMLInputElement
-    nameInput.value = a.playerName()
-    nameInput.maxLength = 24
-    nameInput.addEventListener('change', () => a.savePlayerName(nameInput.value))
-    nameRow.append(nameInput)
-
-    if (!room) {
-        section.append(
-            heading('Play with friends', 'h3'),
-            nameRow,
-            button('Host a match and get a link', () => a.hostGame()),
-        )
-        return section
-    }
-
-    section.append(heading('Friends match', 'h3'), span(roomStatus(room), 'ra-status'))
-    if (!room.online) {
-        section.append(span('Test mode: the link only works in this browser.', 'ra-note'))
-    }
-    if (room.status === 'hosting') {
-        section.append(span('Your browser runs this match. Keep this tab open.', 'ra-note'))
-    }
-    if (room.status === 'hosting' || room.status === 'joined') {
-        const linkInput = el('input', 'ra-input ra-link') as HTMLInputElement
-        linkInput.readOnly = true
-        linkInput.value = room.link
-        linkInput.addEventListener('focus', () => linkInput.select())
-        const copy = button('Copy invite link', () => {
-            void copyText(room.link, linkInput).then(() => {
-                copy.textContent = 'Copied'
-                setTimeout(() => (copy.textContent = 'Copy invite link'), 1500)
-            })
-        })
-        section.append(linkInput, copy)
-    }
-    section.append(button(room.role === 'host' ? 'End match' : 'Leave match', () => a.leaveGame()))
-    return section
-}
-
-function roomStatus(room: RoomInfo) {
-    switch (room.status) {
-        case 'connecting':
-            return room.role === 'host' ? 'Starting…' : 'Joining…'
-        case 'hosting':
-            return `You are hosting · ${room.players ?? 1} in match`
-        case 'joined':
-            return [
-                'Connected to the host',
-                room.route,
-                room.pingMs === null ? null : `${room.pingMs} ms`,
-            ]
-                .filter(Boolean)
-                .join(' · ')
-        case 'failed':
-            return `Could not connect: ${room.error ?? 'unknown error'}`
-        case 'closed':
-            return 'The host ended the match.'
-    }
-}
-
-async function copyText(text: string, input: HTMLInputElement) {
-    try {
-        await navigator.clipboard.writeText(text)
-    } catch {
-        input.select()
-        document.execCommand('copy')
-    }
-}
-
-function switchTheme(id: string) {
-    if (id === theme.id) return
-    const params = new URLSearchParams(location.search)
-    params.set('theme', id)
-    location.search = params.toString()
-}
-
-function setVolume(delta: number) {
-    Sound.setVolume(Sound.getVolume() + delta)
+function goTo(screen: Screen) {
+    ui.screen = screen
     Sound.play('uiTick')
     renderMenu()
 }
 
-function actions(): Actions {
-    return Match.actions as Actions
+function actions(): MenuActions {
+    return Match.actions as MenuActions
 }
 
 function weaponColor(weapon: number | null) {
@@ -416,22 +234,6 @@ function th(text: string) {
 function heading(text: string, tag = 'h2') {
     const node = el(tag)
     node.textContent = text
-    return node
-}
-
-function row(label: string, className = 'ra-row') {
-    const node = el('div', className)
-    node.append(span(label, 'ra-label'))
-    return node
-}
-
-function button(text: string, onClick: () => void, className = '') {
-    const node = el('button', className) as HTMLButtonElement
-    node.textContent = text
-    node.addEventListener('click', (e) => {
-        e.stopPropagation()
-        onClick()
-    })
     return node
 }
 
@@ -480,6 +282,34 @@ function injectStyle() {
 .ra-control { display: flex; justify-content: space-between; font-size: 14px; }
 .ra-keys { font-weight: 700; color: ${hex(t.text)}; }
 .ra-what { color: ${hex(t.dim)}; }
+.ra-panel.ra-wide { width: 620px; }
+.ra-brand { font-size: 24px; font-weight: 700; letter-spacing: 5px; white-space: nowrap; text-transform: uppercase; color: ${hex(t.text)}; }
+.ra-recipe { display: block; margin: 4px 0 14px; font-size: 13px; letter-spacing: 1px; color: ${hex(t.dim)}; }
+.ra-tiles { display: grid; gap: 10px; margin-top: 14px; }
+.ra-panel button.ra-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0; padding: 14px 16px; text-align: left; }
+.ra-panel button.ra-tile-main { border-color: ${rgba(t.accent, 0.6)}; }
+.ra-tile-name { font-size: 18px; letter-spacing: 1px; }
+.ra-tile-sub, .ra-card-blurb { font-size: 13px; font-weight: 600; color: ${hex(t.dim)}; letter-spacing: 0; }
+.ra-header { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.ra-header h2 { margin: 0; }
+.ra-panel button.ra-back { width: auto; margin: 0; padding: 4px 10px; font-size: 13px; }
+.ra-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ra-maps { grid-template-columns: repeat(2, 1fr); }
+.ra-panel button.ra-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; margin: 0; padding: 10px 12px; text-align: left; min-height: 92px; }
+.ra-panel button.ra-card.ra-on { background: ${rgba(t.accent, 0.12)}; }
+.ra-card-name { font-size: 15px; }
+.ra-card-meta { margin-top: auto; font-size: 12px; letter-spacing: 1px; color: ${hex(t.accent)}; }
+.ra-panel button.ra-map { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; column-gap: 12px; min-height: 0; align-items: start; }
+.ra-thumb { grid-row: span 2; height: 84px; image-rendering: pixelated; border-radius: 4px; }
+.ra-map .ra-card-meta { margin-top: 4px; }
+.ra-linkbox { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.ra-linkbox .ra-link { margin: 0; flex: 1; }
+.ra-players { display: grid; gap: 4px; }
+.ra-player { display: flex; justify-content: space-between; padding: 6px 10px; border-radius: 8px; background: ${rgba(t.text, 0.04)}; font-weight: 600; }
+.ra-player.ra-me .ra-player-name { color: ${hex(t.accent)}; }
+.ra-player-ready { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: ${hex(t.health)}; }
+.ra-error { color: ${hex(t.danger)}; opacity: 1; }
+@media (max-width: 700px) { .ra-panel.ra-wide { width: calc(100vw - 24px); } .ra-cards { grid-template-columns: repeat(2, 1fr); } }
 `
     document.head.append(style)
 }

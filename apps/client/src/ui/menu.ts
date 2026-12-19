@@ -1,0 +1,474 @@
+import { Sound } from '../core/helpers'
+import { Match } from '../game/match'
+import { activeTheme as theme } from '../themes/active'
+import { listThemes } from '../themes'
+import { MODE_NAMES, TEAM_COLORS } from './matchHud'
+
+export type Screen = 'hub' | 'practice' | 'friends' | 'settings'
+
+export type RoomInfo = {
+    role: 'host' | 'guest'
+    code: string
+    link: string
+    status: 'connecting' | 'hosting' | 'joined' | 'failed' | 'closed'
+    error?: string
+    players: number | null
+    online: boolean
+    route?: 'direct' | 'relayed' | 'server' | null
+    pingMs: number | null
+}
+
+export type MenuActions = {
+    setBots(count: number): void
+    setMode(mode: string): void
+    loadMap(name: string): Promise<boolean>
+    restartMatch(): void
+    isOnline(): boolean
+    room(): RoomInfo | null
+    hostGame(recipe: { mode: string; map: string }): void
+    leaveGame(): void
+    playerName(): string
+    savePlayerName(name: string): void
+    currentMap(): string
+}
+
+export type MenuContext = {
+    actions: MenuActions
+    close(): void
+    go(screen: Screen): void
+    rerender(): void
+}
+
+export const MODES = [
+    { id: 'ffa', blurb: 'Everyone for themselves. Most frags wins.' },
+    { id: 'lance', blurb: 'Lance only, one hit kills, no pickups.' },
+    { id: 'team', blurb: 'Red against blue. Team frags add up.' },
+    { id: 'duel', blurb: 'One on one. Ten minutes, no frag limit.' },
+    { id: 'arena', blurb: 'Full loadout, one life a round. First to 5.' },
+    { id: 'practice', blurb: 'No clock. Warm up against bots.' },
+]
+export const MAPS = [
+    { id: 'crucible', name: 'Crucible', size: '2–6 players' },
+    { id: 'spire', name: 'Spire', size: '2–8 players' },
+]
+
+const LENGTHS: Record<string, string> = {
+    practice: 'No clock',
+    ffa: '8 min · 25 frags',
+    duel: '10 min',
+    team: '10 min · 50 frags',
+    lance: '5 min · 30 frags',
+    arena: 'First to 5 rounds',
+}
+const CONTROLS: [string, string][] = [
+    ['W A S D', 'move, jump, crouch'],
+    ['Mouse or ↑ ↓', 'aim'],
+    ['← →', 'look left or right'],
+    ['Click or Space', 'fire'],
+    ['1 – 9 or wheel', 'switch weapon'],
+    ['R', 'ready or rematch'],
+    ['Tab', 'scores'],
+    ['Esc', 'menu'],
+]
+const thumbs = new Map<string, string>()
+const draft = { mode: '', map: '' }
+
+export function renderScreen(screen: Screen, ctx: MenuContext) {
+    switch (screen) {
+        case 'practice':
+            return practiceScreen(ctx)
+        case 'friends':
+            return friendsScreen(ctx)
+        case 'settings':
+            return settingsScreen(ctx)
+        default:
+            return hubScreen(ctx)
+    }
+}
+
+function hubScreen(ctx: MenuContext) {
+    const a = ctx.actions
+    const room = a.room()
+    const panel = el('div', 'ra-panel ra-hub')
+    panel.append(brand(), span(recipeLine(a), 'ra-recipe'))
+    panel.append(button('Resume', () => ctx.close(), 'ra-primary'))
+    const tiles = el('div', 'ra-tiles')
+    tiles.append(
+        tile(
+            room ? 'Friends match' : 'Play with friends',
+            room ? roomSummary(room) : 'Make a link and send it',
+            () => ctx.go('friends'),
+            'ra-tile-main',
+        ),
+        tile('Practice', 'Bots, any mode, any map', () => ctx.go('practice')),
+        tile('Settings', 'Name, theme, sound, keys', () => ctx.go('settings')),
+    )
+    panel.append(tiles)
+    return panel
+}
+
+function practiceScreen(ctx: MenuContext) {
+    const a = ctx.actions
+    const panel = el('div', 'ra-panel ra-wide')
+    panel.append(header('Practice', ctx))
+    if (a.isOnline()) {
+        panel.append(span('Leave the friends match to practise against bots.', 'ra-note'))
+        panel.append(button('Leave match', () => a.leaveGame()))
+        return panel
+    }
+    const mode = draft.mode || Match.state.mode
+    const map = draft.map || a.currentMap()
+    panel.append(
+        heading('Mode', 'h3'),
+        modeCards(mode, (id) => pick(ctx, id, null)),
+    )
+    panel.append(
+        heading('Map', 'h3'),
+        mapCards(map, (id) => pick(ctx, null, id)),
+    )
+    const bots = Match.standings().filter((s: { local: boolean }) => !s.local).length
+    const botRow = row('Bots')
+    botRow.append(
+        button('−', () => a.setBots(bots - 1), 'ra-small'),
+        span(String(bots), 'ra-value'),
+        button('+', () => a.setBots(bots + 1), 'ra-small'),
+    )
+    panel.append(botRow)
+    panel.append(
+        button(
+            'Start',
+            () => {
+                void startPractice(a, mode, map).then(() => ctx.close())
+            },
+            'ra-primary',
+        ),
+    )
+    return panel
+}
+
+function friendsScreen(ctx: MenuContext) {
+    const a = ctx.actions
+    const room = a.room()
+    const panel = el('div', 'ra-panel ra-wide')
+    panel.append(header(room ? 'Friends match' : 'Play with friends', ctx))
+    panel.append(nameRow(a))
+    if (!room) {
+        const mode = draft.mode && draft.mode !== 'practice' ? draft.mode : 'ffa'
+        const map = draft.map || a.currentMap()
+        const modes = MODES.filter((m) => m.id !== 'practice')
+        panel.append(
+            heading('Mode', 'h3'),
+            modeCards(mode, (id) => pick(ctx, id, null), modes),
+        )
+        panel.append(
+            heading('Map', 'h3'),
+            mapCards(map, (id) => pick(ctx, null, id)),
+        )
+        panel.append(
+            button('Create match and copy link', () => a.hostGame({ mode, map }), 'ra-primary'),
+        )
+        panel.append(
+            span('Friends open the link and land in your match. Up to 8 players.', 'ra-note'),
+        )
+        return panel
+    }
+    panel.append(span(roomStatus(room), 'ra-status'))
+    if (room.error) panel.append(span(room.error, 'ra-note ra-error'))
+    if (!room.online)
+        panel.append(span('Test mode: the link only works in this browser.', 'ra-note'))
+    if (room.status === 'hosting') {
+        panel.append(span('Your browser runs this match. Keep this tab open.', 'ra-note'))
+    }
+    if (room.status === 'hosting' || room.status === 'joined') {
+        panel.append(linkBox(room.link))
+        panel.append(heading('Players', 'h3'), playerList())
+        if (Match.canChangeRecipe) {
+            const current = Match.state.mode
+            const modes = MODES.filter((m) => m.id !== 'practice')
+            panel.append(
+                heading('Mode', 'h3'),
+                modeCards(
+                    current,
+                    (id) => {
+                        a.setMode(id)
+                        Sound.play('uiTick')
+                        setTimeout(ctx.rerender, 150)
+                    },
+                    modes,
+                ),
+            )
+        }
+    }
+    panel.append(button(room.role === 'host' ? 'End match' : 'Leave match', () => a.leaveGame()))
+    return panel
+}
+
+function settingsScreen(ctx: MenuContext) {
+    const a = ctx.actions
+    const panel = el('div', 'ra-panel')
+    panel.append(header('Settings', ctx), nameRow(a))
+    const themeRow = row('Theme', 'ra-row ra-stack')
+    for (const t of listThemes()) {
+        themeRow.append(
+            button(
+                t.name,
+                () => switchTheme(t.id),
+                t.id === theme.id ? 'ra-chip ra-on' : 'ra-chip',
+            ),
+        )
+    }
+    const volume = Math.round(Sound.getVolume() * 100)
+    const volumeRow = row('Volume')
+    volumeRow.append(
+        button('−', () => setVolume(-0.1, ctx), 'ra-small'),
+        span(`${volume}%`, 'ra-value'),
+        button('+', () => setVolume(0.1, ctx), 'ra-small'),
+    )
+    const controls = el('div', 'ra-controls')
+    for (const [keys, what] of CONTROLS) {
+        const line = el('div', 'ra-control')
+        line.append(span(keys, 'ra-keys'), span(what, 'ra-what'))
+        controls.append(line)
+    }
+    panel.append(themeRow, volumeRow, heading('Controls', 'h3'), controls)
+    return panel
+}
+
+async function startPractice(a: MenuActions, mode: string, map: string) {
+    draft.mode = ''
+    draft.map = ''
+    if (map !== a.currentMap()) await a.loadMap(map)
+    if (mode !== Match.state.mode) a.setMode(mode)
+    a.restartMatch()
+}
+
+function pick(ctx: MenuContext, mode: string | null, map: string | null) {
+    if (mode) draft.mode = mode
+    if (map) draft.map = map
+    Sound.play('uiTick')
+    ctx.rerender()
+}
+
+function modeCards(selected: string, onPick: (id: string) => void, modes = MODES) {
+    const grid = el('div', 'ra-cards')
+    for (const m of modes) {
+        const card = button('', () => onPick(m.id), `ra-card${m.id === selected ? ' ra-on' : ''}`)
+        card.append(
+            span(MODE_NAMES[m.id] ?? m.id, 'ra-card-name'),
+            span(m.blurb, 'ra-card-blurb'),
+            span(LENGTHS[m.id] ?? '', 'ra-card-meta'),
+        )
+        grid.append(card)
+    }
+    return grid
+}
+
+function mapCards(selected: string, onPick: (id: string) => void) {
+    const grid = el('div', 'ra-cards ra-maps')
+    for (const m of MAPS) {
+        const card = button(
+            '',
+            () => onPick(m.id),
+            `ra-card ra-map${m.id === selected ? ' ra-on' : ''}`,
+        )
+        const img = el('img', 'ra-thumb') as HTMLImageElement
+        img.alt = m.name
+        void mapThumb(m.id).then((src) => (img.src = src))
+        card.append(img, span(m.name, 'ra-card-name'), span(m.size, 'ra-card-meta'))
+        grid.append(card)
+    }
+    return grid
+}
+
+async function mapThumb(id: string) {
+    const cached = thumbs.get(id)
+    if (cached) return cached
+    const text = await fetch(`/maps/${id}.txt`).then((r) => r.text())
+    const rows = text.replace(/\r/g, '').split('\n').filter(Boolean)
+    const cols = Math.max(...rows.map((r) => r.length))
+    const cell = 6
+    const canvas = document.createElement('canvas')
+    canvas.width = cols * cell
+    canvas.height = rows.length * cell
+    const g = canvas.getContext('2d')!
+    g.fillStyle = hex(theme.ui.panel)
+    g.fillRect(0, 0, canvas.width, canvas.height)
+    rows.forEach((line, y) => {
+        for (let x = 0; x < line.length; x++) {
+            const ch = line[x]
+            if (ch === '0' || ch === '1' || ch === '2') {
+                g.fillStyle =
+                    ch === '1' ? TEAM_COLORS[1]! : ch === '2' ? TEAM_COLORS[2]! : hex(theme.ui.dim)
+                g.fillRect(x * cell, y * cell, cell, cell)
+            } else if (ch && ch !== ' ') {
+                g.fillStyle = hex(theme.ui.accent)
+                g.fillRect(x * cell + 2, y * cell + 2, cell - 4, cell - 4)
+            }
+        }
+    })
+    const src = canvas.toDataURL()
+    thumbs.set(id, src)
+    return src
+}
+
+function playerList() {
+    const list = el('div', 'ra-players')
+    for (const s of Match.standings() as {
+        name: string
+        local: boolean
+        team: number
+        ready: boolean
+    }[]) {
+        const line = el('div', `ra-player${s.local ? ' ra-me' : ''}`)
+        const name = span(s.name, 'ra-player-name')
+        if (s.team) name.style.color = TEAM_COLORS[s.team] ?? ''
+        line.append(name, span(s.ready ? 'Ready' : '', 'ra-player-ready'))
+        list.append(line)
+    }
+    return list
+}
+
+function linkBox(link: string) {
+    const box = el('div', 'ra-linkbox')
+    const input = el('input', 'ra-input ra-link') as HTMLInputElement
+    input.readOnly = true
+    input.value = link
+    input.addEventListener('focus', () => input.select())
+    const copy = button(
+        'Copy link',
+        () => {
+            void copyText(link, input).then(() => {
+                copy.textContent = 'Copied'
+                setTimeout(() => (copy.textContent = 'Copy link'), 1500)
+            })
+        },
+        'ra-small',
+    )
+    box.append(input, copy)
+    return box
+}
+
+function nameRow(a: MenuActions) {
+    const nameRow = row('Name')
+    const input = el('input', 'ra-input') as HTMLInputElement
+    input.value = a.playerName()
+    input.maxLength = 24
+    input.addEventListener('change', () => a.savePlayerName(input.value))
+    nameRow.append(input)
+    return nameRow
+}
+
+function header(title: string, ctx: MenuContext) {
+    const bar = el('div', 'ra-header')
+    bar.append(
+        button('‹ Back', () => ctx.go('hub'), 'ra-back'),
+        heading(title),
+    )
+    return bar
+}
+
+function brand() {
+    const node = el('div', 'ra-brand')
+    node.textContent = 'Raster Arena'
+    return node
+}
+
+function recipeLine(a: MenuActions) {
+    const m = Match.state
+    const map = MAPS.find((x) => x.id === a.currentMap())?.name ?? a.currentMap()
+    const parts = [MODE_NAMES[m.mode] ?? m.mode, map]
+    if (m.mode !== 'practice') parts.push(LENGTHS[m.mode] ?? '')
+    return parts.join(' · ')
+}
+
+function roomSummary(room: RoomInfo) {
+    const players = Match.standings().length
+    return `${room.role === 'host' ? 'Hosting' : 'Joined'} · ${players} in match`
+}
+
+export function roomStatus(room: RoomInfo) {
+    switch (room.status) {
+        case 'connecting':
+            return room.role === 'host' ? 'Starting…' : 'Joining…'
+        case 'hosting':
+            return `You are hosting · ${room.players ?? 1} in match`
+        case 'joined':
+            return [
+                'Connected',
+                room.route === 'server' ? 'server' : room.route,
+                room.pingMs === null ? null : `${room.pingMs} ms`,
+            ]
+                .filter(Boolean)
+                .join(' · ')
+        case 'failed':
+            return `Could not connect${room.error ? `: ${room.error}` : ''}`
+        case 'closed':
+            return 'The match has ended.'
+    }
+}
+
+async function copyText(text: string, input: HTMLInputElement) {
+    try {
+        await navigator.clipboard.writeText(text)
+    } catch {
+        input.select()
+        document.execCommand('copy')
+    }
+}
+
+function switchTheme(id: string) {
+    if (id === theme.id) return
+    const params = new URLSearchParams(location.search)
+    params.set('theme', id)
+    location.search = params.toString()
+}
+
+function setVolume(delta: number, ctx: MenuContext) {
+    Sound.setVolume(Sound.getVolume() + delta)
+    Sound.play('uiTick')
+    ctx.rerender()
+}
+
+function tile(title: string, sub: string, onClick: () => void, extra = '') {
+    const node = button('', onClick, `ra-tile ${extra}`)
+    node.append(span(title, 'ra-tile-name'), span(sub, 'ra-tile-sub'))
+    return node
+}
+
+function el(tag: string, className = '') {
+    const node = document.createElement(tag)
+    if (className) node.className = className
+    return node
+}
+
+function span(text: string, className = '') {
+    const node = el('span', className)
+    node.textContent = text
+    return node
+}
+
+function heading(text: string, tag = 'h2') {
+    const node = el(tag)
+    node.textContent = text
+    return node
+}
+
+function row(label: string, className = 'ra-row') {
+    const node = el('div', className)
+    node.append(span(label, 'ra-label'))
+    return node
+}
+
+function button(text: string, onClick: () => void, className = '') {
+    const node = el('button', className) as HTMLButtonElement
+    node.textContent = text
+    node.addEventListener('click', (e) => {
+        e.stopPropagation()
+        onClick()
+    })
+    return node
+}
+
+function hex(color: number) {
+    return `#${color.toString(16).padStart(6, '0')}`
+}

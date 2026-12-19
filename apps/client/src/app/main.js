@@ -25,6 +25,7 @@ import { Match } from '../game/match'
 import { World } from '../game/world'
 import { applyWeaponInput, clearInputFrame } from '../game/input'
 import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
+import { mountTitle } from '../ui/title'
 import { createRecorder } from '../game/recorder'
 
 const AIM_INPUT_SCALE = 0.5
@@ -101,9 +102,11 @@ Match.setActions({
     leaveGame,
     playerName,
     savePlayerName,
+    currentMap,
 })
 listenForMatchSounds()
 mountOverlay()
+if (!readRoomParams()) mountTitle()
 if (import.meta.env.DEV) {
     window.__ra = { localPlayer, Physics, Sound, network, Match }
     void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
@@ -558,11 +561,17 @@ async function updateRoute() {
     refreshMenu()
 }
 
-function hostGame() {
+function hostGame({ mode, map } = {}) {
     const params = new URLSearchParams(location.search)
     params.delete('join')
     params.set('host', newRoomCode())
+    if (mode) params.set('mode', mode)
+    if (map) params.set('mapfile', map)
     location.search = params.toString()
+}
+
+function currentMap() {
+    return new URLSearchParams(location.search).get('mapfile') ?? 'crucible'
 }
 
 function leaveGame() {

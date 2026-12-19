@@ -66,7 +66,7 @@ export function mountMatchHud(root: HTMLElement) {
     ui.banner = el('div', 'mh-banner mh-hidden')
     ui.event = el('div', 'mh-event mh-hidden')
     ui.end = el('div', 'mh-end mh-hidden')
-    root.append(ui.top, ui.banner, ui.event, ui.end)
+    root.prepend(ui.top, ui.banner, ui.event, ui.end)
 
     Match.onKill((event: { attackerLocal: boolean; victim: string }) => {
         if (event.attackerLocal) showEvent(`You fragged ${event.victim}`)
