@@ -29,6 +29,14 @@ Gate: FFA ends at the frag limit locally, in a browser-hosted match and on the s
 
 ## 10.3 — Modes
 
+- `Mode::rules()` in match_rules is the one source for per-mode rules: loadout (`default`, `lance`, `full`), instakill, pickups, friendly fire (always off), rounds. They go to clients in the match JSON under `rules`.
+- Lance Arena: spawn with only the Lance (rail) and infinite ammo, any hit from another player kills, no pickups (items held inactive).
+- Duel: FFA scoring, 10 min clock, no frag limit; the HUD shows you vs the opponent when exactly 2 players.
+- Team Deathmatch: teams alternate on join (red 1, blue 2), team score = sum of frags, team kills cost a frag and deal no damage, players are recoloured with the red and blue skins, bots ignore teammates.
+- Arena: full loadout and 100 armor, no pickups, one life per round. The last player standing wins the round; the frag limit is the round limit (5). Between rounds the 3 s countdown runs again with "Round N"; frags carry over, rounds count wins.
+- `physics_core::PlayerState` gained `team` and `one_shot`; `game_sim::apply_damage` and the JS `Player.takeDamage` read them. The JS side reads `Match.rules`, `Match.teamOf`, `Match.canRespawn`.
+- Not done: round timeout with health drain in Arena, team Arena, stronger team colours than the skin tint.
+
 ## 10.4 — Front end
 
 ## 10.5 — Lobby and automatic transport

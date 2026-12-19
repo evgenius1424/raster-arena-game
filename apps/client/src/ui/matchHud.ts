@@ -9,6 +9,7 @@ type Standing = {
     team: number
     frags: number
     deaths: number
+    rounds: number
     ready: boolean
 }
 type Winner = { player?: number; team?: number; draw?: boolean } | null
@@ -20,6 +21,9 @@ type State = {
     teams: boolean
     winner: Winner
     teamScores: [number, number]
+    round: number
+    eliminated: number[]
+    rules: { rounds: boolean; instakill: boolean }
 }
 
 export const MODE_NAMES: Record<string, string> = {
@@ -119,7 +123,11 @@ function tickClock(state: State) {
     if (second === track.second) return
     track.second = second
     if (state.phase === 'countdown' && second > 0) {
-        showBanner(String(second), MODE_NAMES[state.mode] ?? '', 'mh-count')
+        const sub =
+            state.rules.rounds && state.round > 0
+                ? `Round ${state.round + 1}`
+                : (MODE_NAMES[state.mode] ?? '')
+        showBanner(String(second), sub, 'mh-count')
         Sound.play('countdownTick')
         return
     }
@@ -169,25 +177,32 @@ function topHtml(state: State) {
         const other = list.find((s) => s !== me)!
         return `<div class="mh-race">${duelSide(me, true)}${clockHtml}${duelSide(other, false)}</div>`
     }
-    return `${clockHtml}<div class="mh-line">${ffaLine(list, state.fragLimit)}</div>`
+    const out = list.some((s) => s.local && state.eliminated.includes(s.id))
+    const alive = list.length - state.eliminated.length
+    const round = state.rules.rounds
+        ? `<div class="mh-sub">Round ${state.round} · ${alive} alive${out ? ' · you are out' : ''}</div>`
+        : ''
+    return `${clockHtml}<div class="mh-line">${ffaLine(list, state.fragLimit, state.rules.rounds)}</div>${round}`
 }
 
-function ffaLine(list: Standing[], limit: number) {
+function ffaLine(list: Standing[], limit: number, rounds: boolean) {
     const me = list.find((s) => s.local)
     if (!me) return ''
+    const score = (s: Standing) => (rounds ? s.rounds : s.frags)
     const others = list.filter((s) => s !== me)
-    const best = Math.max(...others.map((s) => s.frags), -Infinity)
-    const rank = 1 + others.filter((s) => s.frags > me.frags).length
+    const best = Math.max(...others.map(score), -Infinity)
+    const rank = 1 + others.filter((s) => score(s) > score(me)).length
     const gap =
         others.length === 0
             ? ''
-            : me.frags > best
-              ? ` · <span class="mh-up">+${me.frags - best}</span>`
-              : me.frags === best
+            : score(me) > best
+              ? ` · <span class="mh-up">+${score(me) - best}</span>`
+              : score(me) === best
                 ? ' · tied'
                 : ` · leader ${best}`
     const cap = limit > 0 ? ` · to ${limit}` : ''
-    return `<span class="mh-rank">${ordinal(rank)}</span> ${me.frags}${gap}${cap}`
+    const unit = rounds ? ` win${score(me) === 1 ? '' : 's'}` : ''
+    return `<span class="mh-rank">${ordinal(rank)}</span> ${score(me)}${unit}${gap}${cap}`
 }
 
 function teamSide(team: number, score: number, limit: number) {
@@ -214,7 +229,8 @@ function endHtml(state: State) {
     const rows = list
         .map((s, i) => {
             const color = state.teams ? ` style="color:${TEAM_COLORS[s.team]}"` : ''
-            return `<tr class="${s.local ? 'mh-me' : ''}"><td>${i + 1}</td><td${color}>${escape(s.name)}</td><td>${s.frags}</td><td>${s.deaths}</td></tr>`
+            const rounds = state.rules.rounds ? `<td>${s.rounds}</td>` : ''
+            return `<tr class="${s.local ? 'mh-me' : ''}"><td>${i + 1}</td><td${color}>${escape(s.name)}</td>${rounds}<td>${s.frags}</td><td>${s.deaths}</td></tr>`
         })
         .join('')
     const awards = pickAwards(list)
@@ -231,7 +247,7 @@ function endHtml(state: State) {
 <div class="mh-mode">${MODE_NAMES[state.mode] ?? state.mode}</div>
 <div class="mh-winner" style="color:${winnerColor(state)}">${winnerText(state, list)}</div>
 <div class="mh-awards">${awards}</div>
-<table><tr><th>#</th><th>Player</th><th>Frags</th><th>Deaths</th></tr>${rows}</table>
+<table><tr><th>#</th><th>Player</th>${state.rules.rounds ? '<th>Rounds</th>' : ''}<th>Frags</th><th>Deaths</th></tr>${rows}</table>
 <div class="mh-sub">${vote}</div>
 </div>`
 }

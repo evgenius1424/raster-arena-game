@@ -1,7 +1,7 @@
 mod json;
 mod recipe;
 
-pub use recipe::{Mode, Recipe};
+pub use recipe::{Loadout, Mode, Recipe, Rules};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -26,6 +26,7 @@ pub struct Entry {
     pub team: u8,
     pub frags: i32,
     pub deaths: u32,
+    pub rounds: u32,
     pub ready: bool,
 }
 
@@ -39,6 +40,9 @@ pub struct Match {
     winner: Option<Winner>,
     version: u64,
     reset_pending: bool,
+    round: u32,
+    team_rounds: [u32; 3],
+    eliminated: Vec<u64>,
 }
 
 impl Phase {
@@ -65,6 +69,9 @@ impl Match {
             winner: None,
             version: 1,
             reset_pending: false,
+            round: 0,
+            team_rounds: [0; 3],
+            eliminated: Vec::new(),
         };
         game.restart(now_ms);
         game
@@ -88,6 +95,26 @@ impl Match {
 
     pub fn winner(&self) -> Option<Winner> {
         self.winner
+    }
+
+    pub fn rules(&self) -> Rules {
+        self.recipe.mode.rules()
+    }
+
+    pub fn round(&self) -> u32 {
+        self.round
+    }
+
+    pub fn eliminated(&self) -> &[u64] {
+        &self.eliminated
+    }
+
+    pub fn team_of(&self, id: u64) -> u8 {
+        self.entry(id).map_or(0, |entry| entry.team)
+    }
+
+    pub fn can_respawn(&self, id: u64) -> bool {
+        !(self.rules().rounds && self.scoring() && self.eliminated.contains(&id))
     }
 
     pub fn frozen(&self) -> bool {
@@ -121,6 +148,8 @@ impl Match {
     pub fn restart(&mut self, now_ms: u64) {
         self.now_ms = now_ms;
         self.winner = None;
+        self.round = 0;
+        self.eliminated.clear();
         self.warmup_since_ms = None;
         self.zero_scores();
         self.clear_ready();
@@ -144,6 +173,7 @@ impl Match {
                 team,
                 frags: 0,
                 deaths: 0,
+                rounds: 0,
                 ready: false,
             });
         }
@@ -190,8 +220,15 @@ impl Match {
                 }
             }
         }
+        if self.rules().rounds && !self.eliminated.contains(&victim) {
+            self.eliminated.push(victim);
+        }
         self.touch();
-        self.check_score_end();
+        if self.rules().rounds {
+            self.check_round_end();
+        } else {
+            self.check_score_end();
+        }
         true
     }
 
@@ -204,8 +241,12 @@ impl Match {
                 if !enough {
                     self.enter(Phase::Warmup);
                 } else if self.elapsed_ms() >= self.recipe.countdown_ms {
-                    self.zero_scores();
+                    if self.round == 0 {
+                        self.zero_scores();
+                    }
                     self.clear_ready();
+                    self.eliminated.clear();
+                    self.round += 1;
                     self.reset_pending = true;
                     self.enter(Phase::Live);
                 }
@@ -249,11 +290,22 @@ impl Match {
     }
 
     pub fn team_score(&self, team: u8) -> i32 {
+        if self.rules().rounds {
+            return self.team_rounds.get(team as usize).copied().unwrap_or(0) as i32;
+        }
         self.entries
             .iter()
             .filter(|entry| entry.team == team)
             .map(|entry| entry.frags)
             .sum()
+    }
+
+    pub fn score_of(&self, entry: &Entry) -> i32 {
+        if self.rules().rounds {
+            entry.rounds as i32
+        } else {
+            entry.frags
+        }
     }
 
     pub fn leader(&self) -> Winner {
@@ -269,8 +321,8 @@ impl Match {
         let mut tied = false;
         for entry in &self.entries {
             match best {
-                Some(top) if entry.frags == top.frags => tied = true,
-                Some(top) if entry.frags < top.frags => {}
+                Some(top) if self.score_of(entry) == self.score_of(top) => tied = true,
+                Some(top) if self.score_of(entry) < self.score_of(top) => {}
                 _ => {
                     best = Some(entry);
                     tied = false;
@@ -323,12 +375,50 @@ impl Match {
         } else {
             self.entries
                 .iter()
-                .map(|entry| entry.frags)
+                .map(|entry| self.score_of(entry))
                 .max()
                 .unwrap_or(0)
         };
         if top >= limit {
             self.finish(leader);
+        }
+    }
+
+    fn check_round_end(&mut self) {
+        let alive: Vec<&Entry> = self
+            .entries
+            .iter()
+            .filter(|entry| !self.eliminated.contains(&entry.id))
+            .collect();
+        let round_winner = if self.recipe.mode.teams() {
+            let red = alive.iter().any(|entry| entry.team == 1);
+            let blue = alive.iter().any(|entry| entry.team == 2);
+            match (red, blue) {
+                (true, true) => return,
+                (true, false) => Winner::Team(1),
+                (false, true) => Winner::Team(2),
+                (false, false) => Winner::Draw,
+            }
+        } else {
+            match alive.as_slice() {
+                [] => Winner::Draw,
+                [last] => Winner::Player(last.id),
+                _ => return,
+            }
+        };
+        match round_winner {
+            Winner::Team(team) => self.team_rounds[team as usize] += 1,
+            Winner::Player(id) => {
+                if let Some(entry) = self.entry_mut(id) {
+                    entry.rounds += 1;
+                }
+            }
+            Winner::Draw => {}
+        }
+        let before = self.phase;
+        self.check_score_end();
+        if self.phase == before {
+            self.enter(Phase::Countdown);
         }
     }
 
@@ -358,7 +448,9 @@ impl Match {
         for entry in &mut self.entries {
             entry.frags = 0;
             entry.deaths = 0;
+            entry.rounds = 0;
         }
+        self.team_rounds = [0; 3];
     }
 
     fn clear_ready(&mut self) {

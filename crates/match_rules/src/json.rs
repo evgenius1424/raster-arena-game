@@ -25,16 +25,28 @@ pub fn encode(game: &Match) -> String {
         }
         let _ = write!(
             out,
-            "{{\"id\":{},\"name\":\"{}\",\"team\":{},\"frags\":{},\"deaths\":{},\"ready\":{}}}",
+            "{{\"id\":{},\"name\":\"{}\",\"team\":{},\"frags\":{},\"deaths\":{},\"rounds\":{},\"ready\":{}}}",
             entry.id,
             escape(&entry.name),
             entry.team,
             entry.frags,
             entry.deaths,
+            entry.rounds,
             entry.ready,
         );
     }
-    out.push_str("]}");
+    let rules = game.rules();
+    let _ = write!(
+        out,
+        "],\"round\":{},\"rules\":{{\"loadout\":\"{}\",\"instakill\":{},\"pickups\":{},\"friendlyFire\":{},\"rounds\":{}}},\"eliminated\":{:?}}}",
+        game.round(),
+        rules.loadout.id(),
+        rules.instakill,
+        rules.pickups,
+        rules.friendly_fire,
+        rules.rounds,
+        game.eliminated(),
+    );
     out
 }
 

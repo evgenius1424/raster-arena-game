@@ -48,7 +48,11 @@ class BotManagerClass {
     update() {
         this.matchTick++
         for (const bot of this.bots) {
-            if (bot.player.dead && bot.player.respawnTimer <= 0) {
+            if (
+                bot.player.dead &&
+                bot.player.respawnTimer <= 0 &&
+                Match.canRespawn(bot.player.id)
+            ) {
                 this.respawnBot(bot)
             }
             bot.update(this.allPlayers)

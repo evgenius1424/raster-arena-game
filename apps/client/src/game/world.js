@@ -1,5 +1,6 @@
 import { Sound, WeaponId } from '../core/helpers'
 import { Render } from '../render'
+import { Match } from './match'
 import { Map } from './map'
 import { Physics, PhysicsConstants } from './physics'
 import { Projectiles } from './projectiles'
@@ -75,7 +76,13 @@ export const World = {
 
     stepItems() {
         const players = hooks.getPlayers()
+        const pickups = Match.rules.pickups
         for (const item of Map.getItems()) {
+            if (!pickups) {
+                item.active = false
+                item.respawnTimer = Math.max(item.respawnTimer, 1)
+                continue
+            }
             if (!item.active) {
                 if (--item.respawnTimer <= 0) {
                     item.active = true

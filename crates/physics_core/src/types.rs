@@ -54,6 +54,8 @@ pub struct PlayerState {
     pub last_key_up: bool,
     pub last_was_jump: bool,
     pub speed_jump_dir: i32,
+    pub team: u8,
+    pub one_shot: bool,
 }
 
 impl PlayerState {
@@ -94,6 +96,8 @@ impl PlayerState {
             last_key_up: false,
             last_was_jump: false,
             speed_jump_dir: 0,
+            team: 0,
+            one_shot: false,
         }
     }
 
@@ -211,7 +215,14 @@ pub fn expand_aabb(aabb: Aabb, padding: f32) -> Aabb {
     }
 }
 
-fn clip_axis(origin: f32, delta: f32, min: f32, max: f32, t_min: &mut f32, t_max: &mut f32) -> bool {
+fn clip_axis(
+    origin: f32,
+    delta: f32,
+    min: f32,
+    max: f32,
+    t_min: &mut f32,
+    t_max: &mut f32,
+) -> bool {
     if delta.abs() < f32::EPSILON {
         return origin >= min && origin <= max;
     }

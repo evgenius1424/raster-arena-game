@@ -1,4 +1,5 @@
 use super::*;
+use crate::recipe::Loadout;
 
 fn ffa(time_s: u32, frags: u32) -> Match {
     let mut game = Match::new(Recipe::preset(Mode::Ffa).with_limits(time_s, frags), 0);
@@ -192,4 +193,78 @@ fn warmup_ready_votes_do_not_carry_into_the_end_screen() {
     game.record_kill(2, Some(1));
     game.step(20 + game.recipe().countdown_ms);
     assert_eq!(game.phase(), Phase::Ended);
+}
+
+fn arena(players: u64, rounds: u32) -> Match {
+    let mut game = Match::new(Recipe::preset(Mode::Arena).with_limits(600, rounds), 0);
+    for id in 1..=players {
+        game.add_player(id, "p");
+    }
+    game
+}
+
+#[test]
+fn lance_rules_are_one_hit_lance_only_without_pickups() {
+    let rules = Mode::Lance.rules();
+    assert_eq!(rules.loadout, Loadout::Lance);
+    assert!(rules.instakill && !rules.pickups && !rules.rounds);
+    assert!(Mode::Ffa.rules().pickups);
+}
+
+#[test]
+fn arena_round_goes_to_the_last_player_standing() {
+    let mut game = arena(3, 2);
+    let start = go_live(&mut game);
+    assert_eq!(game.round(), 1);
+    game.record_kill(2, Some(1));
+    assert!(!game.can_respawn(2));
+    assert!(game.can_respawn(1));
+    assert_eq!(game.phase(), Phase::Live);
+    game.record_kill(3, Some(1));
+    assert_eq!(game.phase(), Phase::Countdown);
+    assert_eq!(game.entries()[0].rounds, 1);
+    assert_eq!(game.entries()[0].frags, 2);
+    game.take_reset();
+    game.step(start + game.recipe().countdown_ms);
+    assert_eq!(game.phase(), Phase::Live);
+    assert_eq!(game.round(), 2);
+    assert!(game.take_reset());
+    assert!(game.can_respawn(2));
+    assert_eq!(game.entries()[0].frags, 2);
+}
+
+#[test]
+fn arena_match_ends_at_the_round_limit() {
+    let mut game = arena(2, 2);
+    let mut now = go_live(&mut game);
+    game.record_kill(2, Some(1));
+    now += game.recipe().countdown_ms;
+    game.step(now);
+    game.record_kill(2, Some(1));
+    assert_eq!(game.phase(), Phase::Ended);
+    assert_eq!(game.winner(), Some(Winner::Player(1)));
+}
+
+#[test]
+fn only_team_mode_assigns_teams() {
+    let mut game = Match::new(Recipe::preset(Mode::Arena).with_limits(600, 3), 0);
+    let mut team = Match::new(Recipe::preset(Mode::Team), 0);
+    team.add_player(9, "x");
+    assert_eq!(team.team_of(9), 1);
+    for id in 1..=2 {
+        game.add_player(id, "p");
+    }
+    go_live(&mut game);
+    assert_eq!(game.team_of(1), 0);
+}
+
+#[test]
+fn json_carries_rules_and_rounds() {
+    let mut game = arena(2, 3);
+    go_live(&mut game);
+    game.record_kill(2, Some(1));
+    let json = game.to_json();
+    assert!(json.contains("\"loadout\":\"full\""));
+    assert!(json.contains("\"rounds\":1"));
+    assert!(json.contains("\"round\":1"));
 }

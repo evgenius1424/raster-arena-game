@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use binary_protocol::MatchCmd;
 use bytes::Bytes;
-use match_rules::{Match, Mode, Recipe};
+use match_rules::{Loadout, Match, Mode, Recipe};
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
@@ -283,6 +283,7 @@ impl Sim {
             state.prev_x = state.x;
             state.prev_y = state.y;
         }
+        apply_loadout(&mut state, self.game.rules().loadout);
         state
     }
 
@@ -317,6 +318,8 @@ impl Sim {
 
     fn simulate(&mut self) {
         let frozen = self.game.frozen();
+        let rules = self.game.rules();
+        let game = &self.game;
         let map = &self.map;
         self.scratch_events.clear();
         self.scratch_hit_actions.clear();
@@ -352,7 +355,14 @@ impl Sim {
             }
 
             step_player(state, map);
-            respawn_if_ready_with_rng(state, map, &mut self.rng);
+            state.team = game.team_of(slot.id.0);
+            state.one_shot = rules.instakill;
+            if state.dead && game.can_respawn(slot.id.0) {
+                respawn_if_ready_with_rng(state, map, &mut self.rng);
+                if !state.dead {
+                    apply_loadout(state, rules.loadout);
+                }
+            }
         }
 
         let states = &mut self.players.states;
@@ -384,7 +394,14 @@ impl Sim {
             });
         }
 
-        process_item_pickups(states, &mut self.items);
+        if rules.pickups {
+            process_item_pickups(states, &mut self.items);
+        } else {
+            for item in &mut self.items {
+                item.active = false;
+                item.respawn_timer = item.respawn_timer.max(1);
+            }
+        }
         self.record_kills();
 
         self.pending_snapshot_events
@@ -467,6 +484,24 @@ impl PlayerStore {
             self.index.insert(moved.id, idx);
         }
         true
+    }
+}
+
+fn apply_loadout(state: &mut PlayerState, loadout: Loadout) {
+    match loadout {
+        Loadout::Default => {}
+        Loadout::Lance => {
+            let rail = WeaponId::Rail as usize;
+            state.weapons = [false; crate::constants::WEAPON_COUNT];
+            state.weapons[rail] = true;
+            state.ammo[rail] = -1;
+            state.current_weapon = rail as i32;
+            state.armor = 0;
+        }
+        Loadout::Full => {
+            state.weapons = [true; crate::constants::WEAPON_COUNT];
+            state.armor = 100;
+        }
     }
 }
 

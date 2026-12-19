@@ -18,6 +18,15 @@ const EMPTY_STATE = Object.freeze({
     winner: null,
     score: [0, 0],
     players: [],
+    round: 0,
+    rules: {
+        loadout: 'default',
+        instakill: false,
+        pickups: true,
+        friendlyFire: false,
+        rounds: false,
+    },
+    eliminated: [],
 })
 
 const roster = new Map()
@@ -137,6 +146,7 @@ export const Match = {
                 team: p.team,
                 frags: p.frags,
                 deaths: p.deaths,
+                rounds: p.rounds ?? 0,
                 ready: p.ready,
             }))
             .sort(
@@ -155,7 +165,21 @@ export const Match = {
             teams: s.teams,
             winner: s.winner,
             teamScores: s.score,
+            round: s.round ?? 0,
+            eliminated: s.eliminated ?? [],
+            rules: s.rules ?? EMPTY_STATE.rules,
         }
+    },
+    get rules() {
+        return state.snapshot.rules ?? EMPTY_STATE.rules
+    },
+    teamOf(id) {
+        return state.snapshot.players.find((p) => p.id === id)?.team ?? 0
+    },
+    canRespawn(id) {
+        const s = state.snapshot
+        const scoring = s.phase === 'live' || s.phase === 'overtime'
+        return !(s.rules?.rounds && scoring && s.eliminated?.includes(id))
     },
     get frozen() {
         const phase = state.snapshot.phase

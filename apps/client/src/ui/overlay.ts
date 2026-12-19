@@ -4,7 +4,15 @@ import { activeTheme as theme } from '../themes/active'
 import { listThemes } from '../themes'
 import { MODE_NAMES, TEAM_COLORS, mountMatchHud } from './matchHud'
 
-type Standing = { id: number; name: string; local: boolean; frags: number; deaths: number }
+type Standing = {
+    id: number
+    name: string
+    local: boolean
+    team: number
+    frags: number
+    deaths: number
+    rounds: number
+}
 type KillEvent = {
     victim: string
     attacker: string | null
@@ -36,7 +44,7 @@ type Actions = {
 }
 
 const MAPS = ['crucible', 'spire']
-const LOCAL_MODES = ['practice', 'ffa']
+const LOCAL_MODES = ['practice', 'ffa', 'duel', 'team', 'lance', 'arena']
 const FEED_LIMIT = 5
 const FEED_TTL_MS = 4500
 const CONTROLS: [string, string][] = [
@@ -138,14 +146,21 @@ function showBoard(visible: boolean) {
 
 function renderBoard() {
     if (!ui.board) return
+    const rounds = Match.state.rules.rounds
     const rows = (Match.standings() as Standing[]).map((s, i) => {
         const tr = el('tr', s.local ? 'ra-me' : '')
-        tr.append(td(String(i + 1)), td(s.name), td(String(s.frags)), td(String(s.deaths)))
+        const name = td(s.name)
+        if (s.team) name.style.color = TEAM_COLORS[s.team] ?? ''
+        tr.append(td(String(i + 1)), name)
+        if (rounds) tr.append(td(String(s.rounds)))
+        tr.append(td(String(s.frags)), td(String(s.deaths)))
         return tr
     })
     const table = el('table')
     const head = el('tr')
-    head.append(th('#'), th('Player'), th('Frags'), th('Deaths'))
+    head.append(th('#'), th('Player'))
+    if (rounds) head.append(th('Rounds'))
+    head.append(th('Frags'), th('Deaths'))
     table.append(head, ...rows)
     ui.board.replaceChildren(heading('Scores'), span(matchLine(), 'ra-note'), table)
 }

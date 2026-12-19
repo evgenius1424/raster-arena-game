@@ -1,4 +1,5 @@
 import { Input, Settings, Sound, WeaponId, Console } from '../core/helpers'
+import { SkinId } from '../core/models'
 import { Map } from '../game/map'
 import { Player } from '../game/player'
 import { Physics, PhysicsConstants } from '../game/physics'
@@ -281,9 +282,20 @@ function gameLoop(timestamp, player) {
     const steps = Physics.consumeTicks(timestamp)
     for (let i = 0; i < steps; i++) stepLocalTick(player)
 
+    applyTeamSkins(BotManager.getAllPlayers())
     Render.renderGame(player, BotManager.getBots())
     playFrameSounds(BotManager.getAllPlayers())
     requestAnimationFrame((ts) => gameLoop(ts, player))
+}
+
+function applyTeamSkins(players) {
+    const teams = Match.state.teams
+    for (const p of players) {
+        p.baseSkin ??= p.skin
+        const team = teams ? Match.teamOf(p.id) : 0
+        const skin = team === 1 ? SkinId.RED : team === 2 ? SkinId.BLUE : p.baseSkin
+        if (p.skin !== skin) p.skin = skin
+    }
 }
 
 function stepLocalTick(player) {
@@ -349,6 +361,7 @@ function stepNetworkFrame(timestamp, player) {
 
     network.updateInterpolation()
     updateNetDebugOverlay(timestamp)
+    applyTeamSkins([player, ...remotePlayers])
     Render.renderGame(player, getRemoteBotWrappers(remotePlayers))
     playFrameSounds([player, ...remotePlayers])
 }

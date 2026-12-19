@@ -11,6 +11,22 @@ pub enum Mode {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Loadout {
+    Default,
+    Lance,
+    Full,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rules {
+    pub loadout: Loadout,
+    pub instakill: bool,
+    pub pickups: bool,
+    pub friendly_fire: bool,
+    pub rounds: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Recipe {
     pub mode: Mode,
     pub time_limit_ms: u64,
@@ -50,10 +66,34 @@ impl Mode {
         matches!(self, Mode::Team)
     }
 
+    pub fn rules(self) -> Rules {
+        Rules {
+            loadout: match self {
+                Mode::Lance => Loadout::Lance,
+                Mode::Arena => Loadout::Full,
+                _ => Loadout::Default,
+            },
+            instakill: self == Mode::Lance,
+            pickups: !matches!(self, Mode::Lance | Mode::Arena),
+            friendly_fire: false,
+            rounds: self == Mode::Arena,
+        }
+    }
+
     pub fn min_players(self) -> usize {
         match self {
             Mode::Practice => 1,
             _ => 2,
+        }
+    }
+}
+
+impl Loadout {
+    pub fn id(self) -> &'static str {
+        match self {
+            Loadout::Default => "default",
+            Loadout::Lance => "lance",
+            Loadout::Full => "full",
         }
     }
 }
