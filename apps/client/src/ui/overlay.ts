@@ -313,16 +313,17 @@ const MENU_STYLE = `
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ra-text);
   -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
 }
+.ra-menu, .ra-menu *, .rt-strip, .rt-strip * { cursor: none !important; }
 .ra-menu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 7, 9, 0.62); backdrop-filter: blur(10px) saturate(0.5); pointer-events: auto; animation: ra-fade-in .14s ease-out; }
 .ra-panel { width: 400px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 28px 30px 18px; border-radius: 14px; background: var(--ra-bg); border: 1px solid var(--ra-line); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55); scrollbar-width: thin; scrollbar-color: var(--ra-line-hi) transparent; }
 .ra-panel.ra-wide { width: 640px; }
 .ra-menu h2, .ra-board h2 { margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--ra-text); }
 .ra-menu h3 { margin: 24px 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; color: var(--ra-dim); }
-.ra-panel button { font: inherit; font-size: 15px; font-weight: 600; color: var(--ra-text); background: var(--ra-fill); border: 1px solid var(--ra-line); border-radius: 9px; padding: 11px 14px; cursor: pointer; width: 100%; margin-top: 8px; transition: background .12s, border-color .12s, transform .12s; outline: none; }
+.ra-panel button { font: inherit; font-size: 15px; font-weight: 600; color: var(--ra-text); background: var(--ra-fill); border: 1px solid var(--ra-line); border-radius: 9px; padding: 11px 14px; width: 100%; margin-top: 8px; transition: background .12s, border-color .12s, transform .12s; outline: none; }
 .ra-panel button:hover, .ra-panel button:focus { background: var(--ra-fill-hi); border-color: var(--ra-line-hi); }
-.ra-panel button:focus-visible { box-shadow: 0 0 0 2px var(--ra-ink), 0 0 0 4px var(--ra-text); }
+.ra-panel button:focus { box-shadow: 0 0 0 2px var(--ra-ink), 0 0 0 4px var(--ra-text); }
 .ra-panel button:active { transform: scale(0.985); }
-.ra-panel button:disabled { opacity: 0.4; cursor: default; }
+.ra-panel button:disabled { opacity: 0.4; }
 .ra-panel button.ra-primary { background: var(--ra-text); color: var(--ra-ink); border-color: transparent; font-weight: 700; }
 .ra-panel button.ra-primary:hover, .ra-panel button.ra-primary:focus { background: #fff; }
 .ra-panel button.ra-on { background: var(--ra-sel); border-color: var(--ra-text); }
