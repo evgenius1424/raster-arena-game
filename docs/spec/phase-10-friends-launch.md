@@ -47,3 +47,14 @@ Gate: FFA ends at the frag limit locally, in a browser-hosted match and on the s
 - Code: `ui/menu.ts` (screens), `ui/title.ts` (title strip), `ui/overlay.ts` (shell, scoreboard, Esc handling).
 
 ## 10.5 — Lobby and automatic transport
+
+- The Rust server has `GET /health` (CORS open): `{ ok, open, players, maxPlayers }`. `open` is false when `GAME_SECRET` is set, because friends links carry no ticket.
+- `net/lobby.js` probes it 3 times (1.5 s timeout each) and keeps the best ping. `chooseTransport(probe, preference)`:
+  - `auto`: the server when it is reachable, open and answers within 150 ms, otherwise the creator's browser hosts.
+  - `server`: the server when usable, otherwise the browser host. `p2p`: always the browser host.
+- The Play with friends screen shows the choice under Connection (Auto with the probed result, Server with its ping or "offline", Your browser hosts) and remembers it in `localStorage` (`ra-transport`).
+- Links: a server match is `/?join=CODE&via=server`, a browser-hosted match is `/?join=CODE`, so old links still work. The creator's own URL carries `mode` and `mapfile`.
+- Server rooms are named `friends-CODE`. The first player in the room is the owner. When they arrive alone and the room's recipe differs from their URL, they send the recipe with `MSG_MATCH_CMD`; a refresh in a running match never resets it.
+- Host handover: when a browser host leaves, each guest re-probes and, if the server is usable, rejoins `friends-CODE` on the server with the same mode and map, and the URL switches to the server link. A guest whose browser-host join fails tries the same server room. Without a usable server the guest sees "The host left the match."
+- Connection status: "Connected · direct/relayed/server · N ms". The hub tile says Hosting, Joined or On server.
+- Not done: bots filling empty slots (bots run only in the browser today), spectators, choosing the transport by expected player count, and moving a running match without a short reconnect.

@@ -146,6 +146,7 @@ async fn main() -> std::io::Result<()> {
 
     let app = Router::new()
         .route("/rtc", get(rtc_ws_handler))
+        .route("/health", get(health_handler))
         .with_state(state);
 
     let port = std::env::var("PORT").unwrap_or_else(|_| DEFAULT_PORT.to_string());
@@ -181,6 +182,23 @@ async fn rtc_ws_handler(
 
     let client_ip = addr.ip();
     ws.on_upgrade(move |socket| handle_rtc_socket(state, socket, client_ip, claimed_room_id))
+        .into_response()
+}
+
+async fn health_handler(State(state): State<Arc<AppState>>) -> axum::response::Response {
+    let body = serde_json::json!({
+        "ok": true,
+        "open": state.game_secret.is_none(),
+        "players": state.room_manager.current_players().await,
+        "maxPlayers": state.max_players_per_room,
+    });
+    (
+        [
+            (axum::http::header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            (axum::http::header::CACHE_CONTROL, "no-store"),
+        ],
+        axum::Json(body),
+    )
         .into_response()
 }
 

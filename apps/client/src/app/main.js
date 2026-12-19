@@ -20,6 +20,7 @@ import {
     savePlayerName,
 } from '../net/p2p/room'
 import { getBackendWsUrl } from '../net/wsEndpoint'
+import { chooseTransport, probeServer, transportPreference } from '../net/lobby'
 import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
 import { World } from '../game/world'
@@ -53,7 +54,8 @@ let lastNetDebugUpdateAt = 0
 let cachedNetDebugText = ''
 let lastAppliedWorldSnapshotTick = -1
 let seenItemStates = false
-const p2p = { room: null, session: null }
+const p2p = { room: null, session: null, moved: false, mapName: null }
+let pendingRecipe = null
 let remoteBotWrappers = []
 let remoteBotWrapperSource = null
 const autoBot = {
@@ -90,7 +92,7 @@ World.configure({
 setupConsoleCommands()
 initNetwork()
 autoConnectFromLobby()
-autoConnectPeerToPeer()
+autoConnectRoom()
 Match.setActions({
     setBots,
     setMode,
@@ -434,18 +436,23 @@ function initNetwork() {
             p2p.room.error = reason === 'room_full' ? 'the match is full' : reason
             showMenu()
         },
-        onMatch: (json) => Match.applyRemote(json, localPlayer.id),
+        onMatch: (json) => {
+            Match.applyRemote(json, localPlayer.id)
+            applyPendingRecipe()
+        },
         onClose: () => {
+            const recipe = { mode: Match.state.mode }
             Match.leaveRemote()
             lastAppliedWorldSnapshotTick = -1
-            if (p2p.room?.status === 'joined') {
-                p2p.room.status = 'closed'
-                showMenu()
-            }
+            if (p2p.room?.status !== 'joined') return
+            p2p.room.status = 'closed'
+            showMenu()
+            if (p2p.room.role === 'guest') void moveToServer(p2p.room, recipe)
         },
         onRoomState: async (room) => {
             await syncTickRateFromRoom(room)
             if (room?.map) {
+                p2p.mapName = room.map
                 const loaded = await Map.loadFromName(room.map)
                 if (loaded) {
                     await preloadNavGraph(room.map)
@@ -506,42 +513,128 @@ async function autoConnectFromLobby() {
     }
 }
 
-async function autoConnectPeerToPeer() {
+async function autoConnectRoom() {
     const room = readRoomParams()
     if (!room) return
-    p2p.room = { ...room, status: 'connecting', link: inviteLink(room.code) }
+    p2p.room = { ...room, status: 'connecting', link: inviteLink(room.code, room.via) }
     window.addEventListener('pagehide', () => {
         network.disconnect()
         p2p.session?.stop()
     })
-
-    const username = playerName()
+    if (room.via === 'p2p') void probeServer()
     try {
-        const signaling = await openSignaling(room.code)
-        if (room.role === 'host') {
-            const { startHostSession } = await import('../net/host/hostSession')
-            p2p.session = await startHostSession({
-                mapName: room.mapName,
-                recipe: { mode: room.mode, timeLimitS: room.timeLimitS, fragLimit: room.fragLimit },
-                roomId: room.code,
-                signaling,
-                onPeersChange: refreshMenu,
-            })
-            if (import.meta.env.DEV) window.__hostSession = p2p.session
-            await network.connect({ username, roomId: room.code, link: p2p.session.localLink })
-            p2p.room.status = 'hosting'
-            showMenu()
-        } else {
-            await network.connect({ username, roomId: room.code, signaling })
-            p2p.room.status = 'joined'
-            signaling.close()
-            setTimeout(() => void updateRoute(), 1000)
-        }
+        if (room.via === 'server') await joinServerRoom(room)
+        else if (room.role === 'host') await hostPeerRoom(room)
+        else await joinPeerRoom(room)
     } catch (err) {
+        if (room.role === 'guest' && (await moveToServer(room))) return
         p2p.room.status = 'failed'
         p2p.room.error = err.message
         showMenu()
     }
+}
+
+async function hostPeerRoom(room) {
+    const signaling = await openSignaling(room.code)
+    const { startHostSession } = await import('../net/host/hostSession')
+    p2p.session = await startHostSession({
+        mapName: room.mapName,
+        recipe: { mode: room.mode, timeLimitS: room.timeLimitS, fragLimit: room.fragLimit },
+        roomId: room.code,
+        signaling,
+        onPeersChange: refreshMenu,
+    })
+    if (import.meta.env.DEV) window.__hostSession = p2p.session
+    await network.connect({
+        username: playerName(),
+        roomId: room.code,
+        link: p2p.session.localLink,
+    })
+    p2p.room.status = 'hosting'
+    showMenu()
+}
+
+async function joinPeerRoom(room) {
+    const signaling = await openSignaling(room.code)
+    try {
+        await network.connect({ username: playerName(), roomId: room.code, signaling })
+    } finally {
+        signaling.close()
+    }
+    p2p.room.status = 'joined'
+    setTimeout(() => void updateRoute(), 1000)
+}
+
+async function joinServerRoom(room) {
+    pendingRecipe = { mode: room.mode, timeLimitS: room.timeLimitS, fragLimit: room.fragLimit }
+    await network.connect({
+        url: getBackendWsUrl(),
+        username: playerName(),
+        roomId: `friends-${room.code}`,
+        map: room.mapName,
+    })
+    p2p.room.status = 'joined'
+    p2p.room.route = 'server'
+    refreshMenu()
+}
+
+async function moveToServer(room, recipe = null) {
+    if (p2p.moved) return false
+    p2p.moved = true
+    const probe = await probeServer({ force: true })
+    if (chooseTransport(probe, 'server') !== 'server') return false
+    const moved = {
+        ...room,
+        ...(recipe ?? {}),
+        via: 'server',
+        role: 'member',
+        mapName: p2p.mapName ?? room.mapName,
+    }
+    p2p.room = {
+        ...moved,
+        status: 'connecting',
+        link: inviteLink(room.code, 'server'),
+        notice: recipe ? 'The host left, so the match moved to the server.' : null,
+    }
+    history.replaceState(null, '', `?${roomSearch(moved)}`)
+    try {
+        await joinServerRoom(moved)
+        return true
+    } catch (err) {
+        p2p.room.status = 'failed'
+        p2p.room.error = err.message
+        showMenu()
+        return true
+    }
+}
+
+function applyPendingRecipe() {
+    if (!pendingRecipe || !Match.canChangeRecipe) return
+    const recipe = pendingRecipe
+    pendingRecipe = null
+    if (Match.standings().length > 1) return
+    const state = Match.state
+    const differs =
+        state.mode !== recipe.mode ||
+        (recipe.timeLimitS > 0 && state.timeLimitMs !== recipe.timeLimitS * 1000) ||
+        (recipe.fragLimit > 0 && state.fragLimit !== recipe.fragLimit)
+    if (differs) Match.setMode(recipe.mode)
+}
+
+function roomSearch(room) {
+    const params = new URLSearchParams(location.search)
+    params.delete('host')
+    params.delete('join')
+    params.delete('via')
+    if (room.via === 'server') {
+        params.set('join', room.code)
+        params.set('via', 'server')
+    } else {
+        params.set('host', room.code)
+    }
+    params.set('mode', room.mode)
+    params.set('mapfile', room.mapName)
+    return params.toString()
 }
 
 function roomInfo() {
@@ -550,34 +643,37 @@ function roomInfo() {
     return {
         ...p2p.room,
         players: p2p.session ? p2p.session.peerCount : null,
-        online: hasOnlineSignaling(),
+        online: p2p.room.via === 'server' || hasOnlineSignaling(),
         pingMs: joined ? Math.round(network.getNetStats().rttMs) : null,
     }
 }
 
 async function updateRoute() {
-    if (!p2p.room) return
+    if (!p2p.room || p2p.room.via === 'server') return
     p2p.room.route = await network.getRoute().catch(() => null)
     refreshMenu()
 }
 
-function hostGame({ mode, map } = {}) {
-    const params = new URLSearchParams(location.search)
-    params.delete('join')
-    params.set('host', newRoomCode())
-    if (mode) params.set('mode', mode)
-    if (map) params.set('mapfile', map)
-    location.search = params.toString()
+async function hostGame({ mode, map } = {}) {
+    const probe = await probeServer()
+    const via = chooseTransport(probe, transportPreference())
+    location.search = roomSearch({
+        code: newRoomCode(),
+        via,
+        mode: mode ?? Match.state.mode,
+        mapName: map ?? currentMap(),
+    })
 }
 
 function currentMap() {
-    return new URLSearchParams(location.search).get('mapfile') ?? 'crucible'
+    return p2p.mapName ?? new URLSearchParams(location.search).get('mapfile') ?? 'crucible'
 }
 
 function leaveGame() {
     const params = new URLSearchParams(location.search)
     params.delete('host')
     params.delete('join')
+    params.delete('via')
     location.search = params.toString()
 }
 

@@ -3,11 +3,20 @@ import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
 import { listThemes } from '../themes'
 import { MODE_NAMES, TEAM_COLORS } from './matchHud'
+import {
+    chooseTransport,
+    lastProbe,
+    probeServer,
+    saveTransportPreference,
+    transportPreference,
+} from '../net/lobby'
 
 export type Screen = 'hub' | 'practice' | 'friends' | 'settings'
 
 export type RoomInfo = {
-    role: 'host' | 'guest'
+    role: 'host' | 'guest' | 'member'
+    via: 'server' | 'p2p'
+    notice?: string | null
     code: string
     link: string
     status: 'connecting' | 'hosting' | 'joined' | 'failed' | 'closed'
@@ -25,7 +34,7 @@ export type MenuActions = {
     restartMatch(): void
     isOnline(): boolean
     room(): RoomInfo | null
-    hostGame(recipe: { mode: string; map: string }): void
+    hostGame(recipe: { mode: string; map: string }): Promise<void>
     leaveGame(): void
     playerName(): string
     savePlayerName(name: string): void
@@ -164,20 +173,34 @@ function friendsScreen(ctx: MenuContext) {
             heading('Map', 'h3'),
             mapCards(map, (id) => pick(ctx, null, id)),
         )
-        panel.append(
-            button('Create match and copy link', () => a.hostGame({ mode, map }), 'ra-primary'),
+        panel.append(heading('Connection', 'h3'), transportRow(ctx))
+        const create = button(
+            'Create match and copy link',
+            () => {
+                create.disabled = true
+                create.textContent = 'Creating…'
+                void a.hostGame({ mode, map })
+            },
+            'ra-primary',
         )
+        panel.append(create)
         panel.append(
             span('Friends open the link and land in your match. Up to 8 players.', 'ra-note'),
         )
         return panel
     }
     panel.append(span(roomStatus(room), 'ra-status'))
+    if (room.notice) panel.append(span(room.notice, 'ra-note'))
     if (room.error) panel.append(span(room.error, 'ra-note ra-error'))
     if (!room.online)
         panel.append(span('Test mode: the link only works in this browser.', 'ra-note'))
     if (room.status === 'hosting') {
         panel.append(span('Your browser runs this match. Keep this tab open.', 'ra-note'))
+    }
+    if (room.via === 'server' && room.status === 'joined') {
+        panel.append(
+            span('Running on the game server. Anyone can leave without ending it.', 'ra-note'),
+        )
     }
     if (room.status === 'hosting' || room.status === 'joined') {
         panel.append(linkBox(room.link))
@@ -201,6 +224,44 @@ function friendsScreen(ctx: MenuContext) {
     }
     panel.append(button(room.role === 'host' ? 'End match' : 'Leave match', () => a.leaveGame()))
     return panel
+}
+
+function transportRow(ctx: MenuContext) {
+    const probe = lastProbe()
+    if (!probe) void probeServer().then(() => ctx.rerender())
+    const preference = transportPreference()
+    const serverUsable = !!probe?.reachable && probe.open
+    const autoPick = probe ? chooseTransport(probe, 'auto') : null
+    const autoLabel =
+        autoPick === null
+            ? 'Auto · checking…'
+            : autoPick === 'server'
+              ? `Auto · server ${probe!.pingMs} ms`
+              : 'Auto · your browser'
+    const options: [string, string, boolean][] = [
+        ['auto', autoLabel, true],
+        [
+            'server',
+            serverUsable ? `Server · ${probe!.pingMs} ms` : 'Server · offline',
+            serverUsable,
+        ],
+        ['p2p', 'Your browser hosts', true],
+    ]
+    const wrap = el('div', 'ra-row ra-stack')
+    for (const [id, label, enabled] of options) {
+        const b = button(
+            label,
+            () => {
+                saveTransportPreference(id)
+                Sound.play('uiTick')
+                ctx.rerender()
+            },
+            id === preference ? 'ra-chip ra-on' : 'ra-chip',
+        ) as HTMLButtonElement
+        b.disabled = !enabled
+        wrap.append(b)
+    }
+    return wrap
 }
 
 function settingsScreen(ctx: MenuContext) {
@@ -383,13 +444,15 @@ function recipeLine(a: MenuActions) {
 
 function roomSummary(room: RoomInfo) {
     const players = Match.standings().length
-    return `${room.role === 'host' ? 'Hosting' : 'Joined'} · ${players} in match`
+    const where = room.role === 'host' ? 'Hosting' : room.via === 'server' ? 'On server' : 'Joined'
+    return `${where} · ${players} in match`
 }
 
 export function roomStatus(room: RoomInfo) {
     switch (room.status) {
         case 'connecting':
-            return room.role === 'host' ? 'Starting…' : 'Joining…'
+            if (room.role === 'host') return 'Starting…'
+            return room.via === 'server' ? 'Joining on the server…' : 'Joining…'
         case 'hosting':
             return `You are hosting · ${room.players ?? 1} in match`
         case 'joined':
@@ -403,7 +466,7 @@ export function roomStatus(room: RoomInfo) {
         case 'failed':
             return `Could not connect${room.error ? `: ${room.error}` : ''}`
         case 'closed':
-            return 'The match has ended.'
+            return room.role === 'guest' ? 'The host left the match.' : 'The match has ended.'
     }
 }
 
