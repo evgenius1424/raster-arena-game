@@ -13,7 +13,7 @@ Pick up weapons, hunt other players, dominate the scoreboard. Matches are instan
 - **Shoot** — left click or `Space`
 - **Switch weapon** — scroll wheel or `1`–`9`
 - **Scores** — `Tab`, **menu** — `Esc`
-- **Console** — `~` (debug commands)
+- **Dev panel** — `~` (FPS meter, net stats, autopilot and other tweaks)
 
 ---
 

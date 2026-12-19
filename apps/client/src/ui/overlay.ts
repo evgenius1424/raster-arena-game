@@ -5,6 +5,7 @@ import { MODE_NAMES, TEAM_COLORS, mountMatchHud } from './matchHud'
 import { renderScreen, type MenuActions, type Screen } from './menu'
 import { focusOnHover, handleMenuKey, rememberFocus, restoreFocus } from './menuNav'
 import { FULLSCREEN_KEY, toggleFullscreen, watchFullscreen } from './fullscreen'
+import { devPanelOpen } from './devPanel'
 
 type Standing = {
     id: number
@@ -54,7 +55,7 @@ export function mountOverlay() {
     let wasLocked = false
     document.addEventListener('pointerlockchange', () => {
         const locked = !!document.pointerLockElement
-        if (wasLocked && !locked && !menuOpen()) openMenu()
+        if (wasLocked && !locked && !menuOpen() && !devPanelOpen()) openMenu()
         wasLocked = locked
     })
     window.addEventListener(

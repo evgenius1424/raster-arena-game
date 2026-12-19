@@ -39,8 +39,6 @@ export const Input = {
 
 export const Settings = createSettings()
 
-export const Console = createConsole()
-
 export const MapEditor = { show() {}, setContent() {} }
 
 export { Sound }
@@ -62,8 +60,6 @@ function createSettings() {
         width: 8,
         trailTime: 11,
         progressiveAlpha: true,
-        color: 0xff0000,
-        type: 0,
     }
 
     const readInt = (key, fallback) => {
@@ -77,13 +73,6 @@ function createSettings() {
         return val === '1' || val === 'true'
     }
 
-    const readColor = (key, fallback) => {
-        const val = localStorage.getItem(key)
-        if (!val) return fallback
-        const parsed = Number.parseInt(val, 16)
-        return Number.isFinite(parsed) ? parsed : fallback
-    }
-
     return {
         aimSensitivity: initial,
         setAimSensitivity(value) {
@@ -94,8 +83,6 @@ function createSettings() {
         railWidth: readInt('railWidth', railDefaults.width),
         railTrailTime: readInt('railTrailTime', railDefaults.trailTime),
         railProgressiveAlpha: readBool('railProgressiveAlpha', railDefaults.progressiveAlpha),
-        railColor: readColor('railColor', railDefaults.color),
-        railType: readInt('railType', railDefaults.type),
         setRailWidth(value) {
             const next = Math.max(1, Math.min(32, Math.trunc(value)))
             this.railWidth = next
@@ -113,22 +100,6 @@ function createSettings() {
             this.railProgressiveAlpha = next
             localStorage.setItem('railProgressiveAlpha', next ? '1' : '0')
             return this.railProgressiveAlpha
-        },
-        setRailColor(r, g, b) {
-            const clamp8 = (v) => Math.max(0, Math.min(255, Math.trunc(v)))
-            const rr = clamp8(r)
-            const gg = clamp8(g)
-            const bb = clamp8(b)
-            const color = (rr << 16) | (gg << 8) | bb
-            this.railColor = color
-            localStorage.setItem('railColor', color.toString(16).padStart(6, '0'))
-            return this.railColor
-        },
-        setRailType(value) {
-            const next = Math.max(0, Math.min(2, Math.trunc(value)))
-            this.railType = next
-            localStorage.setItem('railType', String(next))
-            return this.railType
         },
     }
 }
@@ -209,122 +180,4 @@ function initInputHandlers() {
         Input.mouseDeltaX = 0
         Input.mouseDeltaY = 0
     })
-}
-
-function createConsole() {
-    const el = document.getElementById('console')
-    const elContent = document.getElementById('console-content')
-    const elInput = document.getElementById('console-input')
-    let isOpen = false
-    let html = elContent?.innerHTML ?? ''
-
-    const escapeHtml = (text) =>
-        text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-
-    const writeText = (text) => {
-        html += `<br>${escapeHtml(text)}`
-        if (html.length > 5000) html = html.slice(-5000)
-        if (elContent) {
-            elContent.innerHTML = html
-            elContent.scrollTop = elContent.scrollHeight
-        }
-    }
-
-    const toggle = () => {
-        isOpen = !isOpen
-        el?.classList.toggle('open', isOpen)
-        if (isOpen && elContent && elInput) {
-            elContent.scrollTop = elContent.scrollHeight
-            elInput.focus()
-        } else if (elInput) {
-            elInput.blur()
-        }
-    }
-
-    const commands = {}
-    const commandHelp = new Map()
-    const addCommand = (name, handler, helpText) => {
-        commands[name] = handler
-        if (helpText) commandHelp.set(name, helpText)
-    }
-
-    addCommand(
-        'help',
-        () => {
-            writeText('Available commands:')
-            for (const [name, text] of [...commandHelp.entries()].sort((a, b) =>
-                a[0].localeCompare(b[0]),
-            )) {
-                writeText(`  ${name} - ${text}`)
-            }
-        },
-        'show this message',
-    )
-    addCommand(
-        'map',
-        (args) => {
-            if (args[0]) location.href = `?mapfile=${args[0]}`
-            else writeText('Usage: map <mapname>')
-        },
-        'load map',
-    )
-    addCommand(
-        'sensitivity',
-        (args) => {
-            if (!args[0]) {
-                writeText(`Sensitivity: ${Settings.aimSensitivity}`)
-                return
-            }
-            const val = Number.parseFloat(args[0])
-            if (!Number.isFinite(val)) {
-                writeText('Usage: sensitivity <number>')
-                return
-            }
-            writeText(`Sensitivity set to ${Settings.setAimSensitivity(val)}`)
-        },
-        'get/set mouse aim sensitivity',
-    )
-    addCommand(
-        'clear',
-        () => {
-            html = ''
-            if (elContent) elContent.innerHTML = ''
-        },
-        'clear console',
-    )
-
-    const execute = (text) => {
-        const [cmd, ...args] = text.split(' ')
-        if (commands[cmd]) commands[cmd](args)
-        else writeText(`Unknown command: ${cmd}`)
-    }
-
-    window.addEventListener(
-        'keydown',
-        (e) => {
-            if (e.code === 'Backquote' || e.key === '`' || e.key === '~' || e.keyCode === 192) {
-                e.preventDefault()
-                toggle()
-            }
-        },
-        { capture: true },
-    )
-
-    elInput?.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter') return
-        e.preventDefault()
-        const text = elInput.value.trim()
-        if (!text) return
-        writeText(`> ${text}`)
-        execute(text)
-        elInput.value = ''
-    })
-
-    return {
-        writeText,
-        registerCommand(name, handler, helpText) {
-            if (!name || typeof handler !== 'function') return
-            addCommand(name, handler, helpText)
-        },
-    }
 }

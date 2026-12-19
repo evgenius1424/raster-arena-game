@@ -12,20 +12,7 @@ export function Game() {
         import('./app/bootstrap.js').catch(console.error)
     }, [])
 
-    return (
-        <>
-            <div id="game" />
-            <div id="console">
-                <div id="console-content">
-                    RASTER-ARENA-WEB
-                    <br />
-                    Press <strong>~</strong> to toggle console. Type <strong>help</strong> for
-                    commands.
-                </div>
-                <input id="console-input" placeholder="Enter command..." />
-            </div>
-        </>
-    )
+    return <div id="game" />
 }
 
 function readBotCount() {

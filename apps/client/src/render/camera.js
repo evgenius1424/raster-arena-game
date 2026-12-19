@@ -8,11 +8,12 @@ const MARGIN = 8
 const MAX_DENSITY = 4
 
 const SHAKE_DECAY = 0.86
-const SHAKE_ENABLED = new URLSearchParams(location.search).get('shake') !== '0'
+const SHAKE_KEY = 'dev.shake'
 
 const view = { scale: 1, density: 1, offsetX: 0, offsetY: 0 }
 const tremor = { amount: 0, last: 0 }
 const listeners = new Set()
+let shakeEnabled = readShake()
 
 let rendererRef = null
 let worldRef = null
@@ -63,8 +64,18 @@ export function recalcCamera() {
     positionHud()
 }
 
+export function isShakeEnabled() {
+    return shakeEnabled
+}
+
+export function setShakeEnabled(enabled) {
+    shakeEnabled = enabled
+    localStorage.setItem(SHAKE_KEY, enabled ? '1' : '0')
+    if (!enabled) tremor.amount = 0
+}
+
 export function shake(amount) {
-    if (SHAKE_ENABLED) tremor.amount = Math.min(6, Math.max(tremor.amount, amount))
+    if (shakeEnabled) tremor.amount = Math.min(6, Math.max(tremor.amount, amount))
 }
 
 export function updateCamera() {
@@ -113,4 +124,10 @@ function lerpAngle(a, b, t) {
     while (diff > Math.PI) diff -= Math.PI * 2
     while (diff < -Math.PI) diff += Math.PI * 2
     return a + diff * t
+}
+
+function readShake() {
+    const param = new URLSearchParams(location.search).get('shake')
+    if (param !== null) return param !== '0'
+    return localStorage.getItem(SHAKE_KEY) !== '0'
 }

@@ -150,6 +150,10 @@ export function createFpsMeter() {
         last: performance.now(),
         since: performance.now(),
     }
+    meter.reset = () => {
+        meter.frames = meter.worst = meter.cpu = meter.gpu = 0
+        meter.last = meter.since = performance.now()
+    }
     meter.tick = (cpu, gpu) => {
         const now = performance.now()
         meter.cpu += cpu
