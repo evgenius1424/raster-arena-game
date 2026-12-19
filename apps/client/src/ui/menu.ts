@@ -37,6 +37,8 @@ export type MenuActions = {
     room(): RoomInfo | null
     hostGame(recipe: { mode: string; map: string }): Promise<void>
     leaveGame(): void
+    botFill(): number
+    setBotFill(target: number): void
     playerName(): string
     savePlayerName(name: string): void
     currentMap(): string
@@ -209,6 +211,14 @@ function friendsScreen(ctx: MenuContext) {
         panel.append(linkBox(room.link))
         panel.append(heading('Players', 'h3'), playerList())
         if (Match.canChangeRecipe) {
+            const fill = a.botFill()
+            const fillRow = row('Bots fill empty slots')
+            fillRow.append(
+                button('−', () => a.setBotFill(fill - 1), 'ra-small'),
+                span(fill ? `up to ${fill}` : 'off', 'ra-value ra-fill'),
+                button('+', () => a.setBotFill(fill + 1), 'ra-small'),
+            )
+            panel.append(fillRow)
             const current = Match.state.mode
             const modes = MODES.filter((m) => m.id !== 'practice')
             panel.append(
