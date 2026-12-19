@@ -191,7 +191,7 @@ function topHtml(state: State) {
     const out = list.some((s) => s.local && state.eliminated.includes(s.id))
     const alive = list.length - state.eliminated.length
     const round = state.rules.rounds
-        ? `<div class="mh-sub">Round ${state.round} · ${alive} alive${out ? ' · you are out' : ''}</div>`
+        ? `<div class="mh-sub">Round ${state.round} · ${alive} alive${out ? ' · you are out, watching until the next round' : ''}</div>`
         : ''
     return `${clockHtml}<div class="mh-line">${ffaLine(list, state.fragLimit, state.rules.rounds)}</div>${round}`
 }

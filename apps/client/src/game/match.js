@@ -66,6 +66,10 @@ export const Match = {
         if (local) state.localId = player.id
         state.engine?.add_player(player.id, entry.name)
         refresh()
+        if (!this.canRespawn(player.id)) {
+            player.dead = true
+            player.health = 0
+        }
         return entry
     },
     unregister(player) {

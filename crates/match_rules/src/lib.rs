@@ -193,6 +193,9 @@ impl Match {
                 shots: 0,
                 hits: 0,
             });
+            if self.rules().rounds && self.scoring() {
+                self.eliminated.push(id);
+            }
         }
         self.touch();
     }
@@ -200,8 +203,12 @@ impl Match {
     pub fn remove_player(&mut self, id: u64) {
         let before = self.entries.len();
         self.entries.retain(|entry| entry.id != id);
+        self.eliminated.retain(|other| *other != id);
         if self.entries.len() != before {
             self.touch();
+            if self.rules().rounds && self.scoring() {
+                self.check_round_end();
+            }
         }
     }
 
