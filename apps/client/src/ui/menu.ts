@@ -10,6 +10,7 @@ import {
     saveTransportPreference,
     transportPreference,
 } from '../net/lobby'
+import { isFullscreen, toggleFullscreen } from './fullscreen'
 
 export type Screen = 'hub' | 'practice' | 'friends' | 'settings'
 
@@ -78,6 +79,7 @@ const CONTROLS: [string, string][] = [
     ['R', 'ready or rematch'],
     ['Tab', 'scores'],
     ['Esc', 'menu'],
+    ['F', 'fullscreen'],
 ]
 const thumbs = new Map<string, string>()
 const draft = { mode: '', map: '' }
@@ -108,9 +110,10 @@ function hubScreen(ctx: MenuContext) {
             room ? roomSummary(room) : 'Make a link and send it',
             () => ctx.go('friends'),
             'ra-tile-main',
+            'friends',
         ),
-        tile('Practice', 'Bots, any mode, any map', () => ctx.go('practice')),
-        tile('Settings', 'Name, theme, sound, keys', () => ctx.go('settings')),
+        tile('Practice', 'Bots, any mode, any map', () => ctx.go('practice'), '', 'practice'),
+        tile('Settings', 'Name, theme, sound, keys', () => ctx.go('settings'), '', 'settings'),
     )
     panel.append(tiles)
     return panel
@@ -285,13 +288,21 @@ function settingsScreen(ctx: MenuContext) {
         span(`${volume}%`, 'ra-value'),
         button('+', () => setVolume(0.1, ctx), 'ra-small'),
     )
+    const screenRow = row('Display')
+    screenRow.append(
+        button(
+            isFullscreen() ? 'Exit fullscreen' : 'Fullscreen',
+            () => void toggleFullscreen(),
+            'ra-chip',
+        ),
+    )
     const controls = el('div', 'ra-controls')
     for (const [keys, what] of CONTROLS) {
         const line = el('div', 'ra-control')
         line.append(span(keys, 'ra-keys'), span(what, 'ra-what'))
         controls.append(line)
     }
-    panel.append(themeRow, volumeRow, heading('Controls', 'h3'), controls)
+    panel.append(themeRow, volumeRow, screenRow, heading('Controls', 'h3'), controls)
     return panel
 }
 
@@ -492,8 +503,9 @@ function setVolume(delta: number, ctx: MenuContext) {
     ctx.rerender()
 }
 
-function tile(title: string, sub: string, onClick: () => void, extra = '') {
+function tile(title: string, sub: string, onClick: () => void, extra = '', screen = '') {
     const node = button('', onClick, `ra-tile ${extra}`)
+    if (screen) node.dataset.screen = screen
     node.append(span(title, 'ra-tile-name'), span(sub, 'ra-tile-sub'))
     return node
 }
