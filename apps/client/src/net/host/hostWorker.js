@@ -26,16 +26,21 @@ self.onmessage = async (event) => {
             host?.disconnect(msg.peer)
             flush()
             break
+        case 'recipe':
+            host?.set_recipe(msg.mode, msg.timeLimitS ?? 0, msg.fragLimit ?? 0)
+            flush()
+            break
         case 'stop':
             stop()
             break
     }
 }
 
-async function start({ mapText, mapName, roomId, maxPlayers }) {
+async function start({ mapText, mapName, recipe, roomId, maxPlayers }) {
     await initHostWasm()
     tickMillis = host_tick_millis()
     host = new WasmHost(mapText, mapName, roomId, maxPlayers)
+    host.set_recipe(recipe?.mode ?? 'ffa', recipe?.timeLimitS ?? 0, recipe?.fragLimit ?? 0)
     startedAt = performance.now()
     ticksDone = 0
     timer = setInterval(loop, tickMillis / 2)

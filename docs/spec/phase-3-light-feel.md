@@ -12,14 +12,14 @@ Gate: 144 fps with 8 bots on a mid-range laptop. The game should feel punchy: ev
 
 Detected in the rig from state changes, so they work for the local player, bots and remote players alike:
 
-| Event | Detection | Effect |
-| --- | --- | --- |
-| Hit | health drops | body flashes white for ~80 ms, small spark burst in theme `hit` colour |
-| Death | `dead` becomes true | spark and debris burst, smoke puff, short light |
-| Spawn | `spawnProtection` jumps up | vertical beam, ring and light in the skin colour |
-| Landing | airborne → grounded with fall speed | dust puffs left and right, scaled by fall speed |
-| Running | grounded and fast | dust puff every few steps |
-| Jump | grounded → airborne going up | small dust puff under the feet |
+| Event   | Detection                           | Effect                                                                 |
+| ------- | ----------------------------------- | ---------------------------------------------------------------------- |
+| Hit     | health drops                        | body flashes white for ~80 ms, small spark burst in theme `hit` colour |
+| Death   | `dead` becomes true                 | spark and debris burst, smoke puff, short light                        |
+| Spawn   | `spawnProtection` jumps up          | vertical beam, ring and light in the skin colour                       |
+| Landing | airborne → grounded with fall speed | dust puffs left and right, scaled by fall speed                        |
+| Running | grounded and fast                   | dust puff every few steps                                              |
+| Jump    | grounded → airborne going up        | small dust puff under the feet                                         |
 
 New theme `fx` fields: `dust`, `hit`, `debris`.
 

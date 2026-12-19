@@ -32,6 +32,124 @@ export class WasmMap {
 }
 if (Symbol.dispose) WasmMap.prototype[Symbol.dispose] = WasmMap.prototype.free;
 
+export class WasmMatch {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WasmMatchFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wasmmatch_free(ptr, 0);
+    }
+    /**
+     * @param {number} id
+     * @param {string} name
+     */
+    add_player(id, name) {
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.wasmmatch_add_player(this.__wbg_ptr, id, ptr0, len0);
+    }
+    /**
+     * @returns {boolean}
+     */
+    frozen() {
+        const ret = wasm.wasmmatch_frozen(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @param {string} mode
+     * @param {number} time_limit_s
+     * @param {number} frag_limit
+     * @param {number} now_ms
+     */
+    constructor(mode, time_limit_s, frag_limit, now_ms) {
+        const ptr0 = passStringToWasm0(mode, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wasmmatch_new(ptr0, len0, time_limit_s, frag_limit, now_ms);
+        this.__wbg_ptr = ret >>> 0;
+        WasmMatchFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @param {number} victim
+     * @param {number} attacker
+     * @returns {boolean}
+     */
+    record_kill(victim, attacker) {
+        const ret = wasm.wasmmatch_record_kill(this.__wbg_ptr, victim, attacker);
+        return ret !== 0;
+    }
+    /**
+     * @param {number} id
+     */
+    remove_player(id) {
+        wasm.wasmmatch_remove_player(this.__wbg_ptr, id);
+    }
+    /**
+     * @param {number} now_ms
+     */
+    restart(now_ms) {
+        wasm.wasmmatch_restart(this.__wbg_ptr, now_ms);
+    }
+    /**
+     * @param {number} id
+     * @param {boolean} ready
+     */
+    set_ready(id, ready) {
+        wasm.wasmmatch_set_ready(this.__wbg_ptr, id, ready);
+    }
+    /**
+     * @param {string} mode
+     * @param {number} time_limit_s
+     * @param {number} frag_limit
+     * @param {number} now_ms
+     */
+    set_recipe(mode, time_limit_s, frag_limit, now_ms) {
+        const ptr0 = passStringToWasm0(mode, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.wasmmatch_set_recipe(this.__wbg_ptr, ptr0, len0, time_limit_s, frag_limit, now_ms);
+    }
+    /**
+     * @returns {string}
+     */
+    state_json() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.wasmmatch_state_json(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * @param {number} now_ms
+     */
+    step(now_ms) {
+        wasm.wasmmatch_step(this.__wbg_ptr, now_ms);
+    }
+    /**
+     * @returns {boolean}
+     */
+    take_reset() {
+        const ret = wasm.wasmmatch_take_reset(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * @returns {number}
+     */
+    version() {
+        const ret = wasm.wasmmatch_version(this.__wbg_ptr);
+        return ret;
+    }
+}
+if (Symbol.dispose) WasmMatch.prototype[Symbol.dispose] = WasmMatch.prototype.free;
+
 export class WasmPhysicsKernel {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
@@ -1183,6 +1301,9 @@ function __wbg_get_imports() {
 const WasmMapFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmmap_free(ptr >>> 0, 1));
+const WasmMatchFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wasmmatch_free(ptr >>> 0, 1));
 const WasmPhysicsKernelFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmphysicskernel_free(ptr >>> 0, 1));

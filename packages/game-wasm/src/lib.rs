@@ -912,3 +912,65 @@ fn rollout_flags(p: &PlayerState) -> f32 {
     flags |= (p.speed_jump.clamp(0, 7) as u32) << 3;
     flags as f32
 }
+
+#[wasm_bindgen]
+pub struct WasmMatch {
+    inner: match_rules::Match,
+}
+
+#[wasm_bindgen]
+impl WasmMatch {
+    #[wasm_bindgen(constructor)]
+    pub fn new(mode: &str, time_limit_s: u32, frag_limit: u32, now_ms: f64) -> Self {
+        let recipe = match_rules::Recipe::parse(mode, time_limit_s, frag_limit);
+        Self {
+            inner: match_rules::Match::new(recipe, now_ms as u64),
+        }
+    }
+
+    pub fn set_recipe(&mut self, mode: &str, time_limit_s: u32, frag_limit: u32, now_ms: f64) {
+        let recipe = match_rules::Recipe::parse(mode, time_limit_s, frag_limit);
+        self.inner.set_recipe(recipe, now_ms as u64);
+    }
+
+    pub fn restart(&mut self, now_ms: f64) {
+        self.inner.restart(now_ms as u64);
+    }
+
+    pub fn add_player(&mut self, id: f64, name: &str) {
+        self.inner.add_player(id as u64, name);
+    }
+
+    pub fn remove_player(&mut self, id: f64) {
+        self.inner.remove_player(id as u64);
+    }
+
+    pub fn set_ready(&mut self, id: f64, ready: bool) {
+        self.inner.set_ready(id as u64, ready);
+    }
+
+    pub fn record_kill(&mut self, victim: f64, attacker: f64) -> bool {
+        let attacker = (attacker >= 0.0).then_some(attacker as u64);
+        self.inner.record_kill(victim as u64, attacker)
+    }
+
+    pub fn step(&mut self, now_ms: f64) {
+        self.inner.step(now_ms as u64);
+    }
+
+    pub fn frozen(&self) -> bool {
+        self.inner.frozen()
+    }
+
+    pub fn take_reset(&mut self) -> bool {
+        self.inner.take_reset()
+    }
+
+    pub fn version(&self) -> f64 {
+        self.inner.version() as f64
+    }
+
+    pub fn state_json(&self) -> String {
+        self.inner.to_json()
+    }
+}

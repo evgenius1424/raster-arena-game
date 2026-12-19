@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use bytes::Bytes;
+use match_rules::{Match, Mode, Recipe};
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
@@ -13,8 +14,8 @@ use crate::game::{
 use crate::map::{GameMap, MapItem};
 use crate::physics::{step_player, PlayerState};
 use crate::snapshot::{
-    encode_player_joined, encode_player_left, encode_room_state, player_snapshot_from_state,
-    EffectEvent, ItemSnapshot, PlayerSnapshot, SnapshotEncoder,
+    encode_match_state, encode_player_joined, encode_player_left, encode_room_state,
+    player_snapshot_from_state, EffectEvent, ItemSnapshot, PlayerSnapshot, SnapshotEncoder,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -78,6 +79,9 @@ pub struct Sim {
     scratch_hit_actions: Vec<HitAction>,
     scratch_explosions: Vec<Explosion>,
     scratch_pending_hits: Vec<(u64, u64, f32)>,
+    game: Match,
+    match_sent_version: u64,
+    match_sent_tick: u64,
 }
 
 impl Sim {
@@ -104,7 +108,31 @@ impl Sim {
             scratch_hit_actions: Vec::new(),
             scratch_explosions: Vec::new(),
             scratch_pending_hits: Vec::new(),
+            game: Match::new(Recipe::preset(Mode::Ffa), 0),
+            match_sent_version: 0,
+            match_sent_tick: 0,
         }
+    }
+
+    pub fn game(&self) -> &Match {
+        &self.game
+    }
+
+    pub fn set_recipe(&mut self, recipe: Recipe) {
+        let now = self.clock_ms();
+        self.game.set_recipe(recipe, now);
+        self.apply_match_reset();
+    }
+
+    pub fn take_match_update(&mut self) -> Option<Bytes> {
+        let changed = self.game.version() != self.match_sent_version;
+        let stale = self.tick.wrapping_sub(self.match_sent_tick) >= self.config.tick_rate;
+        if self.players.is_empty() || !(changed || stale) {
+            return None;
+        }
+        self.match_sent_version = self.game.version();
+        self.match_sent_tick = self.tick;
+        Some(Bytes::from(encode_match_state(&self.game.to_json())))
     }
 
     pub fn tick_rate(&self) -> u64 {
@@ -146,6 +174,7 @@ impl Sim {
         } else {
             let state = self.spawn_state(player_id);
             let broadcast = Bytes::from(encode_player_joined(player_id.0, &username));
+            self.game.add_player(player_id.0, &username);
             self.players.insert(
                 PlayerSlot {
                     id: player_id,
@@ -178,6 +207,7 @@ impl Sim {
         if !self.players.remove(player_id) {
             return None;
         }
+        self.game.remove_player(player_id.0);
         if self.players.is_empty() {
             self.running = false;
         }
@@ -200,6 +230,9 @@ impl Sim {
 
         self.tick = self.tick.wrapping_add(1);
         self.simulate();
+        let now = self.clock_ms();
+        self.game.step(now);
+        self.apply_match_reset();
 
         if self.tick % SNAPSHOT_INTERVAL_TICKS != 0 {
             return None;
@@ -230,7 +263,37 @@ impl Sim {
         state
     }
 
+    fn clock_ms(&self) -> u64 {
+        self.tick * 1000 / self.config.tick_rate.max(1)
+    }
+
+    fn apply_match_reset(&mut self) {
+        if !self.game.take_reset() {
+            return;
+        }
+        self.projectiles.clear();
+        let ids: Vec<PlayerId> = self.players.slots.iter().map(|slot| slot.id).collect();
+        for (idx, id) in ids.into_iter().enumerate() {
+            self.players.states[idx] = self.spawn_state(id);
+        }
+    }
+
+    fn record_kills(&mut self) {
+        for event in &self.scratch_events {
+            if let EffectEvent::Damage {
+                attacker_id,
+                target_id,
+                killed: true,
+                ..
+            } = *event
+            {
+                self.game.record_kill(target_id, Some(attacker_id));
+            }
+        }
+    }
+
     fn simulate(&mut self) {
+        let frozen = self.game.frozen();
         let map = &self.map;
         self.scratch_events.clear();
         self.scratch_hit_actions.clear();
@@ -242,7 +305,15 @@ impl Sim {
             .iter()
             .zip(self.players.states.iter_mut())
         {
-            let input = slot.input;
+            let input = if frozen {
+                PlayerInput {
+                    aim_angle: slot.input.aim_angle,
+                    facing_left: slot.input.facing_left,
+                    ..PlayerInput::default()
+                }
+            } else {
+                slot.input
+            };
             apply_input_to_state(&input, state);
 
             if !state.dead && input.mouse_down {
@@ -291,6 +362,7 @@ impl Sim {
         }
 
         process_item_pickups(states, &mut self.items);
+        self.record_kills();
 
         self.pending_snapshot_events
             .extend(self.scratch_events.drain(..));

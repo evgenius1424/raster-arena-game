@@ -12,6 +12,7 @@ pub const MSG_PONG: u8 = 0x86;
 pub const MSG_JOIN_REJECTED: u8 = 0x87;
 pub const MSG_ROOM_CLOSED: u8 = 0x88;
 pub const MSG_KICKED: u8 = 0x89;
+pub const MSG_MATCH: u8 = 0x8a;
 
 // Event type constants
 pub const EVENT_WEAPON_FIRED: u8 = 0x01;

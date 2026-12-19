@@ -13,6 +13,9 @@ export function readRoomParams(search = location.search) {
         role: hostCode ? 'host' : 'guest',
         code: hostCode || joinCode,
         mapName: params.get('mapfile') ?? 'crucible',
+        mode: onlineMode(params.get('mode')),
+        timeLimitS: Math.max(0, Math.floor(Number(params.get('time')) || 0)),
+        fragLimit: Math.max(0, Math.floor(Number(params.get('frags')) || 0)),
     }
 }
 
@@ -51,4 +54,8 @@ export async function openSignaling(code) {
         url: import.meta.env.VITE_SUPABASE_URL,
         anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
     })
+}
+
+function onlineMode(mode) {
+    return !mode || mode === 'practice' ? 'ffa' : mode
 }

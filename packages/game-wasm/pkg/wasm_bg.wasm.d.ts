@@ -2,6 +2,7 @@
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const __wbg_wasmmap_free: (a: number, b: number) => void;
+export const __wbg_wasmmatch_free: (a: number, b: number) => void;
 export const __wbg_wasmphysicskernel_free: (a: number, b: number) => void;
 export const __wbg_wasmplayerinput_free: (a: number, b: number) => void;
 export const __wbg_wasmplayerstate_free: (a: number, b: number) => void;
@@ -61,6 +62,18 @@ export const wasm_player_hitbox: (a: number, b: number, c: number, d: number, e:
 export const wasm_segment_aabb_t: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
 export const wasmmap_new: (a: number, b: number) => number;
 export const wasmmap_upload_bricks: (a: number, b: number, c: number) => void;
+export const wasmmatch_add_player: (a: number, b: number, c: number, d: number) => void;
+export const wasmmatch_frozen: (a: number) => number;
+export const wasmmatch_new: (a: number, b: number, c: number, d: number, e: number) => number;
+export const wasmmatch_record_kill: (a: number, b: number, c: number) => number;
+export const wasmmatch_remove_player: (a: number, b: number) => void;
+export const wasmmatch_restart: (a: number, b: number) => void;
+export const wasmmatch_set_ready: (a: number, b: number, c: number) => void;
+export const wasmmatch_set_recipe: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+export const wasmmatch_state_json: (a: number) => [number, number];
+export const wasmmatch_step: (a: number, b: number) => void;
+export const wasmmatch_take_reset: (a: number) => number;
+export const wasmmatch_version: (a: number) => number;
 export const wasmphysicskernel_rollout: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => number;
 export const wasmphysicskernel_step_player: (a: number, b: number, c: number, d: number) => void;
 export const wasmplayerinput_new: () => number;

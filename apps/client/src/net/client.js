@@ -20,6 +20,8 @@ import {
 const DEFAULT_SERVER_URL = getBackendWsUrl()
 const DEFAULT_MAP = 'crucible'
 const MSG_JOIN_REJECTED = 0x87
+const MSG_MATCH = 0x8a
+const textDecoder = new TextDecoder()
 const INPUT_SEND_RATE_HZ = 60
 const INPUT_SEND_INTERVAL_MS = 1000 / INPUT_SEND_RATE_HZ
 const DEFAULT_SERVER_TICK_MILLIS = 20
@@ -435,9 +437,14 @@ export class NetworkClient {
         const onChannelMessage = (event) => {
             const data =
                 event.data instanceof ArrayBuffer ? event.data : new Uint8Array(event.data).buffer
-            if (new Uint8Array(data)[0] === MSG_JOIN_REJECTED) {
+            const kind = new Uint8Array(data)[0]
+            if (kind === MSG_JOIN_REJECTED) {
                 this.handlers.onJoinRejected?.(decodeReason(data))
                 this.handleTransportClosed()
+                return
+            }
+            if (kind === MSG_MATCH) {
+                this.handlers.onMatch?.(textDecoder.decode(new Uint8Array(data, 1)))
                 return
             }
             const msg = decodeServerMessage(data)

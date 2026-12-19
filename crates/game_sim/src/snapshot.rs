@@ -8,7 +8,7 @@ pub use binary_protocol::{
     ProjectileSnapshot,
 };
 
-use binary_protocol::{write_event, write_player_record, MSG_SNAPSHOT};
+use binary_protocol::{write_event, write_player_record, MSG_MATCH, MSG_SNAPSHOT};
 
 pub struct SnapshotEncoder {
     buffers: Vec<BytesMut>,
@@ -192,4 +192,11 @@ mod tests {
         assert!((aim_angle - 1.25).abs() < f32::EPSILON);
         assert!(facing_left);
     }
+}
+
+pub fn encode_match_state(json: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(json.len() + 1);
+    out.push(MSG_MATCH);
+    out.extend_from_slice(json.as_bytes());
+    out
 }

@@ -23,6 +23,7 @@ type RoomInfo = {
 }
 type Actions = {
     setBots(count: number): void
+    setMode(mode: string): void
     loadMap(name: string): Promise<boolean>
     restartMatch(): void
     isOnline(): boolean
@@ -34,6 +35,10 @@ type Actions = {
 }
 
 const MAPS = ['crucible', 'spire']
+const MODE_NAMES: Record<string, string> = {
+    practice: 'Practice',
+    ffa: 'Free-for-all',
+}
 const FEED_LIMIT = 5
 const FEED_TTL_MS = 4500
 const CONTROLS: [string, string][] = [
@@ -113,6 +118,19 @@ function pushFeed(event: KillEvent) {
     setTimeout(() => row.remove(), FEED_TTL_MS + 600)
 }
 
+function matchLine() {
+    const m = Match.state
+    const parts = [MODE_NAMES[m.mode] ?? m.mode, m.phase]
+    if (m.leftMs !== null) parts.push(clock(m.leftMs))
+    if (m.fragLimit > 0) parts.push(`to ${m.fragLimit}`)
+    return parts.join(' · ')
+}
+
+function clock(ms: number) {
+    const total = Math.ceil(ms / 1000)
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
 function showBoard(visible: boolean) {
     if (!ui.board) return
     ui.board.classList.toggle('ra-hidden', !visible)
@@ -130,7 +148,7 @@ function renderBoard() {
     const head = el('tr')
     head.append(th('#'), th('Player'), th('Frags'), th('Deaths'))
     table.append(head, ...rows)
-    ui.board.replaceChildren(heading('Scores'), table)
+    ui.board.replaceChildren(heading('Scores'), span(matchLine(), 'ra-note'), table)
 }
 
 export function showMenu() {
@@ -191,6 +209,19 @@ function renderMenu() {
             span(String(bots), 'ra-value'),
             button('+', () => a.setBots(bots + 1), 'ra-small'),
         )
+        const modeRow = row('Mode')
+        for (const [id, name] of Object.entries(MODE_NAMES)) {
+            modeRow.append(
+                button(
+                    name,
+                    () => {
+                        a.setMode(id)
+                        renderMenu()
+                    },
+                    id === Match.state.mode ? 'ra-chip ra-on' : 'ra-chip',
+                ),
+            )
+        }
         const mapRow = row('Map')
         for (const name of MAPS) {
             mapRow.append(
@@ -212,6 +243,7 @@ function renderMenu() {
             )
         }
         panel.append(
+            modeRow,
             botRow,
             mapRow,
             themeRow,

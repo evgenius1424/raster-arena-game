@@ -270,6 +270,9 @@ impl RoomTask {
             self.broadcast_and_prune(snapshot);
             self.close_if_empty();
         }
+        if let Some(update) = self.sim.take_match_update() {
+            self.broadcast_all(update);
+        }
     }
 
     fn broadcast_and_prune(&mut self, payload: Bytes) {

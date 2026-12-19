@@ -22,7 +22,7 @@ import { getBackendWsUrl } from '../net/wsEndpoint'
 import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
 import { World } from '../game/world'
-import { applyWeaponInput } from '../game/input'
+import { applyWeaponInput, clearInputFrame } from '../game/input'
 import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
 import { createRecorder } from '../game/recorder'
 
@@ -71,8 +71,10 @@ if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 const state = { lastMouseY: Input.mouseY, lastAimAt: 0 }
 const netPending = { weaponSwitch: -1, weaponScroll: 0 }
 
+Match.init(...readMatchParams())
+Match.onReset(respawnEveryone)
 BotManager.init(localPlayer)
-Match.register(localPlayer, { name: 'You', local: true })
+Match.register(localPlayer, { name: playerName() || 'You', local: true })
 const _autoBotsCount = window.__GAME_BOTS ?? 0
 for (let i = 0; i < _autoBotsCount; i++) BotManager.spawnBot('medium')
 spawnPlayer(localPlayer)
@@ -88,6 +90,7 @@ autoConnectFromLobby()
 autoConnectPeerToPeer()
 Match.setActions({
     setBots,
+    setMode,
     loadMap,
     restartMatch,
     isOnline: () => network.isActive(),
@@ -105,6 +108,15 @@ if (import.meta.env.DEV) {
 }
 
 requestAnimationFrame((ts) => gameLoop(ts, localPlayer))
+
+function readMatchParams() {
+    const params = new URLSearchParams(location.search)
+    const number = (key) => Math.max(0, Math.floor(Number(params.get(key)) || 0))
+    return [
+        params.get('mode') ?? 'practice',
+        { timeLimitS: number('time'), fragLimit: number('frags') },
+    ]
+}
 
 function spawnPlayer(player) {
     const { col, row } = Map.getRandomRespawn()
@@ -140,11 +152,20 @@ async function loadMap(name) {
 }
 
 function restartMatch() {
+    Match.reset()
+    respawnEveryone()
+}
+
+function setMode(mode) {
+    Match.setMode(mode)
+    syncUrl({ mode })
+}
+
+function respawnEveryone() {
     Projectiles.clear()
     for (const bot of BotManager.getBots()) BotManager.respawnBot(bot)
     localPlayer.respawn()
     spawnPlayer(localPlayer)
-    Match.reset()
     Sound.matchStart()
 }
 
@@ -265,6 +286,7 @@ function gameLoop(timestamp, player) {
     }
 
     readHumanInput(player)
+    if (Match.frozen) clearInputFrame(player.input)
     World.applyInput(player)
     const steps = Physics.consumeTicks(timestamp)
     for (let i = 0; i < steps; i++) stepLocalTick(player)
@@ -277,6 +299,7 @@ function gameLoop(timestamp, player) {
 function stepLocalTick(player) {
     BotManager.update()
     const players = BotManager.getAllPlayers()
+    if (Match.frozen) for (const p of players) clearInputFrame(p.input)
     for (const p of players) {
         World.applyInput(p)
         if (p.input.fire) World.fire(p)
@@ -286,6 +309,7 @@ function stepLocalTick(player) {
     Physics.stepPlayers(players, 1)
     World.stepProjectiles()
     World.stepItems()
+    Match.advance(Physics.getFrameMs())
     recorder?.capture(players, (p) => p !== localPlayer)
 }
 
@@ -404,7 +428,9 @@ function initNetwork() {
             p2p.room.error = reason === 'room_full' ? 'the match is full' : reason
             showMenu()
         },
+        onMatch: (json) => Match.applyRemote(json, localPlayer.id),
         onClose: () => {
+            Match.leaveRemote()
             lastAppliedWorldSnapshotTick = -1
             if (p2p.room?.status === 'joined') {
                 p2p.room.status = 'closed'
@@ -490,6 +516,7 @@ async function autoConnectPeerToPeer() {
             const { startHostSession } = await import('../net/host/hostSession')
             p2p.session = await startHostSession({
                 mapName: room.mapName,
+                recipe: { mode: room.mode, timeLimitS: room.timeLimitS, fragLimit: room.fragLimit },
                 roomId: room.code,
                 signaling,
                 onPeersChange: refreshMenu,
@@ -945,8 +972,8 @@ function handleDamageEvent(event) {
     const byLocal = event.attacker_id === localPlayer.id && target !== localPlayer
     if (byLocal) Sound.hit(event.amount)
     if (event.killed) {
+        Match.remoteKill(targetId, event.attacker_id)
         Sound.death(target, event.amount)
-        if (byLocal) Sound.kill()
     } else {
         Sound.pain(target, event.amount)
     }

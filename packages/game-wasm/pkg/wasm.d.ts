@@ -8,6 +8,23 @@ export class WasmMap {
     upload_bricks(bricks: Uint8Array): void;
 }
 
+export class WasmMatch {
+    free(): void;
+    [Symbol.dispose](): void;
+    add_player(id: number, name: string): void;
+    frozen(): boolean;
+    constructor(mode: string, time_limit_s: number, frag_limit: number, now_ms: number);
+    record_kill(victim: number, attacker: number): boolean;
+    remove_player(id: number): void;
+    restart(now_ms: number): void;
+    set_ready(id: number, ready: boolean): void;
+    set_recipe(mode: string, time_limit_s: number, frag_limit: number, now_ms: number): void;
+    state_json(): string;
+    step(now_ms: number): void;
+    take_reset(): boolean;
+    version(): number;
+}
+
 export class WasmPhysicsKernel {
     free(): void;
     [Symbol.dispose](): void;
@@ -250,6 +267,7 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_wasmmap_free: (a: number, b: number) => void;
+    readonly __wbg_wasmmatch_free: (a: number, b: number) => void;
     readonly __wbg_wasmphysicskernel_free: (a: number, b: number) => void;
     readonly __wbg_wasmplayerinput_free: (a: number, b: number) => void;
     readonly __wbg_wasmplayerstate_free: (a: number, b: number) => void;
@@ -309,6 +327,18 @@ export interface InitOutput {
     readonly wasm_segment_aabb_t: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
     readonly wasmmap_new: (a: number, b: number) => number;
     readonly wasmmap_upload_bricks: (a: number, b: number, c: number) => void;
+    readonly wasmmatch_add_player: (a: number, b: number, c: number, d: number) => void;
+    readonly wasmmatch_frozen: (a: number) => number;
+    readonly wasmmatch_new: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly wasmmatch_record_kill: (a: number, b: number, c: number) => number;
+    readonly wasmmatch_remove_player: (a: number, b: number) => void;
+    readonly wasmmatch_restart: (a: number, b: number) => void;
+    readonly wasmmatch_set_ready: (a: number, b: number, c: number) => void;
+    readonly wasmmatch_set_recipe: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+    readonly wasmmatch_state_json: (a: number) => [number, number];
+    readonly wasmmatch_step: (a: number, b: number) => void;
+    readonly wasmmatch_take_reset: (a: number) => number;
+    readonly wasmmatch_version: (a: number) => number;
     readonly wasmphysicskernel_rollout: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => number;
     readonly wasmphysicskernel_step_player: (a: number, b: number, c: number, d: number) => void;
     readonly wasmplayerinput_new: () => number;

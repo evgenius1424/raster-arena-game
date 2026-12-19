@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-const DEFAULT_BOTS = 1
+const DEFAULT_BOTS = 2
 
 export function Game() {
     const booted = useRef(false)
@@ -19,7 +19,8 @@ export function Game() {
                 <div id="console-content">
                     RASTER-ARENA-WEB
                     <br />
-                    Press <strong>~</strong> to toggle console. Type <strong>help</strong> for commands.
+                    Press <strong>~</strong> to toggle console. Type <strong>help</strong> for
+                    commands.
                 </div>
                 <input id="console-input" placeholder="Enter command..." />
             </div>

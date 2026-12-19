@@ -12,31 +12,35 @@ Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
 
 ## Phases
 
-| #   | Phase                        | Spec                                               | Gate                                                                                                                                                                                                             |
-| --- | ---------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0   | Instant play                 | (done in the first PR)                             | `npm run play` opens a bot match in under 1 s with no backend                                                                                                                                                    |
-| 1   | Foundation                   | [phase-1-foundation.md](phase-1-foundation.md)     | Today's game runs on the new pipeline; Sprite Lab screenshots run headless. Done: native-res canvas themes, fit-to-map camera, sprite toolkit, Lab, Foundry map, rigged soldier and 9 weapons. Next: GameSession |
-| 2   | Theme system + Neon Foundry  | [phase-2-theme-fx.md](phase-2-theme-fx.md)         | No borrowed sprites in the build                                                                                                                                                                                 |
-| 3   | Light and FX                 | [phase-3-light-feel.md](phase-3-light-feel.md)     | 144 fps with 8 bots                                                                                                                                                                                              |
-| 4   | Game UI (menus as overlays)  | [phase-4-game-ui.md](phase-4-game-ui.md)           | Menu → match → menu without a reload                                                                                                                                                                             |
-| 5   | Feel and multiplayer         | to write                                           | Replay test identical on Rust and WASM                                                                                                                                                                           |
-| 6   | Wizard Duel theme + sound    | [phase-6-wizard-sound.md](phase-6-wizard-sound.md) | No borrowed sounds or names                                                                                                                                                                                      |
-| 7   | Bots that play like humans   | [phase-7-bots.md](phase-7-bots.md)                 | Bots indistinguishable from humans; new hard beats old hard 80%                                                                                                                                                  |
-| 8   | Positional audio             | [phase-8-audio.md](phase-8-audio.md)               | Enemy sounds placed by side, distance and walls; every event has its own sound; Lab rating board                                                                                                                 |
-| 9   | Link-sharing P2P multiplayer | [phase-9-p2p.md](phase-9-p2p.md)                   | Friends join a browser-hosted match from a link, also behind office firewalls                                                                                                                                    |
+| #   | Phase                        | Spec                                                     | Gate                                                                                                                                                                                                             |
+| --- | ---------------------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | Instant play                 | (done in the first PR)                                   | `npm run play` opens a bot match in under 1 s with no backend                                                                                                                                                    |
+| 1   | Foundation                   | [phase-1-foundation.md](phase-1-foundation.md)           | Today's game runs on the new pipeline; Sprite Lab screenshots run headless. Done: native-res canvas themes, fit-to-map camera, sprite toolkit, Lab, Foundry map, rigged soldier and 9 weapons. Next: GameSession |
+| 2   | Theme system + Neon Foundry  | [phase-2-theme-fx.md](phase-2-theme-fx.md)               | No borrowed sprites in the build                                                                                                                                                                                 |
+| 3   | Light and FX                 | [phase-3-light-feel.md](phase-3-light-feel.md)           | 144 fps with 8 bots                                                                                                                                                                                              |
+| 4   | Game UI (menus as overlays)  | [phase-4-game-ui.md](phase-4-game-ui.md)                 | Menu → match → menu without a reload                                                                                                                                                                             |
+| 5   | Feel and multiplayer         | to write                                                 | Replay test identical on Rust and WASM                                                                                                                                                                           |
+| 6   | Wizard Duel theme + sound    | [phase-6-wizard-sound.md](phase-6-wizard-sound.md)       | No borrowed sounds or names                                                                                                                                                                                      |
+| 7   | Bots that play like humans   | [phase-7-bots.md](phase-7-bots.md)                       | Bots indistinguishable from humans; new hard beats old hard 80%                                                                                                                                                  |
+| 8   | Positional audio             | [phase-8-audio.md](phase-8-audio.md)                     | Enemy sounds placed by side, distance and walls; every event has its own sound; Lab rating board                                                                                                                 |
+| 9   | Link-sharing P2P multiplayer | [phase-9-p2p.md](phase-9-p2p.md)                         | Friends join a browser-hosted match from a link, also behind office firewalls                                                                                                                                    |
+| 10  | Friends launch               | [phase-10-friends-launch.md](phase-10-friends-launch.md) | Modes with clocks, a real match arc, menus over the live game, one link that picks server or browser host                                                                                                        |
 
 ## Dev URL parameters
 
-| Param      | Default      | Effect                                   |
-| ---------- | ------------ | ---------------------------------------- |
-| `bots`     | `1`          | Number of local bots, 0–7                |
-| `mapfile`  | `crucible`   | Map file from `public/maps`              |
-| `maptext`  | —            | Inline map text (used by the map editor) |
-| `theme`    | `foundry`    | Theme pack id (`foundry`, `wizard`)      |
-| `seed`     | map contents | Decoration seed                          |
-| `sound`    | —            | `legacy` plays the phase 6 synth sounds  |
-| `mix`      | —            | `flat` turns off positional audio        |
-| `ambience` | on           | `0` mutes the theme's background bed     |
+| Param      | Default      | Effect                                              |
+| ---------- | ------------ | --------------------------------------------------- |
+| `bots`     | `2`          | Number of local bots, 0–7                           |
+| `mapfile`  | `crucible`   | Map file from `public/maps`                         |
+| `mode`     | `practice`   | `practice`, `ffa`, `duel`, `team`, `lance`, `arena` |
+| `time`     | mode preset  | Time limit in seconds                               |
+| `frags`    | mode preset  | Frag limit                                          |
+| `maptext`  | —            | Inline map text (used by the map editor)            |
+| `theme`    | `foundry`    | Theme pack id (`foundry`, `wizard`)                 |
+| `seed`     | map contents | Decoration seed                                     |
+| `sound`    | —            | `legacy` plays the phase 6 synth sounds             |
+| `mix`      | —            | `flat` turns off positional audio                   |
+| `ambience` | on           | `0` mutes the theme's background bed                |
 
 Sprite Lab: `http://localhost:8080/lab.html` (`?theme=&map=&zoom=&seed=`). `npm run lab:shots -w @game/client` writes PNGs to `apps/client/lab-shots/`.
 
