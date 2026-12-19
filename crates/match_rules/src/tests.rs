@@ -301,3 +301,28 @@ fn accuracy_counts_only_live_shots_and_never_exceeds_shots() {
     assert_eq!((game.entries()[0].shots, game.entries()[0].hits), (2, 2));
     assert!(game.to_json().contains("\"shots\":2,\"hits\":2"));
 }
+
+#[test]
+fn arena_late_joiners_watch_until_the_next_round() {
+    let mut game = arena(2, 3);
+    go_live(&mut game);
+    game.add_player(9, "late");
+    assert!(!game.can_respawn(9));
+    assert_eq!(game.phase(), Phase::Live);
+    game.record_kill(2, Some(1));
+    assert_eq!(game.phase(), Phase::Countdown);
+    let now = game.recipe().warmup_ms + 2 * game.recipe().countdown_ms + 10;
+    game.step(now);
+    assert_eq!(game.phase(), Phase::Live);
+    assert!(game.can_respawn(9));
+}
+
+#[test]
+fn arena_round_ends_when_the_last_opponent_leaves() {
+    let mut game = arena(2, 3);
+    go_live(&mut game);
+    game.add_player(3, "third");
+    game.remove_player(2);
+    assert_eq!(game.phase(), Phase::Countdown);
+    assert_eq!(game.entries()[0].rounds, 1);
+}

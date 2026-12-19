@@ -198,9 +198,13 @@ impl Sim {
             slot.username = username;
             None
         } else {
-            let state = self.spawn_state(player_id);
+            let mut state = self.spawn_state(player_id);
             let broadcast = Bytes::from(encode_player_joined(player_id.0, &username));
             self.game.add_player(player_id.0, &username);
+            if !self.game.can_respawn(player_id.0) {
+                state.dead = true;
+                state.health = 0;
+            }
             self.players.insert(
                 PlayerSlot {
                     id: player_id,
