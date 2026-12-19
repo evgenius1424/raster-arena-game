@@ -28,6 +28,8 @@ pub struct Entry {
     pub deaths: u32,
     pub rounds: u32,
     pub ready: bool,
+    pub shots: u32,
+    pub hits: u32,
 }
 
 pub struct Match {
@@ -188,6 +190,8 @@ impl Match {
                 deaths: 0,
                 rounds: 0,
                 ready: false,
+                shots: 0,
+                hits: 0,
             });
         }
         self.touch();
@@ -207,6 +211,24 @@ impl Match {
                 entry.ready = ready;
                 self.touch();
             }
+        }
+    }
+
+    pub fn record_shot(&mut self, id: u64) {
+        if !self.scoring() {
+            return;
+        }
+        if let Some(entry) = self.entry_mut(id) {
+            entry.shots += 1;
+        }
+    }
+
+    pub fn record_hit(&mut self, id: u64) {
+        if !self.scoring() {
+            return;
+        }
+        if let Some(entry) = self.entry_mut(id) {
+            entry.hits = (entry.hits + 1).min(entry.shots);
         }
     }
 
@@ -463,6 +485,8 @@ impl Match {
             entry.frags = 0;
             entry.deaths = 0;
             entry.rounds = 0;
+            entry.shots = 0;
+            entry.hits = 0;
         }
         self.team_rounds = [0; 3];
     }

@@ -38,6 +38,9 @@ const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
 const AUTOBOT_MAX_CATCHUP = 3
 const DRAIN_HP_PER_S = 10
+const SLOW_MO_MS = 1800
+const SLOW_MO_EASE_MS = 600
+const SLOW_MO_SCALE = 0.25
 
 await loadAssets()
 await Map.loadFromQuery()
@@ -55,6 +58,7 @@ let lastNetDebugUpdateAt = 0
 let cachedNetDebugText = ''
 let lastAppliedWorldSnapshotTick = -1
 let seenItemStates = false
+const slowMo = { last: 0, time: 0, until: 0 }
 const p2p = { room: null, session: null, moved: false, mapName: null }
 let pendingRecipe = null
 let remoteBotWrappers = []
@@ -78,6 +82,7 @@ const netPending = { weaponSwitch: -1, weaponScroll: 0 }
 
 Match.init(...readMatchParams())
 Match.onReset(respawnEveryone)
+watchFinalFrag()
 Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
 Match.register(localPlayer, { name: playerName() || 'You', local: true })
@@ -271,7 +276,7 @@ function gameLoop(timestamp, player) {
     }
 
     if (Match.paused) {
-        Physics.consumeTicks(timestamp)
+        Physics.consumeTicks(slowMotionTime(timestamp))
         Render.renderGame(player, BotManager.getBots())
         playFrameSounds(BotManager.getAllPlayers())
         requestAnimationFrame((ts) => gameLoop(ts, player))
@@ -285,13 +290,40 @@ function gameLoop(timestamp, player) {
     readHumanInput(player)
     if (Match.frozen) clearInputFrame(player.input)
     World.applyInput(player)
-    const steps = Physics.consumeTicks(timestamp)
+    const steps = Physics.consumeTicks(slowMotionTime(timestamp))
     for (let i = 0; i < steps; i++) stepLocalTick(player)
 
     applyTeamSkins(BotManager.getAllPlayers())
     Render.renderGame(player, BotManager.getBots())
     playFrameSounds(BotManager.getAllPlayers())
     requestAnimationFrame((ts) => gameLoop(ts, player))
+}
+
+function slowMotionTime(timestamp) {
+    if (!slowMo.last) slowMo.time = timestamp
+    const dt = slowMo.last ? timestamp - slowMo.last : 0
+    slowMo.last = timestamp
+    const left = slowMo.until - timestamp
+    const scale =
+        left <= 0
+            ? 1
+            : left > SLOW_MO_EASE_MS
+              ? SLOW_MO_SCALE
+              : 1 - (1 - SLOW_MO_SCALE) * (left / SLOW_MO_EASE_MS)
+    slowMo.time += dt * scale
+    return slowMo.time
+}
+
+function watchFinalFrag() {
+    let phase = Match.state.phase
+    Match.onChange(() => {
+        const next = Match.state.phase
+        const finished = next === 'ended' && (phase === 'live' || phase === 'overtime')
+        if (finished && !network.isActive() && !Match.state.winner?.draw) {
+            slowMo.until = performance.now() + SLOW_MO_MS
+        }
+        phase = next
+    })
 }
 
 function applyTeamSkins(players) {

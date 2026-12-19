@@ -2,6 +2,8 @@ import { Sound } from '../core/helpers'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
 
+const MIN_SHOTS = 10
+
 type Standing = {
     id: number
     name: string
@@ -11,6 +13,8 @@ type Standing = {
     deaths: number
     rounds: number
     ready: boolean
+    shots: number
+    hits: number
 }
 type Winner = { player?: number; team?: number; draw?: boolean } | null
 type State = {
@@ -237,7 +241,7 @@ function endHtml(state: State) {
         .map((s, i) => {
             const color = state.teams ? ` style="color:${TEAM_COLORS[s.team]}"` : ''
             const rounds = state.rules.rounds ? `<td>${s.rounds}</td>` : ''
-            return `<tr class="${s.local ? 'mh-me' : ''}"><td>${i + 1}</td><td${color}>${escape(s.name)}</td>${rounds}<td>${s.frags}</td><td>${s.deaths}</td></tr>`
+            return `<tr class="${s.local ? 'mh-me' : ''}"><td>${i + 1}</td><td${color}>${escape(s.name)}</td>${rounds}<td>${s.frags}</td><td>${s.deaths}</td><td>${s.shots ? `${Math.round((s.hits / s.shots) * 100)}%` : '–'}</td></tr>`
         })
         .join('')
     const awards = pickAwards(list)
@@ -254,7 +258,7 @@ function endHtml(state: State) {
 <div class="mh-mode">${MODE_NAMES[state.mode] ?? state.mode}</div>
 <div class="mh-winner" style="color:${winnerColor(state)}">${winnerText(state, list)}</div>
 <div class="mh-awards">${awards}</div>
-<table><tr><th>#</th><th>Player</th>${state.rules.rounds ? '<th>Rounds</th>' : ''}<th>Frags</th><th>Deaths</th></tr>${rows}</table>
+<table><tr><th>#</th><th>Player</th>${state.rules.rounds ? '<th>Rounds</th>' : ''}<th>Frags</th><th>Deaths</th><th>Accuracy</th></tr>${rows}</table>
 <div class="mh-sub">${vote}</div>
 </div>`
 }
@@ -283,13 +287,13 @@ function pickAwards(list: Standing[]) {
     if (calm.id !== top.id) {
         awards.push({ title: 'Untouchable', name: calm.name, detail: `${calm.deaths} deaths` })
     }
-    const ratio = (s: Standing) => s.frags / Math.max(1, s.deaths)
-    const sharp = [...list].sort((a, b) => ratio(b) - ratio(a))[0]!
-    if (sharp.id !== top.id && sharp.id !== calm.id) {
+    const accuracy = (s: Standing) => (s.shots >= MIN_SHOTS ? s.hits / s.shots : -1)
+    const sharp = [...list].sort((a, b) => accuracy(b) - accuracy(a))[0]!
+    if (accuracy(sharp) > 0) {
         awards.push({
-            title: 'Sharpest',
+            title: 'Sharpshooter',
             name: sharp.name,
-            detail: `${ratio(sharp).toFixed(1)} per death`,
+            detail: `${Math.round(accuracy(sharp) * 100)}% accuracy`,
         })
     }
     return awards

@@ -48,7 +48,8 @@ export function mountTitle() {
             target?.focus()
             return
         }
-        if (PLAY_KEYS.has(key) || e.key === 'Escape') dismiss()
+        if (key === 'enter' || key === 'tab' || e.metaKey || e.ctrlKey || e.altKey) return
+        if (PLAY_KEYS.has(key) || key.length === 1 || e.key === 'Escape') dismiss()
     }
     document.addEventListener('keydown', onKey, true)
     const play = strip.querySelector<HTMLButtonElement>('.rt-play')

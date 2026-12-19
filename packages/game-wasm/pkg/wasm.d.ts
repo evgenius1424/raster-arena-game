@@ -14,7 +14,9 @@ export class WasmMatch {
     add_player(id: number, name: string): void;
     frozen(): boolean;
     constructor(mode: string, time_limit_s: number, frag_limit: number, now_ms: number);
+    record_hit(id: number): void;
     record_kill(victim: number, attacker: number): boolean;
+    record_shot(id: number): void;
     remove_player(id: number): void;
     restart(now_ms: number): void;
     set_ready(id: number, ready: boolean): void;
@@ -330,7 +332,9 @@ export interface InitOutput {
     readonly wasmmatch_add_player: (a: number, b: number, c: number, d: number) => void;
     readonly wasmmatch_frozen: (a: number) => number;
     readonly wasmmatch_new: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly wasmmatch_record_hit: (a: number, b: number) => void;
     readonly wasmmatch_record_kill: (a: number, b: number, c: number) => number;
+    readonly wasmmatch_record_shot: (a: number, b: number) => void;
     readonly wasmmatch_remove_player: (a: number, b: number) => void;
     readonly wasmmatch_restart: (a: number, b: number) => void;
     readonly wasmmatch_set_ready: (a: number, b: number, c: number) => void;

@@ -173,6 +173,7 @@ export class Player {
             rounded = Math.max(rounded, this.health)
         }
         this.health -= rounded
+        if (rounded > 0 && attackerId !== this.id) Match.recordHit(attackerId)
 
         if (this.health <= 0) {
             this.die()

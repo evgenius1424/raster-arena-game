@@ -63,6 +63,7 @@ export const World = {
             Sound.dryFire(player)
         }
         if (result) {
+            Match.recordShot(player.id)
             Sound.fire(player, player.currentWeapon)
             processFireResult(player, result, otherPlayers(player))
         }

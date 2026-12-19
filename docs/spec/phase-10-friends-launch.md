@@ -62,3 +62,5 @@ Gate: FFA ends at the frag limit locally, in a browser-hosted match and on the s
 ## 10.6 — Leftovers
 
 - Arena rounds last 90 s (`Recipe::round_ms`). After that the round goes to overtime: every alive player loses 10 health a second (armor first) until one is left; a drain death counts as a self-kill. The match itself has no clock, only the round limit. The HUD shows "Overtime" and a banner.
+- Accuracy: `Entry.shots` / `Entry.hits` count only while scoring. The server and browser host count `WeaponFired` events as shots and at most one hit per attacker per tick (self-damage and drain excluded); local play does the same through `Match.recordShot` / `Match.recordHit`. The end screen has an Accuracy column and a "Sharpshooter" award (best accuracy with at least 10 shots), replacing frags-per-death.
+- Slow motion: when a local match ends on a frag, the simulation runs at 25% speed for 1.2 s and eases back over 0.6 s. Online matches skip it, because the host's clock can't slow down for one player.

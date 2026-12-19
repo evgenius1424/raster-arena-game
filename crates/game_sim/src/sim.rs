@@ -5,6 +5,7 @@ use bytes::Bytes;
 use match_rules::{Loadout, Match, Mode, Recipe, DRAIN_HP_PER_S};
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
+use smallvec::SmallVec;
 
 use crate::constants::{
     PLAYER_HALF_H, RESPAWN_TIME, SNAPSHOT_INTERVAL_TICKS, SPAWN_OFFSET_X, TILE_H, TILE_W,
@@ -305,15 +306,25 @@ impl Sim {
     }
 
     fn record_kills(&mut self) {
+        let mut hitters: SmallVec<[u64; 8]> = SmallVec::new();
         for event in &self.scratch_events {
-            if let EffectEvent::Damage {
-                attacker_id,
-                target_id,
-                killed: true,
-                ..
-            } = *event
-            {
-                self.game.record_kill(target_id, Some(attacker_id));
+            match *event {
+                EffectEvent::WeaponFired { player_id, .. } => self.game.record_shot(player_id),
+                EffectEvent::Damage {
+                    attacker_id,
+                    target_id,
+                    killed,
+                    ..
+                } => {
+                    if attacker_id != target_id && !hitters.contains(&attacker_id) {
+                        hitters.push(attacker_id);
+                        self.game.record_hit(attacker_id);
+                    }
+                    if killed {
+                        self.game.record_kill(target_id, Some(attacker_id));
+                    }
+                }
+                _ => {}
             }
         }
     }

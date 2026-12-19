@@ -29,6 +29,7 @@ const EMPTY_STATE = Object.freeze({
     eliminated: [],
 })
 
+const hitsThisTick = new Map()
 const roster = new Map()
 const killListeners = new Set()
 const changeListeners = new Set()
@@ -71,6 +72,15 @@ export const Match = {
         if (!roster.delete(player.id)) return
         state.engine?.remove_player(player.id)
         refresh()
+    },
+    recordShot(id) {
+        if (state.remote) return
+        state.engine?.record_shot(id)
+    },
+    recordHit(id) {
+        if (state.remote || hitsThisTick.get(id) === state.clockMs) return
+        hitsThisTick.set(id, state.clockMs)
+        state.engine?.record_hit(id)
     },
     recordKill(victim, attackerId) {
         if (state.remote) return
@@ -148,6 +158,8 @@ export const Match = {
                 deaths: p.deaths,
                 rounds: p.rounds ?? 0,
                 ready: p.ready,
+                shots: p.shots ?? 0,
+                hits: p.hits ?? 0,
             }))
             .sort(
                 (a, b) => (teams ? a.team - b.team : 0) || b.frags - a.frags || a.deaths - b.deaths,
