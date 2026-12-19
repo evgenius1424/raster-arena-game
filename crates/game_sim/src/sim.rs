@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 
+use binary_protocol::MatchCmd;
 use bytes::Bytes;
 use match_rules::{Match, Mode, Recipe};
 use rand::SeedableRng;
@@ -122,6 +123,28 @@ impl Sim {
         let now = self.clock_ms();
         self.game.set_recipe(recipe, now);
         self.apply_match_reset();
+    }
+
+    pub fn owner(&self) -> Option<PlayerId> {
+        self.game.entries().first().map(|entry| PlayerId(entry.id))
+    }
+
+    pub fn match_command(&mut self, player_id: PlayerId, cmd: MatchCmd) {
+        if !self.players.contains(player_id) {
+            return;
+        }
+        match cmd {
+            MatchCmd::Ready(ready) => self.game.set_ready(player_id.0, ready),
+            MatchCmd::Recipe {
+                mode,
+                time_limit_s,
+                frag_limit,
+            } => {
+                if self.owner() == Some(player_id) {
+                    self.set_recipe(Recipe::parse(&mode, time_limit_s, frag_limit));
+                }
+            }
+        }
     }
 
     pub fn take_match_update(&mut self) -> Option<Bytes> {

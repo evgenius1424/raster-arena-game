@@ -378,6 +378,11 @@ export class NetworkClient {
         return true
     }
 
+    sendMatchCommand(payload) {
+        if (this.controlDataChannel?.readyState === 'open') this.sendControl(payload)
+        else this.sendGame(payload)
+    }
+
     sendControl(payload) {
         if (!this.controlDataChannel || this.controlDataChannel.readyState !== 'open') return
         this.controlDataChannel.send(payload)

@@ -1,5 +1,9 @@
 import { getWasmModuleSync } from '../wasm/client'
 
+const MSG_MATCH_CMD = 0x05
+const CMD_READY = 0x01
+const CMD_RECIPE = 0x02
+
 export const MODES = ['practice', 'ffa', 'duel', 'team', 'lance', 'arena']
 
 const BOT_NAMES = ['Vex', 'Rook', 'Nyx', 'Kade', 'Juno', 'Orin', 'Sable', 'Wren', 'Pike', 'Lux']
@@ -78,6 +82,7 @@ export const Match = {
     advance(ms) {
         if (state.remote || !state.engine) return
         state.clockMs += ms
+        readyBots()
         state.engine.step(state.clockMs)
         if (state.engine.take_reset()) for (const fn of resetListeners) fn()
         refresh()
@@ -100,14 +105,25 @@ export const Match = {
         state.remote = false
         refresh(true)
     },
+    setSender(fn) {
+        state.send = fn
+    },
     setMode(mode) {
         const { timeLimitS, fragLimit } = state.limits
+        if (state.remote) {
+            state.send?.(encodeRecipe(normalizeMode(mode), timeLimitS, fragLimit))
+            return
+        }
         state.engine?.set_recipe(normalizeMode(mode), timeLimitS, fragLimit, state.clockMs)
         if (state.engine?.take_reset()) for (const fn of resetListeners) fn()
         refresh(true)
     },
     setReady(ready) {
         if (state.localId === null) return
+        if (state.remote) {
+            state.send?.(new Uint8Array([MSG_MATCH_CMD, CMD_READY, ready ? 1 : 0]))
+            return
+        }
         state.engine?.set_ready(state.localId, ready)
         refresh()
     },
@@ -148,6 +164,9 @@ export const Match = {
     get localId() {
         return state.localId
     },
+    get canChangeRecipe() {
+        return !state.remote || state.snapshot.players[0]?.id === state.localId
+    },
     nameOf(id) {
         const remote = state.snapshot.players.find((p) => p.id === id)?.name
         if (state.remote) return remote ?? '?'
@@ -184,6 +203,15 @@ export const Match = {
     },
 }
 
+function readyBots() {
+    const phase = state.snapshot.phase
+    if (phase !== 'warmup' && phase !== 'ended') return
+    for (const p of state.snapshot.players) {
+        if (!p.ready && roster.has(p.id) && !roster.get(p.id).local)
+            state.engine.set_ready(p.id, true)
+    }
+}
+
 function refresh(force = false) {
     if (state.remote || !state.engine) return
     const version = state.engine.version()
@@ -207,6 +235,17 @@ function emitKill(victimId, attackerId, weapon) {
 
 function emitChange() {
     for (const fn of changeListeners) fn()
+}
+
+function encodeRecipe(mode, timeLimitS, fragLimit) {
+    const name = new TextEncoder().encode(mode)
+    const out = new Uint8Array(3 + name.length + 8)
+    const view = new DataView(out.buffer)
+    out.set([MSG_MATCH_CMD, CMD_RECIPE, name.length])
+    out.set(name, 3)
+    view.setUint32(3 + name.length, timeLimitS, true)
+    view.setUint32(7 + name.length, fragLimit, true)
+    return out
 }
 
 function normalizeMode(mode) {

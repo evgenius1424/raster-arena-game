@@ -18,6 +18,15 @@ Gate: FFA ends at the frag limit locally, in a browser-hosted match and on the s
 
 ## 10.2 — Match flow and HUD
 
+- `ui/matchHud.ts`: top-centre module, centre banners, an event line under the crosshair and the end screen. All DOM over the canvas, styled from `ThemePack.ui`.
+- Top module per state: warmup (starts-in clock, ready count, "Press R when ready"), FFA and Lance (clock, rank, your frags vs leader or your lead, frag limit), Duel (you vs opponent either side of the clock), Team (red and blue scores with bars towards the limit), sudden death. Hidden in Practice, the countdown and the end screen.
+- Clock turns amber under 60 s and red with a pulse under 10 s; "1 minute left" banner and a tick every second for the last 10 s.
+- Countdown 3-2-1 then "Fight"; "Sudden death · Next frag wins"; lead taken / lost and "You fragged X" on the event line.
+- End screen: winner, up to 3 awards from the scores (Top fragger, Untouchable, Sharpest), the table, rematch vote count and next-match clock. Everyone voting R skips straight to the countdown; ready votes clear when a match goes live.
+- `MSG_MATCH_CMD` (0x05) client → host/server: ready (any player) and recipe (only the first player still in the match). Local bots are always ready.
+- New theme sounds: `countdownTick`, `fight`, `clockWarn`, `readyUp`.
+- Not done: slow motion on the final frag and a camera move to the winner; awards that need shot stats (accuracy, longest Lance hit).
+
 ## 10.3 — Modes
 
 ## 10.4 — Front end

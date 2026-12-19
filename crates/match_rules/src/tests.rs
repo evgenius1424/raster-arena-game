@@ -165,3 +165,31 @@ fn json_escapes_names() {
     assert!(json.contains("\"mode\":\"practice\""));
     assert!(json.contains("\"left\":null"));
 }
+
+#[test]
+fn everyone_voting_rematch_skips_to_the_countdown() {
+    let mut game = ffa(600, 1);
+    let start = go_live(&mut game);
+    game.record_kill(2, Some(1));
+    game.set_ready(1, true);
+    game.set_ready(2, true);
+    game.step(start + 100);
+    assert_eq!(game.phase(), Phase::Countdown);
+    assert!(game
+        .entries()
+        .iter()
+        .all(|entry| entry.frags == 0 && !entry.ready));
+}
+
+#[test]
+fn warmup_ready_votes_do_not_carry_into_the_end_screen() {
+    let mut game = ffa(600, 1);
+    game.set_ready(1, true);
+    game.set_ready(2, true);
+    game.step(10);
+    game.step(10 + game.recipe().countdown_ms);
+    assert_eq!(game.phase(), Phase::Live);
+    game.record_kill(2, Some(1));
+    game.step(20 + game.recipe().countdown_ms);
+    assert_eq!(game.phase(), Phase::Ended);
+}

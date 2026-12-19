@@ -26,6 +26,17 @@ pub enum ClientMsg {
     Ping {
         client_time_ms: u64,
     },
+    MatchCmd(MatchCmd),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MatchCmd {
+    Ready(bool),
+    Recipe {
+        mode: String,
+        time_limit_s: u32,
+        frag_limit: u32,
+    },
 }
 
 #[derive(Debug, Clone, Copy)]

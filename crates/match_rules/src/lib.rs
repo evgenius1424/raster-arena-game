@@ -123,9 +123,7 @@ impl Match {
         self.winner = None;
         self.warmup_since_ms = None;
         self.zero_scores();
-        for entry in &mut self.entries {
-            entry.ready = false;
-        }
+        self.clear_ready();
         let phase = if self.is_practice() {
             Phase::Live
         } else {
@@ -207,6 +205,7 @@ impl Match {
                     self.enter(Phase::Warmup);
                 } else if self.elapsed_ms() >= self.recipe.countdown_ms {
                     self.zero_scores();
+                    self.clear_ready();
                     self.reset_pending = true;
                     self.enter(Phase::Live);
                 }
@@ -234,7 +233,11 @@ impl Match {
                 }
             }
             Phase::Ended => {
-                if self.elapsed_ms() >= self.recipe.end_ms {
+                let rematch = enough && self.entries.iter().all(|entry| entry.ready);
+                if rematch {
+                    self.restart(now_ms);
+                    self.enter(Phase::Countdown);
+                } else if self.elapsed_ms() >= self.recipe.end_ms {
                     self.restart(now_ms);
                 }
             }
@@ -355,6 +358,12 @@ impl Match {
         for entry in &mut self.entries {
             entry.frags = 0;
             entry.deaths = 0;
+        }
+    }
+
+    fn clear_ready(&mut self) {
+        for entry in &mut self.entries {
+            entry.ready = false;
         }
     }
 

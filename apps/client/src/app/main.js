@@ -73,6 +73,7 @@ const netPending = { weaponSwitch: -1, weaponScroll: 0 }
 
 Match.init(...readMatchParams())
 Match.onReset(respawnEveryone)
+Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
 Match.register(localPlayer, { name: playerName() || 'You', local: true })
 const _autoBotsCount = window.__GAME_BOTS ?? 0
@@ -103,7 +104,7 @@ Match.setActions({
 listenForMatchSounds()
 mountOverlay()
 if (import.meta.env.DEV) {
-    window.__ra = { localPlayer, Physics, Sound, network }
+    window.__ra = { localPlayer, Physics, Sound, network, Match }
     void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
 }
 
@@ -154,6 +155,7 @@ async function loadMap(name) {
 function restartMatch() {
     Match.reset()
     respawnEveryone()
+    Sound.matchStart()
 }
 
 function setMode(mode) {
@@ -166,7 +168,6 @@ function respawnEveryone() {
     for (const bot of BotManager.getBots()) BotManager.respawnBot(bot)
     localPlayer.respawn()
     spawnPlayer(localPlayer)
-    Sound.matchStart()
 }
 
 function soundGrid() {
@@ -180,19 +181,8 @@ function soundGrid() {
 }
 
 function listenForMatchSounds() {
-    let leading = false
     Match.onKill((event) => {
         if (event.attackerLocal) Sound.kill()
-    })
-    Match.onChange(() => {
-        const local = Match.standings().find((entry) => entry.local)
-        if (!local) return
-        const others = Match.standings().filter((entry) => !entry.local)
-        const best = Math.max(0, ...others.map((entry) => entry.frags))
-        const lead = local.frags > 0 && local.frags > best
-        if (lead && !leading) Sound.lead(true)
-        if (!lead && leading && best > 0 && best >= local.frags) Sound.lead(false)
-        leading = lead
     })
 }
 

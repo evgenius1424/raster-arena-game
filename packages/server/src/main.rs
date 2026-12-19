@@ -596,6 +596,12 @@ async fn handle_client_msg(
             room.set_input(player_id, seq, input);
             true
         }
+        ClientMsg::MatchCmd(cmd) => {
+            if let Some(room) = current_room.as_ref() {
+                room.match_command(player_id, cmd);
+            }
+            true
+        }
         ClientMsg::Ping { client_time_ms } => {
             let server_time_ms = state.started_at.elapsed().as_millis() as u64;
             let _ = outbound_tx.try_send(Bytes::from(encode_pong(client_time_ms, server_time_ms)));

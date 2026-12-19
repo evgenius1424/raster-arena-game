@@ -2,6 +2,7 @@ import { Input, Sound } from '../core/helpers'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
 import { listThemes } from '../themes'
+import { MODE_NAMES, TEAM_COLORS, mountMatchHud } from './matchHud'
 
 type Standing = { id: number; name: string; local: boolean; frags: number; deaths: number }
 type KillEvent = {
@@ -35,10 +36,7 @@ type Actions = {
 }
 
 const MAPS = ['crucible', 'spire']
-const MODE_NAMES: Record<string, string> = {
-    practice: 'Practice',
-    ffa: 'Free-for-all',
-}
+const LOCAL_MODES = ['practice', 'ffa']
 const FEED_LIMIT = 5
 const FEED_TTL_MS = 4500
 const CONTROLS: [string, string][] = [
@@ -67,6 +65,7 @@ export function mountOverlay() {
     ui.menu = el('div', 'ra-menu ra-hidden')
     root.append(ui.feed, ui.board, ui.menu)
     document.body.append(root)
+    mountMatchHud(root)
 
     Match.onKill((event: KillEvent) => pushFeed(event))
     Match.onChange(() => {
@@ -210,7 +209,8 @@ function renderMenu() {
             button('+', () => a.setBots(bots + 1), 'ra-small'),
         )
         const modeRow = row('Mode')
-        for (const [id, name] of Object.entries(MODE_NAMES)) {
+        for (const id of LOCAL_MODES) {
+            const name = MODE_NAMES[id] ?? id
             modeRow.append(
                 button(
                     name,

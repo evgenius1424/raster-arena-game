@@ -91,6 +91,7 @@ impl Host {
                 };
                 self.sim.set_input(peer, seq, input);
             }
+            ClientMsg::MatchCmd(cmd) => self.sim.match_command(peer, cmd),
             ClientMsg::Ping { client_time_ms } => {
                 self.push(
                     peer,
@@ -154,7 +155,8 @@ impl Host {
 mod tests {
     use super::*;
     use binary_protocol::{
-        encode_hello, encode_input, encode_join_room, encode_ping, MSG_MATCH, MSG_SNAPSHOT,
+        encode_hello, encode_input, encode_join_room, encode_match_cmd, encode_ping, MatchCmd,
+        MSG_MATCH, MSG_SNAPSHOT,
     };
 
     fn host() -> Host {
@@ -250,6 +252,27 @@ mod tests {
         assert!(drained(&mut host)
             .iter()
             .all(|(_, _, kind)| *kind != MSG_MATCH));
+    }
+
+    #[test]
+    fn ready_votes_start_the_countdown_and_only_the_owner_sets_the_mode() {
+        let mut host = host();
+        join(&mut host, 1, "a");
+        join(&mut host, 2, "b");
+        let lance = MatchCmd::Recipe {
+            mode: "lance".into(),
+            time_limit_s: 60,
+            frag_limit: 5,
+        };
+        host.receive(PlayerId(2), &encode_match_cmd(&lance), 0);
+        assert_eq!(host.sim().game().recipe().mode, match_rules::Mode::Ffa);
+        host.receive(PlayerId(1), &encode_match_cmd(&lance), 0);
+        assert_eq!(host.sim().game().recipe().mode, match_rules::Mode::Lance);
+        for peer in [1, 2] {
+            host.receive(PlayerId(peer), &encode_match_cmd(&MatchCmd::Ready(true)), 0);
+        }
+        host.step(20);
+        assert_eq!(host.sim().game().phase(), match_rules::Phase::Countdown);
     }
 
     #[test]
