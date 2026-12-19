@@ -1,4 +1,4 @@
-import { Console, MapEditor } from '../core/helpers'
+import { MapEditor } from '../core/helpers'
 import { random } from '../core/random'
 
 const TEAM_COLORS = { neutral: null, red: 0xff4444, blue: 0x4444ff }
@@ -81,7 +81,6 @@ export const Map = {
 
 function loadFromUrl(mapText) {
     MapEditor.show()
-    Console.writeText('map loaded from url')
     return mapText
 }
 
@@ -89,11 +88,10 @@ async function loadFromFile(mapFile) {
     const response = await fetch(`/maps/${mapFile}.txt`)
 
     if (!response.ok) {
-        Console.writeText(`failed to load map: ${mapFile}`)
+        console.warn(`failed to load map: ${mapFile}`)
         return null
     }
 
-    Console.writeText(`map loaded: ${mapFile}`)
     return response.text()
 }
 

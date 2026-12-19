@@ -21,10 +21,12 @@ import { initCamera, recalcCamera, updateCamera } from './camera'
 import { createFpsMeter } from './hud'
 
 const hud = createHUD()
-const fpsMeter = new URLSearchParams(location.search).get('fps') === '1' ? createFpsMeter() : null
+const FPS_KEY = 'dev.fps'
+const fpsMeter = createFpsMeter()
 
 stage.addChild(hud.container)
-if (fpsMeter) stage.addChild(fpsMeter.text)
+fpsMeter.text.visible = readFpsFlag()
+stage.addChild(fpsMeter.text)
 initCamera({ renderer, world, hud, backdrop, theme })
 addEventListener('resize', recalcCamera)
 
@@ -33,6 +35,8 @@ export const Render = {
     setSceneReady,
     renderGame,
     setNetDebugOverlay,
+    isFpsMeterVisible,
+    setFpsMeterVisible,
     renderMap,
     setPlayerColor,
     cleanupBotSprite,
@@ -60,7 +64,17 @@ function renderGame(player, bots = []) {
     updateHUD(player, hud)
     const cpu = performance.now() - started
     renderer.render(stage)
-    fpsMeter?.tick(cpu, performance.now() - started - cpu)
+    if (fpsMeter.text.visible) fpsMeter.tick(cpu, performance.now() - started - cpu)
+}
+
+function isFpsMeterVisible() {
+    return fpsMeter.text.visible
+}
+
+function setFpsMeterVisible(visible) {
+    fpsMeter.text.visible = visible
+    fpsMeter.reset()
+    localStorage.setItem(FPS_KEY, visible ? '1' : '0')
 }
 
 function setNetDebugOverlay(text, visible) {
@@ -77,4 +91,10 @@ function renderPlayers(player, bots) {
 function renderEffects(player) {
     updateItemSprites()
     renderFx(player)
+}
+
+function readFpsFlag() {
+    const param = new URLSearchParams(location.search).get('fps')
+    if (param !== null) return param === '1'
+    return localStorage.getItem(FPS_KEY) === '1'
 }

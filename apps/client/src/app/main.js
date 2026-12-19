@@ -1,4 +1,4 @@
-import { Input, Settings, Sound, WeaponId, Console } from '../core/helpers'
+import { Input, Settings, Sound, WeaponId } from '../core/helpers'
 import { SkinId } from '../core/models'
 import { Map } from '../game/map'
 import { Player } from '../game/player'
@@ -29,12 +29,13 @@ import { applyWeaponInput, clearInputFrame } from '../game/input'
 import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
 import { mountTitle } from '../ui/title'
 import { createRecorder } from '../game/recorder'
+import { mountDevPanel } from '../ui/devPanel'
+import { devSections } from './devTweaks'
 
 const AIM_INPUT_SCALE = 0.5
 const MAX_AIM_DELTA = 12
 const KEY_AIM_SPEED = 2.6
 const GAUNTLET_SPARK_OFFSET = PhysicsConstants.GAUNTLET_RANGE
-const AUTOBOT_DIFFICULTIES = new Set(['easy', 'medium', 'hard'])
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
 const AUTOBOT_MAX_CATCHUP = 3
@@ -102,7 +103,19 @@ World.configure({
     onDamage: (victim, attacker) => BotManager.notifyDamage(victim, attacker),
     localPlayer,
 })
-setupConsoleCommands()
+mountDevPanel(
+    devSections({
+        network,
+        autopilot: () => (autoBot.enabled ? autoBot.difficulty : 'off'),
+        setAutopilot: (level) =>
+            level === 'off' ? setAutoBotEnabled(false) : setAutoBotEnabled(true, level),
+        netStats: () => netDebugEnabled,
+        setNetStats: (enabled) => {
+            netDebugEnabled = enabled
+            if (!enabled) Render.setNetDebugOverlay('', false)
+        },
+    }),
+)
 initNetwork()
 autoConnectFromLobby()
 autoConnectRoom()
@@ -252,7 +265,7 @@ function setupRecorder() {
         event.preventDefault()
         recorder.download()
     })
-    Console.writeText?.(`Recording play. Press ${RECORD_KEY} to save.`)
+    console.info(`Recording play. Press ${RECORD_KEY} to save.`)
     return recorder
 }
 
@@ -296,7 +309,7 @@ function gameLoop(timestamp, player) {
         p.prevAimAngle = p.aimAngle
     }
 
-    readHumanInput(player)
+    if (!autoBot.enabled) readHumanInput(player)
     if (Match.frozen) clearInputFrame(player.input)
     World.applyInput(player)
     const steps = Physics.consumeTicks(slowMotionTime(timestamp))
@@ -348,6 +361,7 @@ function applyTeamSkins(players) {
 function stepLocalTick(player) {
     BotManager.update()
     const players = BotManager.getAllPlayers()
+    if (autoBot.enabled) autoBot.controller.update(players)
     if (Match.frozen) for (const p of players) clearInputFrame(p.input)
     for (const p of players) {
         World.applyInput(p)
@@ -590,16 +604,15 @@ async function autoConnectFromLobby() {
     try {
         ticket = await getGameTicket(roomId)
     } catch (err) {
-        Console.writeText(`[mp] Auto-connect failed: could not get ticket — ${err.message}`)
+        console.warn(`[mp] Auto-connect failed: could not get ticket — ${err.message}`)
         return
     }
 
     try {
-        Console.writeText(`[mp] Connecting to room ${roomId}...`)
         await network.connect({ url, username, roomId, ticket })
-        Console.writeText(`[mp] Connected as ${username}`)
+        console.info(`[mp] Connected as ${username}`)
     } catch (err) {
-        Console.writeText(`[mp] Auto-connect failed: ${err.message}`)
+        console.warn(`[mp] Auto-connect failed: ${err.message}`)
     }
 }
 
@@ -772,323 +785,6 @@ async function syncTickRateFromRoom(room) {
     if (!Number.isFinite(hz) || hz <= 0) return
     Physics.setTickRateHz(hz)
     network.setServerTickRateHz(hz)
-}
-
-function setupConsoleCommands() {
-    Console.registerCommand(
-        'mp',
-        async (args) => {
-            const action = args[0]?.toLowerCase()
-
-            if (!action) {
-                Console.writeText(
-                    `Multiplayer: ${network.isActive() ? 'connected' : 'disconnected'}`,
-                )
-                return
-            }
-
-            if (action === 'connect') {
-                const username = args[1]?.trim()
-                if (!username) {
-                    Console.writeText('Usage: mp connect <username> [room]')
-                    return
-                }
-                const roomId = args[2]?.trim() || 'room-1'
-                const url = getBackendWsUrl()
-
-                try {
-                    Console.writeText(`Connecting to ${roomId}...`)
-                    await network.connect({ url, username, roomId })
-                    Console.writeText(`Connected as ${username}`)
-                } catch (err) {
-                    Console.writeText(`Connection failed: ${err.message}`)
-                }
-                return
-            }
-
-            if (action === 'disconnect') {
-                network.disconnect()
-                Console.writeText('Disconnected')
-                return
-            }
-
-            Console.writeText('Usage: mp connect <username> [room] | mp disconnect')
-        },
-        'connect/disconnect multiplayer',
-    )
-
-    Console.registerCommand(
-        'autobot',
-        (args) => {
-            const action = args[0]?.toLowerCase()
-            const difficultyArg = args[1]?.toLowerCase()
-
-            if (!action) {
-                Console.writeText(
-                    `autobot: ${autoBot.enabled ? 'on' : 'off'} (${autoBot.difficulty})`,
-                )
-                return
-            }
-
-            if (action === 'on' || AUTOBOT_DIFFICULTIES.has(action)) {
-                const difficulty = AUTOBOT_DIFFICULTIES.has(action)
-                    ? action
-                    : (difficultyArg ?? autoBot.difficulty)
-                if (!AUTOBOT_DIFFICULTIES.has(difficulty)) {
-                    Console.writeText('Usage: autobot on [easy|medium|hard] | autobot off')
-                    return
-                }
-                setAutoBotEnabled(true, difficulty)
-                Console.writeText(
-                    network.isActive()
-                        ? `autobot enabled (${difficulty})`
-                        : `autobot armed (${difficulty}); connect to multiplayer to use it`,
-                )
-                return
-            }
-
-            if (action === 'off') {
-                setAutoBotEnabled(false)
-                Console.writeText('autobot disabled')
-                return
-            }
-
-            Console.writeText('Usage: autobot on [easy|medium|hard] | autobot off')
-        },
-        'drive the local multiplayer player with bot AI',
-    )
-
-    Console.registerCommand(
-        'net_auto',
-        (args) => {
-            const mode = args[0]?.toLowerCase()
-            if (!mode) {
-                Console.writeText(
-                    `net_auto: ${network.isAutoTuneEnabled() ? `on (${network.getAutoTuneProfile()})` : 'off'}`,
-                )
-                return
-            }
-            if (mode === 'on' || mode === '1') {
-                network.setAutoTuneEnabled(true)
-                Console.writeText(`net_auto enabled (${network.getAutoTuneProfile()})`)
-                return
-            }
-            if (mode === 'off' || mode === '0') {
-                network.setAutoTuneEnabled(false)
-                Console.writeText('net_auto disabled')
-                return
-            }
-            Console.writeText('Usage: net_auto on|off')
-        },
-        'toggle adaptive network tuning',
-    )
-
-    Console.registerCommand(
-        'net_debug',
-        (args) => {
-            const mode = args[0]?.toLowerCase()
-            if (!mode) {
-                Console.writeText(`net_debug: ${netDebugEnabled ? 'on' : 'off'}`)
-                return
-            }
-            if (mode === 'on' || mode === '1') {
-                netDebugEnabled = true
-                Console.writeText('net_debug enabled')
-                return
-            }
-            if (mode === 'off' || mode === '0') {
-                netDebugEnabled = false
-                Render.setNetDebugOverlay('', false)
-                Console.writeText('net_debug disabled')
-                return
-            }
-            Console.writeText('Usage: net_debug on|off')
-        },
-        'toggle network debug HUD',
-    )
-
-    Console.registerCommand(
-        'net_profile',
-        (args) => {
-            const mode = args[0]?.toLowerCase()
-            const options = network.getTuningProfiles().join('|')
-            if (!mode) {
-                Console.writeText(
-                    `net_profile: ${network.getCurrentTuningProfile()} (available: ${options})`,
-                )
-                return
-            }
-            if (!network.applyTuningProfile(mode)) {
-                Console.writeText(`Usage: net_profile <${options}>`)
-                return
-            }
-            Console.writeText(`net_profile set to ${network.getCurrentTuningProfile()}`)
-        },
-        'apply net tuning profile',
-    )
-
-    Console.registerCommand(
-        'net_tune',
-        (args) => {
-            const name = args[0]
-            if (!name) {
-                const tuning = network.getTuning()
-                const summary = Object.entries(tuning)
-                    .map(([k, v]) => `${k}=${round(v, 3)}`)
-                    .join(' ')
-                Console.writeText(`net_tune: ${summary}`)
-                return
-            }
-
-            const nextValRaw = args[1]
-            if (nextValRaw == null) {
-                const tuning = network.getTuning()
-                if (!(name in tuning)) {
-                    Console.writeText(`Unknown key: ${name}`)
-                    return
-                }
-                Console.writeText(`${name}=${round(tuning[name], 3)}`)
-                return
-            }
-
-            const nextVal = Number.parseFloat(nextValRaw)
-            if (!Number.isFinite(nextVal)) {
-                Console.writeText('Usage: net_tune <key> <number>')
-                return
-            }
-            if (!network.setTuningValue(name, nextVal)) {
-                Console.writeText(`Unknown/invalid key: ${name}`)
-                return
-            }
-            const tuning = network.getTuning()
-            Console.writeText(`${name}=${round(tuning[name], 3)}`)
-        },
-        'view/set networking tune params',
-    )
-
-    Console.registerCommand(
-        'bot',
-        (args) => {
-            const action = args[0]?.toLowerCase()
-            if (!action) {
-                Console.writeText('Usage: bot add [count] | bot remove | bot clear')
-                return
-            }
-            if (action === 'add') {
-                const count = Number.parseInt(args[1] ?? '1', 10)
-                const total = Number.isFinite(count) ? Math.max(1, count) : 1
-                for (let i = 0; i < total; i++) BotManager.spawnBot('medium')
-                Console.writeText(`Added ${total} bot${total === 1 ? '' : 's'}`)
-                return
-            }
-            if (action === 'remove') {
-                const bots = BotManager.getBots()
-                if (!bots.length) {
-                    Console.writeText('No bots to remove')
-                    return
-                }
-                BotManager.removeBot(bots[bots.length - 1])
-                Console.writeText('Removed 1 bot')
-                return
-            }
-            if (action === 'clear') {
-                BotManager.removeAllBots()
-                Console.writeText('Removed all bots')
-                return
-            }
-            Console.writeText('Usage: bot add [count] | bot remove | bot clear')
-        },
-        'add/remove bots',
-    )
-
-    Console.registerCommand(
-        'rail_width',
-        (args) => {
-            if (!args[0]) {
-                Console.writeText(`Rail width: ${Settings.railWidth}`)
-                return
-            }
-            const val = Number.parseInt(args[0], 10)
-            if (!Number.isFinite(val)) {
-                Console.writeText('Usage: rail_width <number>')
-                return
-            }
-            Console.writeText(`Rail width set to ${Settings.setRailWidth(val)}`)
-        },
-        'get/set rail width',
-    )
-
-    Console.registerCommand(
-        'rail_trail',
-        (args) => {
-            if (!args[0]) {
-                Console.writeText(`Rail trail: ${Settings.railTrailTime}`)
-                return
-            }
-            const val = Number.parseInt(args[0], 10)
-            if (!Number.isFinite(val)) {
-                Console.writeText('Usage: rail_trail <ticks>')
-                return
-            }
-            Console.writeText(`Rail trail set to ${Settings.setRailTrailTime(val)}`)
-        },
-        'get/set rail trail time',
-    )
-
-    Console.registerCommand(
-        'rail_alpha',
-        (args) => {
-            if (!args[0]) {
-                Console.writeText(
-                    `Rail progressive alpha: ${Settings.railProgressiveAlpha ? 'on' : 'off'}`,
-                )
-                return
-            }
-            const val = args[0] === '1' || args[0]?.toLowerCase() === 'on'
-            Console.writeText(
-                `Rail progressive alpha set to ${Settings.setRailProgressiveAlpha(val) ? 'on' : 'off'}`,
-            )
-        },
-        'toggle rail progressive alpha',
-    )
-
-    Console.registerCommand(
-        'rail_color',
-        (args) => {
-            if (args.length < 3) {
-                const color = Settings.railColor.toString(16).padStart(6, '0')
-                Console.writeText(`Rail color: #${color} (usage: rail_color <r> <g> <b>)`)
-                return
-            }
-            const r = Number.parseInt(args[0], 10)
-            const g = Number.parseInt(args[1], 10)
-            const b = Number.parseInt(args[2], 10)
-            if (![r, g, b].every(Number.isFinite)) {
-                Console.writeText('Usage: rail_color <r> <g> <b>')
-                return
-            }
-            const next = Settings.setRailColor(r, g, b)
-            Console.writeText(`Rail color set to #${next.toString(16).padStart(6, '0')}`)
-        },
-        'get/set rail color',
-    )
-
-    Console.registerCommand(
-        'rail_type',
-        (args) => {
-            if (!args[0]) {
-                Console.writeText(`Rail type: ${Settings.railType}`)
-                return
-            }
-            const val = Number.parseInt(args[0], 10)
-            if (!Number.isFinite(val)) {
-                Console.writeText('Usage: rail_type <0|1|2>')
-                return
-            }
-            Console.writeText(`Rail type set to ${Settings.setRailType(val)}`)
-        },
-        'get/set rail type',
-    )
 }
 
 function applySnapshotEvents(events) {

@@ -1,6 +1,5 @@
 import * as PIXI from 'pixi.js'
 import { Assets } from 'pixi.js'
-import { Console } from '../core/helpers'
 import { activeTheme } from '../themes/active'
 
 export const theme = activeTheme
@@ -49,7 +48,7 @@ async function initApp() {
             skipExtensionImports: true,
         })
     } catch (err) {
-        Console.writeText(`renderer init failed: ${err?.message ?? err}`)
+        console.error(`renderer init failed: ${err?.message ?? err}`)
         throw err
     }
 
