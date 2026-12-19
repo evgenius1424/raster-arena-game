@@ -1,13 +1,10 @@
 import { Settings } from '../core/helpers'
-import { Physics } from '../game/physics'
 import { Render } from '../render'
 import { isShakeEnabled, setShakeEnabled } from '../render/camera'
 
-const TICK_RATES = ['50', '60', '125']
 const AUTOPILOT_LEVELS = ['off', 'easy', 'medium', 'hard']
 
 export function devSections({ network, autopilot, setAutopilot, netStats, setNetStats }) {
-    const offline = () => !network.isActive()
     return [
         {
             title: 'Performance',
@@ -17,21 +14,9 @@ export function devSections({ network, autopilot, setAutopilot, netStats, setNet
             ],
         },
         {
-            title: 'Simulation',
-            visible: offline,
+            title: 'Play',
             controls: [
-                choice(
-                    'Tick rate (Hz)',
-                    TICK_RATES,
-                    () => String(Math.round(1000 / Physics.getFrameMs())),
-                    (hz) => Physics.setTickRateHz(Number(hz)),
-                ),
                 choice('Autopilot', AUTOPILOT_LEVELS, autopilot, setAutopilot),
-            ],
-        },
-        {
-            title: 'Feel',
-            controls: [
                 toggle('Screen shake', isShakeEnabled, setShakeEnabled),
                 slider(
                     'Aim sensitivity',
@@ -67,7 +52,6 @@ export function devSections({ network, autopilot, setAutopilot, netStats, setNet
             title: 'Network',
             visible: () => network.isActive(),
             controls: [
-                choice('Autopilot', AUTOPILOT_LEVELS, autopilot, setAutopilot),
                 toggle(
                     'Adaptive tuning',
                     () => network.isAutoTuneEnabled(),
