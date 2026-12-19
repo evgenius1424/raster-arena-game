@@ -58,3 +58,7 @@ Gate: FFA ends at the frag limit locally, in a browser-hosted match and on the s
 - Host handover: when a browser host leaves, each guest re-probes and, if the server is usable, rejoins `friends-CODE` on the server with the same mode and map, and the URL switches to the server link. A guest whose browser-host join fails tries the same server room. Without a usable server the guest sees "The host left the match."
 - Connection status: "Connected · direct/relayed/server · N ms". The hub tile says Hosting, Joined or On server.
 - Not done: bots filling empty slots (bots run only in the browser today), spectators, choosing the transport by expected player count, and moving a running match without a short reconnect.
+
+## 10.6 — Leftovers
+
+- Arena rounds last 90 s (`Recipe::round_ms`). After that the round goes to overtime: every alive player loses 10 health a second (armor first) until one is left; a drain death counts as a self-kill. The match itself has no clock, only the round limit. The HUD shows "Overtime" and a banner.

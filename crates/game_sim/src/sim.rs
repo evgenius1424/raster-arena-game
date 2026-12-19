@@ -2,11 +2,13 @@ use std::collections::HashMap;
 
 use binary_protocol::MatchCmd;
 use bytes::Bytes;
-use match_rules::{Loadout, Match, Mode, Recipe};
+use match_rules::{Loadout, Match, Mode, Recipe, DRAIN_HP_PER_S};
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
-use crate::constants::{PLAYER_HALF_H, SNAPSHOT_INTERVAL_TICKS, SPAWN_OFFSET_X, TILE_H, TILE_W};
+use crate::constants::{
+    PLAYER_HALF_H, RESPAWN_TIME, SNAPSHOT_INTERVAL_TICKS, SPAWN_OFFSET_X, TILE_H, TILE_W,
+};
 use crate::game::{
     apply_explosions, apply_hit_actions, apply_projectile_hits, process_item_pickups,
     respawn_if_ready_with_rng, try_fire, update_projectiles, EventVec, Explosion, HitAction, IdGen,
@@ -402,6 +404,9 @@ impl Sim {
                 item.respawn_timer = item.respawn_timer.max(1);
             }
         }
+        if self.game.draining() && self.tick % self.config.tick_rate == 0 {
+            drain_players(&mut self.players.states, &mut self.scratch_events);
+        }
         self.record_kills();
 
         self.pending_snapshot_events
@@ -553,6 +558,29 @@ fn aim_within_facing(aim: f32, facing_left: bool) -> f32 {
         aim
     } else {
         std::f32::consts::PI - aim
+    }
+}
+
+fn drain_players(states: &mut [PlayerState], events: &mut EventVec) {
+    for state in states.iter_mut().filter(|state| !state.dead) {
+        let from_armor = state.armor.min(DRAIN_HP_PER_S);
+        state.armor -= from_armor;
+        let amount = DRAIN_HP_PER_S - from_armor;
+        if amount == 0 {
+            continue;
+        }
+        state.health -= amount;
+        let killed = state.health <= 0;
+        if killed {
+            state.dead = true;
+            state.respawn_timer = RESPAWN_TIME;
+        }
+        events.push(EffectEvent::Damage {
+            attacker_id: state.id,
+            target_id: state.id,
+            amount,
+            killed,
+        });
     }
 }
 

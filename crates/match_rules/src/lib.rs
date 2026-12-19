@@ -1,7 +1,7 @@
 mod json;
 mod recipe;
 
-pub use recipe::{Loadout, Mode, Recipe, Rules};
+pub use recipe::{Loadout, Mode, Recipe, Rules, DRAIN_HP_PER_S};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -121,6 +121,13 @@ impl Match {
         matches!(self.phase, Phase::Countdown | Phase::Ended)
     }
 
+    pub fn draining(&self) -> bool {
+        self.phase == Phase::Live
+            && self.rules().rounds
+            && self.recipe.round_ms > 0
+            && self.elapsed_ms() >= self.recipe.round_ms
+    }
+
     pub fn scoring(&self) -> bool {
         matches!(self.phase, Phase::Live | Phase::Overtime)
     }
@@ -131,6 +138,12 @@ impl Match {
                 .warmup_since_ms
                 .map(|since| self.recipe.warmup_ms + since.saturating_sub(self.phase_started_ms))?,
             Phase::Countdown => self.recipe.countdown_ms,
+            Phase::Live if self.rules().rounds && self.recipe.round_ms > 0 => {
+                if self.draining() {
+                    return Some(0);
+                }
+                self.recipe.round_ms
+            }
             Phase::Live if self.recipe.time_limit_ms > 0 => self.recipe.time_limit_ms,
             Phase::Overtime => self.recipe.overtime_cap_ms,
             Phase::Ended => self.recipe.end_ms,
@@ -258,6 +271,7 @@ impl Match {
                 if !enough {
                     self.restart(now_ms);
                 } else if self.recipe.time_limit_ms > 0
+                    && !self.rules().rounds
                     && self.elapsed_ms() >= self.recipe.time_limit_ms
                 {
                     match self.leader() {

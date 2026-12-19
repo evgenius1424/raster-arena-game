@@ -38,7 +38,7 @@ pub fn encode(game: &Match) -> String {
     let rules = game.rules();
     let _ = write!(
         out,
-        "],\"round\":{},\"rules\":{{\"loadout\":\"{}\",\"instakill\":{},\"pickups\":{},\"friendlyFire\":{},\"rounds\":{}}},\"eliminated\":{:?}}}",
+        "],\"round\":{},\"rules\":{{\"loadout\":\"{}\",\"instakill\":{},\"pickups\":{},\"friendlyFire\":{},\"rounds\":{}}},\"eliminated\":{:?},\"drain\":{}}}",
         game.round(),
         rules.loadout.id(),
         rules.instakill,
@@ -46,6 +46,7 @@ pub fn encode(game: &Match) -> String {
         rules.friendly_fire,
         rules.rounds,
         game.eliminated(),
+        game.draining(),
     );
     out
 }

@@ -35,6 +35,7 @@ pub struct Recipe {
     pub countdown_ms: u64,
     pub end_ms: u64,
     pub overtime_cap_ms: u64,
+    pub round_ms: u64,
 }
 
 impl Mode {
@@ -98,6 +99,9 @@ impl Loadout {
     }
 }
 
+pub const ROUND_MS: u64 = 90_000;
+pub const DRAIN_HP_PER_S: i32 = 10;
+
 impl Recipe {
     pub fn preset(mode: Mode) -> Self {
         let (time_limit_ms, frag_limit) = match mode {
@@ -106,7 +110,7 @@ impl Recipe {
             Mode::Duel => (10 * MINUTE_MS, 0),
             Mode::Team => (10 * MINUTE_MS, 50),
             Mode::Lance => (5 * MINUTE_MS, 30),
-            Mode::Arena => (15 * MINUTE_MS, 5),
+            Mode::Arena => (0, 5),
         };
         Self {
             mode,
@@ -116,6 +120,7 @@ impl Recipe {
             countdown_ms: 3_000,
             end_ms: 15_000,
             overtime_cap_ms: 2 * MINUTE_MS,
+            round_ms: if mode == Mode::Arena { ROUND_MS } else { 0 },
         }
     }
 

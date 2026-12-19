@@ -24,6 +24,7 @@ type State = {
     round: number
     eliminated: number[]
     rules: { rounds: boolean; instakill: boolean }
+    drain: boolean
 }
 
 export const MODE_NAMES: Record<string, string> = {
@@ -50,6 +51,7 @@ const ui = {
     end: null as HTMLElement | null,
 }
 const track = {
+    drain: false,
     phase: '',
     second: -1,
     warned: false,
@@ -94,6 +96,11 @@ export function mountMatchHud(root: HTMLElement) {
 function render() {
     const state = matchState()
     if (state.phase !== track.phase) enterPhase(state, track.phase)
+    if (state.drain && !track.drain) {
+        showBanner('Overtime', 'Health drains until one is left', 'mh-warn')
+        Sound.play('clockWarn')
+    }
+    track.drain = state.drain
     tickClock(state)
     renderTop(state)
     renderEnd(state)
@@ -164,8 +171,8 @@ function topHtml(state: State) {
         return `<div class="mh-title">Warmup</div><div class="mh-line">${when}</div><div class="mh-sub">${hint}</div>`
     }
     const clockHtml =
-        state.phase === 'overtime'
-            ? `<div class="mh-clock mh-ot">Sudden death</div>`
+        state.phase === 'overtime' || state.drain
+            ? `<div class="mh-clock mh-ot">${state.drain ? 'Overtime' : 'Sudden death'}</div>`
             : `<div class="mh-clock ${clockTone(state.leftMs)}">${state.leftMs === null ? '' : clock(state.leftMs)}</div>`
     if (state.teams) {
         const [red, blue] = state.teamScores
