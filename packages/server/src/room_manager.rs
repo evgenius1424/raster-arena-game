@@ -79,6 +79,8 @@ impl RoomManager {
 
         let mut rooms = self.rooms.write().await;
         let mut names = self.names.write().await;
+        rooms.retain(|_, room| !room.is_closed());
+        names.retain(|_, room_id| rooms.contains_key(room_id));
 
         if let Some(room_id) = names.get(&config.name) {
             if let Some(room) = rooms.get(room_id) {
@@ -242,6 +244,40 @@ mod tests {
 
         manager.leave_player(PlayerId(9)).await;
         assert_eq!(manager.current_players().await, 0);
+    }
+
+    #[tokio::test]
+    async fn empty_room_is_replaced_after_it_closes() {
+        let manager = RoomManager::new(Instant::now(), 50, 8);
+        let room = manager
+            .get_or_create_room(config("zeta", 8), map())
+            .await
+            .expect("room create");
+        let (tx, _rx) = mpsc::channel::<Bytes>(64);
+        assert!(manager
+            .join_room(PlayerId(5), "p5".to_string(), Arc::clone(&room), tx)
+            .await
+            .is_ok());
+        manager.leave_player(PlayerId(5)).await;
+        for _ in 0..100 {
+            if room.is_closed() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        assert!(room.is_closed());
+
+        let again = manager
+            .get_or_create_room(config("zeta", 8), map())
+            .await
+            .expect("room recreate");
+        assert_ne!(again.id(), room.id());
+        let (tx, _rx) = mpsc::channel::<Bytes>(64);
+        assert!(manager
+            .join_room(PlayerId(6), "p6".to_string(), again, tx)
+            .await
+            .is_ok());
+        assert_eq!(manager.current_players().await, 1);
     }
 
     #[tokio::test]

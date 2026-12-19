@@ -11,6 +11,7 @@ import {
     transportPreference,
 } from '../net/lobby'
 import { isFullscreen, toggleFullscreen } from './fullscreen'
+import { copyText } from './clipboard'
 import crucibleMap from '/maps/crucible.txt?raw'
 import spireMap from '/maps/spire.txt?raw'
 
@@ -22,6 +23,7 @@ export type RoomInfo = {
     notice?: string | null
     code: string
     link: string
+    created?: boolean
     status: 'connecting' | 'hosting' | 'joined' | 'failed' | 'closed'
     error?: string
     players: number | null
@@ -210,8 +212,18 @@ function friendsScreen(ctx: MenuContext) {
             span('Running on the game server. Anyone can leave without ending it.', 'ra-note'),
         )
     }
-    if (room.status === 'hosting' || room.status === 'joined') {
+    if (room.status !== 'closed') {
         panel.append(linkBox(room.link))
+        if (room.created) {
+            panel.append(
+                span(
+                    'Link copied. Send it to a friend, or paste it in a private window to try it yourself.',
+                    'ra-note',
+                ),
+            )
+        }
+    }
+    if (room.status === 'hosting' || room.status === 'joined') {
         panel.append(heading('Players', 'h3'), playerList())
         if (Match.canChangeRecipe) {
             const fill = a.botFill()
@@ -425,8 +437,9 @@ function linkBox(link: string) {
     const copy = button(
         'Copy link',
         () => {
-            void copyText(link, input).then(() => {
-                copy.textContent = 'Copied'
+            void copyText(link).then((ok) => {
+                if (!ok) input.select()
+                copy.textContent = ok ? 'Copied' : 'Select and copy'
                 setTimeout(() => (copy.textContent = 'Copy link'), 1500)
             })
         },
@@ -494,15 +507,6 @@ export function roomStatus(room: RoomInfo) {
             return `Could not connect${room.error ? `: ${room.error}` : ''}`
         case 'closed':
             return room.role === 'guest' ? 'The host left the match.' : 'The match has ended.'
-    }
-}
-
-async function copyText(text: string, input: HTMLInputElement) {
-    try {
-        await navigator.clipboard.writeText(text)
-    } catch {
-        input.select()
-        document.execCommand('copy')
     }
 }
 

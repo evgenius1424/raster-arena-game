@@ -402,10 +402,11 @@ export class NetworkClient {
             ? (sdp) => signaling.exchange(sdp)
             : (sdp) => exchangeWithServer(url, ticket, sdp)
 
-        this.peerConnection = new RTCPeerConnection(await loadRtcConfig())
-        this.peerConnection.addEventListener('connectionstatechange', () => {
-            const state = this.peerConnection?.connectionState
-            if (state === 'failed' || state === 'closed') {
+        const pc = new RTCPeerConnection(await loadRtcConfig())
+        this.peerConnection = pc
+        pc.addEventListener('connectionstatechange', () => {
+            if (pc !== this.peerConnection) return
+            if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
                 this.handleTransportClosed()
             }
         })
@@ -423,6 +424,7 @@ export class NetworkClient {
             waitForDataChannelOpen(control),
             waitForDataChannelOpen(game),
         ])
+        channelsOpenPromise.catch(() => {})
 
         const offer = await this.peerConnection.createOffer()
         await this.peerConnection.setLocalDescription(offer)
@@ -458,7 +460,11 @@ export class NetworkClient {
 
         for (const channel of [control, game]) {
             channel.addEventListener('message', onChannelMessage)
-            channel.addEventListener('close', () => this.handleTransportClosed())
+            channel.addEventListener('close', () => {
+                if (channel === this.controlDataChannel || channel === this.gameDataChannel) {
+                    this.handleTransportClosed()
+                }
+            })
         }
     }
 
