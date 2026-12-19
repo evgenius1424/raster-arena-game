@@ -1,0 +1,139 @@
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled])'
+const DIRECTIONS: Record<string, [number, number]> = {
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    w: [0, -1],
+    s: [0, 1],
+    a: [-1, 0],
+    d: [1, 0],
+}
+const SWALLOWED = new Set([' ', 'Enter', 'Spacebar'])
+
+type FocusMemory = { screen: string; index: number; selection: [number, number] | null }
+
+export function focusables(root: HTMLElement) {
+    return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((node) => node.offsetParent)
+}
+
+export function rememberFocus(root: HTMLElement, screen: string): FocusMemory | null {
+    const active = document.activeElement as HTMLElement | null
+    if (!active || !root.contains(active)) return null
+    const index = focusables(root).indexOf(active)
+    if (index < 0) return null
+    const selection =
+        active instanceof HTMLInputElement
+            ? ([active.selectionStart ?? 0, active.selectionEnd ?? 0] as [number, number])
+            : null
+    return { screen, index, selection }
+}
+
+export function restoreFocus(root: HTMLElement, screen: string, memory: FocusMemory | null) {
+    const items = focusables(root)
+    if (!items.length) return
+    const target =
+        memory && memory.screen === screen
+            ? items[Math.min(memory.index, items.length - 1)]
+            : defaultFocus(root, items)
+    target.focus({ preventScroll: memory?.screen === screen })
+    if (memory?.selection && target instanceof HTMLInputElement) {
+        target.setSelectionRange(...memory.selection)
+    }
+}
+
+export function handleMenuKey(root: HTMLElement, e: KeyboardEvent, onBack: () => void) {
+    const active = document.activeElement as HTMLElement | null
+    const typing = active instanceof HTMLInputElement && root.contains(active)
+    if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        if (typing) active.blur()
+        else onBack()
+        return true
+    }
+    if (e.key === 'Tab') return false
+    const direction = DIRECTIONS[typing ? arrowOnly(e.key) : e.key]
+    if (direction) {
+        if (typing && direction[1] === 0) return true
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        moveFocus(root, direction)
+        return true
+    }
+    if (typing) {
+        if (e.key === 'Enter') active.blur()
+        e.stopImmediatePropagation()
+        return true
+    }
+    if (SWALLOWED.has(e.key) || /^[0-9a-zA-Z]$/.test(e.key)) {
+        e.stopImmediatePropagation()
+        if (e.key === 'Enter' && !root.contains(active)) {
+            e.preventDefault()
+            restoreFocus(root, '', null)
+        }
+        return true
+    }
+    return false
+}
+
+export function focusOnHover(root: HTMLElement) {
+    root.addEventListener('mouseover', (e) => {
+        const target = (e.target as HTMLElement).closest<HTMLElement>('button')
+        if (!target || !root.contains(target) || (target as HTMLButtonElement).disabled) return
+        if (document.activeElement instanceof HTMLInputElement) return
+        if (document.activeElement !== target) target.focus({ preventScroll: true })
+    })
+}
+
+function defaultFocus(root: HTMLElement, items: HTMLElement[]) {
+    return (
+        root.querySelector<HTMLElement>('.ra-primary:not([disabled])') ??
+        root.querySelector<HTMLElement>('.ra-on:not([disabled])') ??
+        items.find((node) => !node.classList.contains('ra-back') && node.tagName !== 'INPUT') ??
+        items[0]
+    )
+}
+
+function moveFocus(root: HTMLElement, [dx, dy]: [number, number]) {
+    const items = focusables(root)
+    const active = document.activeElement as HTMLElement | null
+    if (!active || !items.includes(active)) {
+        restoreFocus(root, '', null)
+        return
+    }
+    const from = active.getBoundingClientRect()
+    const fx = from.left + from.width / 2
+    const fy = from.top + from.height / 2
+    let best: HTMLElement | null = null
+    let bestScore = Infinity
+    for (const node of items) {
+        if (node === active) continue
+        const r = node.getBoundingClientRect()
+        const along = dx ? (dx > 0 ? r.left - from.right : from.left - r.right) : 0
+        const alongY = dy ? (dy > 0 ? r.top - from.bottom : from.top - r.bottom) : 0
+        const gap = dx ? along : alongY
+        if (gap < -4) continue
+        const cx = r.left + r.width / 2
+        const cy = r.top + r.height / 2
+        const cross = dx
+            ? overlapGap(from.top, from.bottom, r.top, r.bottom, fy, cy)
+            : overlapGap(from.left, from.right, r.left, r.right, fx, cx)
+        const score = Math.max(0, gap) + cross * 3
+        if (score < bestScore) {
+            bestScore = score
+            best = node
+        }
+    }
+    best?.focus()
+    best?.scrollIntoView({ block: 'nearest' })
+}
+
+function overlapGap(a0: number, a1: number, b0: number, b1: number, ac: number, bc: number) {
+    if (b1 >= a0 && b0 <= a1) return 0
+    return Math.abs(ac - bc)
+}
+
+function arrowOnly(key: string) {
+    return key.startsWith('Arrow') ? key : ''
+}
