@@ -237,7 +237,6 @@ export class Player {
             this.ammo = Array(PhysicsConstants.WEAPON_COUNT).fill(0)
             this.ammo[WeaponId.RAIL] = -1
             this.currentWeapon = WeaponId.RAIL
-            this.armor = 0
         } else if (loadout === 'full') {
             this.ammo = [...PhysicsConstants.FULL_AMMO]
             this.weapons = this.ammo.map((ammo) => ammo !== 0)

@@ -25,9 +25,6 @@ export const ITEM_DEFS = {
     weapon_bfg: weaponItem(WeaponId.BFG),
 }
 
-function weaponItem(weaponId) {
-    return { kind: 'weapon', weaponId, respawn: PhysicsConstants.WEAPON_RESPAWN[weaponId] }
-}
 const PROJECTILE_KIND = Object.freeze({ rocket: 0, grenade: 1, plasma: 2, bfg: 3 })
 const WEAPON_OF_PROJECTILE = {
     rocket: WeaponId.ROCKET,
@@ -187,7 +184,6 @@ function processProjectileHits(player) {
     for (const proj of Projectiles.getAll()) {
         if (!proj.active || !Projectiles.checkPlayerCollision(player, proj)) continue
 
-        // Like the authoritative sim, explosive projectiles deal splash damage only.
         if (proj.type === 'plasma') {
             const attacker = hooks.getPlayers().find((entry) => entry.id === proj.ownerId) ?? null
             const multiplier = attacker?.quadDamage ? PhysicsConstants.QUAD_MULTIPLIER : 1
@@ -332,4 +328,8 @@ function weaponTip(player, offset) {
 
 function clamp(val, min, max) {
     return val < min ? min : val > max ? max : val
+}
+
+function weaponItem(weaponId) {
+    return { kind: 'weapon', weaponId, respawn: PhysicsConstants.WEAPON_RESPAWN[weaponId] }
 }

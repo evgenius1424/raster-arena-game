@@ -70,7 +70,6 @@ pub fn explosion_damage_falloff(radius: f32, distance: f32) -> f32 {
     if radius <= 0.0 {
         return 0.0;
     }
-    // Full damage in the inner third, then a continuous decline to zero at the edge.
     ((radius - distance) / (radius * 2.0 / 3.0)).clamp(0.0, 1.0)
 }
 

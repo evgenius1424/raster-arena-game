@@ -54,6 +54,12 @@ Maps are tile-based grids with platforms, corridors, and open areas. Health, arm
 - The host starts the match from the lobby
 - Sessions are in-memory; closing the tab leaves the room automatically
 
+Update the VPS game server to the latest `main` (rooms in progress are dropped):
+
+```sh
+scripts/update-vps.sh            # ssh host "vps"; or pass a host, e.g. scripts/update-vps.sh me@1.2.3.4
+```
+
 ---
 
 ## Tech

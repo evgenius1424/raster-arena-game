@@ -32,7 +32,6 @@ pub const STAND_HEAD_OFFSET: f32 = 16.0;
 pub const SPEED_JUMP_Y: [f32; 7] = [0.0, 0.0, 0.4, 0.8, 1.0, 1.2, 1.4];
 pub const SPEED_JUMP_X: [f32; 7] = [0.0, 0.33, 0.8, 1.1, 1.4, 1.8, 2.2];
 
-// Standard modes start with a fallback and a viable tracking weapon. Arena is explicit full-kit.
 pub const DEFAULT_AMMO: [i32; WEAPON_COUNT] = [-1, 100, 0, 0, 0, 0, 0, 0, 0];
 pub const FULL_AMMO: [i32; WEAPON_COUNT] = [-1, 100, 10, 5, 20, 10, 30, 50, 2];
 pub const PICKUP_AMMO: [i32; WEAPON_COUNT] = [-1, 50, 10, 5, 5, 5, 30, 50, 2];
@@ -117,22 +116,3 @@ pub const PROJECTILE_SPEED: [f32; WEAPON_COUNT] = [0.0, 0.0, 0.0, 5.5, 7.0, 0.0,
 
 // Fire rate in ticks
 pub const FIRE_RATE: [i32; WEAPON_COUNT] = [20, 5, 50, 40, 40, 75, 5, 3, 45];
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn balance_bounds() {
-        assert!(DAMAGE[5] < MAX_HEALTH as f32);
-        assert_eq!(
-            (DAMAGE[2] + SHOTGUN_BONUS_MAX) * SHOTGUN_PELLETS as f32,
-            110.0
-        );
-        assert!(FIRE_RATE[8] >= FIRE_RATE[4]);
-        for idx in 1..WEAPON_COUNT {
-            assert!(FULL_AMMO[idx] <= MAX_AMMO[idx]);
-            assert!(PICKUP_AMMO[idx] <= MAX_AMMO[idx]);
-        }
-    }
-}

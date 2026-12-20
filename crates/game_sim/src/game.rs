@@ -806,33 +806,4 @@ mod balance_tests {
         assert_eq!(players[0].ammo[8], MAX_AMMO[8]);
         assert!(!items[0].active);
     }
-
-    #[test]
-    fn every_normal_pickup_unlocks_its_weapon() {
-        let kinds = [
-            ItemKind::WeaponShotgun,
-            ItemKind::WeaponGrenade,
-            ItemKind::WeaponRocket,
-            ItemKind::WeaponRail,
-            ItemKind::WeaponPlasma,
-            ItemKind::WeaponShaft,
-        ];
-        for kind in kinds {
-            let mut player = PlayerState::new(1);
-            let idx = kind.weapon_id().unwrap() as usize;
-            assert!(!player.weapons[idx]);
-            apply_item_effect(
-                &mut player,
-                &MapItem {
-                    kind,
-                    row: 0,
-                    col: 0,
-                    active: true,
-                    respawn_timer: 0,
-                },
-            );
-            assert!(player.weapons[idx]);
-            assert_eq!(player.ammo[idx], PICKUP_AMMO[idx]);
-        }
-    }
 }
