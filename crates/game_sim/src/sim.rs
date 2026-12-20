@@ -246,7 +246,7 @@ impl Sim {
 
     pub fn set_input(&mut self, player_id: PlayerId, seq: u64, input: PlayerInput) {
         if let Some(slot) = self.players.slot_mut(player_id) {
-            if seq >= slot.last_input_seq {
+            if seq > slot.last_input_seq {
                 slot.last_input_seq = seq;
                 slot.input = input;
             }
@@ -345,7 +345,7 @@ impl Sim {
         for (slot, state) in self
             .players
             .slots
-            .iter()
+            .iter_mut()
             .zip(self.players.states.iter_mut())
         {
             let input = if frozen {
@@ -358,6 +358,8 @@ impl Sim {
                 slot.input
             };
             apply_input_to_state(&input, state);
+            slot.input.weapon_switch = None;
+            slot.input.weapon_scroll = 0;
 
             if !state.dead && input.mouse_down {
                 try_fire(
@@ -708,6 +710,26 @@ mod tests {
         let slot = sim.players.slot_mut(PlayerId(1)).unwrap();
         assert!(slot.input.key_left);
         assert_eq!(slot.last_input_seq, 5);
+    }
+
+    #[test]
+    fn weapon_scroll_is_applied_once_per_input_packet() {
+        let mut sim = sim(4);
+        sim.join(PlayerId(1), "a".to_string()).ok().unwrap();
+        sim.step(0);
+        sim.players.states[0].weapons = [true; crate::constants::WEAPON_COUNT];
+        let before = sim.players.states[0].current_weapon;
+        let scroll = PlayerInput {
+            weapon_scroll: 1,
+            ..Default::default()
+        };
+        sim.set_input(PlayerId(1), 1, scroll);
+        sim.set_input(PlayerId(1), 1, scroll);
+        for tick in 0..4 {
+            sim.step(tick);
+        }
+        let total = crate::constants::WEAPON_COUNT as i32;
+        assert_eq!(sim.players.states[0].current_weapon, (before + 1) % total);
     }
 
     #[test]

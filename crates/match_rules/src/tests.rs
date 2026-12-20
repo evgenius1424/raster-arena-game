@@ -219,8 +219,10 @@ fn arena_round_goes_to_the_last_player_standing() {
     game.record_kill(2, Some(1));
     assert!(!game.can_respawn(2));
     assert!(game.can_respawn(1));
+    game.step(start);
     assert_eq!(game.phase(), Phase::Live);
     game.record_kill(3, Some(1));
+    game.step(start);
     assert_eq!(game.phase(), Phase::Countdown);
     assert_eq!(game.entries()[0].rounds, 1);
     assert_eq!(game.entries()[0].frags, 2);
@@ -238,9 +240,11 @@ fn arena_match_ends_at_the_round_limit() {
     let mut game = arena(2, 2);
     let mut now = go_live(&mut game);
     game.record_kill(2, Some(1));
+    game.step(now);
     now += game.recipe().countdown_ms;
     game.step(now);
     game.record_kill(2, Some(1));
+    game.step(now);
     assert_eq!(game.phase(), Phase::Ended);
     assert_eq!(game.winner(), Some(Winner::Player(1)));
 }
@@ -261,8 +265,9 @@ fn only_team_mode_assigns_teams() {
 #[test]
 fn json_carries_rules_and_rounds() {
     let mut game = arena(2, 3);
-    go_live(&mut game);
+    let live = go_live(&mut game);
     game.record_kill(2, Some(1));
+    game.step(live);
     let json = game.to_json();
     assert!(json.contains("\"loadout\":\"full\""));
     assert!(json.contains("\"rounds\":1"));
@@ -283,6 +288,7 @@ fn arena_round_drains_after_the_round_clock_and_never_ends_the_match_on_time() {
     game.step(live + 20 * round);
     assert_eq!(game.phase(), Phase::Live);
     game.record_kill(1, Some(1));
+    game.step(live + 20 * round);
     assert_eq!(game.phase(), Phase::Countdown);
     assert!(!game.draining());
 }
@@ -305,11 +311,12 @@ fn accuracy_counts_only_live_shots_and_never_exceeds_shots() {
 #[test]
 fn arena_late_joiners_watch_until_the_next_round() {
     let mut game = arena(2, 3);
-    go_live(&mut game);
+    let live = go_live(&mut game);
     game.add_player(9, "late");
     assert!(!game.can_respawn(9));
     assert_eq!(game.phase(), Phase::Live);
     game.record_kill(2, Some(1));
+    game.step(live);
     assert_eq!(game.phase(), Phase::Countdown);
     let now = game.recipe().warmup_ms + 2 * game.recipe().countdown_ms + 10;
     game.step(now);
@@ -320,9 +327,50 @@ fn arena_late_joiners_watch_until_the_next_round() {
 #[test]
 fn arena_round_ends_when_the_last_opponent_leaves() {
     let mut game = arena(2, 3);
-    go_live(&mut game);
+    let live = go_live(&mut game);
     game.add_player(3, "third");
     game.remove_player(2);
+    game.step(live);
     assert_eq!(game.phase(), Phase::Countdown);
     assert_eq!(game.entries()[0].rounds, 1);
+}
+
+#[test]
+fn arena_deaths_on_the_same_tick_are_a_drawn_round_in_either_order() {
+    for (first, second) in [(1, 2), (2, 1)] {
+        let mut game = arena(2, 1);
+        let live = go_live(&mut game);
+        game.record_kill(first, Some(first));
+        game.record_kill(second, Some(second));
+        game.step(live);
+        assert_eq!(game.phase(), Phase::Countdown);
+        assert!(game.entries().iter().all(|entry| entry.rounds == 0));
+        assert_eq!(game.winner(), None);
+    }
+}
+
+#[test]
+fn ready_votes_are_ignored_while_the_match_is_live() {
+    let mut game = ffa(600, 1);
+    let start = go_live(&mut game);
+    game.set_ready(1, true);
+    game.set_ready(2, true);
+    assert!(game.entries().iter().all(|entry| !entry.ready));
+    game.record_kill(2, Some(1));
+    game.step(start + 16);
+    assert_eq!(game.phase(), Phase::Ended);
+}
+
+#[test]
+fn team_match_without_an_opponent_returns_to_warmup_and_rebalances() {
+    let mut game = Match::new(Recipe::preset(Mode::Team).with_limits(600, 10), 0);
+    for id in 1..=3 {
+        game.add_player(id, "p");
+    }
+    let live = go_live(&mut game);
+    game.remove_player(2);
+    game.step(live + 16);
+    assert_eq!(game.phase(), Phase::Warmup);
+    game.step(live + 32);
+    assert_ne!(game.team_of(1), game.team_of(3));
 }

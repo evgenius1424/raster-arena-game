@@ -45,6 +45,7 @@ pub struct Match {
     round: u32,
     team_rounds: [u32; 3],
     eliminated: Vec<u64>,
+    round_check_pending: bool,
 }
 
 impl Phase {
@@ -74,6 +75,7 @@ impl Match {
             round: 0,
             team_rounds: [0; 3],
             eliminated: Vec::new(),
+            round_check_pending: false,
         };
         game.restart(now_ms);
         game
@@ -165,6 +167,7 @@ impl Match {
         self.winner = None;
         self.round = 0;
         self.eliminated.clear();
+        self.round_check_pending = false;
         self.warmup_since_ms = None;
         self.zero_scores();
         self.clear_ready();
@@ -207,12 +210,15 @@ impl Match {
         if self.entries.len() != before {
             self.touch();
             if self.rules().rounds && self.scoring() {
-                self.check_round_end();
+                self.round_check_pending = true;
             }
         }
     }
 
     pub fn set_ready(&mut self, id: u64, ready: bool) {
+        if !matches!(self.phase, Phase::Warmup | Phase::Ended) {
+            return;
+        }
         if let Some(entry) = self.entry_mut(id) {
             if entry.ready != ready {
                 entry.ready = ready;
@@ -267,7 +273,7 @@ impl Match {
         }
         self.touch();
         if self.rules().rounds {
-            self.check_round_end();
+            self.round_check_pending = true;
         } else {
             self.check_score_end();
         }
@@ -276,7 +282,10 @@ impl Match {
 
     pub fn step(&mut self, now_ms: u64) {
         self.now_ms = now_ms;
-        let enough = self.entries.len() >= self.recipe.mode.min_players();
+        if std::mem::take(&mut self.round_check_pending) && self.scoring() {
+            self.check_round_end();
+        }
+        let enough = self.has_opponents();
         match self.phase {
             Phase::Warmup => self.step_warmup(enough),
             Phase::Countdown => {
@@ -387,6 +396,10 @@ impl Match {
             if self.warmup_since_ms.take().is_some() {
                 self.touch();
             }
+            if self.entries.len() >= self.recipe.mode.min_players() {
+                self.reassign_teams();
+                self.touch();
+            }
             return;
         }
         let since = match self.warmup_since_ms {
@@ -481,6 +494,15 @@ impl Match {
 
     fn elapsed_ms(&self) -> u64 {
         self.now_ms.saturating_sub(self.phase_started_ms)
+    }
+
+    fn has_opponents(&self) -> bool {
+        if self.entries.len() < self.recipe.mode.min_players() {
+            return false;
+        }
+        !self.recipe.mode.teams()
+            || (self.entries.iter().any(|entry| entry.team == 1)
+                && self.entries.iter().any(|entry| entry.team == 2))
     }
 
     fn is_practice(&self) -> bool {

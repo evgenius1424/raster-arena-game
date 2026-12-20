@@ -70,7 +70,10 @@ export function findSessionRoom(sessionId: string): Room | undefined {
     return undefined
 }
 
-export function createRoom(host: Player, id?: string): Room {
+export function createRoom(host: Player, id?: string): Room | { error: string } {
+    const current = findSessionRoom(host.sessionId)
+    if (current) return current.id === id ? current : { error: 'Already in another room' }
+    if (id && rooms.has(id)) return { error: 'Room already exists' }
     const room: Room = { id: id ?? crypto.randomUUID(), createdAt: Date.now(), players: [host], status: 'lobby' }
     rooms.set(room.id, room)
     broadcastLobby()
@@ -80,13 +83,11 @@ export function createRoom(host: Player, id?: string): Room {
 export function joinRoom(roomId: string, player: Player): Room | { error: string } {
     const room = rooms.get(roomId)
     if (!room) return { error: 'Room not found' }
+    const existing = findSessionRoom(player.sessionId)
+    if (existing?.id === roomId) return room
     if (room.status !== 'lobby') return { error: 'Game already started' }
     if (room.players.length >= MAX_PLAYERS) return { error: 'Room is full' }
-    const existing = findSessionRoom(player.sessionId)
-    if (existing) {
-        if (existing.id === roomId) return room
-        return { error: 'Already in another room' }
-    }
+    if (existing) return { error: 'Already in another room' }
     room.players.push(player)
     broadcastRoom(roomId)
     broadcastLobby()

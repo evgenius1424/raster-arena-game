@@ -1,6 +1,5 @@
 ---- MODULE Match ----
 EXTENDS Naturals, FiniteSets
-CONSTANT Case
 VARIABLES phase, mode, players, ready, alive, score, outcome, credited
 vars == <<phase,mode,players,ready,alive,score,outcome,credited>>
 P == 1..3
@@ -23,7 +22,7 @@ Roster(p) ==
             /\ credited' = 0 /\ UNCHANGED <<phase,outcome>>
 Vote(p) ==
     /\ p \in players
-    /\ phase \in {"warm","ended"} \/ (Case = "Vote" /\ Playing)
+    /\ phase \in {"warm","ended"}
     /\ ready' = IF p \in ready THEN ready \ {p} ELSE ready \cup {p}
     /\ UNCHANGED <<phase,mode,players,alive,score,outcome,credited>>
 Clock ==
@@ -59,11 +58,10 @@ Drain ==
     /\ UNCHANGED <<mode,players,ready>>
     /\ \E deaths \in SUBSET alive :
         LET survivors == alive \ deaths
-            premature == Case = "Batch" /\ survivors = {}
         IN /\ deaths # {}
            /\ alive' = survivors
-           /\ IF Cardinality(survivors) = 1 \/ premature
-              THEN \E p \in (IF premature THEN alive ELSE survivors) : Award(p) /\ credited' = p
+           /\ IF Cardinality(survivors) = 1
+              THEN \E p \in survivors : Award(p) /\ credited' = p
               ELSE /\ credited' = 0 /\ phase' = IF survivors = {} THEN "count" ELSE "live"
                    /\ UNCHANGED <<score,outcome>>
 Next == \/ \E p \in P : Roster(p) \/ Vote(p)
