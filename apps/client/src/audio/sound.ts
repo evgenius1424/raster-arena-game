@@ -302,7 +302,7 @@ function trackPlayer(player: SoundPlayer, dt: number, tickMs: number) {
             prev.stride += Math.abs(dx)
             if (prev.stride >= STRIDE) {
                 prev.stride = 0
-                if (!local) engine.play('footstep', from(player))
+                engine.play('footstep', { ...from(player), gain: local ? 0.32 : 1 })
             }
         }
         if (prev.grounded && !grounded && vy < -JUMP_SPEED)

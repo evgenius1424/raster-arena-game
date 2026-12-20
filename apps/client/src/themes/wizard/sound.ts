@@ -1,3 +1,4 @@
+import { layer } from '../../audio/layers'
 import {
     arpeggio,
     bell,
@@ -29,14 +30,15 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         gain: 1.8,
     },
     meleeHit: {
+        ...layer('meleeHit', 'strike', 0.5),
         voices: [thump(220, 0.08, 0.8), crack(1200, 0.04, 0.5, { bq: 3 }), bell(660, 0.22, 0.14)],
     },
     machine: {
         voices: [
-            bell(2400, 0.06, 0.22),
-            crack(6000, 0.02, 0.32),
+            bell(880, 0.06, 0.14),
+            crack(2900, 0.03, 0.32),
             thump(160, 0.05, 0.4),
-            tone(1800, 0.05, 0.16, { to: 900 }),
+            tone(660, 0.06, 0.16, { to: 330 }),
         ],
         vary: 0.05,
         limit: 6,
@@ -44,14 +46,14 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
     shotgun: {
         voices: [
             crack(4000, 0.08, 0.75, { bq: 0.8 }),
-            ...chimes([2637, 3136, 3520, 2794], 0.012, 0.3, 0.1),
+            ...chimes([659, 784, 880, 698], 0.012, 0.3, 0.1),
             boom(90, 0.25, 0.8),
             hiss(8000, 1500, 0.3, 0.38),
         ],
         limit: 3,
     },
     shotgunRack: {
-        voices: [...chimes([1760, 2093], 0.05, 0.2, 0.08), hiss(2000, 7000, 0.15, 0.08)],
+        voices: [...chimes([880, 1046], 0.05, 0.2, 0.08), hiss(2000, 7000, 0.15, 0.08)],
         limit: 2,
     },
     grenade: {
@@ -99,8 +101,8 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
     },
     plasma: {
         voices: [
-            tone(900, 0.1, 0.38, { to: 500, fm: [1.5, 1, 0.05] }),
-            tone(1800, 0.05, 0.1),
+            tone(620, 0.1, 0.28, { to: 310, fm: [1.5, 1, 0.05] }),
+            tone(930, 0.05, 0.07),
             thump(240, 0.04, 0.22),
         ],
         vary: 0.05,
@@ -125,7 +127,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
                     wave: 'noise',
                     freq: 44100,
                     color: 'white',
-                    bandpass: 6000,
+                    bandpass: 1750,
                     bq: 3,
                     release: 0,
                     volume: 0.06,
@@ -165,7 +167,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 1,
     },
     ricochet: {
-        voices: [bell(3200, 0.08, 0.11), crack(6000, 0.01, 0.2)],
+        voices: [bell(1100, 0.08, 0.08), crack(6000, 0.01, 0.2)],
         vary: 0.12,
         limit: 4,
     },
@@ -202,11 +204,13 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 4,
     },
     explodeRocket: {
+        ...layer('explodeRocket', 'blast', 0.58),
         voices: [...blast(55, 0.8), crackle(300, 0.6, 0.08, { highpass: 500, delay: 0.05 })],
         gain: 0.9,
         limit: 4,
     },
     explodeGrenade: {
+        ...layer('explodeGrenade', 'debris', 0.6),
         voices: [...blast(50, 0.85), ...chimes([392, 330, 262], 0.03, 0.3, 0.05), slosh(0.4, 0.3)],
         gain: 0.9,
         limit: 4,
@@ -220,6 +224,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 6,
     },
     explodeBfg: {
+        ...layer('explodeBfg', 'quake', 0.65),
         voices: [
             ...blast(38, 1.3),
             buzz(110, 1, 0.18, { to: 45, lowpass: [700, 120], q: 4 }),
@@ -231,6 +236,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 2,
     },
     footstep: {
+        ...layer('footstep', 'step', 0.36),
         voices: [
             thump(100, 0.05, 0.38),
             crack(900, 0.03, 0.28, { bq: 2 }),
@@ -245,6 +251,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 3,
     },
     land: {
+        ...layer('land', 'land', 0.42),
         voices: [
             thump(85, 0.14, 0.7),
             crack(700, 0.05, 0.32, { bq: 1.5 }),
@@ -386,7 +393,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         echo: [0.13, 0.28],
     },
     hit: {
-        voices: [tone(1600, 0.045, 0.3), tone(2400, 0.04, 0.11, { delay: 0.012 })],
+        voices: [tone(830, 0.055, 0.24), tone(1245, 0.04, 0.08, { delay: 0.012 })],
         vary: 0.01,
         limit: 3,
     },

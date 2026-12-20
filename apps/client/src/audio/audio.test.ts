@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { FOUNDRY_SOUND } from '../themes/foundry/sound'
 import { WIZARD_SOUND } from '../themes/wizard/sound'
@@ -64,3 +65,36 @@ function gridOf(rows: string[]): SoundGrid {
         solid: (c, r) => rows[r]?.[c] === '#',
     }
 }
+
+test('close lateral cues stay readable without hard-panning either ear', () => {
+    const listener = { x: 0, y: 0 }
+    const pan = (x: number) => place(listener, { x, y: 0 }, 40).pan
+    assert.ok(pan(96) > 0.3)
+    assert.equal(pan(-96), -pan(96))
+    assert.ok(pan(640) > pan(384) && pan(640) <= 0.8)
+})
+
+test('both themes ship playable layers for every round-robin slot and retain a synth fallback', () => {
+    for (const table of [FOUNDRY_SOUND, WIZARD_SOUND]) {
+        for (const id of SOUND_IDS) {
+            const { samples, voices } = table[id]
+            if (!samples) continue
+            assert.ok(voices.length > 0, id)
+            assert.equal(new Set(samples).size, SOUND_META[id].variants, id)
+            for (const sample of samples) {
+                const bytes = readFileSync(
+                    new URL('../../public/sounds/' + sample, import.meta.url),
+                )
+                assert.equal(bytes.toString('ascii', 8, 12), 'WAVE')
+                assert.equal(bytes.readUInt16LE(22), 1)
+                assert.equal(bytes.readUInt32LE(24), 24000)
+                assert.equal(bytes.readUInt16LE(34), 16)
+                let peak = 0
+                for (let i = 44; i < bytes.length; i += 2)
+                    peak = Math.max(peak, Math.abs(bytes.readInt16LE(i)))
+                assert.ok(peak > 1000 && peak < 30000, sample)
+                assert.equal(bytes.readInt16LE(bytes.length - 2), 0)
+            }
+        }
+    }
+})

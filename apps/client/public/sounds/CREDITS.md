@@ -1,0 +1,13 @@
+# Raster Arena sound layers
+
+These 36 mono WAVs are original edits of Kenney's CC0 game effects. They are
+trimmed, pitch-shifted, layered, filtered and faded at 24 kHz. No runtime
+requests to the source repositories are needed.
+
+| Source and pinned mirror                                                                                                   | Source effects                                                 | Banks                                                       |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------- |
+| [Impact Sounds](https://github.com/Boyquotes/kenney-impact-sounds-for-godot/tree/999dd1684873f8b020a3aa5b26e713da21688924) | Concrete footsteps, wood, plate, metal, punch and soft impacts | step, land, bolt, scatter, tube, jet, strike, shell, debris |
+| [Sci-Fi Sounds](https://github.com/Boyquotes/kenney-sci-fi-sounds-for-godot/tree/c094967fe930c57ddb376f67c75f8aa0296690b7) | Explosion crunch, low frequency explosion, thruster fire       | bolt, scatter, jet, blast, debris, quake                    |
+| [RPG Audio](https://github.com/ismetcabbar9-oss/kenney-audio-assets/tree/b7729283e47d38f203d85560cfda5b2c1fd6fc7e)         | metalClick, metalLatch, drawKnife1 and drawKnife2              | bolt, rack                                                  |
+
+[Kenney](https://kenney.nl/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)

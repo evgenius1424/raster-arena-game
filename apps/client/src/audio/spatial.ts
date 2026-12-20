@@ -24,7 +24,7 @@ export interface Point {
 const INNER = 2
 const ROLLOFF = 0.55
 const FADE_FROM = 0.7
-const PAN_RANGE = 12
+const PAN_RANGE = 7
 const MAX_PAN = 0.8
 const AIR_CUTOFF = 18000
 const AIR_SCALE = 10
@@ -75,7 +75,7 @@ export function place(
 
     return {
         gain,
-        pan: clamp(panX / (PAN_RANGE * UNIT), -1, 1) * MAX_PAN,
+        pan: Math.tanh(panX / (PAN_RANGE * UNIT)) * MAX_PAN,
         cutoff: Math.max(MIN_CUTOFF, cutoff),
         wet: Math.min(0.6, 0.08 + 0.35 * Math.min(1, distance / reach) + 0.08 * walls),
         distance,
