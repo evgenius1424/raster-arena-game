@@ -1,3 +1,4 @@
+import { selectWeapon } from '../game/keyboard'
 import { Input, Settings, Sound, WeaponId } from '../core/helpers'
 import { SkinId } from '../core/models'
 import { Map } from '../game/map'
@@ -35,7 +36,6 @@ import { devSections } from './devTweaks'
 
 const AIM_INPUT_SCALE = 0.5
 const MAX_AIM_DELTA = 12
-const KEY_AIM_SPEED = 2.6
 const GAUNTLET_SPARK_OFFSET = PhysicsConstants.GAUNTLET_RANGE
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
@@ -87,7 +87,7 @@ Render.renderMap()
 // doesn't flash at a random local spawn before the server position is known.
 if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 
-const state = { lastMouseY: Input.mouseY, lastAimAt: 0, drainMs: 0 }
+const state = { lastMouseY: Input.mouseY, drainMs: 0 }
 const netPending = { weaponSwitch: -1, weaponScroll: 0 }
 
 Match.init(...readMatchParams())
@@ -470,9 +470,9 @@ function readHumanInput(player) {
     input.lookRight = Input.lookRight
     input.fire = Input.isFiring && !player.dead
     input.pitchDelta += readAimDelta()
-    if (Input.weaponSwitch >= 0) {
-        input.weaponSwitch = Input.weaponSwitch
-        Input.weaponSwitch = -1
+    if (Input.weaponKeys.length) {
+        input.weaponSwitch = selectWeapon(player, Input.weaponKeys)
+        Input.weaponKeys.length = 0
     }
     if (Input.weaponScroll) {
         input.weaponScroll = Input.weaponScroll < 0 ? -1 : 1
@@ -490,12 +490,7 @@ function readAimDelta() {
             AIM_INPUT_SCALE
     }
 
-    const now = performance.now()
-    const dt = state.lastAimAt ? Math.min(0.05, (now - state.lastAimAt) / 1000) : 0
-    state.lastAimAt = now
-    const keyAim = (Input.aimDown ? 1 : 0) - (Input.aimUp ? 1 : 0)
-    if (keyAim !== 0) delta += keyAim * KEY_AIM_SPEED * dt
-    return delta
+    return delta + (Input.keyboardAim.read(performance.now()) * Settings.keyboardSensitivity) / 100
 }
 
 function initNetwork() {

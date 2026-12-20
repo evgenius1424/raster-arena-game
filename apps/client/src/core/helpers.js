@@ -1,3 +1,4 @@
+import { createKeyboardAim } from '../game/keyboard'
 import { Sound } from '../audio/sound'
 
 export const WeaponId = {
@@ -15,6 +16,7 @@ export const WeaponId = {
 export const Utils = { trunc: Math.trunc }
 
 export const Input = {
+    keyboardAim: createKeyboardAim(),
     keyUp: false,
     keyDown: false,
     keyLeft: false,
@@ -30,7 +32,7 @@ export const Input = {
     mouseDown: false,
     fireKeyDown: false,
     pointerLocked: false,
-    weaponSwitch: -1,
+    weaponKeys: [],
     weaponScroll: 0,
     get isFiring() {
         return this.mouseDown || this.fireKeyDown
@@ -74,6 +76,11 @@ function createSettings() {
     }
 
     return {
+        keyboardSensitivity: Math.max(50, Math.min(200, readInt('keyboardSensitivity', 100))),
+        setKeyboardSensitivity(percent) {
+            this.keyboardSensitivity = Math.max(50, Math.min(200, percent))
+            localStorage.setItem('keyboardSensitivity', String(this.keyboardSensitivity))
+        },
         aimSensitivity: initial,
         setAimSensitivity(value) {
             this.aimSensitivity = clamp(value)
@@ -110,39 +117,39 @@ function initInputHandlers() {
         ArrowDown: 'aimDown',
         ArrowLeft: 'lookLeft',
         ArrowRight: 'lookRight',
-        w: 'keyUp',
-        s: 'keyDown',
-        a: 'keyLeft',
-        d: 'keyRight',
-        W: 'keyUp',
-        S: 'keyDown',
-        A: 'keyLeft',
-        D: 'keyRight',
+        KeyW: 'keyUp',
+        KeyS: 'keyDown',
+        KeyA: 'keyLeft',
+        KeyD: 'keyRight',
+        Space: 'fireKeyDown',
     }
 
     const handleKey = (e, pressed) => {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return
-
-        const isFireKey = e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar'
-        if (isFireKey) {
-            e.preventDefault()
-            Input.fireKeyDown = pressed
+        if (pressed && (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented))
             return
-        }
+        if (
+            pressed &&
+            (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+        )
+            return
 
-        const prop = KEY_MAP[e.key]
+        const prop = KEY_MAP[e.code]
         if (prop) {
             e.preventDefault()
             Input[prop] = pressed
-            return
-        }
-
-        if (pressed && e.keyCode >= 49 && e.keyCode <= 57) {
-            Input.weaponSwitch = e.keyCode - 49
+            if (prop === 'aimUp' || prop === 'aimDown') {
+                Input.keyboardAim.change(
+                    Number(Input.aimDown) - Number(Input.aimUp),
+                    performance.now(),
+                )
+            }
+        } else if (pressed && /^(Digit[1-9]|KeyQ|KeyE|Comma|Period)$/.test(e.code)) {
+            Input.weaponKeys.push(e.code)
             e.preventDefault()
         }
     }
 
+    window.addEventListener('blur', resetInput)
     document.addEventListener('keydown', (e) => handleKey(e, true))
     document.addEventListener('keyup', (e) => handleKey(e, false))
 
@@ -180,4 +187,25 @@ function initInputHandlers() {
         Input.mouseDeltaX = 0
         Input.mouseDeltaY = 0
     })
+}
+
+export function resetInput() {
+    for (const key of [
+        'keyUp',
+        'keyDown',
+        'keyLeft',
+        'keyRight',
+        'aimUp',
+        'aimDown',
+        'lookLeft',
+        'lookRight',
+        'mouseDown',
+        'fireKeyDown',
+    ]) {
+        Input[key] = false
+    }
+    Input.keyboardAim.reset()
+    Input.weaponKeys.length = 0
+    Input.weaponScroll = 0
+    Input.mouseDeltaX = Input.mouseDeltaY = 0
 }

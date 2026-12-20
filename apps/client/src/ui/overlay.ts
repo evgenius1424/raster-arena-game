@@ -1,4 +1,4 @@
-import { Input, Sound } from '../core/helpers'
+import { resetInput, Sound } from '../core/helpers'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
 import { MODE_NAMES, TEAM_COLORS, mountMatchHud } from './matchHud'
@@ -160,20 +160,7 @@ function menuOpen() {
 
 function openMenu() {
     if (!ui.menu) return
-    for (const key of [
-        'keyUp',
-        'keyDown',
-        'keyLeft',
-        'keyRight',
-        'aimUp',
-        'aimDown',
-        'lookLeft',
-        'lookRight',
-        'mouseDown',
-        'fireKeyDown',
-    ] as const) {
-        ;(Input as Record<string, unknown>)[key] = false
-    }
+    resetInput()
     if (document.pointerLockElement) document.exitPointerLock()
     ui.menu.classList.remove('ra-hidden')
     Match.setPaused(!actions().isOnline())
@@ -181,6 +168,7 @@ function openMenu() {
 }
 
 function closeMenu() {
+    resetInput()
     ui.menu?.classList.add('ra-hidden')
     ui.screen = 'hub'
     Match.setPaused(false)

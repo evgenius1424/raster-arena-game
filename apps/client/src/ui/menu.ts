@@ -1,4 +1,4 @@
-import { Sound } from '../core/helpers'
+import { Settings, Sound } from '../core/helpers'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
 import { listThemes } from '../themes'
@@ -77,11 +77,14 @@ const LENGTHS: Record<string, string> = {
     arena: 'First to 5 rounds',
 }
 const CONTROLS: [string, string][] = [
-    ['W A S D', 'move, jump, crouch'],
-    ['Mouse or ↑ ↓', 'aim'],
-    ['← →', 'look left or right'],
+    ['A D', 'run and face direction'],
+    ['W S', 'jump or crouch'],
+    ['Mouse or ↑ ↓', 'aim · tap or hold'],
+    ['← →', 'turn while stopped'],
     ['Click or Space', 'fire'],
-    ['1 – 9 or wheel', 'switch weapon'],
+    ['Q / E or , / .', 'previous / next'],
+    ['1 – 9', 'weapon slot'],
+    ['Wheel', 'cycle weapons'],
     ['R', 'ready or rematch'],
     ['Tab', 'scores'],
     ['Esc', 'menu'],
@@ -306,6 +309,16 @@ function settingsScreen(ctx: MenuContext) {
             ),
         )
     }
+    const aimRow = row('Keyboard aim')
+    const adjustAim = (delta: number) => {
+        Settings.setKeyboardSensitivity(Settings.keyboardSensitivity + delta)
+        ctx.rerender()
+    }
+    aimRow.append(
+        button('−', () => adjustAim(-10), 'ra-small'),
+        span(`${Settings.keyboardSensitivity}%`, 'ra-value'),
+        button('+', () => adjustAim(10), 'ra-small'),
+    )
     const volume = Math.round(Sound.getVolume() * 100)
     const volumeRow = row('Volume')
     volumeRow.append(
@@ -327,7 +340,7 @@ function settingsScreen(ctx: MenuContext) {
         line.append(span(keys, 'ra-keys'), span(what, 'ra-what'))
         controls.append(line)
     }
-    panel.append(themeRow, volumeRow, screenRow, heading('Controls', 'h3'), controls)
+    panel.append(themeRow, volumeRow, aimRow, screenRow, heading('Controls', 'h3'), controls)
     return panel
 }
 
