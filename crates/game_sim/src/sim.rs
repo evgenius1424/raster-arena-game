@@ -303,6 +303,9 @@ impl Sim {
             return;
         }
         self.projectiles.clear();
+        for item in &mut self.items {
+            item.reset();
+        }
         let ids: Vec<PlayerId> = self.players.slots.iter().map(|slot| slot.id).collect();
         for (idx, id) in ids.into_iter().enumerate() {
             self.players.states[idx] = self.spawn_state(id);
@@ -511,17 +514,24 @@ impl PlayerStore {
 
 fn apply_loadout(state: &mut PlayerState, loadout: Loadout) {
     match loadout {
-        Loadout::Default => {}
+        Loadout::Default => {
+            state.ammo = physics_core::constants::DEFAULT_AMMO;
+            state.weapons = state.ammo.map(|ammo| ammo != 0);
+            state.current_weapon = WeaponId::Machine as i32;
+        }
         Loadout::Lance => {
             let rail = WeaponId::Rail as usize;
             state.weapons = [false; crate::constants::WEAPON_COUNT];
             state.weapons[rail] = true;
+            state.ammo = [0; crate::constants::WEAPON_COUNT];
             state.ammo[rail] = -1;
             state.current_weapon = rail as i32;
             state.armor = 0;
         }
         Loadout::Full => {
             state.weapons = [true; crate::constants::WEAPON_COUNT];
+            state.ammo = physics_core::constants::FULL_AMMO;
+            state.current_weapon = WeaponId::Rocket as i32;
             state.armor = 100;
         }
     }
@@ -618,6 +628,41 @@ mod tests {
                 tick_rate: crate::constants::TICK_RATE_HZ,
             },
         )
+    }
+
+    #[test]
+    fn default_loadout_is_restored_on_join_death_and_mode_change() {
+        let mut sim = sim(4);
+        sim.join(PlayerId(1), "a".to_string()).ok().unwrap();
+        let state = &mut sim.players.states[0];
+        assert_eq!(state.current_weapon, WeaponId::Machine as i32);
+        assert_eq!(state.ammo, physics_core::constants::DEFAULT_AMMO);
+        assert_eq!(state.weapons.iter().filter(|&&owned| owned).count(), 2);
+        apply_input_to_state(
+            &PlayerInput {
+                weapon_switch: Some(WeaponId::Bfg),
+                ..Default::default()
+            },
+            state,
+        );
+        assert_eq!(state.current_weapon, WeaponId::Machine as i32);
+        apply_loadout(state, Loadout::Full);
+        assert!(state.weapons.iter().all(|&owned| owned));
+        assert_eq!(state.ammo[8], 2);
+        assert_eq!(state.armor, 100);
+        apply_loadout(state, Loadout::Lance);
+        assert_eq!(state.current_weapon, WeaponId::Rail as i32);
+        assert_eq!(state.ammo[5], -1);
+        assert_eq!(state.weapons.iter().filter(|&&owned| owned).count(), 1);
+        state.dead = true;
+        state.respawn_timer = 0;
+        state.fire_cooldown = 25;
+        respawn_if_ready_with_rng(state, &sim.map, &mut sim.rng);
+        apply_loadout(state, Loadout::Default);
+        assert!(!state.dead);
+        assert_eq!(state.fire_cooldown, 0);
+        assert_eq!(state.ammo, physics_core::constants::DEFAULT_AMMO);
+        assert_eq!(state.current_weapon, WeaponId::Machine as i32);
     }
 
     #[test]

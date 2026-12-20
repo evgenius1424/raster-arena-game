@@ -138,8 +138,9 @@ export const Match = {
             return
         }
         state.engine?.set_recipe(normalizeMode(mode), timeLimitS, fragLimit, state.clockMs)
-        if (state.engine?.take_reset()) for (const fn of resetListeners) fn()
+        const reset = state.engine?.take_reset()
         refresh(true)
+        if (reset) for (const fn of resetListeners) fn()
     },
     setReady(ready) {
         if (state.localId === null) return

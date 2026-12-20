@@ -659,6 +659,14 @@ export function get_barrel_length(weapon_id) {
 /**
  * @returns {number}
  */
+export function get_bfg_initial_delay() {
+    const ret = wasm.get_bfg_initial_delay();
+    return ret;
+}
+
+/**
+ * @returns {number}
+ */
 export function get_bounds_margin() {
     const ret = wasm.get_bounds_margin();
     return ret;
@@ -705,6 +713,15 @@ export function get_explosion_radius() {
  */
 export function get_fire_rate(weapon_id) {
     const ret = wasm.get_fire_rate(weapon_id);
+    return ret;
+}
+
+/**
+ * @param {number} weapon_id
+ * @returns {number}
+ */
+export function get_full_ammo(weapon_id) {
+    const ret = wasm.get_full_ammo(weapon_id);
     return ret;
 }
 
@@ -817,6 +834,15 @@ export function get_hitscan_player_radius() {
  */
 export function get_machine_range() {
     const ret = wasm.get_machine_range();
+    return ret;
+}
+
+/**
+ * @param {number} weapon_id
+ * @returns {number}
+ */
+export function get_max_ammo(weapon_id) {
+    const ret = wasm.get_max_ammo(weapon_id);
     return ret;
 }
 
@@ -1010,7 +1036,7 @@ export function get_shotgun_bonus_base() {
  * @returns {number}
  */
 export function get_shotgun_bonus_max() {
-    const ret = wasm.get_shotgun_bonus_max();
+    const ret = wasm.get_gauntlet_range();
     return ret;
 }
 
@@ -1119,6 +1145,15 @@ export function get_weapon_pivot_y(crouch) {
  */
 export function get_weapon_push(weapon_id) {
     const ret = wasm.get_weapon_push(weapon_id);
+    return ret;
+}
+
+/**
+ * @param {number} weapon_id
+ * @returns {number}
+ */
+export function get_weapon_respawn(weapon_id) {
+    const ret = wasm.get_weapon_respawn(weapon_id);
     return ret;
 }
 

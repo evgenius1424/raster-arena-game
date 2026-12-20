@@ -98,6 +98,7 @@ BotManager.init(localPlayer)
 Match.register(localPlayer, { name: playerName() || 'You', local: true })
 const _autoBotsCount = window.__GAME_BOTS ?? 0
 for (let i = 0; i < _autoBotsCount; i++) BotManager.spawnBot('medium')
+localPlayer.applyLoadout(Match.rules.loadout)
 spawnPlayer(localPlayer)
 setupPointerLock()
 World.configure({
@@ -202,6 +203,7 @@ function setMode(mode) {
 
 function respawnEveryone() {
     Projectiles.clear()
+    Map.resetItems()
     for (const bot of BotManager.getBots()) BotManager.respawnBot(bot)
     localPlayer.respawn()
     spawnPlayer(localPlayer)

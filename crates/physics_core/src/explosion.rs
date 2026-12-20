@@ -1,6 +1,5 @@
 use crate::constants::{
-    DAMAGE, EXPLOSION_FAR_BIAS, EXPLOSION_FAR_SCALE, EXPLOSION_MID_BIAS, EXPLOSION_MID_SCALE,
-    PLASMA_SPLASH_DMG, PLASMA_SPLASH_PUSH, PLASMA_SPLASH_RADIUS, SPLASH_RADIUS, WEAPON_PUSH,
+    DAMAGE, PLASMA_SPLASH_DMG, PLASMA_SPLASH_PUSH, PLASMA_SPLASH_RADIUS, SPLASH_RADIUS, WEAPON_PUSH,
 };
 use crate::projectile::{Explosion, ProjectileKind};
 use crate::types::PlayerState;
@@ -71,19 +70,25 @@ pub fn explosion_damage_falloff(radius: f32, distance: f32) -> f32 {
     if radius <= 0.0 {
         return 0.0;
     }
-    if distance <= 0.0 {
-        return 1.0;
-    }
+    ((radius - distance) / (radius * 2.0 / 3.0)).clamp(0.0, 1.0)
+}
 
-    let r3 = radius / 3.0;
-    if distance <= r3 {
-        return 1.0;
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splash_is_bounded_and_monotonic_at_every_radius() {
+        for radius in [10.0, 60.0, 65.0] {
+            let mut previous = 1.0;
+            for i in 0..=1000 {
+                let damage = explosion_damage_falloff(radius, radius * i as f32 / 1000.0);
+                assert!((0.0..=1.0).contains(&damage));
+                assert!(damage <= previous + f32::EPSILON);
+                previous = damage;
+            }
+            assert_eq!(explosion_damage_falloff(radius, 0.0), 1.0);
+            assert_eq!(explosion_damage_falloff(radius, radius), 0.0);
+        }
     }
-    if distance < 2.0 * r3 {
-        let scaled = (2.0 * radius - distance * 3.0 + EXPLOSION_MID_BIAS) / EXPLOSION_MID_SCALE;
-        return scaled.max(0.0);
-    }
-    let scaled = ((radius - distance) * EXPLOSION_FAR_SCALE / radius + EXPLOSION_FAR_BIAS)
-        / EXPLOSION_MID_SCALE;
-    scaled.max(0.0)
 }

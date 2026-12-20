@@ -47,7 +47,13 @@ export function createHUD() {
     const weaponArt = new PIXI.Sprite()
     weaponArt.anchor.set(0, 0.5)
     weaponArt.position.set(20, 62)
-    right.addChild(weaponName, ammo, weaponArt)
+    const inventory = Array.from({ length: 9 }, (_, i) => {
+        const slot = text(String(i + 1), 14, ui.text, { weight: '700' })
+        slot.position.set(13 + i * 25, -24)
+        slot.anchor.set(0.5, 0)
+        return slot
+    })
+    right.addChild(weaponName, ammo, weaponArt, ...inventory)
 
     const powerLabel = text('', 14, ui.power, { weight: '700', spacing: 3 })
     powerLabel.position.set(18, 10)
@@ -69,6 +75,7 @@ export function createHUD() {
         weaponName,
         ammo,
         weaponArt,
+        inventory,
         powerLabel,
         powerBar,
         last: {},
@@ -124,6 +131,12 @@ export function updateHUD(player, hud) {
         last.ammo = ammo
         hud.ammo.text = ammo === -1 ? '∞' : String(ammo)
         hud.ammo.style.fill = ammo === 0 ? ui.danger : ui.text
+    }
+
+    for (let i = 0; i < hud.inventory.length; i++) {
+        const slot = hud.inventory[i]
+        slot.alpha = player.weapons[i] && player.ammo[i] !== 0 ? 1 : 0.28
+        slot.style.fill = i === weapon ? ui.accent : ui.text
     }
 
     const powerTicks = player.quadDamage ? player.quadTimer : 0

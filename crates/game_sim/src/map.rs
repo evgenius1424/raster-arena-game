@@ -1,6 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::game::WeaponId;
+use physics_core::constants::{BFG_INITIAL_DELAY, WEAPON_RESPAWN};
 use rand::Rng;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,6 +18,10 @@ pub enum ItemKind {
     WeaponShotgun,
     WeaponGrenade,
     WeaponRocket,
+    WeaponRail,
+    WeaponPlasma,
+    WeaponShaft,
+    WeaponBfg,
 }
 
 impl ItemKind {
@@ -32,8 +38,26 @@ impl ItemKind {
             'T' => Some(Self::WeaponShotgun),
             '3' => Some(Self::WeaponGrenade),
             '4' => Some(Self::WeaponRocket),
+            'L' => Some(Self::WeaponRail),
+            'P' => Some(Self::WeaponPlasma),
+            'S' => Some(Self::WeaponShaft),
+            'B' => Some(Self::WeaponBfg),
             _ => None,
         }
+    }
+
+    pub fn weapon_id(self) -> Option<WeaponId> {
+        Some(match self {
+            Self::WeaponMachine => WeaponId::Machine,
+            Self::WeaponShotgun => WeaponId::Shotgun,
+            Self::WeaponGrenade => WeaponId::Grenade,
+            Self::WeaponRocket => WeaponId::Rocket,
+            Self::WeaponRail => WeaponId::Rail,
+            Self::WeaponPlasma => WeaponId::Plasma,
+            Self::WeaponShaft => WeaponId::Shaft,
+            Self::WeaponBfg => WeaponId::Bfg,
+            _ => return None,
+        })
     }
 
     pub fn respawn_time(self) -> i32 {
@@ -42,10 +66,7 @@ impl ItemKind {
             Self::Health50 | Self::Armor50 => 600,
             Self::Health100 | Self::Armor100 => 900,
             Self::Quad => 1200,
-            Self::WeaponMachine
-            | Self::WeaponShotgun
-            | Self::WeaponGrenade
-            | Self::WeaponRocket => 600,
+            kind => WEAPON_RESPAWN[kind.weapon_id().expect("weapon item") as usize],
         }
     }
 }
@@ -67,6 +88,17 @@ pub struct MapItem {
     pub col: i32,
     pub active: bool,
     pub respawn_timer: i32,
+}
+
+impl MapItem {
+    pub fn reset(&mut self) {
+        self.respawn_timer = if self.kind == ItemKind::WeaponBfg {
+            BFG_INITIAL_DELAY
+        } else {
+            0
+        };
+        self.active = self.respawn_timer == 0;
+    }
 }
 
 impl GameMap {
@@ -145,13 +177,15 @@ fn parse_map(map_text: &str, map_name: &str) -> GameMap {
             }
 
             if let Some(kind) = ItemKind::from_char(ch) {
-                items.push(MapItem {
+                let mut item = MapItem {
                     kind,
                     row,
                     col,
                     active: true,
                     respawn_timer: 0,
-                });
+                };
+                item.reset();
+                items.push(item);
             }
         }
     }
@@ -169,6 +203,25 @@ fn parse_map(map_text: &str, map_name: &str) -> GameMap {
 #[cfg(test)]
 mod tests {
     use super::parse_map;
+
+    #[test]
+    fn stock_maps_have_each_pickup_and_delayed_power_weapon() {
+        for text in [
+            include_str!("../../../apps/client/public/maps/crucible.txt"),
+            include_str!("../../../apps/client/public/maps/spire.txt"),
+        ] {
+            let map = parse_map(text, "test");
+            for weapon in 1..9 {
+                let matching: Vec<_> = map
+                    .items
+                    .iter()
+                    .filter(|item| item.kind.weapon_id().map(|w| w as usize) == Some(weapon))
+                    .collect();
+                assert_eq!(matching.len(), 1);
+                assert_eq!(matching[0].active, weapon != 8);
+            }
+        }
+    }
 
     #[test]
     fn parse_map_ignores_trailing_newline() {

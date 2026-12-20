@@ -68,9 +68,11 @@ pub fn can_fire(player: &PlayerState) -> bool {
     if player.dead || player.fire_cooldown > 0 {
         return false;
     }
-    let weapon = player.current_weapon as usize;
-    let ammo = player.ammo[weapon];
-    ammo == -1 || ammo > 0
+    let Ok(weapon) = WeaponId::try_from(player.current_weapon) else {
+        return false;
+    };
+    let idx = weapon as usize;
+    player.weapons[idx] && (player.ammo[idx] == -1 || player.ammo[idx] > 0)
 }
 
 pub fn try_fire(
@@ -417,6 +419,15 @@ pub fn process_item_pickups(players: &mut [PlayerState], items: &mut [crate::map
             if !is_player_near_item(player, item) {
                 continue;
             }
+            if let Some(weapon) = item.kind.weapon_id() {
+                let idx = weapon as usize;
+                if player.weapons[idx]
+                    && (player.ammo[idx] == -1
+                        || player.ammo[idx] >= physics_core::constants::MAX_AMMO[idx])
+                {
+                    continue;
+                }
+            }
             apply_item_effect(player, item);
             item.active = false;
             item.respawn_timer = item.kind.respawn_time();
@@ -442,9 +453,10 @@ pub fn respawn_if_ready_with_rng(player: &mut PlayerState, map: &GameMap, rng: &
     player.dead = false;
     player.velocity_x = 0.0;
     player.velocity_y = 0.0;
-    player.weapons = [true; WEAPON_COUNT];
+    player.weapons = DEFAULT_AMMO.map(|ammo| ammo != 0);
     player.ammo = DEFAULT_AMMO;
-    player.current_weapon = WeaponId::Rocket as i32;
+    player.current_weapon = WeaponId::Machine as i32;
+    player.fire_cooldown = 0;
     player.quad_damage = false;
     player.quad_timer = 0;
     player.spawn_protection = SPAWN_PROTECTION;
@@ -584,26 +596,10 @@ fn apply_item_effect(player: &mut PlayerState, item: &crate::map::MapItem) {
             player.quad_damage = true;
             player.quad_timer = QUAD_DURATION;
         }
-        ItemKind::WeaponMachine => give_weapon(
-            player,
-            WeaponId::Machine,
-            PICKUP_AMMO[WeaponId::Machine as usize],
-        ),
-        ItemKind::WeaponShotgun => give_weapon(
-            player,
-            WeaponId::Shotgun,
-            PICKUP_AMMO[WeaponId::Shotgun as usize],
-        ),
-        ItemKind::WeaponGrenade => give_weapon(
-            player,
-            WeaponId::Grenade,
-            PICKUP_AMMO[WeaponId::Grenade as usize],
-        ),
-        ItemKind::WeaponRocket => give_weapon(
-            player,
-            WeaponId::Rocket,
-            PICKUP_AMMO[WeaponId::Rocket as usize],
-        ),
+        kind => {
+            let weapon = kind.weapon_id().expect("weapon item");
+            give_weapon(player, weapon, PICKUP_AMMO[weapon as usize]);
+        }
     }
 }
 
@@ -611,7 +607,7 @@ fn give_weapon(player: &mut PlayerState, weapon: WeaponId, ammo: i32) {
     let idx = weapon as usize;
     player.weapons[idx] = true;
     if player.ammo[idx] != -1 {
-        player.ammo[idx] += ammo;
+        player.ammo[idx] = (player.ammo[idx] + ammo).min(physics_core::constants::MAX_AMMO[idx]);
     }
 }
 
@@ -758,4 +754,56 @@ fn explode(proj: &mut Projectile, explosions: &mut Vec<Explosion>) {
         kind: proj.kind,
         owner_id: proj.owner_id,
     });
+}
+
+#[cfg(test)]
+mod balance_tests {
+    use super::*;
+    use crate::map::{ItemKind, MapItem};
+    use physics_core::constants::{BFG_INITIAL_DELAY, MAX_AMMO, WEAPON_RESPAWN};
+
+    #[test]
+    fn unavailable_weapons_cannot_fire_even_with_ammo() {
+        let mut player = PlayerState::new(1);
+        player.current_weapon = WeaponId::Bfg as i32;
+        player.ammo[WeaponId::Bfg as usize] = 2;
+        assert!(!can_fire(&player));
+        player.current_weapon = -1;
+        assert!(!can_fire(&player));
+    }
+
+    #[test]
+    fn bfg_pickup_is_delayed_capped_and_not_consumed_at_cap() {
+        let mut player = PlayerState::new(1);
+        player.x = TILE_W / 2.0;
+        player.y = TILE_H / 2.0;
+        let mut players = [player];
+        let mut items = [MapItem {
+            kind: ItemKind::WeaponBfg,
+            row: 0,
+            col: 0,
+            active: true,
+            respawn_timer: 0,
+        }];
+        items[0].reset();
+        assert_eq!(items[0].respawn_timer, BFG_INITIAL_DELAY);
+        for _ in 0..BFG_INITIAL_DELAY {
+            process_item_pickups(&mut players, &mut items);
+        }
+        assert!(items[0].active);
+        assert!(!players[0].weapons[8]);
+        process_item_pickups(&mut players, &mut items);
+        assert!(players[0].weapons[8]);
+        assert_eq!(players[0].ammo[8], MAX_AMMO[8]);
+        assert_eq!(items[0].respawn_timer, WEAPON_RESPAWN[8]);
+        for _ in 0..WEAPON_RESPAWN[8] {
+            process_item_pickups(&mut players, &mut items);
+        }
+        process_item_pickups(&mut players, &mut items);
+        assert!(items[0].active);
+        players[0].ammo[8] -= 1;
+        process_item_pickups(&mut players, &mut items);
+        assert_eq!(players[0].ammo[8], MAX_AMMO[8]);
+        assert!(!items[0].active);
+    }
 }
