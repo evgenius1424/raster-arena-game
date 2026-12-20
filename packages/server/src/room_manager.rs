@@ -112,17 +112,21 @@ impl RoomManager {
         target_room: Arc<RoomHandle>,
         tx: mpsc::Sender<Bytes>,
     ) -> Result<JoinSuccess, Bytes> {
-        self.leave_player(player_id).await;
-
         match target_room.join(player_id, username, tx).await {
             Ok(room_state) => {
-                self.player_rooms
+                let previous = self
+                    .player_rooms
                     .lock()
                     .await
                     .insert(player_id, target_room.id().clone());
-                self.metrics
-                    .players_joined_total
-                    .fetch_add(1, Ordering::Relaxed);
+                if previous.as_ref() != Some(target_room.id()) {
+                    if let Some(room_id) = previous {
+                        self.leave_room(player_id, &room_id).await;
+                    }
+                    self.metrics
+                        .players_joined_total
+                        .fetch_add(1, Ordering::Relaxed);
+                }
                 Ok(JoinSuccess {
                     room: target_room,
                     room_state,
@@ -133,18 +137,23 @@ impl RoomManager {
     }
 
     pub async fn leave_player(&self, player_id: PlayerId) {
-        if let Some(room_id) = self.player_rooms.lock().await.remove(&player_id) {
-            if let Some(room) = self.rooms.read().await.get(&room_id).cloned() {
-                room.leave(player_id);
-                self.metrics
-                    .players_left_total
-                    .fetch_add(1, Ordering::Relaxed);
-            }
+        let room_id = self.player_rooms.lock().await.remove(&player_id);
+        if let Some(room_id) = room_id {
+            self.leave_room(player_id, &room_id).await;
         }
     }
 
     pub async fn current_players(&self) -> usize {
         self.player_rooms.lock().await.len()
+    }
+
+    async fn leave_room(&self, player_id: PlayerId, room_id: &RoomId) {
+        if let Some(room) = self.rooms.read().await.get(room_id).cloned() {
+            room.leave(player_id);
+            self.metrics
+                .players_left_total
+                .fetch_add(1, Ordering::Relaxed);
+        }
     }
 }
 
@@ -155,6 +164,8 @@ mod tests {
 
     use bytes::Bytes;
     use tokio::sync::mpsc;
+
+    use std::sync::atomic::Ordering;
 
     use super::RoomManager;
     use crate::room::{PlayerId, RoomConfig};
@@ -313,5 +324,65 @@ mod tests {
         tokio::task::yield_now().await;
         assert!(!room_a.contains_player(PlayerId(77)).await);
         assert!(room_b.contains_player(PlayerId(77)).await);
+    }
+
+    #[tokio::test]
+    async fn repeated_join_to_the_same_room_keeps_the_player_in_place() {
+        let manager = RoomManager::new(Instant::now(), 50, 8);
+        let room = manager
+            .get_or_create_room(config("eta", 8), map())
+            .await
+            .expect("room create");
+        let (tx, _rx) = mpsc::channel::<Bytes>(8);
+        for _ in 0..2 {
+            assert!(manager
+                .join_room(PlayerId(3), "p3".to_string(), Arc::clone(&room), tx.clone())
+                .await
+                .is_ok());
+        }
+        assert_eq!(
+            manager.metrics.players_left_total.load(Ordering::Relaxed),
+            0
+        );
+        assert_eq!(
+            manager.metrics.players_joined_total.load(Ordering::Relaxed),
+            1
+        );
+        assert!(room.contains_player(PlayerId(3)).await);
+    }
+
+    #[tokio::test]
+    async fn rejected_move_keeps_the_current_room() {
+        let manager = RoomManager::new(Instant::now(), 50, 8);
+        let room_a = manager
+            .get_or_create_room(config("theta", 8), map())
+            .await
+            .expect("room a");
+        let room_b = manager
+            .get_or_create_room(config("iota", 1), map())
+            .await
+            .expect("room b");
+        let (tx, _rx) = mpsc::channel::<Bytes>(8);
+        let (other_tx, _other_rx) = mpsc::channel::<Bytes>(8);
+        assert!(manager
+            .join_room(
+                PlayerId(1),
+                "p1".to_string(),
+                Arc::clone(&room_a),
+                tx.clone()
+            )
+            .await
+            .is_ok());
+        assert!(manager
+            .join_room(PlayerId(2), "p2".to_string(), Arc::clone(&room_b), other_tx)
+            .await
+            .is_ok());
+        assert!(manager
+            .join_room(PlayerId(1), "p1".to_string(), room_b, tx)
+            .await
+            .is_err());
+        tokio::task::yield_now().await;
+        assert!(room_a.contains_player(PlayerId(1)).await);
+        assert_eq!(manager.current_players().await, 2);
     }
 }

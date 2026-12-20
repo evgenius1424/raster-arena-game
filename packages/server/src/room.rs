@@ -8,7 +8,7 @@ use game_sim::sim::{JoinError, Sim, SimConfig};
 use smallvec::SmallVec;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::interval;
-use tracing::{debug, info, warn};
+use tracing::{debug, info};
 
 use crate::constants::ROOM_COMMAND_CAPACITY;
 use game_sim::GameMap;
@@ -295,12 +295,11 @@ impl RoomTask {
             match tx.try_send(payload.clone()) {
                 Ok(()) => {}
                 Err(mpsc::error::TrySendError::Full(_)) => {
-                    warn!(
+                    debug!(
                         player_id = player_id.0,
                         room_id = self.room_id.as_str(),
-                        "dropping slow client: outbound channel full"
+                        "skipping packet for slow client: outbound channel full"
                     );
-                    self.scratch_disconnected.push(player_id);
                 }
                 Err(mpsc::error::TrySendError::Closed(_)) => {
                     debug!(
@@ -393,5 +392,19 @@ mod tests {
         room.leave(PlayerId(10));
         tokio::task::yield_now().await;
         assert!(!room.contains_player(PlayerId(10)).await);
+    }
+
+    #[tokio::test]
+    async fn slow_client_stays_in_the_room_when_its_queue_is_full() {
+        let room = RoomHandle::new(
+            RoomId::from("slow"),
+            simple_map(),
+            cfg("slow", 8),
+            Instant::now(),
+        );
+        let (tx, _rx) = mpsc::channel::<Bytes>(1);
+        assert!(room.join(PlayerId(1), "slow".to_string(), tx).await.is_ok());
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        assert!(room.contains_player(PlayerId(1)).await);
     }
 }
