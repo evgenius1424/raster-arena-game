@@ -1,4 +1,4 @@
-import { TICK_BASE, inputTicks, playbackTime } from './tickStream'
+import { inputTicks, playbackTime } from './tickStream'
 import { ensureModelLoaded } from '../render/assets'
 import { Player } from '../game/player'
 import { pickMultiplayerSkin } from '../core/models'
@@ -39,7 +39,7 @@ const PENDING_INPUT_MAX = 240
 const REMOTE_FACING_CONFIRM_FRAMES = 3
 const TELEPORT_THRESHOLD_UNITS = 40
 const DEFAULT_TUNING = Object.freeze({
-    interpBaseSnapshots: 1.85,
+    interpBaseSnapshots: 2.25,
     interpRttFactor: 0.25,
     interpJitterFactor: 2.0,
     interpMinMs: MIN_INTERP_DELAY_MS,
@@ -55,11 +55,11 @@ const DEFAULT_TUNING = Object.freeze({
 })
 const TUNING_PROFILES = Object.freeze({
     stable: {
-        interpBaseSnapshots: 2.25,
+        interpBaseSnapshots: 2.9,
         interpRttFactor: 0.33,
-        interpJitterFactor: 2.5,
+        interpJitterFactor: 3.2,
         interpMinMs: 55,
-        interpMaxMs: 180,
+        interpMaxMs: 230,
         maxExtrapolationMs: 70,
         interpUnderrunBoostMaxMs: 110,
         interpUnderrunGain: 0.45,
@@ -324,13 +324,12 @@ export class NetworkClient {
     sendInput(input, ticks) {
         if (!this.connected || this.gameDataChannel?.readyState !== 'open' || !ticks) return false
         const batch = inputTicks(this.inputSeq, input, ticks)
-        // Give a lost packet a second chance before its simulation deadline.
         const previous = this.pendingInputs.at(-1)
-        if (previous) this.sendGame(encodeInput(TICK_BASE + previous.seq, previous.input))
+        if (previous) this.sendGame(encodeInput(previous.seq, previous.input))
         for (const entry of batch) {
             this.inputSeq = entry.seq
             this.pendingInputs.push(entry)
-            this.sendGame(encodeInput(TICK_BASE + entry.seq, entry.input))
+            this.sendGame(encodeInput(entry.seq, entry.input))
         }
         if (this.pendingInputs.length > PENDING_INPUT_MAX) {
             this.pendingInputs.splice(0, this.pendingInputs.length - PENDING_INPUT_MAX)
@@ -619,7 +618,7 @@ export class NetworkClient {
         }
         this.lastReconciledServerTick = serverTick
         this.lastSnapshotTick = Math.max(this.lastSnapshotTick, serverTick)
-        const lastSeq = Math.max(0, Number(serverState.last_input_seq ?? 0) - TICK_BASE)
+        const lastSeq = Number(serverState.last_input_seq ?? 0)
         if (lastSeq > this.lastAckedInputSeq) {
             this.lastAckedInputSeq = lastSeq
             this.inputSeq = Math.max(this.inputSeq, lastSeq)

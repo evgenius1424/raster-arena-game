@@ -140,13 +140,6 @@ export const Physics = {
         runtime.playerStates.clear()
     },
 
-    updateAllPlayers(players, timestamp) {
-        const frames = this.consumeTicks(timestamp)
-        if (frames <= 0) return 0
-        this.stepPlayers(players, frames)
-        return frames
-    },
-
     consumeTicks(timestamp) {
         if (!runtime.map) return 0
         if (runtime.time === 0) runtime.time = timestamp - runtime.frameMs

@@ -247,17 +247,12 @@ impl Sim {
 
     pub fn set_input(&mut self, player_id: PlayerId, seq: u64, input: PlayerInput) {
         if let Some(slot) = self.players.slot_mut(player_id) {
-            if (TICK_BASE..2 * TICK_BASE).contains(&seq) {
-                if seq > slot.last_input_seq {
-                    slot.stream.pending.entry(seq).or_insert(input);
-                    if slot.stream.pending.len() > MAX_LEAD as usize {
-                        slot.stream.pending.pop_first();
-                    }
+            if seq > slot.last_input_seq {
+                let pending = &mut slot.stream.pending;
+                pending.entry(seq).or_insert(input);
+                if pending.len() > MAX_LEAD as usize {
+                    pending.pop_first();
                 }
-            } else if seq < TICK_BASE && seq > slot.last_input_seq && slot.stream.pending.is_empty() {
-                // Older clients send at variable rates and expect latest-state semantics.
-                slot.last_input_seq = seq;
-                slot.input = input;
             }
         }
     }
@@ -471,10 +466,8 @@ pub struct PlayerSlot {
     stream: InputStream,
 }
 
-// Matches tickStream.js. Acknowledgements retire simulation slots, including
-// missing commands for which we already simulated held movement.
-const TICK_BASE: u64 = 1 << 30;
 const MAX_LEAD: u64 = 8;
+const MAX_MISSES: u8 = 8;
 
 #[derive(Default)]
 struct InputStream {
@@ -487,42 +480,35 @@ impl PlayerSlot {
     fn consume_tick(&mut self) {
         let stream = &mut self.stream;
         if !stream.primed {
-            if stream.pending.is_empty() {
+            let Some(&first) = stream.pending.keys().next() else {
                 return;
-            }
-            // One tick of headroom for jitter and the redundant copy.
+            };
             stream.primed = true;
-            if stream.pending.len() == 1 {
-                return;
+            self.last_input_seq = first - 1;
+            return;
+        }
+        if let Some(&latest) = stream.pending.keys().next_back() {
+            if latest > self.last_input_seq + MAX_LEAD {
+                self.last_input_seq = latest - 1;
+                stream.pending.retain(|&seq, _| seq >= latest);
             }
         }
-        let mut next = self.last_input_seq + 1;
-        if let Some((&latest, _)) = stream.pending.last_key_value() {
-            if next <= TICK_BASE || latest >= next + MAX_LEAD {
-                // Start or recover from a stall without simulating a burst of old moves.
-                next = *stream.pending.first_key_value().unwrap().0;
-                if latest >= next + MAX_LEAD {
-                    next = latest;
-                    stream.pending.retain(|seq, _| *seq >= next);
-                }
-            }
-        }
-        if let Some(input) = stream.pending.remove(&next) {
+        self.last_input_seq += 1;
+        if let Some(input) = stream.pending.remove(&self.last_input_seq) {
             self.input = input;
             stream.missed = 0;
-        } else {
-            stream.missed += 1;
-            if stream.missed >= 8 {
-                self.input = PlayerInput {
-                    aim_angle: self.input.aim_angle,
-                    facing_left: self.input.facing_left,
-                    ..PlayerInput::default()
-                };
-                stream.primed = false;
-                stream.missed = 0;
-            }
+            return;
         }
-        self.last_input_seq = next;
+        stream.missed += 1;
+        if stream.missed >= MAX_MISSES {
+            self.input = PlayerInput {
+                aim_angle: self.input.aim_angle,
+                facing_left: self.input.facing_left,
+                ..PlayerInput::default()
+            };
+            stream.primed = false;
+            stream.missed = 0;
+        }
     }
 }
 
@@ -808,54 +794,43 @@ mod tests {
             weapon_scroll: 1,
             ..Default::default()
         };
-        sim.set_input(id, TICK_BASE + 2, right);
-        sim.set_input(id, TICK_BASE + 1, PlayerInput::default());
-        sim.set_input(id, TICK_BASE + 2, PlayerInput::default());
-        assert_eq!(sim.players.slots[0].last_input_seq, 0);
+        let slot = |sim: &Sim| {
+            (
+                sim.players.slots[0].last_input_seq,
+                sim.players.slots[0].input,
+            )
+        };
+        sim.set_input(id, 2, right);
+        sim.set_input(id, 1, PlayerInput::default());
+        sim.set_input(id, 2, PlayerInput::default());
         sim.step(0);
-        assert!(!sim.players.slots[0].input.key_right);
+        assert_eq!(slot(&sim).0, 0);
         sim.step(20);
-        assert!(sim.players.slots[0].input.key_right);
+        assert_eq!(slot(&sim).0, 1);
+        assert!(!slot(&sim).1.key_right);
         sim.step(40);
-        assert_eq!(sim.players.slots[0].last_input_seq, TICK_BASE + 3);
-        assert_eq!(sim.players.slots[0].input.weapon_scroll, 0);
-        sim.set_input(id, TICK_BASE + 3, PlayerInput::default());
+        assert!(slot(&sim).1.key_right);
         sim.step(60);
-        assert!(sim.players.slots[0].input.key_right);
-        for i in 4..15 {
+        assert_eq!(slot(&sim).0, 3);
+        assert!(slot(&sim).1.key_right);
+        assert_eq!(slot(&sim).1.weapon_scroll, 0);
+        sim.set_input(id, 3, PlayerInput::default());
+        for i in 4..11 {
             sim.step(i * 20);
         }
-        assert!(!sim.players.slots[0].input.key_right);
-        assert_eq!(sim.players.slots[0].last_input_seq, TICK_BASE + 10);
-        sim.set_input(id, TICK_BASE + 100, right);
+        assert_eq!(slot(&sim).0, 10);
+        assert!(!slot(&sim).1.key_right);
+        sim.set_input(id, 100, right);
         sim.step(300);
         sim.step(320);
-        assert_eq!(sim.players.slots[0].last_input_seq, TICK_BASE + 100);
-    }
-
-    #[test]
-    fn stale_input_is_ignored() {
-        let mut sim = sim(4);
-        sim.join(PlayerId(1), "a".to_string()).ok().unwrap();
-        sim.set_input(
-            PlayerId(1),
-            5,
-            PlayerInput {
-                key_left: true,
-                ..Default::default()
-            },
-        );
-        sim.set_input(
-            PlayerId(1),
-            3,
-            PlayerInput {
-                key_right: true,
-                ..Default::default()
-            },
-        );
-        let slot = sim.players.slot_mut(PlayerId(1)).unwrap();
-        assert!(slot.input.key_left);
-        assert_eq!(slot.last_input_seq, 5);
+        assert_eq!(slot(&sim).0, 100);
+        assert!(slot(&sim).1.key_right);
+        for seq in 101..121 {
+            sim.set_input(id, seq, PlayerInput::default());
+        }
+        sim.step(340);
+        assert_eq!(slot(&sim).0, 120);
+        assert!(sim.players.slots[0].stream.pending.is_empty());
     }
 
     #[test]
