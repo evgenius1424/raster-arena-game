@@ -36,7 +36,8 @@ const DUCK_HOLD = 0.3
 const UNDERWATER_CUTOFF = 650
 const RECORDINGS_URL = '/sounds/'
 const FAR_CUTOFF = 1500
-const FAR_BOOST = 1.4
+const OPEN_CUTOFF = 22000
+const FAR_BOOST = 1.15
 
 interface Live {
     id: SoundId
@@ -113,14 +114,14 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
             (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext!
         const ctx = new Context({ latencyHint: 'interactive' })
         const limiter = ctx.createDynamicsCompressor()
-        limiter.threshold.value = -6
-        limiter.knee.value = 4
+        limiter.threshold.value = -10
+        limiter.knee.value = 8
         limiter.ratio.value = 12
         limiter.attack.value = 0.002
         limiter.release.value = 0.15
         const masterFilter = ctx.createBiquadFilter()
         masterFilter.type = 'lowpass'
-        masterFilter.frequency.value = 22000
+        masterFilter.frequency.value = OPEN_CUTOFF
         const master = ctx.createGain()
         master.gain.value = state.volume
         master.connect(masterFilter).connect(limiter).connect(ctx.destination)
@@ -143,16 +144,19 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         state.master = master
         state.masterFilter = masterFilter
         state.reverb = reverb
-        loadRecordings(ctx)
+        loadRecordings()
     }
 
-    function loadRecordings(ctx: AudioContext) {
+    function loadRecordings() {
         if (options.legacy) return
         const paths = new Set(Object.values(theme.sound).flatMap((p) => p.samples ?? []))
+        if (!paths.size) return
+        if (typeof OfflineAudioContext === 'undefined') return
+        const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE)
         for (const path of paths) {
             fetch(`${RECORDINGS_URL}${path}`)
                 .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
-                .then((bytes) => ctx.decodeAudioData(bytes))
+                .then((bytes) => decoder.decodeAudioData(bytes))
                 .then((decoded) => state.recordings.set(path, toMono(decoded)))
                 .catch(() => {})
         }
@@ -160,7 +164,8 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
 
     function setVolume(value: number) {
         state.volume = value
-        if (state.master) state.master.gain.value = value
+        if (state.master)
+            state.master.gain.setTargetAtTime(value, state.master.context.currentTime, 0.008)
     }
 
     function setListener(point: Point) {
@@ -180,15 +185,22 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         if (options.legacy && !legacyPreset(theme.id, id)) return null
         const meta = SOUND_META[id]
         const now = ctx.currentTime
-        const dedupeKey = `${id}:${opts.owner ?? ''}`
-        if (now - (state.recent.get(dedupeKey) ?? -1) < DEDUPE_SECONDS) return null
         const centred = opts.centred || meta.centred || !opts.at
-        const placement = centred ? CENTRED : placementOf(resolve(opts.at), meta.reach)
+        const at = centred ? null : resolve(opts.at)
+        const origin =
+            opts.owner ?? (at ? `cell:${Math.floor(at.x / 32)},${Math.floor(at.y / 32)}` : 'local')
+        const dedupeKey = `${id}:${origin}`
+        if (now - (state.recent.get(dedupeKey) ?? -1) < DEDUPE_SECONDS) return null
+        const placement = centred ? CENTRED : placementOf(at, meta.reach)
         if (!placement) return null
         const level = opts.gain ?? 1
         const score = placement.gain * level * meta.priority
         if (placement.gain * level < INAUDIBLE) return null
         if (!makeRoom(id, score, meta.protect ?? false)) return null
+        if (state.recent.size >= 128) {
+            for (const [key, time] of state.recent)
+                if (now - time >= DEDUPE_SECONDS) state.recent.delete(key)
+        }
         state.recent.set(dedupeKey, now)
 
         const far = !!meta.far && placement.distance > FAR_FROM
@@ -199,7 +211,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         live.score = score
         live.protect = meta.protect ?? false
         live.centred = centred
-        live.follow = typeof opts.at === 'function' ? opts.at : null
+        live.follow = typeof opts.at === 'function' ? opts.at : at ? constant(at) : null
         state.voices.push(live)
         live.source.onended = () => release(live)
         live.source.start(now + (opts.delay ?? 0))
@@ -213,16 +225,29 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         const existing = state.loops.get(key)
         if (existing) {
             existing.touched = true
-            if (opts.at && typeof opts.at !== 'function') existing.follow = constant(opts.at)
+            if (opts.at)
+                existing.follow = typeof opts.at === 'function' ? opts.at : constant(opts.at)
             if (opts.gain !== undefined) existing.level = opts.gain
             return
         }
-        if (state.loops.size >= MAX_LOOPS) return
+
         if (options.legacy && !legacyPreset(theme.id, id)) return
         const meta = SOUND_META[id]
         const centred = opts.centred || meta.centred || !opts.at
         const placement = centred ? CENTRED : placementOf(resolve(opts.at), meta.reach)
-        if (!placement) return
+        if (!placement || placement.gain * (opts.gain ?? 1) < INAUDIBLE) return
+        if (state.loops.size >= MAX_LOOPS) {
+            let weakest = placement.gain * (opts.gain ?? 1) * meta.priority
+            let victim: string | null = null
+            for (const [key, loop] of state.loops) {
+                if (!loop.centred && loop.score < weakest * 0.8) {
+                    weakest = loop.score
+                    victim = key
+                }
+            }
+            if (victim === null) return
+            stopLoop(victim)
+        }
         const live = voice(
             id,
             bufferFor(id, 0, false),
@@ -233,6 +258,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         )
         live.centred = centred
         live.follow = typeof opts.at === 'function' ? opts.at : opts.at ? constant(opts.at) : null
+        live.score = placement.gain * live.level * meta.priority
         const target = live.gain.gain.value
         live.gain.gain.value = 0
         live.gain.gain.setTargetAtTime(target, ctx.currentTime, LOOP_FADE_IN / 3)
@@ -282,6 +308,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         if (!at) return
         const p = placementOf(at, SOUND_META[live.id].reach)
         if (!p) return
+        live.score = p.gain * live.level * SOUND_META[live.id].priority
         live.gain.gain.setTargetAtTime(p.gain * live.level, now, SMOOTH)
         live.panner.pan.setTargetAtTime(p.pan, now, SMOOTH)
         live.filter.frequency.setTargetAtTime(p.cutoff, now, SMOOTH)
@@ -301,7 +328,11 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
     function setUnderwater(on: boolean) {
         const f = state.masterFilter
         if (!f || !state.ctx) return
-        f.frequency.setTargetAtTime(on ? UNDERWATER_CUTOFF : 22000, state.ctx.currentTime, 0.05)
+        f.frequency.setTargetAtTime(
+            on ? UNDERWATER_CUTOFF : OPEN_CUTOFF,
+            state.ctx.currentTime,
+            0.05,
+        )
     }
 
     function placementOf(at: Point | null, reach: number): Placement | null {
@@ -326,7 +357,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         gain.gain.value = p.gain * level
         const filter = ctx.createBiquadFilter()
         filter.type = 'lowpass'
-        filter.Q.value = 0.5
+        filter.Q.value = -3
         filter.frequency.value = p.cutoff
         const panner = ctx.createStereoPanner()
         panner.pan.value = p.pan
@@ -334,7 +365,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         send.gain.value = p.wet
         source.connect(gain).connect(filter).connect(panner)
         panner.connect(state.buses.get(SOUND_META[id].bus)!)
-        filter.connect(send).connect(state.reverb!)
+        panner.connect(send).connect(state.reverb!)
         return {
             id,
             source,
@@ -355,7 +386,11 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
     function makeRoom(id: SoundId, score: number, protect: boolean) {
         const limit = theme.sound[id].limit ?? DEFAULT_LIMIT
         const same = state.voices.filter((v) => v.id === id && !v.ended)
-        if (same.length >= limit) fadeOut(same[0]!, STEAL_FADE)
+        if (same.length >= limit) {
+            const weakest = same.reduce((a, b) => (a.score <= b.score ? a : b))
+            if (weakest.score > score && !protect) return false
+            fadeOut(weakest, STEAL_FADE)
+        }
         const alive = state.voices.filter((v) => !v.ended)
         if (alive.length < MAX_VOICES) return true
         let victim: Live | null = null
@@ -420,17 +455,17 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         const key = `${id}:${variant}:${far ? 1 : 0}:rec`
         let buffer = state.buffers.get(key)
         if (buffer) return buffer
-        const rate = state.ctx.sampleRate
-        const layer = renderPreset(preset, { variant, far, rate })
+        const layer = samplesFor(id, variant, far)
         const out = new Float32Array(Math.max(recording.length, layer.length))
         const level = preset.sampleGain ?? 1
         for (let i = 0; i < recording.length; i++) out[i] = recording[i]! * level
         if (far) {
-            biquadStatic(out, 'lowpass', FAR_CUTOFF, 0.6, rate)
+            biquadStatic(out, 'lowpass', FAR_CUTOFF, 0.6, SAMPLE_RATE)
             for (let i = 0; i < out.length; i++) out[i]! *= FAR_BOOST
         }
-        if (preset.voices.length) for (let i = 0; i < layer.length; i++) out[i]! += layer[i]!
-        buffer = state.ctx.createBuffer(1, out.length, rate)
+        const dry = 1 - Math.min(0.45, level * 0.55)
+        for (let i = 0; i < layer.length; i++) out[i]! += layer[i]! * dry
+        buffer = state.ctx.createBuffer(1, out.length, SAMPLE_RATE)
         buffer.copyToChannel(out, 0)
         state.buffers.set(key, buffer)
         return buffer
@@ -452,7 +487,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         for (const id of Object.keys(theme.sound) as SoundId[]) {
             const meta = SOUND_META[id]
             for (let v = 0; v < meta.variants; v++) pending.push([id, v, false])
-            if (meta.far) pending.push([id, 0, true])
+            if (meta.far) for (let v = 0; v < meta.variants; v++) pending.push([id, v, true])
         }
         const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 16))
         const next = () => {

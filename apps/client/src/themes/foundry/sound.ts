@@ -1,3 +1,4 @@
+import { layer } from '../../audio/layers'
 import {
     arpeggio,
     bell,
@@ -29,6 +30,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         gain: 1.8,
     },
     meleeHit: {
+        ...layer('meleeHit', 'strike', 0.5),
         voices: [
             crack(2400, 0.03, 0.6),
             thump(110, 0.18, 0.9),
@@ -37,16 +39,18 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     machine: {
+        ...layer('machine', 'bolt', 0.64),
         voices: [
-            crack(3000, 0.025, 0.75),
-            thump(140, 0.07, 0.85),
-            hiss(6000, 1500, 0.06, 0.3),
+            crack(2100, 0.032, 0.52),
+            thump(133, 0.085, 0.58),
+            hiss(4200, 950, 0.09, 0.22),
             metal(1900, 0.04, 0.08),
         ],
         vary: 0.04,
         limit: 6,
     },
     shotgun: {
+        ...layer('shotgun', 'scatter', 0.8),
         voices: [
             crack(1800, 0.05, 1, { bq: 0.8 }),
             boom(90, 0.35, 1),
@@ -56,6 +60,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         limit: 3,
     },
     shotgunRack: {
+        ...layer('shotgunRack', 'rack', 0.48),
         voices: [
             crack(3500, 0.015, 0.5),
             metal(1200, 0.05, 0.18),
@@ -65,6 +70,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         limit: 2,
     },
     grenade: {
+        ...layer('grenade', 'tube', 0.62),
         voices: [
             thump(220, 0.09, 0.8, { snap: [2, 0.01] }),
             crack(900, 0.06, 0.45),
@@ -73,6 +79,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         limit: 3,
     },
     rocket: {
+        ...layer('rocket', 'jet', 0.64),
         voices: [
             crack(1200, 0.04, 0.6),
             hiss(3500, 600, 0.45, 0.65, { attack: 0.01, hold: 0.05 }),
@@ -83,10 +90,10 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
     },
     rail: {
         voices: [
-            tone(1800, 0.04, 0.12, { to: 3600 }),
+            tone(750, 0.04, 0.11, { to: 1500 }),
             crack(4500, 0.02, 0.9, { delay: 0.02 }),
             thump(120, 0.2, 0.7, { delay: 0.02 }),
-            bell(1480, 0.9, 0.22, { delay: 0.02 }),
+            bell(740, 0.58, 0.15, { delay: 0.02 }),
             hiss(9000, 1200, 0.35, 0.28, { highpass: 2000, delay: 0.02 }),
         ],
         echo: [0.09, 0.22],
@@ -98,7 +105,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
     },
     plasma: {
         voices: [
-            tone(1400, 0.09, 0.42, { to: 420, fm: [2, 1.5, 0.03] }),
+            tone(760, 0.1, 0.32, { to: 240, fm: [2, 1.5, 0.03] }),
             crack(5000, 0.015, 0.28),
             thump(200, 0.05, 0.3),
         ],
@@ -116,7 +123,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
                 {
                     wave: 'noise',
                     freq: 3000,
-                    bandpass: 2500,
+                    bandpass: 1450,
                     bq: 1,
                     release: 0,
                     volume: 0.16,
@@ -159,7 +166,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         limit: 1,
     },
     ricochet: {
-        voices: [tone(2800, 0.12, 0.1, { to: 1400, fm: [1.7, 0.6] }), crack(4000, 0.01, 0.28)],
+        voices: [tone(1420, 0.09, 0.08, { to: 640, fm: [1.7, 0.6] }), crack(4000, 0.01, 0.28)],
         vary: 0.12,
         limit: 4,
     },
@@ -187,16 +194,19 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         gain: 0.55,
     },
     grenadeBounce: {
+        ...layer('grenadeBounce', 'shell', 0.4),
         voices: [metal(700, 0.08, 0.36), crack(2500, 0.015, 0.36), thump(180, 0.05, 0.3)],
         vary: 0.08,
         limit: 4,
     },
     explodeRocket: {
+        ...layer('explodeRocket', 'blast', 0.58),
         voices: blast(55, 0.8),
         gain: 0.9,
         limit: 4,
     },
     explodeGrenade: {
+        ...layer('explodeGrenade', 'debris', 0.6),
         voices: blast(48, 0.9),
         gain: 0.9,
         limit: 4,
@@ -204,12 +214,13 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
     explodePlasma: {
         voices: [
             crack(4000, 0.02, 0.32),
-            tone(1200, 0.1, 0.28, { to: 300, fm: [2, 1] }),
+            tone(680, 0.1, 0.21, { to: 300, fm: [2, 1] }),
             hiss(8000, 2000, 0.08, 0.18),
         ],
         limit: 6,
     },
     explodeBfg: {
+        ...layer('explodeBfg', 'quake', 0.65),
         voices: [
             ...blast(40, 1.2),
             buzz(220, 0.8, 0.16, { to: 50, lowpass: [800, 150] }),
@@ -220,6 +231,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         limit: 2,
     },
     footstep: {
+        ...layer('footstep', 'step', 0.36),
         voices: [crack(1800, 0.025, 0.32), thump(120, 0.04, 0.32), metal(1100, 0.05, 0.07)],
         vary: 0.08,
         spread: 0.06,
@@ -230,6 +242,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         limit: 3,
     },
     land: {
+        ...layer('land', 'land', 0.42),
         voices: [thump(90, 0.12, 0.7), crack(1200, 0.03, 0.32), metal(400, 0.08, 0.1)],
         limit: 3,
     },
@@ -377,7 +390,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         echo: [0.12, 0.25],
     },
     hit: {
-        voices: [tone(1500, 0.045, 0.32), tone(2250, 0.04, 0.14, { delay: 0.012 })],
+        voices: [tone(780, 0.055, 0.25), tone(1170, 0.04, 0.09, { delay: 0.012 })],
         vary: 0.01,
         limit: 3,
     },
