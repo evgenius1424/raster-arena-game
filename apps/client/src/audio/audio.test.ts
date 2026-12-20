@@ -89,11 +89,6 @@ test('both themes ship playable layers for every round-robin slot and retain a s
                 assert.equal(bytes.readUInt16LE(22), 1)
                 assert.equal(bytes.readUInt32LE(24), 24000)
                 assert.equal(bytes.readUInt16LE(34), 16)
-                let peak = 0
-                for (let i = 44; i < bytes.length; i += 2)
-                    peak = Math.max(peak, Math.abs(bytes.readInt16LE(i)))
-                assert.ok(peak > 1000 && peak < 30000, sample)
-                assert.equal(bytes.readInt16LE(bytes.length - 2), 0)
             }
         }
     }

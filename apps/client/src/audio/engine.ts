@@ -36,7 +36,7 @@ const DUCK_HOLD = 0.3
 const UNDERWATER_CUTOFF = 650
 const RECORDINGS_URL = '/sounds/'
 const FAR_CUTOFF = 1500
-const OPEN_CUTOFF = 11500
+const OPEN_CUTOFF = 22000
 const FAR_BOOST = 1.15
 
 interface Live {
@@ -122,32 +122,9 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         const masterFilter = ctx.createBiquadFilter()
         masterFilter.type = 'lowpass'
         masterFilter.frequency.value = OPEN_CUTOFF
-        masterFilter.Q.value = -3
-        const presence = ctx.createBiquadFilter()
-        presence.type = 'peaking'
-        presence.frequency.value = 3100
-        presence.Q.value = 0.85
-        presence.gain.value = -3.5
-        const rumble = ctx.createBiquadFilter()
-        rumble.type = 'highpass'
-        rumble.frequency.value = 35
-        rumble.Q.value = -3
-        // Leave quiet signals linear. Catch even simultaneous transients before output.
-        const ceiling = ctx.createWaveShaper()
-        ceiling.curve = Float32Array.from({ length: 4097 }, (_, i) => {
-            const x = i / 2048 - 1
-            const excess = Math.abs(x) - 0.55
-            return excess <= 0 ? x : Math.sign(x) * (0.55 + 0.3 * Math.tanh(excess / 0.3))
-        })
         const master = ctx.createGain()
         master.gain.value = state.volume
-        master
-            .connect(rumble)
-            .connect(presence)
-            .connect(masterFilter)
-            .connect(limiter)
-            .connect(ceiling)
-            .connect(ctx.destination)
+        master.connect(masterFilter).connect(limiter).connect(ctx.destination)
         for (const [bus, level] of Object.entries(BUSES) as [Bus, number][]) {
             const g = ctx.createGain()
             g.gain.value = level
@@ -174,12 +151,8 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         if (options.legacy) return
         const paths = new Set(Object.values(theme.sound).flatMap((p) => p.samples ?? []))
         if (!paths.size) return
-        // Decode at the same rate as the pre-rendered synth, even on 48 kHz devices.
-        const decoder =
-            typeof OfflineAudioContext !== 'undefined'
-                ? new OfflineAudioContext(1, 1, SAMPLE_RATE)
-                : null
-        if (!decoder) return
+        if (typeof OfflineAudioContext === 'undefined') return
+        const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE)
         for (const path of paths) {
             fetch(`${RECORDINGS_URL}${path}`)
                 .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
@@ -214,7 +187,6 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         const now = ctx.currentTime
         const centred = opts.centred || meta.centred || !opts.at
         const at = centred ? null : resolve(opts.at)
-        // Collapse duplicate impacts at one spot, never opposite sides of the arena.
         const origin =
             opts.owner ?? (at ? `cell:${Math.floor(at.x / 32)},${Math.floor(at.y / 32)}` : 'local')
         const dedupeKey = `${id}:${origin}`
@@ -483,19 +455,17 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         const key = `${id}:${variant}:${far ? 1 : 0}:rec`
         let buffer = state.buffers.get(key)
         if (buffer) return buffer
-        const rate = SAMPLE_RATE
         const layer = samplesFor(id, variant, far)
         const out = new Float32Array(Math.max(recording.length, layer.length))
         const level = preset.sampleGain ?? 1
         for (let i = 0; i < recording.length; i++) out[i] = recording[i]! * level
         if (far) {
-            biquadStatic(out, 'lowpass', FAR_CUTOFF, 0.6, rate)
+            biquadStatic(out, 'lowpass', FAR_CUTOFF, 0.6, SAMPLE_RATE)
             for (let i = 0; i < out.length; i++) out[i]! *= FAR_BOOST
         }
-        // Crossfade some of the synthetic body out so loading doesn't double the level.
         const dry = 1 - Math.min(0.45, level * 0.55)
         for (let i = 0; i < layer.length; i++) out[i]! += layer[i]! * dry
-        buffer = state.ctx.createBuffer(1, out.length, rate)
+        buffer = state.ctx.createBuffer(1, out.length, SAMPLE_RATE)
         buffer.copyToChannel(out, 0)
         state.buffers.set(key, buffer)
         return buffer
