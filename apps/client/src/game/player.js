@@ -47,9 +47,9 @@ export class Player {
     aimAngle = 0
     prevAimAngle = 0
     facingLeft = false
-    weapons = Array(PhysicsConstants.WEAPON_COUNT).fill(true)
+    weapons = PhysicsConstants.DEFAULT_AMMO.map((ammo) => ammo !== 0)
     ammo = createAmmoArray()
-    currentWeapon = WeaponId.ROCKET
+    currentWeapon = WeaponId.MACHINE
     fireCooldown = 0
     input = createInputFrame()
 
@@ -116,7 +116,7 @@ export class Player {
     canFire() {
         if (this.dead || this.fireCooldown > 0) return false
         const ammo = this.ammo[this.currentWeapon]
-        return ammo === -1 || ammo > 0
+        return this.weapons[this.currentWeapon] && (ammo === -1 || ammo > 0)
     }
 
     fire() {
@@ -139,7 +139,10 @@ export class Player {
     giveWeapon(weaponId, ammo) {
         this.weapons[weaponId] = true
         if (this.ammo[weaponId] !== -1) {
-            this.ammo[weaponId] += ammo
+            this.ammo[weaponId] = Math.min(
+                this.ammo[weaponId] + ammo,
+                PhysicsConstants.MAX_AMMO[weaponId],
+            )
         }
     }
 
@@ -216,23 +219,29 @@ export class Player {
         this.dead = false
         this.velocityX = 0
         this.velocityY = 0
-        this.weapons = Array(PhysicsConstants.WEAPON_COUNT).fill(true)
-        this.ammo = createAmmoArray()
-        this.currentWeapon = WeaponId.ROCKET
         this.quadDamage = false
         this.quadTimer = 0
         this.spawnProtection = PhysicsConstants.SPAWN_PROTECTION
+        this.fireCooldown = 0
         this.applyLoadout(Match.rules.loadout)
     }
 
     applyLoadout(loadout) {
+        this.armor = 0
+        this.ammo = createAmmoArray()
+        this.weapons = this.ammo.map((ammo) => ammo !== 0)
+        this.currentWeapon = WeaponId.MACHINE
         if (loadout === 'lance') {
             this.weapons = Array(PhysicsConstants.WEAPON_COUNT).fill(false)
             this.weapons[WeaponId.RAIL] = true
+            this.ammo = Array(PhysicsConstants.WEAPON_COUNT).fill(0)
             this.ammo[WeaponId.RAIL] = -1
             this.currentWeapon = WeaponId.RAIL
             this.armor = 0
         } else if (loadout === 'full') {
+            this.ammo = [...PhysicsConstants.FULL_AMMO]
+            this.weapons = this.ammo.map((ammo) => ammo !== 0)
+            this.currentWeapon = WeaponId.ROCKET
             this.armor = 100
         }
     }

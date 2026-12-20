@@ -122,6 +122,8 @@ export function get_armor_absorption(): number;
 
 export function get_barrel_length(weapon_id: number): number;
 
+export function get_bfg_initial_delay(): number;
+
 export function get_bounds_margin(): number;
 
 export function get_damage(weapon_id: number): number;
@@ -133,6 +135,8 @@ export function get_explosion_base_damage(explosion_kind: number): number;
 export function get_explosion_radius(): number;
 
 export function get_fire_rate(weapon_id: number): number;
+
+export function get_full_ammo(weapon_id: number): number;
 
 export function get_gauntlet_player_radius(): number;
 
@@ -161,6 +165,8 @@ export function get_hitscan_aabb_padding(): number;
 export function get_hitscan_player_radius(): number;
 
 export function get_machine_range(): number;
+
+export function get_max_ammo(weapon_id: number): number;
 
 export function get_max_armor(): number;
 
@@ -236,6 +242,8 @@ export function get_weapon_pivot_y(crouch: boolean): number;
 
 export function get_weapon_push(weapon_id: number): number;
 
+export function get_weapon_respawn(weapon_id: number): number;
+
 /**
  * Apply explosion knockback to a player state.
  * Returns the damage falloff (0.0-1.0) if player was in radius, -1.0 otherwise.
@@ -278,12 +286,14 @@ export interface InitOutput {
     readonly __wbg_wasmweaponkernel_free: (a: number, b: number) => void;
     readonly get_armor_absorption: () => number;
     readonly get_barrel_length: (a: number) => number;
+    readonly get_bfg_initial_delay: () => number;
     readonly get_bounds_margin: () => number;
     readonly get_damage: (a: number) => number;
     readonly get_default_ammo: (a: number) => number;
     readonly get_explosion_base_damage: (a: number) => number;
     readonly get_explosion_radius: () => number;
     readonly get_fire_rate: (a: number) => number;
+    readonly get_full_ammo: (a: number) => number;
     readonly get_gauntlet_player_radius: () => number;
     readonly get_gauntlet_range: () => number;
     readonly get_grenade_fuse: () => number;
@@ -297,6 +307,7 @@ export interface InitOutput {
     readonly get_hitscan_aabb_padding: () => number;
     readonly get_hitscan_player_radius: () => number;
     readonly get_machine_range: () => number;
+    readonly get_max_ammo: (a: number) => number;
     readonly get_max_armor: () => number;
     readonly get_pickup_ammo: (a: number) => number;
     readonly get_player_half_h: () => number;
@@ -311,7 +322,6 @@ export interface InitOutput {
     readonly get_self_hit_grace: () => number;
     readonly get_shaft_range: () => number;
     readonly get_shotgun_bonus_base: () => number;
-    readonly get_shotgun_bonus_max: () => number;
     readonly get_shotgun_pellets: () => number;
     readonly get_shotgun_range: () => number;
     readonly get_shotgun_spread: () => number;
@@ -323,6 +333,7 @@ export interface InitOutput {
     readonly get_weapon_pivot_x: (a: number) => number;
     readonly get_weapon_pivot_y: (a: number) => number;
     readonly get_weapon_push: (a: number) => number;
+    readonly get_weapon_respawn: (a: number) => number;
     readonly wasm_apply_knockback: (a: number, b: number, c: number, d: number, e: bigint) => number;
     readonly wasm_apply_knockback_scaled: (a: number, b: number, c: number, d: number, e: bigint, f: number) => number;
     readonly wasm_player_hitbox: (a: number, b: number, c: number, d: number, e: number, f: number, g: any) => void;
@@ -386,7 +397,9 @@ export interface InitOutput {
     readonly wasmweaponkernel_spawn_velocity_x: (a: number) => number;
     readonly wasmweaponkernel_spawn_velocity_y: (a: number) => number;
     readonly wasmweaponkernel_spawn_y: (a: number) => number;
-    readonly wasmphysicskernel_new: () => number;
+    readonly wasmweaponkernel_origin_x: (a: number) => number;
+    readonly wasmweaponkernel_origin_y: (a: number) => number;
+    readonly wasmweaponkernel_spawn_x: (a: number) => number;
     readonly get_hit_radius_rocket: () => number;
     readonly get_max_health: () => number;
     readonly get_mega_health: () => number;
@@ -397,11 +410,10 @@ export interface InitOutput {
     readonly get_player_hitbox_top_stand: () => number;
     readonly get_quad_multiplier: () => number;
     readonly get_self_damage_reduction: () => number;
+    readonly get_shotgun_bonus_max: () => number;
     readonly get_spawn_offset_x: () => number;
     readonly get_tile_h: () => number;
-    readonly wasmweaponkernel_origin_x: (a: number) => number;
-    readonly wasmweaponkernel_origin_y: (a: number) => number;
-    readonly wasmweaponkernel_spawn_x: (a: number) => number;
+    readonly wasmphysicskernel_new: () => number;
     readonly wasm_decode_server_message: (a: number, b: number) => any;
     readonly wasm_encode_hello: (a: number, b: number) => [number, number];
     readonly wasm_encode_input: (a: bigint, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number];

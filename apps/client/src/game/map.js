@@ -1,4 +1,5 @@
 import { MapEditor } from '../core/helpers'
+import { PhysicsConstants } from './physics'
 import { random } from '../core/random'
 
 const TEAM_COLORS = { neutral: null, red: 0xff4444, blue: 0x4444ff }
@@ -17,6 +18,10 @@ const ITEM_TOKENS = {
     T: 'weapon_shotgun',
     3: 'weapon_grenade',
     4: 'weapon_rocket',
+    L: 'weapon_rail',
+    P: 'weapon_plasma',
+    S: 'weapon_shaft',
+    B: 'weapon_bfg',
 }
 
 const state = { rows: 0, cols: 0, bricks: [], bricksFlat: [], colors: [], respawns: [], items: [] }
@@ -62,6 +67,7 @@ export const Map = {
     getCols: () => state.cols,
     getBricksFlat: () => state.bricksFlat,
     getItems: () => state.items,
+    resetItems: () => state.items.forEach(resetItem),
 
     getRandomRespawn() {
         const { respawns } = state
@@ -95,8 +101,13 @@ async function loadFromFile(mapFile) {
     return response.text()
 }
 
+function resetItem(item) {
+    item.respawnTimer = item.type === 'weapon_bfg' ? PhysicsConstants.BFG_INITIAL_DELAY : 0
+    item.active = item.respawnTimer === 0
+}
+
 function parseMapText(mapText) {
-    const lines = mapText.replaceAll('\r', '').split('\n')
+    const lines = mapText.replaceAll('\r', '').replace(/\n+$/, '').split('\n')
 
     state.rows = lines.length
     state.cols = Math.max(...lines.map((l) => l.length))
@@ -125,7 +136,9 @@ function parseMapText(mapText) {
 
             const itemType = ITEM_TOKENS[char]
             if (itemType) {
-                state.items.push({ type: itemType, row, col, active: true, respawnTimer: 0 })
+                const item = { type: itemType, row, col, active: true, respawnTimer: 0 }
+                resetItem(item)
+                state.items.push(item)
             }
         }
     }

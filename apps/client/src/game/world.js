@@ -15,13 +15,19 @@ export const ITEM_DEFS = {
     armor50: { kind: 'armor', amount: 50, respawn: 600 },
     armor100: { kind: 'armor', amount: 100, respawn: 900 },
     quad: { kind: 'quad', respawn: 1200 },
-    weapon_machine: { kind: 'weapon', weaponId: WeaponId.MACHINE, respawn: 600 },
-    weapon_shotgun: { kind: 'weapon', weaponId: WeaponId.SHOTGUN, respawn: 600 },
-    weapon_grenade: { kind: 'weapon', weaponId: WeaponId.GRENADE, respawn: 600 },
-    weapon_rocket: { kind: 'weapon', weaponId: WeaponId.ROCKET, respawn: 600 },
+    weapon_machine: weaponItem(WeaponId.MACHINE),
+    weapon_shotgun: weaponItem(WeaponId.SHOTGUN),
+    weapon_grenade: weaponItem(WeaponId.GRENADE),
+    weapon_rocket: weaponItem(WeaponId.ROCKET),
+    weapon_rail: weaponItem(WeaponId.RAIL),
+    weapon_plasma: weaponItem(WeaponId.PLASMA),
+    weapon_shaft: weaponItem(WeaponId.SHAFT),
+    weapon_bfg: weaponItem(WeaponId.BFG),
 }
 
-const PROJECTILE_WEAPONS = new Set(['rocket', 'grenade', 'plasma', 'bfg'])
+function weaponItem(weaponId) {
+    return { kind: 'weapon', weaponId, respawn: PhysicsConstants.WEAPON_RESPAWN[weaponId] }
+}
 const PROJECTILE_KIND = Object.freeze({ rocket: 0, grenade: 1, plasma: 2, bfg: 3 })
 const WEAPON_OF_PROJECTILE = {
     rocket: WeaponId.ROCKET,
@@ -93,6 +99,11 @@ export const World = {
             }
             for (const player of players) {
                 if (player.dead || !isPlayerNearItem(player, item)) continue
+                const def = ITEM_DEFS[item.type]
+                if (def?.kind === 'weapon' && player.weapons[def.weaponId]) {
+                    const ammo = player.ammo[def.weaponId]
+                    if (ammo === -1 || ammo >= PhysicsConstants.MAX_AMMO[def.weaponId]) continue
+                }
                 applyItemEffect(player, item)
                 item.active = false
                 item.respawnTimer = ITEM_DEFS[item.type]?.respawn ?? 300
@@ -172,10 +183,12 @@ function processFireResult(player, result, targets) {
 }
 
 function processProjectileHits(player) {
+    if (player.dead) return
     for (const proj of Projectiles.getAll()) {
         if (!proj.active || !Projectiles.checkPlayerCollision(player, proj)) continue
 
-        if (PROJECTILE_WEAPONS.has(proj.type)) {
+        // Like the authoritative sim, explosive projectiles deal splash damage only.
+        if (proj.type === 'plasma') {
             const attacker = hooks.getPlayers().find((entry) => entry.id === proj.ownerId) ?? null
             const multiplier = attacker?.quadDamage ? PhysicsConstants.QUAD_MULTIPLIER : 1
             const baseDamage = PhysicsConstants.getDamage(WEAPON_OF_PROJECTILE[proj.type])

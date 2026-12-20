@@ -711,6 +711,35 @@ pub fn get_default_ammo(weapon_id: u8) -> i32 {
 }
 
 #[wasm_bindgen]
+pub fn get_full_ammo(weapon_id: u8) -> i32 {
+    constants::FULL_AMMO
+        .get(weapon_id as usize)
+        .copied()
+        .unwrap_or(0)
+}
+
+#[wasm_bindgen]
+pub fn get_max_ammo(weapon_id: u8) -> i32 {
+    constants::MAX_AMMO
+        .get(weapon_id as usize)
+        .copied()
+        .unwrap_or(0)
+}
+
+#[wasm_bindgen]
+pub fn get_weapon_respawn(weapon_id: u8) -> i32 {
+    constants::WEAPON_RESPAWN
+        .get(weapon_id as usize)
+        .copied()
+        .unwrap_or(0)
+}
+
+#[wasm_bindgen]
+pub fn get_bfg_initial_delay() -> i32 {
+    constants::BFG_INITIAL_DELAY
+}
+
+#[wasm_bindgen]
 pub fn get_pickup_ammo(weapon_id: u8) -> i32 {
     constants::PICKUP_AMMO
         .get(weapon_id as usize)

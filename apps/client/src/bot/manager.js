@@ -27,6 +27,7 @@ class BotManagerClass {
         this.allPlayers.push(bot.player)
         Match.register(bot.player)
 
+        bot.player.applyLoadout(Match.rules.loadout)
         const spawn = this.findSafeSpawn()
         this.initializePlayerAtSpawn(bot.player, spawn)
         bot.player.spawnProtection = SPAWN_PROTECTION_FRAMES

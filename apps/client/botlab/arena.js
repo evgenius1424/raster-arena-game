@@ -16,10 +16,7 @@ export function createArena({ mapText, seed = 1 }) {
     Map.loadFromText(mapText)
     Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
     Projectiles.clear()
-    for (const item of Map.getItems()) {
-        item.active = true
-        item.respawnTimer = 0
-    }
+    Map.resetItems()
     const arena = {
         tick: 0,
         players: [],

@@ -93,6 +93,10 @@ async function initKernel() {
         getDefaultAmmo: module.get_default_ammo,
         getPickupAmmo: module.get_pickup_ammo,
         DEFAULT_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_default_ammo(i)),
+        FULL_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_full_ammo(i)),
+        MAX_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_max_ammo(i)),
+        WEAPON_RESPAWN: Array.from({ length: weaponCount }, (_, i) => module.get_weapon_respawn(i)),
+        BFG_INITIAL_DELAY: module.get_bfg_initial_delay(),
         PICKUP_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_pickup_ammo(i)),
 
         // Game constants
