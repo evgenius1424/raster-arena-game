@@ -1,3 +1,4 @@
+import { inputTicks, playbackTime } from './tickStream'
 import { ensureModelLoaded } from '../render/assets'
 import { Player } from '../game/player'
 import { pickMultiplayerSkin } from '../core/models'
@@ -22,8 +23,6 @@ const DEFAULT_MAP = 'crucible'
 const MSG_JOIN_REJECTED = 0x87
 const MSG_MATCH = 0x8a
 const textDecoder = new TextDecoder()
-const INPUT_SEND_RATE_HZ = 60
-const INPUT_SEND_INTERVAL_MS = 1000 / INPUT_SEND_RATE_HZ
 const DEFAULT_SERVER_TICK_MILLIS = 20
 const SNAPSHOT_SEND_RATE_HZ = 25
 const SNAPSHOT_INTERVAL_MS = 1000 / SNAPSHOT_SEND_RATE_HZ
@@ -38,8 +37,6 @@ const MIN_INTERP_DELAY_MS = 40
 const MAX_INTERP_DELAY_MS = 180
 const PENDING_INPUT_MAX = 240
 const REMOTE_FACING_CONFIRM_FRAMES = 3
-const INPUT_MIN_SEND_HZ = 30
-const INPUT_MAX_SEND_HZ = 90
 const TELEPORT_THRESHOLD_UNITS = 40
 const DEFAULT_TUNING = Object.freeze({
     interpBaseSnapshots: 2.25,
@@ -55,10 +52,6 @@ const DEFAULT_TUNING = Object.freeze({
     interpUnderrunBoostMaxMs: 70,
     interpUnderrunGain: 0.35,
     interpUnderrunDecay: 0.9,
-    inputBaseHz: 60,
-    inputIdleHz: 30,
-    inputAckBacklogThreshold: 4,
-    inputResendStallMs: 110,
 })
 const TUNING_PROFILES = Object.freeze({
     stable: {
@@ -71,10 +64,6 @@ const TUNING_PROFILES = Object.freeze({
         interpUnderrunBoostMaxMs: 110,
         interpUnderrunGain: 0.45,
         interpUnderrunDecay: 0.94,
-        inputBaseHz: 54,
-        inputIdleHz: 26,
-        inputAckBacklogThreshold: 3,
-        inputResendStallMs: 95,
     },
     balanced: {
         ...DEFAULT_TUNING,
@@ -89,10 +78,6 @@ const TUNING_PROFILES = Object.freeze({
         interpUnderrunBoostMaxMs: 45,
         interpUnderrunGain: 0.28,
         interpUnderrunDecay: 0.86,
-        inputBaseHz: 75,
-        inputIdleHz: 38,
-        inputAckBacklogThreshold: 5,
-        inputResendStallMs: 130,
     },
 })
 const DEFAULT_TUNING_PROFILE = 'balanced'
@@ -119,6 +104,7 @@ export class NetworkClient {
         this.lastCorrectionErrorUnits = 0
         this.lastCorrectionBlend = 1
         this.lastExtrapolationMs = 0
+        this.lastPlaybackAt = null
         this.lastRenderServerTimeMs = 0
         this.lastSnapshotTick = 0
         this.estimatedSnapshotIntervalMs = SNAPSHOT_INTERVAL_MS
@@ -130,16 +116,11 @@ export class NetworkClient {
         this.rttJitterMs = DEFAULT_JITTER_MS
         this.lastPingSentAt = -Infinity
         this.lastAckedInputSeq = 0
-        this.lastAckProgressAtMs = 0
-        this.lastSentInputSignature = ''
-        this.currentInputSendHz = INPUT_SEND_RATE_HZ
         this.serverTickMillis = DEFAULT_SERVER_TICK_MILLIS
         this.interpDelayMs = MIN_INTERP_DELAY_MS
         this.tuning = { ...DEFAULT_TUNING }
         this.tuningProfile = DEFAULT_TUNING_PROFILE
         this.applyTuningProfile(DEFAULT_TUNING_PROFILE)
-        this.inputSendIntervalMs = INPUT_SEND_INTERVAL_MS
-        this.lastInputSentAt = -Infinity
         this.predictor = null
         this.connectOptions = null
         this.autoTuneEnabled = true
@@ -191,7 +172,7 @@ export class NetworkClient {
             extrapolationMs: this.lastExtrapolationMs,
             underrunBoostMs: this.interpUnderrunBoostMs,
             staleSnapshots: this.staleSnapshotCount,
-            inputSendHz: this.currentInputSendHz,
+            inputSendHz: 1000 / this.serverTickMillis,
             unackedInputs: Math.max(0, this.inputSeq - this.lastAckedInputSeq),
             pendingInputCount: this.pendingInputs.length,
             autoTuneEnabled: this.autoTuneEnabled,
@@ -281,18 +262,6 @@ export class NetworkClient {
             case 'interpUnderrunDecay':
                 this.tuning[name] = clamp(next, 0.5, 0.999)
                 return true
-            case 'inputBaseHz':
-                this.tuning[name] = clamp(next, INPUT_MIN_SEND_HZ, INPUT_MAX_SEND_HZ)
-                return true
-            case 'inputIdleHz':
-                this.tuning[name] = clamp(next, 10, this.tuning.inputBaseHz)
-                return true
-            case 'inputAckBacklogThreshold':
-                this.tuning[name] = clamp(Math.round(next), 1, 24)
-                return true
-            case 'inputResendStallMs':
-                this.tuning[name] = clamp(next, 20, 600)
-                return true
             default:
                 return false
         }
@@ -352,29 +321,19 @@ export class NetworkClient {
         return connectionRoute(this.peerConnection)
     }
 
-    sendInput(input, now = performance.now()) {
-        if (!this.connected) return false
-        if (!this.gameDataChannel) return false
-        const signature = buildInputSignature(input)
-        const inputChanged = signature !== this.lastSentInputSignature
-
-        this.updateInputSendInterval(input, now)
-        const ackStalled = this.isAckProgressStalled(now)
-        if (!inputChanged && !ackStalled && now - this.lastInputSentAt < this.inputSendIntervalMs) {
-            return false
+    sendInput(input, ticks) {
+        if (!this.connected || this.gameDataChannel?.readyState !== 'open' || !ticks) return false
+        const batch = inputTicks(this.inputSeq, input, ticks)
+        const previous = this.pendingInputs.at(-1)
+        if (previous) this.sendGame(encodeInput(previous.seq, previous.input))
+        for (const entry of batch) {
+            this.inputSeq = entry.seq
+            this.pendingInputs.push(entry)
+            this.sendGame(encodeInput(entry.seq, entry.input))
         }
-
-        this.lastInputSentAt = now
-        this.inputSeq++
-        this.pendingInputs.push({
-            seq: this.inputSeq,
-            input,
-        })
-        this.lastSentInputSignature = signature
         if (this.pendingInputs.length > PENDING_INPUT_MAX) {
             this.pendingInputs.splice(0, this.pendingInputs.length - PENDING_INPUT_MAX)
         }
-        this.sendGame(encodeInput(this.inputSeq, input))
         return true
     }
 
@@ -470,12 +429,8 @@ export class NetworkClient {
 
     finishOpen(username, roomId, map) {
         this.connected = true
-        this.lastInputSentAt = -Infinity
         this.lastPingSentAt = -Infinity
-        this.lastAckProgressAtMs = performance.now()
         this.lastAckedInputSeq = 0
-        this.lastSentInputSignature = ''
-        this.currentInputSendHz = INPUT_SEND_RATE_HZ
         this.sendControl(encodeHello(username))
         this.sendControl(encodeJoinRoom(roomId ?? '', map))
         this.handlers.onOpen?.()
@@ -485,28 +440,26 @@ export class NetworkClient {
         this.connected = false
         this.playerId = null
         this.roomId = null
-        this.lastInputSentAt = -Infinity
         this.lastPingSentAt = -Infinity
         this.clockOffsetMs = DEFAULT_CLOCK_OFFSET_MS
         this.clockOffsetInitialized = false
         this.rttMs = DEFAULT_RTT_MS
         this.rttJitterMs = DEFAULT_JITTER_MS
         this.snapshotBuffer.length = 0
+        this.inputSeq = 0
         this.pendingInputs.length = 0
         this.pendingSnapshots.length = 0
         this.lastReconciledServerTick = -1
         this.lastCorrectionErrorUnits = 0
         this.lastCorrectionBlend = 1
         this.lastExtrapolationMs = 0
+        this.lastPlaybackAt = null
         this.lastRenderServerTimeMs = 0
         this.lastSnapshotTick = 0
         this.estimatedSnapshotIntervalMs = SNAPSHOT_INTERVAL_MS
         this.interpUnderrunBoostMs = 0
         this.staleSnapshotCount = 0
         this.lastAckedInputSeq = 0
-        this.lastAckProgressAtMs = 0
-        this.lastSentInputSignature = ''
-        this.currentInputSendHz = INPUT_SEND_RATE_HZ
         this.remotePlayers.clear()
         this._remotePlayerCache = []
         this._remotePlayersDirty = true
@@ -665,10 +618,10 @@ export class NetworkClient {
         }
         this.lastReconciledServerTick = serverTick
         this.lastSnapshotTick = Math.max(this.lastSnapshotTick, serverTick)
-        const lastSeq = serverState.last_input_seq ?? 0
+        const lastSeq = Number(serverState.last_input_seq ?? 0)
         if (lastSeq > this.lastAckedInputSeq) {
             this.lastAckedInputSeq = lastSeq
-            this.lastAckProgressAtMs = performance.now()
+            this.inputSeq = Math.max(this.inputSeq, lastSeq)
         }
         const predictedBefore = this.localPlayer ? captureMovementState(this.localPlayer) : null
 
@@ -720,7 +673,16 @@ export class NetworkClient {
         this.maybeAutoTune(now)
         if (!this.snapshotBuffer.length) return
 
-        const targetServerTime = this.estimateServerNowMs(now) - this.computeInterpDelayMs()
+        const latest = this.snapshotBuffer.at(-1)
+        const serverNow = this.clockOffsetInitialized
+            ? this.estimateServerNowMs(now)
+            : latest.serverTimeMs + (now - latest.receivedAt)
+        const targetServerTime = playbackTime(
+            serverNow - this.computeInterpDelayMs(),
+            this.lastRenderServerTimeMs,
+            this.lastPlaybackAt === null ? Infinity : now - this.lastPlaybackAt,
+        )
+        this.lastPlaybackAt = now
         this.lastRenderServerTimeMs = targetServerTime
         let older = null
         let newer = null
@@ -793,6 +755,7 @@ export class NetworkClient {
         const entry = {
             tick,
             serverTimeMs,
+            receivedAt: performance.now(),
             players: snapshot.players,
             playerMap: toPlayerMap(snapshot.players),
         }
@@ -876,33 +839,6 @@ export class NetworkClient {
         }
     }
 
-    updateInputSendInterval(input, now) {
-        const unackedInputs = Math.max(0, this.inputSeq - this.lastAckedInputSeq)
-        const backlogNorm = clamp(unackedInputs / 12, 0, 1)
-        const jitterNorm = clamp(this.rttJitterMs / 20, 0, 1)
-        const isIdle =
-            !input?.key_up &&
-            !input?.key_down &&
-            !input?.key_left &&
-            !input?.key_right &&
-            !input?.mouse_down &&
-            (input?.weapon_switch ?? -1) < 0 &&
-            (input?.weapon_scroll ?? 0) === 0
-
-        let targetHz =
-            this.tuning.inputBaseHz + backlogNorm * (INPUT_MAX_SEND_HZ - this.tuning.inputBaseHz)
-        targetHz -= jitterNorm * (this.tuning.inputBaseHz - INPUT_MIN_SEND_HZ) * 0.4
-        if (isIdle) {
-            targetHz = Math.min(targetHz, this.tuning.inputIdleHz)
-        }
-        this.currentInputSendHz = clamp(targetHz, INPUT_MIN_SEND_HZ, INPUT_MAX_SEND_HZ)
-        this.inputSendIntervalMs = 1000 / this.currentInputSendHz
-
-        if (this.lastAckProgressAtMs === 0) {
-            this.lastAckProgressAtMs = now
-        }
-    }
-
     maybeAutoTune(now = performance.now()) {
         if (!this.autoTuneEnabled) return
         if (now - this.lastAutoTuneAt < AUTO_TUNE_INTERVAL_MS) return
@@ -969,31 +905,12 @@ export class NetworkClient {
             25,
             120,
         )
-        target.inputBaseHz = clamp(
-            target.inputBaseHz - this.rttJitterMs * 0.35 - unackedInputs * 1.5,
-            INPUT_MIN_SEND_HZ,
-            INPUT_MAX_SEND_HZ,
-        )
-        target.inputIdleHz = clamp(
-            Math.min(target.inputIdleHz, target.inputBaseHz - 8),
-            10,
-            target.inputBaseHz,
-        )
-
         for (const [key, value] of Object.entries(target)) {
             const current = this.tuning[key]
             const next = typeof current === 'number' ? current + (value - current) * 0.35 : value
             this.setTuningValue(key, next)
         }
         this.tuningProfile = 'adaptive'
-    }
-
-    isAckProgressStalled(now) {
-        const unackedInputs = Math.max(0, this.inputSeq - this.lastAckedInputSeq)
-        if (unackedInputs < this.tuning.inputAckBacklogThreshold) {
-            return false
-        }
-        return now - this.lastAckProgressAtMs >= this.tuning.inputResendStallMs
     }
 }
 
@@ -1147,25 +1064,6 @@ function applyFacingMicroSmoothing(player, nextFacing) {
 
 function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value))
-}
-
-function buildInputSignature(input) {
-    const angle = quantize(input?.aim_angle ?? 0, 1024)
-    return [
-        input?.key_up ? 1 : 0,
-        input?.key_down ? 1 : 0,
-        input?.key_left ? 1 : 0,
-        input?.key_right ? 1 : 0,
-        input?.mouse_down ? 1 : 0,
-        input?.facing_left ? 1 : 0,
-        input?.weapon_switch ?? -1,
-        input?.weapon_scroll ?? 0,
-        angle,
-    ].join('|')
-}
-
-function quantize(value, scale) {
-    return Math.round(value * scale) / scale
 }
 
 function toRtcSignalingUrl(baseUrl) {

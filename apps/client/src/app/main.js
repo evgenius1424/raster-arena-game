@@ -410,9 +410,9 @@ function stepNetworkFrame(timestamp, player) {
     netPending.weaponScroll += input.weaponScroll
     World.applyInput(player)
 
+    const steps = Physics.consumeTicks(timestamp)
     const didSendInput = network.sendInput(
         {
-            tick: timestamp | 0,
             key_up: player.keyUp,
             key_down: player.keyDown,
             key_left: player.keyLeft,
@@ -423,15 +423,15 @@ function stepNetworkFrame(timestamp, player) {
             aim_angle: player.aimAngle,
             facing_left: player.facingLeft,
         },
-        timestamp,
+        steps,
     )
     if (didSendInput) {
         netPending.weaponSwitch = -1
         netPending.weaponScroll = 0
     }
 
-    const steps = Physics.updateAllPlayers([player], timestamp)
     for (let i = 0; i < steps; i++) {
+        Physics.stepPlayers([player], 1)
         player.update()
         Projectiles.update(1)
     }
@@ -561,8 +561,8 @@ function initNetwork() {
 
 function predictNetworkInput(player, input) {
     applyPredictedInput(player, input)
-    player.update()
     Physics.stepPlayers([player], 1)
+    player.update()
 }
 
 async function openBotLink() {

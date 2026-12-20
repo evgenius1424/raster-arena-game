@@ -95,7 +95,6 @@ function stepPeer(peer, timestamp, tick, ticks) {
     World.applyInput(player)
     const sent = client.sendInput(
         {
-            tick: timestamp | 0,
             key_up: player.keyUp,
             key_down: player.keyDown,
             key_left: player.keyLeft,
@@ -106,7 +105,7 @@ function stepPeer(peer, timestamp, tick, ticks) {
             aim_angle: player.aimAngle,
             facing_left: player.facingLeft,
         },
-        timestamp,
+        ticks,
     )
     if (sent) {
         pending.switch = -1

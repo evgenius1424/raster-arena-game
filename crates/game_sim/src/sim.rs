@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use binary_protocol::MatchCmd;
 use bytes::Bytes;
@@ -211,6 +211,7 @@ impl Sim {
                     username,
                     input: PlayerInput::default(),
                     last_input_seq: 0,
+                    stream: InputStream::default(),
                 },
                 state,
             );
@@ -247,8 +248,11 @@ impl Sim {
     pub fn set_input(&mut self, player_id: PlayerId, seq: u64, input: PlayerInput) {
         if let Some(slot) = self.players.slot_mut(player_id) {
             if seq > slot.last_input_seq {
-                slot.last_input_seq = seq;
-                slot.input = input;
+                let pending = &mut slot.stream.pending;
+                pending.entry(seq).or_insert(input);
+                if pending.len() > MAX_LEAD as usize {
+                    pending.pop_first();
+                }
             }
         }
     }
@@ -351,6 +355,7 @@ impl Sim {
             .iter_mut()
             .zip(self.players.states.iter_mut())
         {
+            slot.consume_tick();
             let input = if frozen {
                 PlayerInput {
                     aim_angle: slot.input.aim_angle,
@@ -458,6 +463,53 @@ pub struct PlayerSlot {
     pub username: String,
     pub input: PlayerInput,
     pub last_input_seq: u64,
+    stream: InputStream,
+}
+
+const MAX_LEAD: u64 = 8;
+const MAX_MISSES: u8 = 8;
+
+#[derive(Default)]
+struct InputStream {
+    pending: BTreeMap<u64, PlayerInput>,
+    primed: bool,
+    missed: u8,
+}
+
+impl PlayerSlot {
+    fn consume_tick(&mut self) {
+        let stream = &mut self.stream;
+        if !stream.primed {
+            let Some(&first) = stream.pending.keys().next() else {
+                return;
+            };
+            stream.primed = true;
+            self.last_input_seq = first - 1;
+            return;
+        }
+        if let Some(&latest) = stream.pending.keys().next_back() {
+            if latest > self.last_input_seq + MAX_LEAD {
+                self.last_input_seq = latest - 1;
+                stream.pending.retain(|&seq, _| seq >= latest);
+            }
+        }
+        self.last_input_seq += 1;
+        if let Some(input) = stream.pending.remove(&self.last_input_seq) {
+            self.input = input;
+            stream.missed = 0;
+            return;
+        }
+        stream.missed += 1;
+        if stream.missed >= MAX_MISSES {
+            self.input = PlayerInput {
+                aim_angle: self.input.aim_angle,
+                facing_left: self.input.facing_left,
+                ..PlayerInput::default()
+            };
+            stream.primed = false;
+            stream.missed = 0;
+        }
+    }
 }
 
 struct PlayerStore {
@@ -733,28 +785,52 @@ mod tests {
     }
 
     #[test]
-    fn stale_input_is_ignored() {
+    fn tick_stream_orders_duplicates_and_retires_lost_ticks() {
         let mut sim = sim(4);
-        sim.join(PlayerId(1), "a".to_string()).ok().unwrap();
-        sim.set_input(
-            PlayerId(1),
-            5,
-            PlayerInput {
-                key_left: true,
-                ..Default::default()
-            },
-        );
-        sim.set_input(
-            PlayerId(1),
-            3,
-            PlayerInput {
-                key_right: true,
-                ..Default::default()
-            },
-        );
-        let slot = sim.players.slot_mut(PlayerId(1)).unwrap();
-        assert!(slot.input.key_left);
-        assert_eq!(slot.last_input_seq, 5);
+        let id = PlayerId(1);
+        sim.join(id, "a".to_string()).ok().unwrap();
+        let right = PlayerInput {
+            key_right: true,
+            weapon_scroll: 1,
+            ..Default::default()
+        };
+        let slot = |sim: &Sim| {
+            (
+                sim.players.slots[0].last_input_seq,
+                sim.players.slots[0].input,
+            )
+        };
+        sim.set_input(id, 2, right);
+        sim.set_input(id, 1, PlayerInput::default());
+        sim.set_input(id, 2, PlayerInput::default());
+        sim.step(0);
+        assert_eq!(slot(&sim).0, 0);
+        sim.step(20);
+        assert_eq!(slot(&sim).0, 1);
+        assert!(!slot(&sim).1.key_right);
+        sim.step(40);
+        assert!(slot(&sim).1.key_right);
+        sim.step(60);
+        assert_eq!(slot(&sim).0, 3);
+        assert!(slot(&sim).1.key_right);
+        assert_eq!(slot(&sim).1.weapon_scroll, 0);
+        sim.set_input(id, 3, PlayerInput::default());
+        for i in 4..11 {
+            sim.step(i * 20);
+        }
+        assert_eq!(slot(&sim).0, 10);
+        assert!(!slot(&sim).1.key_right);
+        sim.set_input(id, 100, right);
+        sim.step(300);
+        sim.step(320);
+        assert_eq!(slot(&sim).0, 100);
+        assert!(slot(&sim).1.key_right);
+        for seq in 101..121 {
+            sim.set_input(id, seq, PlayerInput::default());
+        }
+        sim.step(340);
+        assert_eq!(slot(&sim).0, 120);
+        assert!(sim.players.slots[0].stream.pending.is_empty());
     }
 
     #[test]
