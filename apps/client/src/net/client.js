@@ -1203,6 +1203,33 @@ function decodeReason(buffer) {
 async function exchangeWithServer(url, ticket, offerSdp) {
     const signalingUrl = toRtcSignalingUrl(url)
     const wsUrl = ticket ? `${signalingUrl}?ticket=${encodeURIComponent(ticket)}` : signalingUrl
+    const answer = await exchangeOverHttp(toHttpUrl(wsUrl), offerSdp)
+    return answer ?? exchangeOverWebSocket(wsUrl, offerSdp)
+}
+
+async function exchangeOverHttp(httpUrl, offerSdp) {
+    let response
+    try {
+        response = await fetch(httpUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ type: 'offer', sdp: offerSdp }),
+            signal: AbortSignal.timeout(15000),
+        })
+    } catch {
+        return null
+    }
+    if (response.status === 404 || response.status === 405) return null
+    const msg = await response.json().catch(() => null)
+    if (msg?.type === 'answer' && typeof msg.sdp === 'string') return msg.sdp
+    throw new Error(msg?.message ?? `RTC signaling failed with HTTP ${response.status}`)
+}
+
+function toHttpUrl(wsUrl) {
+    return wsUrl.replace(/^ws(s?):/, 'http$1:')
+}
+
+async function exchangeOverWebSocket(wsUrl, offerSdp) {
     const socket = new WebSocket(wsUrl)
     socket.binaryType = 'arraybuffer'
     try {

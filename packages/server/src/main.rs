@@ -28,11 +28,13 @@ use webrtc::api::setting_engine::SettingEngine;
 use webrtc::api::APIBuilder;
 use webrtc::data_channel::data_channel_message::DataChannelMessage;
 use webrtc::ice::mdns::MulticastDnsMode;
+use webrtc::ice::network_type::NetworkType;
 use webrtc::ice_transport::ice_credential_type::RTCIceCredentialType;
 use webrtc::ice_transport::ice_server::RTCIceServer;
 use webrtc::peer_connection::configuration::RTCConfiguration;
 use webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
 use webrtc::peer_connection::sdp::session_description::RTCSessionDescription;
+use webrtc::peer_connection::RTCPeerConnection;
 
 mod constants;
 mod room;
@@ -47,6 +49,9 @@ use crate::constants::{
 };
 use crate::room::{PlayerId, PlayerInput, RoomConfig, RoomHandle};
 use crate::room_manager::RoomManager;
+
+const SETUP_FAILED: &str = "rtc setup failed";
+const INVALID_OFFER: &str = "invalid offer sdp";
 
 struct AppState {
     room_manager: Arc<RoomManager>,
@@ -145,7 +150,12 @@ async fn main() -> std::io::Result<()> {
     });
 
     let app = Router::new()
-        .route("/rtc", get(rtc_ws_handler))
+        .route(
+            "/rtc",
+            get(rtc_ws_handler)
+                .post(rtc_post_handler)
+                .options(rtc_preflight_handler),
+        )
         .route("/health", get(health_handler))
         .with_state(state);
 
@@ -169,20 +179,53 @@ async fn rtc_ws_handler(
     headers: axum::http::HeaderMap,
     ws: WebSocketUpgrade,
 ) -> axum::response::Response {
-    let claimed_room_id = if let Some(secret) = &state.game_secret {
-        let Some(ticket) = &query.ticket else {
-            return StatusCode::UNAUTHORIZED.into_response();
-        };
-        match verify_game_ticket(ticket, secret) {
-            Some(c) => Some(c.room_id),
-            None => return StatusCode::UNAUTHORIZED.into_response(),
-        }
-    } else {
-        None
+    let claimed_room_id = match authorize(&state, query.ticket.as_deref()) {
+        Ok(v) => v,
+        Err(status) => return status.into_response(),
     };
-
     let client_ip = client_ip(addr.ip(), &headers);
     ws.on_upgrade(move |socket| handle_rtc_socket(state, socket, client_ip, claimed_room_id))
+        .into_response()
+}
+
+async fn rtc_post_handler(
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<RtcQuery>,
+    headers: axum::http::HeaderMap,
+    body: String,
+) -> axum::response::Response {
+    let claimed_room_id = match authorize(&state, query.ticket.as_deref()) {
+        Ok(v) => v,
+        Err(status) => return with_cors(status, signal_error("unauthorized")),
+    };
+    let client_ip = client_ip(addr.ip(), &headers);
+    let reply = match parse_offer(&body) {
+        Ok(sdp) => start_rtc_session(state, client_ip, claimed_room_id, sdp).await,
+        Err(message) => Err(message),
+    };
+    match reply {
+        Ok(sdp) => with_cors(StatusCode::OK, signal_answer(sdp)),
+        Err(message) => with_cors(StatusCode::BAD_REQUEST, signal_error(&message)),
+    }
+}
+
+async fn rtc_preflight_handler() -> axum::response::Response {
+    (
+        StatusCode::NO_CONTENT,
+        [
+            (axum::http::header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            (
+                axum::http::header::ACCESS_CONTROL_ALLOW_METHODS,
+                "POST, OPTIONS",
+            ),
+            (
+                axum::http::header::ACCESS_CONTROL_ALLOW_HEADERS,
+                "content-type",
+            ),
+            (axum::http::header::ACCESS_CONTROL_MAX_AGE, "86400"),
+        ],
+    )
         .into_response()
 }
 
@@ -245,96 +288,167 @@ fn verify_game_ticket(token: &str, secret: &str) -> Option<TicketClaims> {
     Some(claims)
 }
 
-/// Outer handler: enforces per-IP connection limit, then delegates to inner.
+fn authorize(state: &AppState, ticket: Option<&str>) -> Result<Option<String>, StatusCode> {
+    let Some(secret) = &state.game_secret else {
+        return Ok(None);
+    };
+    let ticket = ticket.ok_or(StatusCode::UNAUTHORIZED)?;
+    verify_game_ticket(ticket, secret)
+        .map(|c| Some(c.room_id))
+        .ok_or(StatusCode::UNAUTHORIZED)
+}
+
+fn with_cors(status: StatusCode, body: String) -> axum::response::Response {
+    (
+        status,
+        [
+            (axum::http::header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            (axum::http::header::CACHE_CONTROL, "no-store"),
+            (axum::http::header::CONTENT_TYPE, "application/json"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+fn signal_answer(sdp: String) -> String {
+    serde_json::to_string(&RtcSignalOut {
+        msg_type: "answer",
+        sdp: Some(sdp),
+        message: None,
+    })
+    .unwrap_or_else(|_| "{\"type\":\"error\",\"message\":\"failed to build answer\"}".to_string())
+}
+
+fn signal_error(message: &str) -> String {
+    serde_json::to_string(&RtcSignalOut {
+        msg_type: "error",
+        sdp: None,
+        message: Some(message.to_string()),
+    })
+    .unwrap_or_else(|_| "{\"type\":\"error\",\"message\":\"rtc signaling error\"}".to_string())
+}
+
+fn parse_offer(text: &str) -> Result<String, String> {
+    let signal: RtcSignalIn =
+        serde_json::from_str(text).map_err(|err| format!("invalid rtc signal: {err}"))?;
+    match (signal.msg_type.as_str(), signal.sdp) {
+        ("offer", Some(sdp)) => Ok(sdp),
+        _ => Err("expected offer with sdp".to_string()),
+    }
+}
+
 async fn handle_rtc_socket(
     state: Arc<AppState>,
     socket: WebSocket,
     client_ip: IpAddr,
     claimed_room_id: Option<String>,
 ) {
-    {
-        let mut ip_conns = state.ip_connections.lock().await;
-        let count = ip_conns.entry(client_ip).or_insert(0);
-        if *count >= state.max_connections_per_ip {
-            warn!(
-                %client_ip,
-                limit = state.max_connections_per_ip,
-                "connection rejected: per-IP limit reached"
-            );
-            return;
-        }
-        *count += 1;
+    let (mut ws_sender, mut ws_receiver) = socket.split();
+    let Some(Ok(Message::Text(offer_text))) = ws_receiver.next().await else {
+        return;
+    };
+    let reply = match parse_offer(&offer_text) {
+        Ok(sdp) => start_rtc_session(state, client_ip, claimed_room_id, sdp).await,
+        Err(message) => Err(message),
+    };
+    let payload = match reply {
+        Ok(sdp) => signal_answer(sdp),
+        Err(message) => signal_error(&message),
+    };
+    let _ = ws_sender.send(Message::Text(payload)).await;
+}
+
+async fn start_rtc_session(
+    state: Arc<AppState>,
+    client_ip: IpAddr,
+    claimed_room_id: Option<String>,
+    offer_sdp: String,
+) -> Result<String, String> {
+    if !acquire_ip_slot(&state, client_ip).await {
+        warn!(
+            %client_ip,
+            limit = state.max_connections_per_ip,
+            "connection rejected: per-IP limit reached"
+        );
+        return Err("too many connections from this address".to_string());
     }
-
-    handle_rtc_socket_inner(Arc::clone(&state), socket, claimed_room_id).await;
-
-    {
-        let mut ip_conns = state.ip_connections.lock().await;
-        if let Some(count) = ip_conns.get_mut(&client_ip) {
-            if *count <= 1 {
-                ip_conns.remove(&client_ip);
-            } else {
-                *count -= 1;
-            }
+    match negotiate(Arc::clone(&state), claimed_room_id, offer_sdp).await {
+        Ok((answer_sdp, session)) => {
+            tokio::spawn(async move {
+                session.run().await;
+                release_ip_slot(&state, client_ip).await;
+            });
+            Ok(answer_sdp)
+        }
+        Err(message) => {
+            release_ip_slot(&state, client_ip).await;
+            Err(message)
         }
     }
 }
 
-async fn handle_rtc_socket_inner(
-    state: Arc<AppState>,
-    socket: WebSocket,
-    claimed_room_id: Option<String>,
-) {
-    let (mut ws_sender, mut ws_receiver) = socket.split();
-
-    let Some(Ok(Message::Text(offer_text))) = ws_receiver.next().await else {
-        return;
-    };
-
-    let signal: RtcSignalIn = match serde_json::from_str(&offer_text) {
-        Ok(v) => v,
-        Err(err) => {
-            let payload = serde_json::to_string(&RtcSignalOut {
-                msg_type: "error",
-                sdp: None,
-                message: Some(format!("invalid rtc signal: {err}")),
-            })
-            .unwrap_or_else(|_| {
-                "{\"type\":\"error\",\"message\":\"invalid rtc signal\"}".to_string()
-            });
-            let _ = ws_sender.send(Message::Text(payload)).await;
-            return;
-        }
-    };
-
-    if signal.msg_type != "offer" || signal.sdp.is_none() {
-        let _ = ws_sender
-            .send(Message::Text(
-                serde_json::to_string(&RtcSignalOut {
-                    msg_type: "error",
-                    sdp: None,
-                    message: Some("expected offer with sdp".to_string()),
-                })
-                .unwrap_or_else(|_| {
-                    "{\"type\":\"error\",\"message\":\"expected offer\"}".to_string()
-                }),
-            ))
-            .await;
-        return;
+async fn acquire_ip_slot(state: &AppState, client_ip: IpAddr) -> bool {
+    let mut ip_conns = state.ip_connections.lock().await;
+    let count = ip_conns.entry(client_ip).or_insert(0);
+    if *count >= state.max_connections_per_ip {
+        return false;
     }
+    *count += 1;
+    true
+}
 
+async fn release_ip_slot(state: &AppState, client_ip: IpAddr) {
+    let mut ip_conns = state.ip_connections.lock().await;
+    if let Some(count) = ip_conns.get_mut(&client_ip) {
+        if *count <= 1 {
+            ip_conns.remove(&client_ip);
+        } else {
+            *count -= 1;
+        }
+    }
+}
+
+struct RtcSession {
+    player_id: PlayerId,
+    peer_connection: Arc<RTCPeerConnection>,
+    pc_closed_rx: mpsc::Receiver<()>,
+    rtc_cmd_tx: mpsc::Sender<RtcCmd>,
+    session_task: tokio::task::JoinHandle<()>,
+}
+
+impl RtcSession {
+    async fn run(mut self) {
+        let _ = self.pc_closed_rx.recv().await;
+        let _ = self.rtc_cmd_tx.try_send(RtcCmd::Shutdown);
+        if let Err(err) = self.session_task.await {
+            error!(
+                player_id = self.player_id.0,
+                "rtc session task join error: {err}"
+            );
+        }
+        let _ = self.peer_connection.close().await;
+    }
+}
+
+async fn negotiate(
+    state: Arc<AppState>,
+    claimed_room_id: Option<String>,
+    offer_sdp: String,
+) -> Result<(String, RtcSession), String> {
     let mut media_engine = MediaEngine::default();
     if media_engine.register_default_codecs().is_err() {
-        return;
+        return Err(SETUP_FAILED.to_string());
     }
     let mut registry = webrtc::interceptor::registry::Registry::new();
     registry = match register_default_interceptors(registry, &mut media_engine) {
         Ok(v) => v,
-        Err(_) => return,
+        Err(_) => return Err(SETUP_FAILED.to_string()),
     };
 
     let mut setting_engine = SettingEngine::default();
     setting_engine.set_ice_multicast_dns_mode(MulticastDnsMode::Disabled);
+    setting_engine.set_network_types(vec![NetworkType::Udp4]);
 
     let api = APIBuilder::new()
         .with_media_engine(media_engine)
@@ -356,9 +470,9 @@ async fn handle_rtc_socket_inner(
 
     let peer_connection = match api.new_peer_connection(config).await {
         Ok(pc) => Arc::new(pc),
-        Err(_) => return,
+        Err(_) => return Err(SETUP_FAILED.to_string()),
     };
-    let (pc_closed_tx, mut pc_closed_rx) = mpsc::channel::<()>(1);
+    let (pc_closed_tx, pc_closed_rx) = mpsc::channel::<()>(1);
 
     let (game_outbound_tx, game_outbound_rx) = mpsc::channel::<Bytes>(OUTBOUND_CHANNEL_CAPACITY);
     let game_outbound_rx = Arc::new(Mutex::new(Some(game_outbound_rx)));
@@ -465,51 +579,44 @@ async fn handle_rtc_socket_inner(
         })
     }));
 
-    let offer = match RTCSessionDescription::offer(signal.sdp.unwrap_or_default()) {
+    let offer = match RTCSessionDescription::offer(offer_sdp) {
         Ok(v) => v,
-        Err(_) => return,
+        Err(_) => return Err(INVALID_OFFER.to_string()),
     };
     if peer_connection.set_remote_description(offer).await.is_err() {
-        return;
+        let _ = peer_connection.close().await;
+        return Err(INVALID_OFFER.to_string());
     }
     let answer = match peer_connection.create_answer(None).await {
         Ok(v) => v,
-        Err(_) => return,
+        Err(_) => {
+            let _ = peer_connection.close().await;
+            return Err(SETUP_FAILED.to_string());
+        }
     };
     if peer_connection.set_local_description(answer).await.is_err() {
-        return;
+        let _ = peer_connection.close().await;
+        return Err(SETUP_FAILED.to_string());
     }
 
     let mut gather_complete = peer_connection.gathering_complete_promise().await;
     let _ = gather_complete.recv().await;
 
     let Some(local_desc) = peer_connection.local_description().await else {
-        return;
+        let _ = peer_connection.close().await;
+        return Err(SETUP_FAILED.to_string());
     };
 
-    let payload = serde_json::to_string(&RtcSignalOut {
-        msg_type: "answer",
-        sdp: Some(local_desc.sdp),
-        message: None,
-    })
-    .unwrap_or_else(|_| "{\"type\":\"error\",\"message\":\"failed to build answer\"}".to_string());
-
-    if ws_sender.send(Message::Text(payload)).await.is_err() {
-        return;
-    }
-
-    drop(ws_sender);
-    drop(ws_receiver);
-    let _ = pc_closed_rx.recv().await;
-
-    let _ = rtc_cmd_tx.try_send(RtcCmd::Shutdown);
-    if let Err(err) = session_task.await {
-        error!(
-            player_id = player_id.0,
-            "rtc session task join error: {err}"
-        );
-    }
-    let _ = peer_connection.close().await;
+    Ok((
+        local_desc.sdp,
+        RtcSession {
+            player_id,
+            peer_connection,
+            pc_closed_rx,
+            rtc_cmd_tx,
+            session_task,
+        },
+    ))
 }
 
 async fn handle_client_msg(
