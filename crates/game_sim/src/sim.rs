@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use binary_protocol::MatchCmd;
 use bytes::Bytes;
@@ -211,6 +211,7 @@ impl Sim {
                     username,
                     input: PlayerInput::default(),
                     last_input_seq: 0,
+                    stream: InputStream::default(),
                 },
                 state,
             );
@@ -246,7 +247,15 @@ impl Sim {
 
     pub fn set_input(&mut self, player_id: PlayerId, seq: u64, input: PlayerInput) {
         if let Some(slot) = self.players.slot_mut(player_id) {
-            if seq > slot.last_input_seq {
+            if (TICK_BASE..2 * TICK_BASE).contains(&seq) {
+                if seq > slot.last_input_seq {
+                    slot.stream.pending.entry(seq).or_insert(input);
+                    if slot.stream.pending.len() > MAX_LEAD as usize {
+                        slot.stream.pending.pop_first();
+                    }
+                }
+            } else if seq < TICK_BASE && seq > slot.last_input_seq && slot.stream.pending.is_empty() {
+                // Older clients send at variable rates and expect latest-state semantics.
                 slot.last_input_seq = seq;
                 slot.input = input;
             }
@@ -351,6 +360,7 @@ impl Sim {
             .iter_mut()
             .zip(self.players.states.iter_mut())
         {
+            slot.consume_tick();
             let input = if frozen {
                 PlayerInput {
                     aim_angle: slot.input.aim_angle,
@@ -458,6 +468,62 @@ pub struct PlayerSlot {
     pub username: String,
     pub input: PlayerInput,
     pub last_input_seq: u64,
+    stream: InputStream,
+}
+
+// Matches tickStream.js. Acknowledgements retire simulation slots, including
+// missing commands for which we already simulated held movement.
+const TICK_BASE: u64 = 1 << 30;
+const MAX_LEAD: u64 = 8;
+
+#[derive(Default)]
+struct InputStream {
+    pending: BTreeMap<u64, PlayerInput>,
+    primed: bool,
+    missed: u8,
+}
+
+impl PlayerSlot {
+    fn consume_tick(&mut self) {
+        let stream = &mut self.stream;
+        if !stream.primed {
+            if stream.pending.is_empty() {
+                return;
+            }
+            // One tick of headroom for jitter and the redundant copy.
+            stream.primed = true;
+            if stream.pending.len() == 1 {
+                return;
+            }
+        }
+        let mut next = self.last_input_seq + 1;
+        if let Some((&latest, _)) = stream.pending.last_key_value() {
+            if next <= TICK_BASE || latest >= next + MAX_LEAD {
+                // Start or recover from a stall without simulating a burst of old moves.
+                next = *stream.pending.first_key_value().unwrap().0;
+                if latest >= next + MAX_LEAD {
+                    next = latest;
+                    stream.pending.retain(|seq, _| *seq >= next);
+                }
+            }
+        }
+        if let Some(input) = stream.pending.remove(&next) {
+            self.input = input;
+            stream.missed = 0;
+        } else {
+            stream.missed += 1;
+            if stream.missed >= 8 {
+                self.input = PlayerInput {
+                    aim_angle: self.input.aim_angle,
+                    facing_left: self.input.facing_left,
+                    ..PlayerInput::default()
+                };
+                stream.primed = false;
+                stream.missed = 0;
+            }
+        }
+        self.last_input_seq = next;
+    }
 }
 
 struct PlayerStore {
@@ -730,6 +796,41 @@ mod tests {
             out
         };
         assert_eq!(run(), run());
+    }
+
+    #[test]
+    fn tick_stream_orders_duplicates_and_retires_lost_ticks() {
+        let mut sim = sim(4);
+        let id = PlayerId(1);
+        sim.join(id, "a".to_string()).ok().unwrap();
+        let right = PlayerInput {
+            key_right: true,
+            weapon_scroll: 1,
+            ..Default::default()
+        };
+        sim.set_input(id, TICK_BASE + 2, right);
+        sim.set_input(id, TICK_BASE + 1, PlayerInput::default());
+        sim.set_input(id, TICK_BASE + 2, PlayerInput::default());
+        assert_eq!(sim.players.slots[0].last_input_seq, 0);
+        sim.step(0);
+        assert!(!sim.players.slots[0].input.key_right);
+        sim.step(20);
+        assert!(sim.players.slots[0].input.key_right);
+        sim.step(40);
+        assert_eq!(sim.players.slots[0].last_input_seq, TICK_BASE + 3);
+        assert_eq!(sim.players.slots[0].input.weapon_scroll, 0);
+        sim.set_input(id, TICK_BASE + 3, PlayerInput::default());
+        sim.step(60);
+        assert!(sim.players.slots[0].input.key_right);
+        for i in 4..15 {
+            sim.step(i * 20);
+        }
+        assert!(!sim.players.slots[0].input.key_right);
+        assert_eq!(sim.players.slots[0].last_input_seq, TICK_BASE + 10);
+        sim.set_input(id, TICK_BASE + 100, right);
+        sim.step(300);
+        sim.step(320);
+        assert_eq!(sim.players.slots[0].last_input_seq, TICK_BASE + 100);
     }
 
     #[test]
