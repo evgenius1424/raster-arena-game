@@ -121,7 +121,7 @@ function respawnFlash(entry) {
     emit({ x: entry.x, y: entry.y, size0: 40, size1: 20, color: entry.color, alpha: 0.8, life: 16 })
 }
 
-function createMapGrid() {
+export function createMapGrid() {
     return {
         cols: Map.getCols(),
         rows: Map.getRows(),
