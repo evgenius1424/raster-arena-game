@@ -1,0 +1,117 @@
+import { WeaponId } from '../core/helpers'
+import { createRandom } from '../core/random'
+import { Map } from '../game/map'
+import { PhysicsConstants } from '../game/physics'
+import { Projectiles } from '../game/projectiles'
+import { Render } from '../render'
+
+const PROJECTILE_KINDS = ['rocket', 'plasma', 'grenade', 'bfg']
+const LAUNCHERS = [WeaponId.ROCKET, WeaponId.PLASMA, WeaponId.GRENADE, WeaponId.BFG]
+const LIVE_PROJECTILES = 48
+const SPAWNS_PER_TICK = 6
+const EXPLOSION_TICKS = 25
+const EXPLOSIONS_AT_ONCE = 6
+const CHURN_FRAMES = 30
+const CHURN_CHANGES = 20
+// All three marks land on the same map.
+const HEAP_MARKS = { 0: 'afterFirstMapChange', 2: 'afterBothMaps', 20: 'after20MoreMapChanges' }
+const CHURN_MAPS = ['spire', 'crucible']
+
+export const SCENARIOS = {
+    empty: { label: 'Empty arena', frames: 600, actors: 1 },
+    moving: { label: '8 moving', frames: 900, actors: 8, tick: walk },
+    firing: { label: '8 firing', frames: 900, actors: 8, tick: fireEveryWeapon },
+    projectiles: { label: 'Projectile-heavy', frames: 900, actors: 8, tick: fillWithProjectiles },
+    explosions: { label: 'Multiple explosions', frames: 900, actors: 8, tick: explode },
+    combat: { label: '60 s combat', frames: 3600, bots: 8 },
+    churn: {
+        label: 'Map changes and respawns',
+        frames: (CHURN_CHANGES + 1) * CHURN_FRAMES,
+        actors: 8,
+        tick: walk,
+        beforeFrame: changeMap,
+    },
+}
+
+function walk({ players, seed, memo }) {
+    memo.walkers ??= players.map((_, i) => ({ random: createRandom(seed + i), until: 0, dir: 1 }))
+    memo.tick = (memo.tick ?? 0) + 1
+    players.forEach((player, i) => {
+        const walker = memo.walkers[i]
+        if (memo.tick >= walker.until) {
+            walker.until = memo.tick + 20 + Math.floor(walker.random() * 50)
+            walker.dir = walker.random() < 0.5 ? -1 : 1
+            walker.jump = walker.random() < 0.4
+            walker.crouch = walker.random() < 0.15
+        }
+        player.input.left = walker.dir < 0
+        player.input.right = walker.dir > 0
+        player.input.up = walker.jump && !walker.crouch
+        player.input.down = walker.crouch
+        player.input.pitchDelta = Math.sin(memo.tick / 20 + i) * 0.03
+    })
+}
+
+function fireEveryWeapon(ctx) {
+    hold(ctx, (i) => 1 + (i % (PhysicsConstants.WEAPON_COUNT - 1)))
+}
+
+function fillWithProjectiles(ctx) {
+    hold(ctx, (i) => LAUNCHERS[i % LAUNCHERS.length])
+    const random = (ctx.memo.random ??= createRandom(ctx.seed))
+    const live = Projectiles.getAll().filter((p) => p.active).length
+    for (let n = live, made = 0; n < LIVE_PROJECTILES && made < SPAWNS_PER_TICK; n++, made++) {
+        const at = openPoint(random)
+        const angle = random() * Math.PI * 2
+        const kind = PROJECTILE_KINDS[Math.floor(random() * PROJECTILE_KINDS.length)]
+        Projectiles.create(kind, at.x, at.y, Math.cos(angle) * 4, Math.sin(angle) * 4, -1)
+    }
+}
+
+function explode({ seed, memo }) {
+    memo.random ??= createRandom(seed)
+    memo.tick = (memo.tick ?? 0) + 1
+    if (memo.tick % EXPLOSION_TICKS) return
+    for (let i = 0; i < EXPLOSIONS_AT_ONCE; i++) {
+        const at = openPoint(memo.random)
+        Render.addExplosion(at.x, at.y, PROJECTILE_KINDS[i % PROJECTILE_KINDS.length])
+    }
+}
+
+async function changeMap(ctx, frame) {
+    const change = Math.floor(frame / CHURN_FRAMES)
+    const offset = frame % CHURN_FRAMES
+    if (offset === 0) await ctx.loadMap(CHURN_MAPS[change % CHURN_MAPS.length])
+    else if (offset === CHURN_FRAMES / 2 && HEAP_MARKS[change])
+        await ctx.markHeap(HEAP_MARKS[change])
+    else return false
+    return true
+}
+
+function hold({ players, memo }, weaponOf) {
+    memo.tick = (memo.tick ?? 0) + 1
+    players.forEach((player, i) => {
+        const weapon = weaponOf(i)
+        player.weapons[weapon] = true
+        player.ammo[weapon] = PhysicsConstants.MAX_AMMO[weapon]
+        player.currentWeapon = weapon
+        player.health = PhysicsConstants.MEGA_HEALTH
+        player.input.fire = true
+        player.input.lookLeft = i % 2 === 1
+        player.input.lookRight = i % 2 === 0
+        player.input.pitchDelta = Math.cos(memo.tick / 30 + i) * 0.02
+    })
+}
+
+function openPoint(random) {
+    for (let tries = 0; tries < 200; tries++) {
+        const col = 1 + Math.floor(random() * (Map.getCols() - 2))
+        const row = 1 + Math.floor(random() * (Map.getRows() - 2))
+        if (Map.isBrick(col, row)) continue
+        return {
+            x: (col + 0.5) * PhysicsConstants.TILE_W,
+            y: (row + 0.5) * PhysicsConstants.TILE_H,
+        }
+    }
+    return { x: PhysicsConstants.TILE_W * 1.5, y: PhysicsConstants.TILE_H * 1.5 }
+}
