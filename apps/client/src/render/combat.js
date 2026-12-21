@@ -1,0 +1,75 @@
+import { materialAt } from '../themes/materials'
+
+export function hitFace(grid, theme, x, y, dx = 0, dy = 0, reach = 5) {
+    if (!grid) return null
+    const { tileW: w, tileH: h } = grid
+    let best = reach + 0.001,
+        found = false
+    const speed = Math.hypot(dx, dy) || 1
+    for (
+        let r = Math.max(0, Math.floor((y - reach) / h));
+        r <= Math.min(grid.rows - 1, Math.floor((y + reach) / h));
+        r++
+    ) {
+        for (
+            let c = Math.max(0, Math.floor((x - reach) / w));
+            c <= Math.min(grid.cols - 1, Math.floor((x + reach) / w));
+            c++
+        ) {
+            if (!grid.solid(c, r)) continue
+            for (let i = 0; i < 4; i++) {
+                const nx = xs[i],
+                    ny = ys[i]
+                if (grid.solid(c + nx, r + ny)) continue
+                const px = nx ? (c + (nx > 0)) * w : Math.max(c * w, Math.min(x, (c + 1) * w))
+                const py = ny ? (r + (ny > 0)) * h : Math.max(r * h, Math.min(y, (r + 1) * h))
+                const score = Math.hypot(x - px, y - py) + (0.001 * (nx * dx + ny * dy)) / speed
+                if (score >= best) continue
+                best = score
+                found = true
+                face.x = px
+                face.y = py
+                face.nx = nx
+                face.ny = ny
+                face.col = c
+                face.row = r
+                face.material = materialAt(theme, c, r)
+            }
+        }
+    }
+    return found ? face : null
+}
+
+export function ringDiameter(radius) {
+    return (radius * 2) / 0.82
+}
+
+export function createMarks() {
+    return { next: 0, slots: Array.from({ length: 64 }, () => ({ active: false })) }
+}
+
+export function clearMarks(pool) {
+    pool.next = 0
+    for (const slot of pool.slots) slot.active = false
+}
+
+export function mark(pool, f, grid, time, burn) {
+    if (!f) return
+    const slot = pool.slots[pool.next]
+    pool.next = (pool.next + 1) % pool.slots.length
+    const depth = burn ? 6 : 3
+    const half = burn ? 6 : 2
+    const x = f.col * grid.tileW,
+        y = f.row * grid.tileH
+    const left = Math.max(x, f.x - (f.nx ? (f.nx > 0 ? depth : 0) : half))
+    const top = Math.max(y, f.y - (f.ny ? (f.ny > 0 ? depth : 0) : half))
+    slot.width = Math.min(x + grid.tileW, f.x + (f.nx ? (f.nx < 0 ? depth : 0) : half)) - left
+    slot.height = Math.min(y + grid.tileH, f.y + (f.ny ? (f.ny < 0 ? depth : 0) : half)) - top
+    slot.x = left
+    slot.y = top
+    slot.time = time
+    slot.active = true
+}
+const xs = [0, 0, -1, 1],
+    ys = [-1, 1, 0, 0]
+const face = {}

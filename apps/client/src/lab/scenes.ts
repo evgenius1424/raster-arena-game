@@ -7,6 +7,10 @@ const READY_POLL_MS = 100
 export const SCENES = [
     ['', 'none'],
     ['empty', 'Empty arena'],
+    ['impacts', 'Impacts · all weapons'],
+    ['splash', 'Explosion · splash radius'],
+    ['trails', 'Projectile trails'],
+    ['dust', 'Start, stop and land'],
     ['shotgun', 'Shotgun beside wall'],
     ['machine', 'Machine gun burst'],
     ['plasma', 'Plasma corridor'],
@@ -40,6 +44,8 @@ export function sceneFrame(state: { scene: string; seed: string; theme: string; 
         theme: state.theme,
         mapfile: state.map,
     })
+    const params = new URLSearchParams(location.search)
+    for (const key of ['radius', 'fx']) if (params.has(key)) query.set(key, params.get(key) ?? '')
     const frame = document.createElement('iframe')
     frame.className = 'scene'
     frame.title = `Scene ${state.scene}`

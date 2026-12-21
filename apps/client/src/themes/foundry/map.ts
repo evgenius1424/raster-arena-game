@@ -1,3 +1,4 @@
+import { paintInserts } from '../materials'
 import { createRng, hash2, type Rng } from '@game/sprites'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import type { MapGrid } from '../types'
@@ -33,6 +34,7 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     paintLampLight(ctx, lamps)
     paintContacts(ctx, map)
     paintTiles(ctx, map, strips)
+    paintInserts(ctx, map, 'foundry')
     paintLips(ctx, map, C.edgeLight)
     grain(ctx, 0, 0, width, height, 0.12, density)
     paintStripGlow(ctx, map, strips)

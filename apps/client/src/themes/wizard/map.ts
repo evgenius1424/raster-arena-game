@@ -1,3 +1,4 @@
+import { paintInserts } from '../materials'
 import { createRng, hash2, type Rng } from '@game/sprites'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import { surfaces, paintContacts, paintLips, forEachSolid, reachBelow, type Run } from '../grid'
@@ -41,6 +42,7 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTML
     paintTorchLight(ctx, torches)
     paintContacts(ctx, map)
     forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, seed))
+    paintInserts(ctx, map, 'wizard')
     paintLips(ctx, map, shade(W.stoneTop, 0.55))
     grain(ctx, 0, 0, width, height, 0.14, density)
     paintMoss(ctx, map, floors, rng)

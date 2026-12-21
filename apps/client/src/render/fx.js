@@ -4,16 +4,18 @@ import { now as clockNow } from './clock'
 import { quality } from './quality'
 import { visualRandom } from './random'
 
-export const FX = { glow: null, puff: null, spark: null, ring: null }
+export const FX = { strip: null, glow: null, puff: null, spark: null, ring: null }
 export const fxStats = { emitted: 0, dropped: 0 }
 
 const TEX_SIZE = { glow: 128, puff: 96, spark: 64, ring: 128 }
-const particles = []
+const particles = [],
+    spare = []
 const pools = { glow: [], smoke: [] }
 const LAYERS = { glow: () => fxGlow, smoke: () => fxSmoke }
 let lastTime = 0
 
 export function initFxTextures() {
+    FX.strip = texture(64, 16, drawStrip)
     FX.glow = texture(TEX_SIZE.glow, TEX_SIZE.glow, drawGlow)
     FX.puff = texture(TEX_SIZE.puff, TEX_SIZE.puff, drawPuff)
     FX.spark = texture(TEX_SIZE.spark, 16, drawSpark)
@@ -29,27 +31,28 @@ export function emit(p) {
         return
     }
     fxStats.emitted++
-    particles.push({
-        tex: p.tex ?? 'glow',
-        layer,
-        x: p.x,
-        y: p.y,
-        vx: p.vx ?? 0,
-        vy: p.vy ?? 0,
-        gravity: p.gravity ?? 0,
-        drag: p.drag ?? 1,
-        life: p.life ?? 20,
-        delay: p.delay ?? 0,
-        age: 0,
-        size0: p.size0 ?? 8,
-        size1: p.size1 ?? p.size0 ?? 8,
-        alpha: p.alpha ?? 1,
-        fadeIn: p.fadeIn ?? 0,
-        color: p.color ?? 0xffffff,
-        rotation: p.rotation ?? visualRandom() * Math.PI * 2,
-        spin: p.spin ?? 0,
-        stretch: p.stretch ?? 0,
-    })
+    const record = spare.pop() ?? {}
+    record.tex = p.tex ?? 'glow'
+    record.layer = layer
+    record.x = p.x
+    record.y = p.y
+    record.vx = p.vx ?? 0
+    record.vy = p.vy ?? 0
+    record.gravity = p.gravity ?? 0
+    record.drag = p.drag ?? 1
+    record.life = p.life ?? 20
+    record.delay = p.delay ?? 0
+    record.age = 0
+    record.expansion = p.expansion ?? 1
+    record.size0 = p.size0 ?? 8
+    record.size1 = p.size1 ?? p.size0 ?? 8
+    record.alpha = p.alpha ?? 1
+    record.fadeIn = p.fadeIn ?? 0
+    record.color = p.color ?? 0xffffff
+    record.rotation = p.rotation ?? visualRandom() * Math.PI * 2
+    record.spin = p.spin ?? 0
+    record.stretch = p.stretch ?? 0
+    particles.push(record)
 }
 
 export function burst(count, make) {
@@ -73,6 +76,7 @@ export function updateFx() {
         if (p.age >= p.life) {
             particles[i] = particles[particles.length - 1]
             particles.pop()
+            spare.push(p)
             continue
         }
         const k = Math.pow(p.drag, dt)
@@ -90,7 +94,7 @@ export function particleCount() {
 }
 
 export function clearFx() {
-    particles.length = 0
+    while (particles.length) spare.push(particles.pop())
 }
 
 export function rand(min, max) {
@@ -102,7 +106,7 @@ function draw(p) {
     const sprite = take(pools[p.layer], LAYERS[p.layer](), p.layer !== 'smoke')
     const tex = FX[p.tex]
     if (sprite.texture !== tex) sprite.texture = tex
-    const size = p.size0 + (p.size1 - p.size0) * easeOut(t)
+    const size = p.size0 + (p.size1 - p.size0) * easeOut(Math.min(1, t / p.expansion))
     const base = size / TEX_SIZE[p.tex]
     sprite.x = p.x
     sprite.y = p.y
@@ -203,4 +207,16 @@ function drawRing(ctx, w) {
     g.addColorStop(1, 'rgba(255,255,255,0)')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, w, w)
+}
+
+function drawStrip(ctx, w, h) {
+    const g = ctx.createLinearGradient(0, 0, w, 0)
+    g.addColorStop(0, 'rgba(255,255,255,0)')
+    g.addColorStop(1, 'white')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.moveTo(0, h / 2)
+    ctx.lineTo(w, 0)
+    ctx.lineTo(w, h)
+    ctx.fill()
 }
