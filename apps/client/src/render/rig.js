@@ -129,7 +129,8 @@ export function updateRig(rig, player, pos) {
     const m = rig.motion
     const floor = sizes.hipY + sizes.thigh + sizes.shin
     const feetY = pos.y + floor
-    const run = !grounded && vy > 0 && grid && findSurface(grid, pos.x, feetY)
+    const run = (rig.surface =
+        !grounded && vy > 0 && grid ? findSurface(grid, pos.x, feetY) : undefined)
     updateMotion(
         m,
         player,
@@ -174,17 +175,13 @@ export function updateRig(rig, player, pos) {
         1,
     )
 
-    const shoulder = {
-        x: hip.x + Math.sin(lean) * sizes.torso,
-        y: hip.y - Math.cos(lean) * sizes.torso,
-    }
+    const sin = Math.sin(lean),
+        cos = Math.cos(lean)
+    const shoulderX = hip.x + sin * sizes.torso
+    const shoulderY = hip.y - cos * sizes.torso
     rig.torso.position.set(hip.x, hip.y)
     rig.torso.rotation = lean
-    const neck = {
-        x: shoulder.x + Math.sin(lean) * sizes.neck,
-        y: shoulder.y - Math.cos(lean) * sizes.neck,
-    }
-    rig.head.position.set(neck.x + m.headX, neck.y)
+    rig.head.position.set(shoulderX + sin * sizes.neck + m.headX, shoulderY - cos * sizes.neck)
     rig.head.rotation =
         response * 0.75 + m.headTurn + clamp(localAim * HEAD_TURN, -HEAD_TURN_MAX, HEAD_TURN_MAX)
 
@@ -192,7 +189,7 @@ export function updateRig(rig, player, pos) {
     const grip = player.crouch
         ? PhysicsConstants.WEAPON_PIVOT.crouch
         : PhysicsConstants.WEAPON_PIVOT.stand
-    const barrel = PhysicsConstants.getBarrelLength(player.currentWeapon)
+    const barrel = rig.barrel
     const room = wallRoom(pos, facing, grip, localAim, barrel)
     muzzle(m, pos, grip, localAim, barrel, room)
     const cut = m.cut
@@ -220,12 +217,12 @@ export function updateRig(rig, player, pos) {
     }
     hand(rig.rear, rear, m.grip.x, m.wrist)
     hand(rig.front, front, m.grip.x, -m.wrist)
-    shoulder.x += m.armX
-    shoulder.y += m.elbow
+    const armX = shoulderX + m.armX,
+        armY = shoulderY + m.elbow + 1
     const spread = sizes.shoulderSpread / 2
     placeLimb(
         rig.backArm,
-        { x: shoulder.x - spread, y: shoulder.y + 1 },
+        { x: armX - spread, y: armY },
         rig.front,
         sizes.upperArm,
         sizes.foreArm,
@@ -233,7 +230,7 @@ export function updateRig(rig, player, pos) {
     )
     placeLimb(
         rig.frontArm,
-        { x: shoulder.x + spread, y: shoulder.y + 1 },
+        { x: armX + spread, y: armY },
         rig.rear,
         sizes.upperArm,
         sizes.foreArm,
@@ -329,8 +326,7 @@ function updateDead(rig, now) {
 function placeLimb(limb, origin, target, a, b, bendSign) {
     const dx = target.x - origin.x
     const dy = target.y - origin.y
-    const d2 = dx * dx + dy * dy
-    const d = Math.sqrt(d2)
+    const d = Math.sqrt(dx * dx + dy * dy)
     const reach = clamp(d, Math.abs(a - b) + 0.01, a + b - 0.01)
     const along = (a * a + reach * reach - b * b) / (2 * reach)
     const side = bendSign * Math.sqrt(Math.max(0, a * a - along * along))
@@ -341,8 +337,11 @@ function placeLimb(limb, origin, target, a, b, bendSign) {
     const upperAngle = Math.atan2(ey, ex)
     const lowerAngle = Math.atan2(uy * reach - ey, ux * reach - ex)
     const scale = d > reach ? d / reach : 1
-    limb.upper.scale.y = limb.upper.scale.x * scale
-    limb.lower.scale.y = limb.lower.scale.x * scale
+    if (limb.stretch !== scale) {
+        limb.stretch = scale
+        limb.upper.scale.y = limb.upper.scale.x * scale
+        limb.lower.scale.y = limb.lower.scale.x * scale
+    }
     limb.upper.position.set(origin.x, origin.y)
     limb.upper.rotation = upperAngle - Math.PI / 2
     limb.lower.position.set(origin.x + ex * scale, origin.y + ey * scale)
@@ -407,6 +406,7 @@ function socket(pivot, dir, point, origin) {
 function setWeapon(rig, weaponId) {
     if (rig.weaponId === weaponId) return rig.art
     const art = (rig.art = theme.weapon(weaponId, rig.density))
+    rig.barrel = PhysicsConstants.getBarrelLength(weaponId)
     rig.weaponId = weaponId
     rig.weapon.texture = weaponTexture(weaponId, art)
     anchor(rig.weapon, { ...art, pivot: art.muzzle })
@@ -424,6 +424,7 @@ function weaponTexture(weaponId, art) {
 }
 
 function applyParts(rig) {
+    rig.backLeg.stretch = rig.frontLeg.stretch = rig.backArm.stretch = rig.frontArm.stretch = 1
     rig.density = getView().density
     const front = getParts(rig.skinId, rig.density, 0)
     const back = getParts(rig.skinId, rig.density, BACK_SHADE)

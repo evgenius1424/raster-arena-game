@@ -86,7 +86,7 @@ export function updateMotion(m, p, pos, s, facing, grounded, distance, dt, now, 
     m.landing = !snap && grounded && !m.grounded && m.vy > 0
     m.plant = false
     if (m.landing) m.impact = Math.min(3, m.vy * 0.5)
-    else m.impact *= Math.exp(-0.24 * dt)
+    else m.impact = m.impact < 0.001 ? 0 : m.impact * Math.exp(-0.24 * dt)
     if (!moving && m.direction && grounded) m.stop.v = 0.95
     const weight = Math.max(-1, Math.min(1, vx / 3.5))
     m.crouched = !!p.crouch
@@ -159,7 +159,7 @@ export function updateWeapon(m, id, cooldown, dt) {
     } else step(m.grip, 0, 0.64, dt)
     m.fired = cooldown > m.cooldown + 1
     m.cooldown = cooldown
-    m.kick = m.fired ? 1 : m.kick * Math.exp((-3 * dt) / spec.recovery)
+    m.kick = m.fired ? 1 : m.kick < 0.00001 ? 0 : m.kick * Math.exp((-3 * dt) / spec.recovery)
     m.recoil = spec.kick * m.kick
     m.lean -= spec.rotation * m.kick
     m.armX -= spec.absorption * m.kick
@@ -190,8 +190,11 @@ function spring() {
 }
 
 function step(s, target, w, dt) {
-    if (s.x === target && s.v === 0) return target
     const delta = s.x - target
+    if (Math.abs(delta) < 1e-6 && Math.abs(s.v) < 1e-6) {
+        s.v = 0
+        return (s.x = target)
+    }
     const j = (s.v + w * delta) * dt
     const decay = Math.exp(-w * dt)
     s.v = (s.v - w * j) * decay

@@ -39,7 +39,7 @@ export function updateShadow(rig) {
     const { hipY, thigh, shin } = theme.sizes
     const { x, y } = rig.root
     const feet = y + hipY + thigh + shin
-    const run = findSurface(grid, x, feet)
+    const run = rig.surface === undefined ? findSurface(grid, x, feet) : rig.surface
     if (!run) return hideShadow(rig)
     const top = run.row * grid.tileH
     const height = Math.max(0, top - feet)

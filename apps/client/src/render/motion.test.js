@@ -117,7 +117,11 @@ test('main muzzle and rotation through kick, recovery and wall crop', () => {
                         assert.equal(m.rotation, angle)
                         assert.equal(m.aimX, pos.x + (grip.x + Math.cos(angle) * length) * facing)
                         assert.equal(m.aimY, pos.y + grip.y + Math.sin(angle) * length)
-                        assert.ok(m.recoil > 0)
+                        const spec = RECOIL[id]
+                        assert.ok(
+                            Math.abs(m.recoil - spec.kick * Math.exp((-3 * i) / spec.recovery)) <
+                                0.0001,
+                        )
                         assert.ok(
                             Math.abs(
                                 (m.tipX - grip.x) * Math.sin(angle) -
