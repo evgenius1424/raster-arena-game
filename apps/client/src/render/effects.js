@@ -198,7 +198,7 @@ export function muzzleFlash(x, y, angle, weaponId) {
     const color = style.color
     const big = weaponId === 2 || weaponId === 4 || weaponId === 8
     emit({ x, y, size0: big ? 22 : 14, size1: big ? 30 : 18, color, alpha: 0.9, life: 5 })
-    flash(x, y, color, style, 2)
+    flash(x, y, color, style, 2, angle)
     emit({ x, y, size0: big ? 8 : 5, size1: 4, color: 0xffffff, alpha: 1, life: 3 })
     burst(big ? 4 : 2, () => {
         const a = angle + rand(-0.35, 0.35)

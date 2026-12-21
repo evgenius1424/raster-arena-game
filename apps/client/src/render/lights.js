@@ -1,9 +1,19 @@
-import { Sprite } from 'pixi.js'
+import { Mesh, MeshGeometry, Sprite } from 'pixi.js'
 import { fxLight } from './app'
 import { now } from './clock'
 import { quality, PROFILES } from './quality'
 import { canvasTexture } from './textures'
-import { createLights, beginLights, castLight, illuminate, visible } from './lighting'
+import { FX } from './fx'
+import {
+    RAYS,
+    createLights,
+    beginLights,
+    castLight,
+    illuminate,
+    lightShape,
+    muzzleBackoff,
+    visible,
+} from './lighting'
 
 const texture = falloff()
 let pool
@@ -11,7 +21,10 @@ const rigs = new Array(16)
 let count = 0
 
 export function setLightGrid(grid) {
-    if (pool) for (const f of pool.faces) f.sprite.destroy()
+    if (pool) {
+        for (const f of pool.faces) f.sprite.destroy()
+        for (const s of pool.slots) s.glow.destroy()
+    }
     pool = createLights(grid, PROFILES.ultra.maxLights)
     for (const f of pool.faces) {
         const s = (f.sprite = new Sprite(texture))
@@ -24,6 +37,7 @@ export function setLightGrid(grid) {
         s.visible = false
         fxLight.addChild(s)
     }
+    for (const s of pool.slots) fxLight.addChild((s.glow = createGlow()))
 }
 
 export function startLights(player) {
@@ -32,15 +46,29 @@ export function startLights(player) {
     const cap = quality.fx.lights ? quality.maxLights : 0
     if (!cap && !pool.cap) return
     beginLights(pool, cap, player?.x ?? 0, player?.y ?? 0, now())
-    if (!cap)
+    if (!cap) {
         for (const f of pool.faces) {
             f.alpha = 0
             f.sprite.visible = false
         }
+        for (const s of pool.slots) s.glow.visible = false
+    }
 }
 
-export function flash(x, y, color, style, importance) {
-    if (pool && quality.fx.lights) castLight(pool, x, y, color, style, now(), importance)
+export function flash(x, y, color, style, importance, angle = 0) {
+    if (!pool || !quality.fx.lights) return
+    const back = muzzleBackoff(pool.grid, x, y, angle)
+    x -= Math.cos(angle) * back
+    y -= Math.sin(angle) * back
+    const slot = castLight(pool, x, y, color, style, now(), importance)
+    if (!slot) return
+    const { glow } = slot
+    const { positions, uvs } = glow.geometry
+    lightShape(pool.grid, x, y, style.radius, positions, uvs)
+    glow.geometry.getBuffer('aPosition').update()
+    glow.geometry.getBuffer('aUV').update()
+    glow.position.set(x, y)
+    glow.tint = color
 }
 
 export function registerRim(rig) {
@@ -62,6 +90,11 @@ export function drawLights() {
         if (!s.visible) continue
         s.alpha = f.alpha
         s.tint = f.color
+    }
+    for (let i = 0; i < pool.slots.length; i++) {
+        const s = pool.slots[i]
+        s.glow.visible = s.owner === null && s.power > 0.004
+        s.glow.alpha = s.power
     }
 }
 
@@ -88,6 +121,21 @@ function lightRig(rig) {
         rim.tint = s.color
         rim.alpha = Math.min(0.55, (a - 0.07) * 1.6)
     }
+}
+
+function createGlow() {
+    const indices = new Uint32Array(RAYS * 3)
+    for (let i = 0; i < RAYS; i++) indices.set([0, i + 1, ((i + 1) % RAYS) + 1], i * 3)
+    const size = (RAYS + 1) * 2
+    const geometry = new MeshGeometry({
+        positions: new Float32Array(size),
+        uvs: new Float32Array(size),
+        indices,
+    })
+    const glow = new Mesh({ geometry, texture: FX.glow })
+    glow.blendMode = 'add'
+    glow.visible = false
+    return glow
 }
 
 function falloff() {

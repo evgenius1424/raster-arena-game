@@ -7,6 +7,9 @@ import {
     illuminate,
     MAX_REFLECTION,
     visible,
+    RAYS,
+    lightShape,
+    muzzleBackoff,
 } from './lighting'
 import { PROFILES, resolveQuality, parseFx } from './quality'
 import { FOUNDRY_FX } from '../themes/foundry/fx'
@@ -143,6 +146,27 @@ test('30, 60 and 144 Hz agree on muzzle and explosion fades after dropped frames
             assert.ok(Math.max(...samples) - Math.min(...samples) < 1e-6)
         }
     }
+})
+
+test('a flash fills open space and stops inside the first wall it meets', () => {
+    const map = grid('..#..', '..#..', '..#..', '#####')
+    const size = (RAYS + 1) * 2
+    const at = new Float32Array(size)
+    const uv = new Float32Array(size)
+    lightShape(map, 52, 24, 40, at, uv)
+    const xs = at.filter((_, i) => i % 2 === 0)
+    assert.ok(Math.max(...xs) >= 12 && Math.max(...xs) < 32)
+    assert.equal(Math.min(...xs), -40)
+    assert.ok(at.filter((_, i) => i % 2).every((y) => 24 + y < 64))
+    assert.ok(uv.every((v) => v >= 0 && v <= 1))
+})
+
+test('a barrel tip inside a wall lights from the open side', () => {
+    const map = grid('..#..', '..#..')
+    const back = muzzleBackoff(map, 70, 8, 0)
+    assert.ok(back > 6 && 70 - back < 64)
+    assert.equal(muzzleBackoff(map, 40, 8, 0), 0)
+    assert.ok(muzzleBackoff(map, 90, 8, Math.PI) >= 6)
 })
 
 function grid(...rows) {

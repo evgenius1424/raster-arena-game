@@ -1,7 +1,11 @@
 import { surfaces } from '../themes/grid'
 
 export const MAX_REFLECTION = 0.38
+export const RAYS = 48
 const RELEASE_MS = 85
+const RAY_STEP = 4
+const WALL_SPILL = 5
+const MUZZLE_BACKOFF = 16
 
 export function createLights(grid, capacity) {
     const faces = []
@@ -69,6 +73,7 @@ export function castLight(pool, x, y, color, style, time, importance, owner = nu
     target.importance = importance
     target.owner = owner
     target.power = envelope(target, time)
+    return target
 }
 
 export function illuminate(pool, time) {
@@ -88,7 +93,7 @@ export function illuminate(pool, time) {
             const dx = s.x - f.x,
                 dy = s.y - f.y
             const d2 = dx * dx + dy * dy
-            if (d2 >= radius * radius || dx * f.nx + dy * f.ny < 0) continue
+            if (!(d2 < radius * radius) || dx * f.nx + dy * f.ny < 0) continue
             const k = 1 - d2 / (radius * radius)
             const a = s.power * k * k
             if (a < 0.004 || !visible(pool.grid, s.x, s.y, f.x + f.nx * 0.1, f.y + f.ny * 0.1))
@@ -104,6 +109,35 @@ export function illuminate(pool, time) {
         f.alpha = Math.min(MAX_REFLECTION, Math.max(f.sum, f.alpha - release))
         if (f.sum) f.color = ((f.r / f.sum) << 16) | ((f.g / f.sum) << 8) | ((f.b / f.sum) | 0)
     }
+}
+
+// Fills a fan around the source: a centre, then one point per ray where it meets a wall.
+export function lightShape(grid, x, y, radius, positions, uvs) {
+    uvs[0] = uvs[1] = 0.5
+    for (let i = 0; i < RAYS; i++) {
+        const angle = (i / RAYS) * Math.PI * 2
+        const cos = Math.cos(angle),
+            sin = Math.sin(angle)
+        let reach = 0
+        while (reach < radius && !solidAt(grid, x + cos * reach, y + sin * reach)) reach += RAY_STEP
+        reach = Math.min(radius, reach + WALL_SPILL)
+        const at = (i + 1) * 2
+        positions[at] = cos * reach
+        positions[at + 1] = sin * reach
+        uvs[at] = 0.5 + (cos * reach) / radius / 2
+        uvs[at + 1] = 0.5 + (sin * reach) / radius / 2
+    }
+}
+
+// A player pressed against a wall holds the barrel tip inside it.
+export function muzzleBackoff(grid, x, y, angle) {
+    let back = 0
+    while (
+        back < MUZZLE_BACKOFF &&
+        solidAt(grid, x - Math.cos(angle) * back, y - Math.sin(angle) * back)
+    )
+        back += RAY_STEP
+    return back
 }
 
 export function visible(grid, x, y, tx, ty) {
@@ -129,6 +163,10 @@ export function visible(grid, x, y, tx, ty) {
             nextY += h * dx
         }
     }
+}
+
+function solidAt(grid, x, y) {
+    return grid.solid(Math.floor(x / grid.tileW), Math.floor(y / grid.tileH))
 }
 
 function face(x, y, nx, ny, length, depth) {

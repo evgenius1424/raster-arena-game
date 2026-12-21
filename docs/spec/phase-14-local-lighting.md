@@ -10,6 +10,7 @@ Gate: a shotgun lights the wall beside its muzzle. The far side stays dark, even
 ## Sources
 
 - Rank by visibility, distance to the local player, strength and event importance. Fade displaced contributions. Allow 16 lights on high and 24 on ultra. Low stays off unless explicitly enabled with `?quality=low&fx=+lights`, then allows six. Respect `?fx=-lights` everywhere.
+- Light the back wall too. Give each flash one fan-shaped glow, cast once when it starts and cut where rays meet a wall.
 - Use themed muzzle envelopes in milliseconds. Give explosions an immediate peak and a short warm tail. Leave spawn, death and beam particles out of the pool.
 - Track each luminous projectile at its rendered position separately from its glow. Keep bullets and pellets dark. Catch strong light on the facing side of a rig without changing body tint, hit flash or spawn protection.
 - Keep the work in presentation. Reset on map change and use the render clock for fades.
