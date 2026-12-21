@@ -68,7 +68,15 @@ export interface ProjectileFx {
     trailColor: number
 }
 
+export interface LightStyle {
+    radius: number
+    attack: number
+    decay: number
+    power: number
+}
+
 export interface ExplosionFx {
+    light: LightStyle
     core: number
     fire: number
     edge: number
@@ -85,7 +93,7 @@ export interface Beam {
 export interface FxStyle {
     projectile: Record<ProjectileKind, ProjectileFx>
     explosion: Record<ProjectileKind, ExplosionFx>
-    muzzle: Record<number, number>
+    muzzle: Record<number, LightStyle & { color: number }>
     rail: Beam
     shaft: Beam
     impact: number

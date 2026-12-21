@@ -1,0 +1,167 @@
+import { surfaces } from '../themes/grid'
+
+export const MAX_REFLECTION = 0.38
+const RELEASE_MS = 55
+
+export function createLights(grid, capacity) {
+    const faces = []
+    const { tileW: w, tileH: h } = grid
+    const { floors, ceilings, walls } = surfaces(grid)
+    for (const run of floors.concat(ceilings)) {
+        const dy = floors.includes(run) ? -1 : 1
+        const y = (run.row + (dy > 0 ? 1 : 0)) * h
+        for (let col = run.from; col <= run.to; col++) {
+            for (let i = 0; i < 2; i++)
+                faces.push(face((col + i / 2 + 0.25) * w, y, 0, dy, w / 2, h))
+        }
+    }
+    for (const wall of walls) faces.push(face(wall.x, wall.y + h / 2, wall.dx, 0, h, w))
+    return {
+        grid,
+        faces,
+        slots: Array.from({ length: capacity }, () => ({ power: 0, owner: null })),
+        cap: capacity,
+        x: 0,
+        y: 0,
+        time: 0,
+        frame: 0,
+    }
+}
+
+export function beginLights(pool, cap, x, y, time) {
+    pool.cap = cap
+    pool.x = x
+    pool.y = y
+    pool.frame++
+    for (let i = 0; i < pool.slots.length; i++) {
+        const s = pool.slots[i]
+        if (i >= cap || (s.owner !== null && s.seen < pool.frame - 1)) s.power = 0
+        if (s.power) s.power = envelope(s, time)
+    }
+}
+
+export function castLight(pool, x, y, color, style, time, importance, owner = null) {
+    const score = priority(pool, x, y, style.power, importance)
+    let target
+    let lowest = Infinity
+    for (let i = 0; i < pool.cap; i++) {
+        const s = pool.slots[i]
+        if (owner !== null && s.power && owner === s.owner) {
+            s.x = x
+            s.y = y
+            s.seen = pool.frame
+            s.last = time
+            s.power = envelope(s, time)
+            return
+        }
+        const rank = s.power ? priority(pool, s.x, s.y, s.power, s.importance) : 0
+        if (rank < lowest) {
+            lowest = rank
+            target = s
+            if (!rank && owner === null) break
+        }
+    }
+    if (!target || score <= lowest) return
+    target.x = x
+    target.y = y
+    target.color = color
+    target.style = style
+    target.start = target.last = time
+    target.importance = importance
+    target.owner = owner
+    target.seen = pool.frame
+    target.power = envelope(target, time)
+}
+
+export function illuminate(pool, time) {
+    const release = (Math.max(0, time - pool.time) * MAX_REFLECTION) / RELEASE_MS
+    pool.time = time
+    const faces = pool.faces
+    for (let j = 0; j < faces.length; j++) {
+        const f = faces[j]
+        f.sum = f.r = f.g = f.b = 0
+    }
+    for (let i = 0; i < pool.cap; i++) {
+        const s = pool.slots[i]
+        if (!s.power) continue
+        const radius = s.style.radius
+        for (let j = 0; j < faces.length; j++) {
+            const f = faces[j]
+            const dx = s.x - f.x,
+                dy = s.y - f.y
+            const d2 = dx * dx + dy * dy
+            if (d2 >= radius * radius || dx * f.nx + dy * f.ny < 0) continue
+            const k = 1 - d2 / (radius * radius)
+            const a = s.power * k * k
+            if (a < 0.004 || !visible(pool.grid, s.x, s.y, f.x + f.nx * 0.1, f.y + f.ny * 0.1))
+                continue
+            f.sum += a
+            f.r += a * (s.color >> 16)
+            f.g += a * ((s.color >> 8) & 255)
+            f.b += a * (s.color & 255)
+        }
+    }
+    for (let j = 0; j < faces.length; j++) {
+        const f = faces[j]
+        f.alpha = Math.min(MAX_REFLECTION, Math.max(f.sum, f.alpha - release))
+        if (f.sum) f.color = ((f.r / f.sum) << 16) | ((f.g / f.sum) << 8) | ((f.b / f.sum) | 0)
+    }
+}
+
+export function visible(grid, x, y, tx, ty) {
+    const { tileW: w, tileH: h } = grid
+    let c = Math.floor(x / w),
+        r = Math.floor(y / h)
+    const endC = Math.floor(tx / w),
+        endR = Math.floor(ty / h)
+    const sx = tx > x ? 1 : -1,
+        sy = ty > y ? 1 : -1
+    const dx = Math.abs(tx - x),
+        dy = Math.abs(ty - y)
+    let nextX = Math.abs((c + (sx > 0 ? 1 : 0)) * w - x) * dy
+    let nextY = Math.abs((r + (sy > 0 ? 1 : 0)) * h - y) * dx
+    while (true) {
+        if (grid.solid(c, r)) return false
+        if (c === endC && r === endR) return true
+        if (r === endR || (c !== endC && nextX < nextY)) {
+            c += sx
+            nextX += w * dy
+        } else {
+            r += sy
+            nextY += h * dx
+        }
+    }
+}
+
+function face(x, y, nx, ny, length, depth) {
+    return {
+        x,
+        y,
+        nx,
+        ny,
+        length,
+        depth: Math.min(11, depth / 2),
+        sum: 0,
+        r: 0,
+        g: 0,
+        b: 0,
+        color: 0,
+        alpha: 0,
+    }
+}
+
+function priority(pool, x, y, power, importance) {
+    const { grid } = pool
+    const onScreen = x >= 0 && y >= 0 && x < grid.cols * grid.tileW && y < grid.rows * grid.tileH
+    const dx = x - pool.x,
+        dy = y - pool.y
+    return (power * importance * (onScreen ? 1 : 0.1)) / (1 + (dx * dx + dy * dy) / 90000)
+}
+
+function envelope(s, time) {
+    const { attack, decay, power } = s.style
+    const age = time - s.start
+    if (age < attack) return power * (0.6 + (0.4 * age) / attack)
+    const t = Math.max(0, 1 - (time - s.last - (s.owner === null ? attack : 0)) / decay)
+    return power * (s.importance === 3 ? 0.17 * t + 0.83 * t ** 5 : t * t)
+}
