@@ -26,7 +26,12 @@ interface Window {
 
 type Ctx = CanvasRenderingContext2D
 
-export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTMLCanvasElement {
+export function bakeWizardMap(
+    map: MapGrid,
+    seed: number,
+    density: number,
+    onTorch?: (x: number, y: number) => void,
+): HTMLCanvasElement {
     const width = map.cols * map.tileW
     const height = map.rows * map.tileH
     const { canvas, ctx } = createArt(width, height, density)
@@ -51,6 +56,7 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTML
     paintMoss(ctx, map, floors, rng)
     paintCandles(ctx, map, floors, createRng(seed ^ 0x483), density)
     paintTorches(ctx, torches, density)
+    if (onTorch) for (const t of torches) onTorch(t.x, t.y - 5)
     return canvas
 }
 
