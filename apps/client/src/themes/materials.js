@@ -1,63 +1,80 @@
+import { surfaces } from './grid'
+
 export const materials = {
     foundry: ['steel', 'concrete', 'glass', 'rubber'],
     wizard: ['stone', 'wood', 'iron'],
 }
 
-export function materialAt(theme, col, row) {
-    const band = (Math.floor(col / 2) + row * 5) % 13
-    const list = materials[theme]
-    return list[band < list.length ? band : 0]
+const cache = new WeakMap()
+
+// Walls keep the theme's base material. Each thin platform is built from one material end to end.
+export function materialAt(map, theme, col, row) {
+    let tiles = cache.get(map)
+    if (!tiles) cache.set(map, (tiles = assign(map, theme)))
+    return tiles.get(row * map.cols + col) ?? materials[theme][0]
 }
 
-export function paintInserts(ctx, map, theme) {
+export function paintPlatforms(ctx, map, theme) {
     const { tileW: w, tileH: h } = map
-    for (let row = 0; row < map.rows; row++)
-        for (let col = 0; col < map.cols; col++) {
-            if (!map.solid(col, row)) continue
-            const kind = materialAt(theme, col, row)
-            if (kind === materials[theme][0]) continue
-            const x = col * w,
-                y = row * h
-            ctx.fillStyle = base[kind]
-            ctx.fillRect(x + 1, y + 2, w - 2, h - 3)
-            ctx.fillStyle = detail[kind]
-            if (kind === 'glass') {
-                ctx.beginPath()
-                ctx.moveTo(x + 2, y + h - 5)
-                ctx.lineTo(x + w - 5, y + 2)
-                ctx.lineTo(x + w - 2, y + 2)
-                ctx.lineTo(x + 2, y + h - 2)
-                ctx.fill()
-            } else if (kind === 'concrete') {
-                for (let i = 0; i < 12; i++)
-                    ctx.fillRect(
-                        x + 2 + ((i * 7 + row) % (w - 4)),
-                        y + 2 + ((i * i + col + i) % (h - 4)),
-                        1,
-                        1,
-                    )
-            } else if (kind === 'iron') {
-                ctx.fillRect(x + 2, y + 2, w - 4, 1)
-                ctx.fillRect(x + 3, y + h - 5, 2, 2)
-                ctx.fillRect(x + w - 5, y + h - 5, 2, 2)
-            } else if (kind === 'wood') {
-                for (let i = 3; i < h - 1; i += 4) ctx.fillRect(x + 1, y + i, w - 2, 1)
-                ctx.fillRect(x + 4, y + 5, 5, 1)
-            } else for (let i = 3; i < w - 1; i += 3) ctx.fillRect(x + i, y + 2, 1, h - 4)
-        }
+    for (const run of surfaces(map).platforms) {
+        const kind = materialAt(map, theme, run.from, run.row)
+        if (kind === materials[theme][0]) continue
+        ctx.save()
+        ctx.translate(run.from * w, run.row * h)
+        paint[kind](ctx, (run.to - run.from + 1) * w, h)
+        ctx.restore()
+    }
 }
 
-const base = {
-    glass: '#326079',
-    concrete: '#666973',
-    rubber: '#21242c',
-    wood: '#78503b',
-    iron: '#363746',
+const paint = {
+    wood(ctx, w, h) {
+        fill(ctx, '#78503b', 1, 2, w - 2, h - 3)
+        for (let y = 6; y < h - 1; y += 5) fill(ctx, '#4a3027', 1, y, w - 2, 1)
+        for (let x = 21; x < w - 8; x += 27) fill(ctx, '#4a3027', x, 2 + ((x * 5) % 2) * 5, 1, 5)
+        bands(ctx, w, h, '#363746', '#92909a')
+    },
+    iron(ctx, w, h) {
+        fill(ctx, '#363746', 1, 2, w - 2, h - 3)
+        fill(ctx, '#6d6c78', 1, 2, w - 2, 1)
+        for (let x = 5; x < w - 4; x += 11) fill(ctx, '#92909a', x, h - 6, 2, 2)
+    },
+    concrete(ctx, w, h) {
+        fill(ctx, '#5c5f69', 1, 2, w - 2, h - 3)
+        for (let i = 0; i < w / 3; i++)
+            fill(ctx, '#474a54', 2 + ((i * 17) % (w - 4)), 3 + ((i * i + i) % (h - 5)), 1, 1)
+        for (let x = 32; x < w; x += 32) fill(ctx, '#474a54', x, 2, 1, h - 3)
+    },
+    glass(ctx, w, h) {
+        fill(ctx, '#2b5068', 1, 2, w - 2, h - 3)
+        fill(ctx, '#6297a8', 1, 2, w - 2, 1)
+        fill(ctx, '#3f6f85', 4, 5, w - 8, 2)
+        bands(ctx, w, h, '#2b3242', '#59657c')
+    },
+    rubber(ctx, w, h) {
+        fill(ctx, '#21242c', 1, 2, w - 2, h - 3)
+        for (let x = 4; x < w - 3; x += 4) fill(ctx, '#393d47', x, 3, 1, h - 6)
+    },
 }
-const detail = {
-    glass: '#6297a8',
-    concrete: '#454852',
-    rubber: '#393d47',
-    wood: '#4a3027',
-    iron: '#92909a',
+
+function assign(map, theme) {
+    const list = materials[theme]
+    const tiles = new Map()
+    for (const run of surfaces(map).platforms) {
+        const kind = list[(run.row * 5 + run.from * 3) % (list.length * 2 - 1)]
+        if (kind) for (let c = run.from; c <= run.to; c++) tiles.set(run.row * map.cols + c, kind)
+    }
+    return tiles
+}
+
+function bands(ctx, w, h, base, edge) {
+    for (const x of [1, w - 5]) {
+        fill(ctx, base, x, 2, 4, h - 3)
+        fill(ctx, edge, x + 1, 4, 1, 1)
+        fill(ctx, edge, x + 1, h - 5, 1, 1)
+    }
+}
+
+function fill(ctx, color, x, y, w, h) {
+    ctx.fillStyle = color
+    ctx.fillRect(x, y, w, h)
 }

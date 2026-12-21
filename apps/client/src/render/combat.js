@@ -33,7 +33,7 @@ export function hitFace(grid, theme, x, y, dx = 0, dy = 0, reach = 5) {
                 face.ny = ny
                 face.col = c
                 face.row = r
-                face.material = materialAt(theme, c, r)
+                face.material = materialAt(grid, theme, c, r)
             }
         }
     }

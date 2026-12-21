@@ -28,6 +28,7 @@ const strips = [],
     art = {}
 const muzzles = new Map()
 
+const SMOKE_SPACING = 8
 const energyLight = { radius: 46, attack: 0, decay: 110, power: 0.32 }
 const tones = {
     steel: 0xffbc68,
@@ -129,7 +130,7 @@ export function addExplosion(x, y, type, proj) {
             tex: energy ? 'glow' : 'puff',
             size0: r * 0.62,
             size1: r * 0.84,
-            color: i % 4 === 0 ? style.core : i % 3 ? style.fire : style.edge,
+            color: i % 3 ? style.fire : style.edge,
             alpha: 0.82,
             life: plasma ? 8 : rand(12, 19),
             delay: 1,
@@ -517,6 +518,32 @@ function trail(proj, style, x, y, now) {
     s.scale.set(slot.length / 64, slot.width / 16)
     s.tint = style.trailColor
     s.alpha = proj.type === 'grenade' ? 0.55 : 0.93
+    if (style.trail === 'smoke') smoke(slot, x, y, proj.type === 'rocket')
+}
+
+function smoke(slot, x, y, rocket) {
+    slot.gap = slot.length ? (slot.gap ?? 0) + slot.moved : 0
+    const dx = Math.cos(slot.angle),
+        dy = Math.sin(slot.angle)
+    while (slot.gap >= SMOKE_SPACING) {
+        slot.gap -= SMOKE_SPACING
+        const back = slot.gap + 12
+        emit({
+            low: true,
+            x: x - dx * back + rand(-1, 1),
+            y: y - dy * back + rand(-1, 1),
+            vy: rand(-0.25, -0.1),
+            drag: 0.97,
+            tex: 'puff',
+            add: false,
+            size0: rocket ? 7 : 4,
+            size1: rocket ? 20 : 11,
+            color: 0xaab3c2,
+            alpha: rocket ? 0.42 : 0.25,
+            fadeIn: 0.05,
+            life: rand(26, 38),
+        })
+    }
 }
 
 function shakeFrom(x, y, radius) {

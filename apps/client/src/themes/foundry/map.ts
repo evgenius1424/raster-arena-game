@@ -1,4 +1,4 @@
-import { paintInserts } from '../materials'
+import { materialAt, paintPlatforms } from '../materials'
 import { createRng, hash2, type Rng } from '@game/sprites'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import type { MapGrid } from '../types'
@@ -26,7 +26,9 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
 
     const { ceilings, platforms } = surfaces(map)
     const lamps = placeLamps(map, ceilings, rng)
-    const strips = platforms.filter(() => rng() < 0.45)
+    const strips = platforms.filter(
+        (run) => rng() < 0.45 && materialAt(map, 'foundry', run.from, run.row) === 'steel',
+    )
 
     paintBackWall(ctx, width, height, seed)
     paintPipes(ctx, map, width, height, rng)
@@ -34,7 +36,7 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     paintLampLight(ctx, lamps)
     paintContacts(ctx, map)
     paintTiles(ctx, map, strips)
-    paintInserts(ctx, map, 'foundry')
+    paintPlatforms(ctx, map, 'foundry')
     paintLips(ctx, map, C.edgeLight)
     grain(ctx, 0, 0, width, height, 0.12, density)
     paintStripGlow(ctx, map, strips)

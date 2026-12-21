@@ -26,6 +26,7 @@ export function advance(strip, id, type, x, y, vx, vy, now) {
     strip.width = style.width
     strip.angle = Math.atan2(vy, vx)
     strip.length = reset ? 0 : Math.min(style.length, speed * style.ticks, strip.length + distance)
+    strip.moved = reset ? 0 : distance
     strip.live = true
 }
 

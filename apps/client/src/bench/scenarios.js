@@ -333,13 +333,20 @@ function combatScene(ctx, frame) {
 
 function targets(w, h) {
     const points = []
+    const grid = {
+        cols: Map.getCols(),
+        rows: Map.getRows(),
+        tileW: w,
+        tileH: h,
+        solid: Map.isBrick,
+    }
     for (const kind of materials[theme.id]) {
         let best,
             score = Infinity
         for (let r = 4; r < Map.getRows() - 1; r++)
             for (let c = 1; c < Map.getCols() - 1; c++) {
                 if (
-                    materialAt(theme.id, c, r) !== kind ||
+                    materialAt(grid, theme.id, c, r) !== kind ||
                     !Map.isBrick(c, r) ||
                     Map.isBrick(c, r - 1) ||
                     Map.isBrick(c, r - 2)
