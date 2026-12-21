@@ -26,6 +26,7 @@ Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
 | 9   | Link-sharing P2P multiplayer | [phase-9-p2p.md](phase-9-p2p.md)                           | Friends join a browser-hosted match from a link, also behind office firewalls                                                                                                                                    |
 | 10  | Friends launch               | [phase-10-friends-launch.md](phase-10-friends-launch.md)   | Modes with clocks, a real match arc, menus over the live game, one link that picks server or browser host                                                                                                        |
 | 11  | Visual performance baseline  | [phase-11-visual-baseline.md](phase-11-visual-baseline.md) | Same seed gives the same particles, draw calls and sprites; baselines checked in                                                                                                                                 |
+| 12  | Character grounding          | [phase-12-grounding.md](phase-12-grounding.md)             | Shadows stay on exposed surfaces in both themes, moving median within 3% and map bake within 20% of main                                                                                                         |
 
 ## Dev URL parameters
 

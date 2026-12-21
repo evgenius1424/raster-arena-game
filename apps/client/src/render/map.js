@@ -8,6 +8,7 @@ import { PhysicsConstants } from '../game/physics'
 import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
 import { FX, emit } from './fx'
+import { setShadowGrid } from './shadows'
 import { weaponSprite } from './rig'
 
 const TEAM_BY_COLOR = { 0xff4444: 'red', 0x4444ff: 'blue' }
@@ -34,7 +35,9 @@ export function renderMap() {
     const density = getView().density
     bakedTexture?.destroy(true)
     const started = performance.now()
-    const canvas = theme.bakeMap(createMapGrid(), mapSeed(), density)
+    const grid = createMapGrid()
+    setShadowGrid(grid)
+    const canvas = theme.bakeMap(grid, mapSeed(), density)
     bakedTexture = canvasTexture(canvas)
     const sprite = new PIXI.Sprite(bakedTexture)
     sprite.scale.set(1 / density)

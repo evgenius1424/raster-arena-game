@@ -17,7 +17,11 @@ test('a bench run ignores the saved profile', () => {
 test('fx flags override the profile in both directions', () => {
     const flags = parseFx('-lights, +smoke,shadows,,-')
     assert.deepEqual(flags, { lights: false, smoke: true, shadows: true })
-    assert.deepEqual(resolveQuality('high', { lights: false }).fx, { lights: false, smoke: true })
+    assert.deepEqual(resolveQuality('high', { lights: false }).fx, {
+        lights: false,
+        smoke: true,
+        shadows: true,
+    })
     assert.equal(resolveQuality('low', { lights: true }).fx.lights, true)
 })
 
@@ -26,8 +30,12 @@ test('switching the profile updates the live object render code reads', () => {
     setQuality('low')
     assert.equal(live.profile, 'low')
     assert.equal(live.fx.lights, false)
+    assert.equal(live.fx.shadows, 'simple')
     setQuality('nonsense')
     assert.equal(live.profile, 'low')
     setQuality('high')
     assert.equal(live.fx.lights, true)
+    assert.equal(live.fx.shadows, true)
+    for (const profile of ['low', 'high', 'ultra'])
+        assert.equal(resolveQuality(profile, parseFx('-shadows')).fx.shadows, false)
 })

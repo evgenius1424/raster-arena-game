@@ -7,6 +7,7 @@ const READY_POLL_MS = 100
 export const SCENES = [
     ['', 'none'],
     ['empty', 'Empty arena'],
+    ['shadows', 'Contact shadows'],
     ['moving', '8 moving'],
     ['firing', '8 firing'],
     ['projectiles', 'Projectile-heavy'],
