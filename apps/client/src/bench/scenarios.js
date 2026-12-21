@@ -1,3 +1,6 @@
+import { Graphics } from 'pixi.js'
+import { theme, world } from '../render/app'
+import { materials, materialAt } from '../themes/materials'
 import { WeaponId } from '../core/helpers'
 import { createRandom } from '../core/random'
 import { Map } from '../game/map'
@@ -18,6 +21,10 @@ const HEAP_MARKS = { 0: 'afterFirstMapChange', 2: 'afterBothMaps', 20: 'after20M
 const CHURN_MAPS = ['spire', 'crucible']
 
 export const SCENARIOS = {
+    impacts: { label: 'Impacts · all weapons', frames: 540, actors: 1, pose: combatScene },
+    splash: { label: 'Explosion · splash radius', frames: 540, actors: 1, pose: combatScene },
+    trails: { label: 'Projectile trails', frames: 540, actors: 1, pose: combatScene },
+    dust: { label: 'Start, stop and land', frames: 540, actors: 1, pose: combatScene },
     shotgun: { label: 'Shotgun beside wall', frames: 540, actors: 1, pose: lighting },
     machine: { label: 'Machine gun burst', frames: 540, actors: 1, pose: lighting },
     plasma: { label: 'Plasma corridor', frames: 540, actors: 1, pose: lighting },
@@ -264,4 +271,110 @@ function lighting({ players, scenario, memo }, frame) {
     shot.x = shot.prevX = x + (t - 15) * (plasma ? 4 : 2.5)
     shot.y = shot.prevY = y
     shot.age = t - 15
+}
+
+function combatScene(ctx, frame) {
+    const { players, scenario, memo } = ctx
+    const p = players[0]
+    if (scenario === SCENARIOS.dust) {
+        const t = frame % 120
+        motion(ctx, frame)
+        const run = t >= 10 && t < 32
+        const air = t >= 48 && t < 68
+        p.x = p.prevX =
+            (memo.spire ? 16 : 14) * PhysicsConstants.TILE_W +
+            Math.max(0, Math.min(22, t - 10)) * 3 -
+            33
+        p.y = p.prevY = p.y - (air ? (t - 48) * (68 - t) * 0.3 : 0)
+        p.velocityX = run ? 3 : 0
+        p.velocityY = air ? (t - 58) * 0.6 : 0
+        p.cacheOnGround = !air
+        return
+    }
+    const t = frame % 60
+    const cycle = Math.floor(frame / 60)
+    const w = PhysicsConstants.TILE_W,
+        h = PhysicsConstants.TILE_H
+    memo.spire ??= new URLSearchParams(location.search).get('mapfile') === 'spire'
+    p.x = p.prevX = (memo.spire ? 16 : 13) * w
+    p.y = p.prevY = (memo.spire ? 11 : 13) * h - PhysicsConstants.PLAYER_HALF_H
+    p.velocityX = p.velocityY = p.spawnProtection = 0
+    p.cacheOnGround = true
+    p.aimAngle = p.prevAimAngle = 0
+    p.currentWeapon = scenario === SCENARIOS.impacts ? cycle % 9 : LAUNCHERS[cycle % 4]
+    const kind = PROJECTILE_KINDS[cycle % 4]
+    if (scenario === SCENARIOS.impacts) {
+        memo.targets ??= targets(w, h)
+        if (t === 15) for (const point of memo.targets) strike(point, p.currentWeapon)
+    } else if (scenario === SCENARIOS.splash) {
+        const x = p.x + 34,
+            y = p.y
+        memo.overlay ??= new URLSearchParams(location.search).has('radius')
+        if (memo.overlay && t === 0) {
+            memo.guide ??= world.addChild(new Graphics())
+            const r =
+                kind === 'plasma'
+                    ? PhysicsConstants.PLASMA_SPLASH_RADIUS
+                    : PhysicsConstants.getSplashRadius(p.currentWeapon)
+            memo.guide.clear().circle(x, y, r).stroke({ width: 1, color: 0xffffff, alpha: 0.85 })
+        }
+        if (t === 15) Render.addExplosion(x, y, kind)
+    } else {
+        memo.shots ??= PROJECTILE_KINDS.map((k) => Projectiles.create(k, p.x, p.y, 4, 0, p.id))
+        for (let i = 0; i < 4; i++) {
+            const shot = memo.shots[i]
+            shot.active = t >= 5 && t < 40
+            shot.x = shot.prevX = p.x + 18 + (t - 5) * (memo.spire ? 2 : 4)
+            shot.y = shot.prevY = p.y + 13 - i * 12
+            shot.age = t
+        }
+    }
+}
+
+function targets(w, h) {
+    const points = []
+    const grid = {
+        cols: Map.getCols(),
+        rows: Map.getRows(),
+        tileW: w,
+        tileH: h,
+        solid: Map.isBrick,
+    }
+    for (const kind of materials[theme.id]) {
+        let best,
+            score = Infinity
+        for (let r = 4; r < Map.getRows() - 1; r++)
+            for (let c = 1; c < Map.getCols() - 1; c++) {
+                if (
+                    materialAt(grid, theme.id, c, r) !== kind ||
+                    !Map.isBrick(c, r) ||
+                    Map.isBrick(c, r - 1) ||
+                    Map.isBrick(c, r - 2)
+                )
+                    continue
+                const x = (c + 0.5) * w,
+                    y = r * h
+                const cost =
+                    Math.abs(r - 15) +
+                    Math.abs(c - 10) +
+                    points.reduce((s, p) => s + Math.max(0, 140 - Math.hypot(p.x - x, p.y - y)), 0)
+                if (cost < score) {
+                    score = cost
+                    best = { x, y }
+                }
+            }
+        if (best) points.push(best)
+    }
+    return points
+}
+
+function strike(point, id) {
+    const { x, y } = point
+    const shot = { startX: x, startY: y - 38, trace: point }
+    if (id === WeaponId.GAUNTLET) Render.addGauntletSpark(x, y)
+    else if (id === WeaponId.RAIL) Render.addRailShot(shot)
+    else if (id === WeaponId.SHAFT) Render.addShaftShot(shot)
+    else if (id === WeaponId.MACHINE || id === WeaponId.SHOTGUN)
+        Render.addBulletImpact(x, y, { radius: id === WeaponId.MACHINE ? 2.5 : 1 })
+    else Render.addExplosion(x, y, PROJECTILE_KINDS[LAUNCHERS.indexOf(id)])
 }

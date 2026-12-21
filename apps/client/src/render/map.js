@@ -1,3 +1,4 @@
+import { setEffectGrid, contactDust } from './effects'
 import * as PIXI from 'pixi.js'
 import { hashString } from '@game/sprites'
 import { Map } from '../game/map'
@@ -10,7 +11,7 @@ import { artSprite, canvasTexture } from './textures'
 import { FX, emit } from './fx'
 import { setLightGrid } from './lights'
 import { setShadowGrid } from './shadows'
-import { setRigGrid, weaponSprite } from './rig'
+import { onRigContact, setRigGrid, weaponSprite } from './rig'
 
 const TEAM_BY_COLOR = { 0xff4444: 'red', 0x4444ff: 'blue' }
 
@@ -38,8 +39,10 @@ export function renderMap() {
     const started = performance.now()
     const grid = createMapGrid()
     setLightGrid(grid)
+    setEffectGrid(grid)
     setShadowGrid(grid)
     setRigGrid(grid)
+    onRigContact(contactDust)
     const canvas = theme.bakeMap(grid, mapSeed(), density)
     bakedTexture = canvasTexture(canvas)
     const sprite = new PIXI.Sprite(bakedTexture)

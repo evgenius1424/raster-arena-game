@@ -232,7 +232,11 @@ function applyHitscanShot(attacker, shot, targets, effect, radius = 2.5) {
     } else if (effect === 'shaft') {
         Render.addShaftShot({ startX: shot.startX, startY: shot.startY, trace })
     } else {
-        Render.addBulletImpact(impact.x, impact.y, { radius })
+        Render.addBulletImpact(impact.x, impact.y, {
+            radius,
+            dx: impact.x - shot.startX,
+            dy: impact.y - shot.startY,
+        })
         if (!impact.target) Sound.impact(impact.x, impact.y)
     }
 

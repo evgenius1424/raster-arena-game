@@ -7,7 +7,7 @@ import { getView } from './camera'
 import { now as clockNow } from './clock'
 import { canvasTexture } from './textures'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { dustPuff, muzzleFlash, playerDeath, playerHit, playerSpawn, setMuzzle } from './effects'
+import { muzzleFlash, playerDeath, playerHit, playerSpawn, setMuzzle } from './effects'
 
 const BACK_SHADE = 0.38
 const WALL_GAP = 1
@@ -19,7 +19,6 @@ const HEAD_TURN_MAX = 0.4
 const SOLE = 1.2
 const HIT_TINT = 0xff9a8a
 const HIT_FLASH_MS = 90
-const LAND_MIN_SPEED = 2
 const RUN_DUST_SPEED = 2.5
 let grid
 let contactListener
@@ -69,7 +68,8 @@ export function createRig(skinId) {
         hitDirection: 0,
         damage: 0,
         last: null,
-        dustPhase: 0,
+        runDir: 0,
+        pendingKick: false,
     }
     body.addChild(
         rig.backArm.upper,
@@ -125,7 +125,7 @@ export function updateRig(rig, player, pos) {
     rig.body.scale.x = facing
 
     const reset = rig.last?.dead || (player.spawnProtection ?? 0) > rig.last?.spawn + 1 || gap > 150
-    react(rig, player, pos, grounded, vy, speed, now)
+    react(rig, player, pos, now)
     rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
     if (player.dead) return updateDead(rig, now)
     rig.deadSince = 0
@@ -156,7 +156,26 @@ export function updateRig(rig, player, pos) {
     rig.stance = m.stance
     rig.impact = m.impact
     if (m.landing) contactListener?.('landing', player.id, pos.x, feetY, m.impact)
-    if (m.plant) contactListener?.('plant', player.id, m.anchor, feetY, speed)
+    const runDirection = grounded && speed > RUN_DUST_SPEED ? Math.sign(player.velocityX) : 0
+    if (reset || !grounded || m.landing) {
+        rig.runDir = runDirection
+        rig.pendingKick = false
+    } else if (runDirection !== rig.runDir) {
+        if (rig.runDir) contactListener?.('stop', player.id, pos.x, feetY, speed, rig.runDir)
+        rig.runDir = runDirection
+        rig.pendingKick = !!runDirection
+    }
+    if (m.plant) {
+        contactListener?.(
+            'plant',
+            player.id,
+            m.anchor,
+            feetY,
+            speed,
+            rig.pendingKick ? -runDirection : 0,
+        )
+        rig.pendingKick = false
+    }
     const hip = { x: m.hipX, y: m.hipY }
     if (reset) rig.hitAt = -Infinity
     const response =
@@ -246,14 +265,11 @@ export function updateRig(rig, player, pos) {
     )
 }
 
-function react(rig, player, pos, grounded, vy, speed, now) {
-    const feet = pos.y + theme.sizes.hipY + theme.sizes.thigh + theme.sizes.shin
+function react(rig, player, pos, now) {
     const state = {
         health: player.health ?? 0,
         vx: player.velocityX ?? 0,
         dead: !!player.dead,
-        grounded,
-        vy,
         spawn: player.spawnProtection ?? 0,
     }
     const last = rig.last
@@ -272,22 +288,6 @@ function react(rig, player, pos, grounded, vy, speed, now) {
     if (state.health < last.health && !last.dead) {
         rig.hitUntil = now + HIT_FLASH_MS
         playerHit(pos.x, pos.y)
-    }
-    if (grounded && !last.grounded && last.vy > LAND_MIN_SPEED && !last.dead) {
-        dustPuff(pos.x, feet, Math.min(1.5, last.vy / 5), 0)
-    }
-    if (!grounded && last.grounded && vy < 0) dustPuff(pos.x, feet, 0.5, 0)
-    if (grounded && speed > RUN_DUST_SPEED) {
-        const step = Math.floor(rig.phase * 2)
-        if (step !== rig.dustPhase) {
-            rig.dustPhase = step
-            dustPuff(
-                pos.x - Math.sign(player.velocityX) * 4,
-                feet,
-                0.35,
-                -Math.sign(player.velocityX),
-            )
-        }
     }
 }
 
