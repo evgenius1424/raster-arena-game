@@ -43,3 +43,110 @@ export function lowestSolidRow(map: MapGrid) {
         for (let col = 0; col < map.cols; col++) if (map.solid(col, row)) return row
     return 0
 }
+
+interface Corner {
+    x: number
+    y: number
+    dx: number
+    dy: number
+}
+
+const analyses = new WeakMap<MapGrid, ReturnType<typeof analyze>>()
+
+// Each bake gets a new grid, shared by the theme and the character layer.
+export function surfaces(map: MapGrid) {
+    let result = analyses.get(map)
+    if (!result) {
+        result = analyze(map)
+        analyses.set(map, result)
+    }
+    return result
+}
+
+export function paintContacts(ctx: CanvasRenderingContext2D, map: MapGrid) {
+    const { floors, ceilings, walls, inner } = surfaces(map)
+    const { tileW: w, tileH: h } = map
+    ctx.save()
+    ctx.fillStyle = faceGradient(ctx, 0, 12, 0.54)
+    for (const run of ceilings) {
+        const y = (run.row + 1) * h
+        ctx.translate(0, y)
+        ctx.fillRect(run.from * w, 0, (run.to - run.from + 1) * w, 12)
+        ctx.translate(0, -y)
+    }
+    ctx.fillStyle = faceGradient(ctx, 0, -5, 0.27)
+    for (const run of floors) {
+        const y = run.row * h
+        ctx.translate(0, y)
+        ctx.fillRect(run.from * w, 0, (run.to - run.from + 1) * w, -5)
+        ctx.translate(0, -y)
+    }
+    for (const side of [-1, 1]) {
+        ctx.fillStyle = faceGradient(ctx, side * 6, 0, 0.29)
+        for (const { x, y, dx } of walls) {
+            if (dx !== side) continue
+            ctx.translate(x, 0)
+            ctx.fillRect(0, y, dx * 6, h)
+            ctx.translate(-x, 0)
+        }
+    }
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 12)
+    g.addColorStop(0, 'rgba(2,2,9,0.55)')
+    g.addColorStop(1, 'rgba(2,2,9,0)')
+    ctx.fillStyle = g
+    for (const { x, y, dx, dy } of inner) {
+        ctx.translate(x, y)
+        ctx.fillRect(0, 0, dx * 12, dy * 12)
+        ctx.translate(-x, -y)
+    }
+    ctx.restore()
+}
+
+export function paintLips(ctx: CanvasRenderingContext2D, map: MapGrid, tint: string) {
+    ctx.save()
+    ctx.fillStyle = tint
+    ctx.globalAlpha = 0.48
+    for (const { x, y, dx, dy } of surfaces(map).outer)
+        if (dy < 0) ctx.fillRect(x - dx * 2, y + 0.5, -dx * 6, 0.85)
+    ctx.restore()
+}
+
+function analyze(map: MapGrid) {
+    const { tileW: w, tileH: h, solid, cols, rows } = map
+    const floors = findRuns(map, (c, r) => r > 0 && solid(c, r) && !solid(c, r - 1))
+    const bottom = lowestSolidRow(map)
+    const ceilings = findRuns(map, (c, r) => isCeiling(map, c, r, bottom))
+    const platforms = findRuns(map, (c, r) => solid(c, r) && !solid(c, r - 1) && !solid(c, r + 1))
+    const open = findRuns(map, (c, r) => !solid(c, r))
+    const receivers = new Array<Run | undefined>(rows * cols)
+    for (const run of floors)
+        receivers.fill(run, run.row * cols + run.from, run.row * cols + run.to + 1)
+    const walls = []
+    const inner: Corner[] = []
+    const outer: Corner[] = []
+    for (const run of open) {
+        for (const dx of [-1, 1]) {
+            const c = dx === 1 ? run.from : run.to
+            const wall = c - dx
+            if (wall < 0 || wall >= cols) continue
+            const x = (dx === 1 ? c : c + 1) * w
+            walls.push({ x, y: run.row * h, dx })
+            for (const dy of [-1, 1]) {
+                const r = run.row - dy
+                if (r < 0 || r >= rows) continue
+                const y = (dy === 1 ? run.row : run.row + 1) * h
+                if (solid(c, r)) inner.push({ x, y, dx, dy })
+                if (!solid(wall, r)) outer.push({ x, y, dx, dy: -dy })
+            }
+        }
+    }
+    return { floors, ceilings, platforms, open, walls, inner, outer, receivers }
+}
+
+function faceGradient(ctx: CanvasRenderingContext2D, dx: number, dy: number, alpha: number) {
+    const g = ctx.createLinearGradient(0, 0, dx, dy)
+    g.addColorStop(0, `rgba(2,2,9,${alpha})`)
+    g.addColorStop(0.45, `rgba(2,2,9,${alpha * 0.34})`)
+    g.addColorStop(1, 'rgba(2,2,9,0)')
+    return g
+}

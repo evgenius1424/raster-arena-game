@@ -1,7 +1,7 @@
 export const PROFILES = {
-    low: { maxParticles: 750, fx: { lights: false, smoke: true } },
-    high: { maxParticles: 1500, fx: { lights: true, smoke: true } },
-    ultra: { maxParticles: 1500, fx: { lights: true, smoke: true } },
+    low: { maxParticles: 750, fx: { lights: false, smoke: true, shadows: 'simple' } },
+    high: { maxParticles: 1500, fx: { lights: true, smoke: true, shadows: true } },
+    ultra: { maxParticles: 1500, fx: { lights: true, smoke: true, shadows: true } },
 }
 export const DEFAULT_PROFILE = 'high'
 

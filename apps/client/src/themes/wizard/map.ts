@@ -1,6 +1,6 @@
 import { createRng, hash2, type Rng } from '@game/sprites'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
-import { findRuns, forEachSolid, isCeiling, lowestSolidRow, reachBelow, type Run } from '../grid'
+import { surfaces, paintContacts, paintLips, forEachSolid, reachBelow, type Run } from '../grid'
 import type { MapGrid } from '../types'
 import { flame } from './draw'
 import { W } from './palette'
@@ -31,9 +31,7 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTML
     const { canvas, ctx } = createArt(width, height, density)
     const rng = createRng(seed)
 
-    const floorRow = lowestSolidRow(map)
-    const ceilings = findRuns(map, (c, r) => isCeiling(map, c, r, floorRow))
-    const floors = findRuns(map, (c, r) => r > 0 && map.solid(c, r) && !map.solid(c, r - 1))
+    const { ceilings, floors } = surfaces(map)
     const windows = placeWindows(map, rng)
     const torches = placeTorches(map, ceilings, rng)
 
@@ -41,8 +39,9 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTML
     paintWindows(ctx, windows, rng)
     grain(ctx, 0, 0, width, height, 0.3, density)
     paintTorchLight(ctx, torches)
-    paintShadows(ctx, map)
+    paintContacts(ctx, map)
     forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, seed))
+    paintLips(ctx, map, shade(W.stoneTop, 0.55))
     grain(ctx, 0, 0, width, height, 0.14, density)
     paintMoss(ctx, map, floors, rng)
     paintVines(ctx, map, ceilings, rng)
@@ -162,19 +161,6 @@ function paintWindows(ctx: Ctx, windows: Window[], rng: Rng) {
         ctx.fill()
         ctx.restore()
     }
-}
-
-function paintShadows(ctx: Ctx, map: MapGrid) {
-    ctx.save()
-    ctx.shadowColor = 'rgba(0,0,0,0.75)'
-    ctx.shadowBlur = 10
-    ctx.shadowOffsetX = 3
-    ctx.shadowOffsetY = 6
-    ctx.fillStyle = '#000'
-    forEachSolid(map, (col, row) =>
-        ctx.fillRect(col * map.tileW, row * map.tileH, map.tileW, map.tileH),
-    )
-    ctx.restore()
 }
 
 function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, seed: number) {

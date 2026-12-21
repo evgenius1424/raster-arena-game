@@ -19,6 +19,7 @@ const CHURN_MAPS = ['spire', 'crucible']
 
 export const SCENARIOS = {
     empty: { label: 'Empty arena', frames: 600, actors: 1 },
+    shadows: { label: 'Contact shadows', frames: 600, actors: 4, tick: grounding },
     moving: { label: '8 moving', frames: 900, actors: 8, tick: walk },
     firing: { label: '8 firing', frames: 900, actors: 8, tick: fireEveryWeapon },
     projectiles: { label: 'Projectile-heavy', frames: 900, actors: 8, tick: fillWithProjectiles },
@@ -31,6 +32,52 @@ export const SCENARIOS = {
         tick: walk,
         beforeFrame: changeMap,
     },
+}
+
+// Tile coordinates: single tile, exposed edge, lower tier, running lane.
+const stations = {
+    crucible: [
+        [14.5, 27],
+        [5.96, 25],
+        [9.5, 28],
+        [17, 23, 18.3],
+    ],
+    spire: [
+        [3.5, 22],
+        [8.04, 6],
+        [4.5, 13],
+        [16.35, 11, 17.35],
+    ],
+}
+
+function grounding({ players, memo }) {
+    const { TILE_W, TILE_H, PLAYER_HALF_H } = PhysicsConstants
+    if (!memo.stations) {
+        memo.stations =
+            new URLSearchParams(location.search).get('mapfile') === 'spire'
+                ? stations.spire
+                : stations.crucible
+        memo.tick = 0
+        memo.right = true
+        players.forEach((p, i) => {
+            const [x, row] = memo.stations[i]
+            p.setXY(x * TILE_W, row * TILE_H - PLAYER_HALF_H)
+            p.prevX = p.x
+            p.prevY = p.y
+        })
+    }
+    for (let i = 0; i < 3; i++) {
+        const phase = (memo.tick + 35 * i) % 150
+        players[i].input.down = phase >= 30 && phase < 62
+        players[i].input.up = phase === 85
+    }
+    const runner = players[3]
+    const [left, , right] = memo.stations[3]
+    if (runner.x >= right * TILE_W) memo.right = false
+    if (runner.x <= left * TILE_W) memo.right = true
+    runner.input.right = memo.right
+    runner.input.left = !memo.right
+    memo.tick++
 }
 
 function walk({ players, seed, memo }) {
