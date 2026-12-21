@@ -1,4 +1,5 @@
 import { Sound } from '../audio/sound'
+import { createKeyboardAim } from '../game/keyboard'
 import { PickupSwitch } from '../game/weaponChoice'
 
 export const WeaponId = {
@@ -22,9 +23,23 @@ export const WEAPON_STEP_KEYS = Object.freeze({
     PageDown: 1,
 })
 
+const HELD_INPUTS = [
+    'keyUp',
+    'keyDown',
+    'keyLeft',
+    'keyRight',
+    'aimUp',
+    'aimDown',
+    'lookLeft',
+    'lookRight',
+    'mouseDown',
+    'fireKeyDown',
+]
+
 export const Utils = { trunc: Math.trunc }
 
 export const Input = {
+    keyboardAim: createKeyboardAim(),
     keyUp: false,
     keyDown: false,
     keyLeft: false,
@@ -54,6 +69,15 @@ export const MapEditor = { show() {}, setContent() {} }
 export { Sound }
 
 initInputHandlers()
+
+export function resetInput() {
+    for (const key of HELD_INPUTS) Input[key] = false
+    Input.keyboardAim.reset()
+    Input.weaponSwitch = -1
+    Input.weaponScroll = 0
+    Input.mouseDeltaX = 0
+    Input.mouseDeltaY = 0
+}
 
 function createSettings() {
     const KEY = 'aimSensitivity'
@@ -87,6 +111,12 @@ function createSettings() {
     const pickupModes = Object.values(PickupSwitch)
 
     return {
+        keyboardSensitivity: Math.max(50, Math.min(200, readInt('keyboardSensitivity', 100))),
+        setKeyboardSensitivity(percent) {
+            this.keyboardSensitivity = Math.max(50, Math.min(200, percent))
+            localStorage.setItem('keyboardSensitivity', String(this.keyboardSensitivity))
+            return this.keyboardSensitivity
+        },
         aimSensitivity: initial,
         pickupSwitch: pickupModes.includes(storedPickup) ? storedPickup : PickupSwitch.BETTER,
         setPickupSwitch(value) {
@@ -130,37 +160,38 @@ function initInputHandlers() {
         ArrowDown: 'aimDown',
         ArrowLeft: 'lookLeft',
         ArrowRight: 'lookRight',
-        w: 'keyUp',
-        s: 'keyDown',
-        a: 'keyLeft',
-        d: 'keyRight',
-        W: 'keyUp',
-        S: 'keyDown',
-        A: 'keyLeft',
-        D: 'keyRight',
+        KeyW: 'keyUp',
+        KeyS: 'keyDown',
+        KeyA: 'keyLeft',
+        KeyD: 'keyRight',
+        Space: 'fireKeyDown',
     }
 
     const handleKey = (e, pressed) => {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return
-
-        const isFireKey = e.code === 'Space' || e.key === ' ' || e.key === 'Spacebar'
-        if (isFireKey) {
-            e.preventDefault()
-            Input.fireKeyDown = pressed
+        if (pressed && (e.repeat || e.metaKey || e.ctrlKey || e.altKey)) return
+        if (
+            pressed &&
+            (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+        )
             return
-        }
 
-        const prop = KEY_MAP[e.key]
+        const prop = KEY_MAP[e.code]
         if (prop) {
             e.preventDefault()
             Input[prop] = pressed
+            if (prop === 'aimUp' || prop === 'aimDown') {
+                Input.keyboardAim.change(
+                    Number(Input.aimDown) - Number(Input.aimUp),
+                    performance.now(),
+                )
+            }
             return
         }
 
         const step = WEAPON_STEP_KEYS[e.code]
         if (step) {
             e.preventDefault()
-            if (pressed && !e.repeat) Input.weaponScroll += step
+            if (pressed) Input.weaponScroll += step
             return
         }
 
@@ -170,6 +201,7 @@ function initInputHandlers() {
         }
     }
 
+    window.addEventListener('blur', resetInput)
     document.addEventListener('keydown', (e) => handleKey(e, true))
     document.addEventListener('keyup', (e) => handleKey(e, false))
 

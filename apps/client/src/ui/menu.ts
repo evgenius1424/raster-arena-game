@@ -314,6 +314,12 @@ function settingsScreen(ctx: MenuContext) {
             ),
         )
     }
+    const aimRow = row('Keyboard aim')
+    aimRow.append(
+        button('−', () => setKeyboardAim(-10, ctx), 'ra-small'),
+        span(`${Settings.keyboardSensitivity}%`, 'ra-value'),
+        button('+', () => setKeyboardAim(10, ctx), 'ra-small'),
+    )
     const volume = Math.round(Sound.getVolume() * 100)
     const volumeRow = row('Volume')
     volumeRow.append(
@@ -349,7 +355,15 @@ function settingsScreen(ctx: MenuContext) {
         line.append(span(keys, 'ra-keys'), span(what, 'ra-what'))
         controls.append(line)
     }
-    panel.append(themeRow, volumeRow, screenRow, pickupRow, heading('Controls', 'h3'), controls)
+    panel.append(
+        themeRow,
+        volumeRow,
+        aimRow,
+        screenRow,
+        pickupRow,
+        heading('Controls', 'h3'),
+        controls,
+    )
     return panel
 }
 
@@ -537,6 +551,12 @@ function switchTheme(id: string) {
     const params = new URLSearchParams(location.search)
     params.set('theme', id)
     location.search = params.toString()
+}
+
+function setKeyboardAim(delta: number, ctx: MenuContext) {
+    Settings.setKeyboardSensitivity(Settings.keyboardSensitivity + delta)
+    Sound.play('uiTick')
+    ctx.rerender()
 }
 
 function setVolume(delta: number, ctx: MenuContext) {

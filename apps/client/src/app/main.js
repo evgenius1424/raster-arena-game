@@ -37,7 +37,6 @@ import { devSections } from './devTweaks'
 
 const AIM_INPUT_SCALE = 0.5
 const MAX_AIM_DELTA = 12
-const KEY_AIM_SPEED = 2.6
 const GAUNTLET_SPARK_OFFSET = PhysicsConstants.GAUNTLET_RANGE
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
@@ -89,7 +88,7 @@ Render.renderMap()
 // doesn't flash at a random local spawn before the server position is known.
 if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 
-const state = { lastMouseY: Input.mouseY, lastAimAt: 0, drainMs: 0 }
+const state = { lastMouseY: Input.mouseY, drainMs: 0 }
 const weaponTracker = createWeaponTracker()
 const netPending = { weaponSwitch: -1, weaponScroll: 0 }
 
@@ -497,12 +496,7 @@ function readAimDelta() {
             AIM_INPUT_SCALE
     }
 
-    const now = performance.now()
-    const dt = state.lastAimAt ? Math.min(0.05, (now - state.lastAimAt) / 1000) : 0
-    state.lastAimAt = now
-    const keyAim = (Input.aimDown ? 1 : 0) - (Input.aimUp ? 1 : 0)
-    if (keyAim !== 0) delta += keyAim * KEY_AIM_SPEED * dt
-    return delta
+    return delta + (Input.keyboardAim.read(performance.now()) * Settings.keyboardSensitivity) / 100
 }
 
 function initNetwork() {
