@@ -1,7 +1,7 @@
 export const PROFILES = {
-    low: { maxParticles: 750, fx: { lights: false, smoke: true, shadows: 'simple' } },
-    high: { maxParticles: 1500, fx: { lights: true, smoke: true, shadows: true } },
-    ultra: { maxParticles: 1500, fx: { lights: true, smoke: true, shadows: true } },
+    low: { maxLights: 6, maxParticles: 750, fx: { lights: false, smoke: true, shadows: 'simple' } },
+    high: { maxLights: 16, maxParticles: 1500, fx: { lights: true, smoke: true, shadows: true } },
+    ultra: { maxLights: 24, maxParticles: 1500, fx: { lights: true, smoke: true, shadows: true } },
 }
 export const DEFAULT_PROFILE = 'high'
 
@@ -9,7 +9,7 @@ const STORAGE_KEY = 'dev.quality'
 const search = globalThis.location?.search ?? ''
 const overrides = parseFx(new URLSearchParams(search).get('fx'))
 
-export const quality = { profile: '', maxParticles: 0, fx: {} }
+export const quality = { profile: '', maxLights: 0, maxParticles: 0, fx: {} }
 
 apply(readProfile(search, globalThis.localStorage?.getItem(STORAGE_KEY)))
 
@@ -37,7 +37,12 @@ export function parseFx(text) {
 
 export function resolveQuality(profile, flags = {}) {
     const base = PROFILES[profile]
-    return { profile, maxParticles: base.maxParticles, fx: { ...base.fx, ...flags } }
+    return {
+        profile,
+        maxLights: base.maxLights,
+        maxParticles: base.maxParticles,
+        fx: { ...base.fx, ...flags },
+    }
 }
 
 function apply(profile) {

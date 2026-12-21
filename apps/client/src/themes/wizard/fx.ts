@@ -27,13 +27,32 @@ export const WIZARD_WEAPON_NAMES = [
 
 export const WIZARD_FX: FxStyle = {
     projectile: {
-        rocket: { glow: 0xff8a2a, glowSize: 18, trail: 'smoke', trailColor: 0xff9a3d },
-        plasma: { glow: 0xb77bff, glowSize: 10, trail: 'sparks', trailColor: 0xd9a8ff },
+        rocket: {
+            light: { radius: 90, attack: 14, decay: 75, power: 0.32 },
+            glow: 0xff8a2a,
+            glowSize: 18,
+            trail: 'smoke',
+            trailColor: 0xff9a3d,
+        },
+        plasma: {
+            light: { radius: 69, attack: 14, decay: 75, power: 0.25 },
+            glow: 0xb77bff,
+            glowSize: 10,
+            trail: 'sparks',
+            trailColor: 0xd9a8ff,
+        },
         grenade: { glow: 0x7dff8a, glowSize: 7, trail: 'sparks', trailColor: 0x7dff8a },
-        bfg: { glow: 0x5bff9e, glowSize: 24, trail: 'sparks', trailColor: 0x5bff9e },
+        bfg: {
+            light: { radius: 112, attack: 14, decay: 75, power: 0.37 },
+            glow: 0x5bff9e,
+            glowSize: 24,
+            trail: 'sparks',
+            trailColor: 0x5bff9e,
+        },
     },
     explosion: {
         rocket: {
+            light: { radius: 133, attack: 0, decay: 390, power: 0.56 },
             core: 0xfff2d1,
             fire: 0xff8a2a,
             edge: 0xd9461a,
@@ -42,6 +61,7 @@ export const WIZARD_FX: FxStyle = {
             sparks: 22,
         },
         grenade: {
+            light: { radius: 122, attack: 0, decay: 350, power: 0.56 },
             core: 0xe9ffe4,
             fire: 0x7dff8a,
             edge: 0x2fa84a,
@@ -50,6 +70,7 @@ export const WIZARD_FX: FxStyle = {
             sparks: 20,
         },
         plasma: {
+            light: { radius: 70, attack: 0, decay: 175, power: 0.56 },
             core: 0xf4e6ff,
             fire: 0xb77bff,
             edge: 0x6a3ad6,
@@ -58,6 +79,7 @@ export const WIZARD_FX: FxStyle = {
             sparks: 8,
         },
         bfg: {
+            light: { radius: 158, attack: 0, decay: 460, power: 0.56 },
             core: 0xe9ffe4,
             fire: 0x5bff9e,
             edge: 0x0f6a3a,
@@ -67,15 +89,15 @@ export const WIZARD_FX: FxStyle = {
         },
     },
     muzzle: {
-        0: 0xb77bff,
-        1: 0xffe7a8,
-        2: 0x8fe3ff,
-        3: 0x7dff8a,
-        4: 0xff8a2a,
-        5: 0xbfefff,
-        6: 0xb77bff,
-        7: 0xffe7a8,
-        8: 0x5bff9e,
+        0: { color: 0xb77bff, radius: 55, attack: 6, decay: 85, power: 0.23 },
+        1: { color: 0xffe7a8, radius: 72, attack: 8, decay: 93, power: 0.19 },
+        2: { color: 0x8fe3ff, radius: 105, attack: 5, decay: 158, power: 0.43 },
+        3: { color: 0x7dff8a, radius: 82, attack: 8, decay: 130, power: 0.3 },
+        4: { color: 0xff8a2a, radius: 98, attack: 6, decay: 165, power: 0.36 },
+        5: { color: 0xbfefff, radius: 88, attack: 3, decay: 118, power: 0.34 },
+        6: { color: 0xb77bff, radius: 70, attack: 8, decay: 108, power: 0.24 },
+        7: { color: 0xffe7a8, radius: 70, attack: 5, decay: 90, power: 0.18 },
+        8: { color: 0x5bff9e, radius: 118, attack: 9, decay: 180, power: 0.42 },
     },
     rail: { core: 0xf2fbff, glow: 0x7ab8ff },
     shaft: { core: 0xfff8e0, glow: 0xffc94a },

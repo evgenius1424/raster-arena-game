@@ -1,3 +1,4 @@
+import { startLights } from './lights'
 import { backdrop, renderer, stage, theme, world } from './app'
 import { createHUD, updateHUD } from './hud'
 import {
@@ -60,6 +61,7 @@ function setSceneReady(visible) {
 
 function renderGame(player, bots = []) {
     const started = performance.now()
+    startLights(player)
     renderPlayers(player, bots)
     const players = performance.now()
     renderEffects(player)

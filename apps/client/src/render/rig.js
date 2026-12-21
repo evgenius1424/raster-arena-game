@@ -1,3 +1,4 @@
+import { registerRim } from './lights'
 import { flinch, hitDirection, createMotion, updateMotion, updateWeapon, muzzle } from './motion'
 import { findSurface } from './surface'
 import * as PIXI from 'pixi.js'
@@ -47,6 +48,7 @@ export function createRig(skinId) {
         frontArm: { upper: s(), lower: s() },
         backLeg: { upper: s(), lower: s() },
         frontLeg: { upper: s(), lower: s() },
+        rim: s(),
         torso: s(),
         head: s(),
         weapon: s(),
@@ -79,6 +81,7 @@ export function createRig(skinId) {
         rig.frontLeg.upper,
         rig.frontLeg.lower,
         rig.head,
+        rig.rim,
         rig.weapon,
         rig.frontArm.upper,
         rig.frontArm.lower,
@@ -106,6 +109,7 @@ export function updateRig(rig, player, pos) {
     const gap = now - rig.lastTime
     rig.lastTime = now
 
+    rig.rim.visible = false
     rig.root.position.set(pos.x, pos.y)
     if (player.dead && rig.last?.dead) {
         rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
@@ -206,6 +210,7 @@ export function updateRig(rig, player, pos) {
     const tipX = pos.x + end.x * facing
     const tipY = pos.y + end.y
     setMuzzle(player.id, tipX, tipY, m.aimX, m.aimY)
+    if (now >= rig.hitUntil && !(player.spawnProtection > 0)) registerRim(rig)
     if (m.fired) muzzleFlash(tipX, tipY, pos.aimAngle, player.currentWeapon)
 
     const rear = socket(tip, dir, art.rearGrip, art.muzzle)

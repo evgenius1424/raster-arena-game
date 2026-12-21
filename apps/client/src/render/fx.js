@@ -1,5 +1,5 @@
 import * as PIXI from 'pixi.js'
-import { fxGlow, fxLight, fxSmoke } from './app'
+import { fxGlow, fxSmoke } from './app'
 import { now as clockNow } from './clock'
 import { quality } from './quality'
 import { visualRandom } from './random'
@@ -9,8 +9,8 @@ export const fxStats = { emitted: 0, dropped: 0 }
 
 const TEX_SIZE = { glow: 128, puff: 96, spark: 64, ring: 128 }
 const particles = []
-const pools = { glow: [], smoke: [], light: [] }
-const LAYERS = { glow: () => fxGlow, smoke: () => fxSmoke, light: () => fxLight }
+const pools = { glow: [], smoke: [] }
+const LAYERS = { glow: () => fxGlow, smoke: () => fxSmoke }
 let lastTime = 0
 
 export function initFxTextures() {
@@ -22,7 +22,6 @@ export function initFxTextures() {
 
 export function emit(p) {
     const layer = p.layer ?? (p.add === false ? 'smoke' : 'glow')
-    if (layer === 'light' && !quality.fx.lights) return
     if (layer === 'smoke' && !quality.fx.smoke) return
     const cap = quality.maxParticles
     if (particles.length >= cap && (p.low || particles.length >= cap * 1.2)) {
@@ -53,10 +52,6 @@ export function emit(p) {
     })
 }
 
-export function light(x, y, size, color, alpha, life) {
-    emit({ x, y, layer: 'light', size0: size, size1: size * 1.1, color, alpha, life, rotation: 0 })
-}
-
 export function burst(count, make) {
     for (let i = 0; i < count; i++) emit(make(i))
 }
@@ -67,7 +62,6 @@ export function updateFx() {
     lastTime = now
     hide(pools.glow)
     hide(pools.smoke)
-    hide(pools.light)
 
     for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i]

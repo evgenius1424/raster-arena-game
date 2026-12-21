@@ -1,3 +1,4 @@
+import { flash, drawLights, trackLight } from './lights'
 import * as PIXI from 'pixi.js'
 import { Settings } from '../core/helpers'
 import { Projectiles } from '../game/projectiles'
@@ -7,7 +8,7 @@ import { getRenderPosition, getView, shake } from './camera'
 import { now as clockNow } from './clock'
 import { visualRandom } from './random'
 import { canvasTexture } from './textures'
-import { FX, burst, emit, light, rand, updateFx } from './fx'
+import { FX, burst, emit, rand, updateFx } from './fx'
 
 const CROUCH_Y_OFFSET = 4
 const RETICLE_RADIUS = 3
@@ -30,7 +31,7 @@ export function addExplosion(x, y, type) {
     const r = style.radius
     const k = Math.sqrt(r / 38)
 
-    light(x, y, r * 7, style.fire, 0.55, 26)
+    flash(x, y, style.fire, style.light, 3)
     shakeFrom(x, y, r)
     emit({ x, y, size0: r * 1.6, size1: r * 2.2, color: style.core, alpha: 0.85, life: 7 })
     emit({
@@ -141,15 +142,6 @@ export function addRailShot(shot) {
         })
     }
     impactSparks(shot.trace.x, shot.trace.y, fx.rail.core, 8, 1.2)
-    for (let i = 0; i <= steps; i += 4)
-        light(
-            shot.startX + (dx * i) / Math.max(1, steps),
-            shot.startY + (dy * i) / Math.max(1, steps),
-            60,
-            fx.rail.glow,
-            0.25,
-            16,
-        )
 }
 
 export function addShaftShot(shot) {
@@ -202,10 +194,11 @@ export function addGauntletSpark(x, y, options = {}) {
 }
 
 export function muzzleFlash(x, y, angle, weaponId) {
-    const color = fx.muzzle[weaponId] ?? 0xffd27a
+    const style = fx.muzzle[weaponId] ?? fx.muzzle[1]
+    const color = style.color
     const big = weaponId === 2 || weaponId === 4 || weaponId === 8
     emit({ x, y, size0: big ? 22 : 14, size1: big ? 30 : 18, color, alpha: 0.9, life: 5 })
-    light(x, y, big ? 90 : 60, color, 0.3, 5)
+    flash(x, y, color, style, 2, angle)
     emit({ x, y, size0: big ? 8 : 5, size1: 4, color: 0xffffff, alpha: 1, life: 3 })
     burst(big ? 4 : 2, () => {
         const a = angle + rand(-0.35, 0.35)
@@ -248,7 +241,6 @@ export function playerHit(x, y) {
 }
 
 export function playerDeath(x, y, color) {
-    light(x, y, 140, color, 0.45, 20)
     emit({ x, y, size0: 30, size1: 50, color, alpha: 0.8, life: 10 })
     emit({ x, y, tex: 'ring', size0: 10, size1: 60, color, alpha: 0.6, life: 14 })
     burst(14, () => {
@@ -303,7 +295,6 @@ export function playerDeath(x, y, color) {
 }
 
 export function playerSpawn(x, y, color) {
-    light(x, y, 120, color, 0.5, 24)
     emit({ x, y: y - 20, size0: 14, size1: 8, color, alpha: 0.9, life: 18, stretch: 0 })
     emit({ x, y: y + 22, tex: 'ring', size0: 8, size1: 56, color, alpha: 0.8, life: 18 })
     burst(16, (i) => ({
@@ -348,6 +339,7 @@ export function renderEffects(player) {
     state.focus = player && !player.dead ? player : null
     state.pellets = 0
     renderProjectiles()
+    drawLights()
     beams.clear()
     age(state.rails, drawRail)
     age(state.shafts, drawShaft)
@@ -391,7 +383,7 @@ function renderProjectiles() {
         body.y = y
         body.rotation = proj.type === 'grenade' ? proj.age * 0.25 : angle
 
-        light(x, y, style.glowSize * 7, style.glow, 0.22, 1.5)
+        if (fx.projectile[proj.type]?.light) trackLight(proj.id, x, y, style.glow, style.light)
         trail(proj, style, x, y, angle)
     }
 }
@@ -594,7 +586,7 @@ function renderAimLine(player) {
     const cy = tip
         ? tip.aimY + Math.sin(aimAngle) * RETICLE_REACH
         : originY + Math.sin(aimAngle) * dist
-    const color = fx.muzzle[player.currentWeapon] ?? 0xffffff
+    const color = fx.muzzle[player.currentWeapon]?.color ?? 0xffffff
     const r = RETICLE_RADIUS + reticle.bloom * 2
     const span = 0.5
 

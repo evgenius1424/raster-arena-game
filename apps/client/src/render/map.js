@@ -8,6 +8,7 @@ import { PhysicsConstants } from '../game/physics'
 import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
 import { FX, emit } from './fx'
+import { setLightGrid } from './lights'
 import { setShadowGrid } from './shadows'
 import { setRigGrid, weaponSprite } from './rig'
 
@@ -36,6 +37,7 @@ export function renderMap() {
     bakedTexture?.destroy(true)
     const started = performance.now()
     const grid = createMapGrid()
+    setLightGrid(grid)
     setShadowGrid(grid)
     setRigGrid(grid)
     const canvas = theme.bakeMap(grid, mapSeed(), density)
@@ -53,7 +55,7 @@ export function renderMap() {
             ? weaponSprite(WEAPON_ITEM_MAP[item.type])
             : artSprite(theme.item(item.type, density))
         const color = isWeapon
-            ? (theme.fx.muzzle[WEAPON_ITEM_MAP[item.type]] ?? 0xffffff)
+            ? (theme.fx.muzzle[WEAPON_ITEM_MAP[item.type]]?.color ?? 0xffffff)
             : (theme.fx.item[item.type] ?? 0xffffff)
         const glow = new PIXI.Sprite(FX.glow)
         glow.anchor.set(0.5)
