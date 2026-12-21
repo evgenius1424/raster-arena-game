@@ -1,5 +1,6 @@
 import { Settings } from '../core/helpers'
 import { Render } from '../render'
+import { PROFILES, quality, setQuality } from '../render/quality'
 import { isShakeEnabled, setShakeEnabled } from '../render/camera'
 
 const AUTOPILOT_LEVELS = ['off', 'easy', 'medium', 'hard']
@@ -9,6 +10,7 @@ export function devSections({ network, autopilot, setAutopilot, netStats, setNet
         {
             title: 'Performance',
             controls: [
+                choice('Quality', Object.keys(PROFILES), () => quality.profile, setQuality),
                 toggle('FPS meter', Render.isFpsMeterVisible, Render.setFpsMeterVisible),
                 toggle('Network stats', netStats, setNetStats, 'Shows while online'),
             ],

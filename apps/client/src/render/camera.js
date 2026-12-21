@@ -1,6 +1,8 @@
 import * as PIXI from 'pixi.js'
 import { Map } from '../game/map'
 import { Physics, PhysicsConstants } from '../game/physics'
+import { now as clockNow } from './clock'
+import { visualRandom } from './random'
 import { canvasTexture } from './textures'
 import { layoutHUD } from './hud'
 
@@ -80,14 +82,14 @@ export function shake(amount) {
 
 export function updateCamera() {
     if (!worldRef) return
-    const now = performance.now()
+    const now = clockNow()
     const dt = tremor.last ? Math.min(50, now - tremor.last) / 16.67 : 1
     tremor.last = now
     tremor.amount = tremor.amount < 0.05 ? 0 : tremor.amount * Math.pow(SHAKE_DECAY, dt)
     const a = tremor.amount
     worldRef.position.set(
-        view.offsetX + (Math.random() - 0.5) * 2 * a,
-        view.offsetY + (Math.random() - 0.5) * 2 * a,
+        view.offsetX + (visualRandom() - 0.5) * 2 * a,
+        view.offsetY + (visualRandom() - 0.5) * 2 * a,
     )
 }
 

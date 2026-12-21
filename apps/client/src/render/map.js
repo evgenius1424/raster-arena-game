@@ -5,6 +5,7 @@ import { items, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
 import { getView, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
+import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
 import { FX, emit } from './fx'
 import { weaponSprite } from './rig'
@@ -75,7 +76,7 @@ export function renderMap() {
 }
 
 export function updateItemSprites() {
-    const t = performance.now() / 1000
+    const t = clockNow() / 1000
     for (const entry of itemSprites) {
         if (entry.item.active !== entry.active) {
             entry.active = entry.item.active
