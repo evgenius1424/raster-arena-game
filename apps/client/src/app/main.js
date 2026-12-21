@@ -30,7 +30,7 @@ import { applyWeaponInput, clearInputFrame } from '../game/input'
 import { chooseAutoSwitch, createWeaponTracker } from '../game/weaponChoice'
 import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
 import { copyText } from '../ui/clipboard'
-import { mountTitle } from '../ui/title'
+import { initialScreen } from '../ui/menu'
 import { createRecorder } from '../game/recorder'
 import { mountDevPanel } from '../ui/devPanel'
 import { devSections } from './devTweaks'
@@ -129,6 +129,7 @@ autoConnectFromLobby()
 autoConnectRoom()
 Match.setActions({
     setBots,
+    botCount: () => BotManager.getBots().length,
     setMode,
     loadMap,
     restartMatch,
@@ -144,7 +145,7 @@ Match.setActions({
 })
 listenForMatchSounds()
 mountOverlay()
-if (!readRoomParams()) mountTitle()
+if (!readRoomParams()) showMenu(initialScreen())
 else if (p2p.room?.created) showMenu('friends')
 if (import.meta.env.DEV) {
     window.__ra = { localPlayer, Physics, Sound, network, Match }

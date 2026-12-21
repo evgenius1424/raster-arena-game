@@ -34,6 +34,7 @@ export type RoomInfo = {
 }
 
 export type MenuActions = {
+    botCount(): number
     setBots(count: number): void
     setMode(mode: string): void
     loadMap(name: string): Promise<boolean>
@@ -112,32 +113,157 @@ export function renderScreen(screen: Screen, ctx: MenuContext) {
     }
 }
 
+let started = false
+
+export function initialScreen(): Screen {
+    const url = new URL(location.href)
+    const screen = url.searchParams.get('setup')
+    if (screen === 'friends' || screen === 'practice') {
+        const mode = url.searchParams.get('pickMode')
+        const map = url.searchParams.get('pickMap')
+        if (MODES.some((m) => m.id === mode)) draft.mode = mode!
+        if (MAPS.some((m) => m.id === map)) draft.map = map!
+        for (const key of ['setup', 'pickMode', 'pickMap']) url.searchParams.delete(key)
+        history.replaceState(history.state, '', url)
+        return screen
+    }
+    return 'hub'
+}
+
+export function markStarted() {
+    started = true
+}
+
+function themePicker(screen: Screen) {
+    const group = el('div', 'ra-themes')
+    for (const t of listThemes()) {
+        const selected = t.id === theme.id
+        const b = button(
+            t.name,
+            () => switchTheme(t.id, screen),
+            'ra-theme ' + (selected ? 'ra-on' : ''),
+        )
+        b.setAttribute('aria-pressed', String(selected))
+        b.title = selected ? 'Current theme' : 'Reload with ' + t.name
+        group.append(b)
+    }
+    return group
+}
+
 function hubScreen(ctx: MenuContext) {
     const a = ctx.actions
     const room = a.room()
     const panel = el('div', 'ra-panel ra-hub')
-    panel.append(brand(), span(recipeLine(a), 'ra-recipe'))
-    panel.append(button('Resume', () => ctx.close(), 'ra-primary'))
-    const tiles = el('div', 'ra-tiles')
-    tiles.append(
-        tile(
-            room ? 'Friends match' : 'Play with friends',
-            room ? roomSummary(room) : 'Make a link and send it',
+    const search = document.createElement('input')
+    search.type = 'search'
+    search.className = 'ra-search'
+    search.placeholder = 'Search modes, maps, bots, themes…'
+    search.setAttribute('aria-label', 'Search commands')
+    const results = el('div', 'ra-tiles')
+    const themes = el('div', 'ra-theme-block')
+    themes.append(heading('Theme', 'h3'), themePicker('hub'))
+    panel.append(brand(), search, results, themes)
+    function filter() {
+        const q = search.value.trim().toLowerCase()
+        results.replaceChildren()
+        themes.hidden = !!q
+        function add(
+            label: string,
+            detail: string,
+            run: () => void,
+            keywords = '',
+            screen = '',
+            extra = false,
+        ) {
+            const haystack = [label, keywords].join(' ').toLowerCase().replaceAll('-', ' ')
+            if ((extra && !q) || !q.split(/[\s-]+/).every((word) => haystack.includes(word))) return
+            const item = tile(label, detail, run, screen)
+            if (label.toLowerCase() === q) results.prepend(item)
+            else results.append(item)
+        }
+        add(started || room ? 'Resume' : 'Quick play', recipeLine(a), ctx.close, 'continue')
+        add(
+            'Local match',
+            room
+                ? 'Leave multiplayer to play locally'
+                : a.botCount() + (a.botCount() === 1 ? ' bot' : ' bots') + ' · Choose mode and map',
+            () => ctx.go('practice'),
+            'new create solo practice bots',
+            'practice',
+        )
+        add(
+            room ? 'Match lobby' : 'Multiplayer',
+            room ? roomSummary(room) : 'Create a match and share a link',
             () => ctx.go('friends'),
-            'ra-tile-main',
+            'play with friends online host create game match',
             'friends',
-        ),
-        tile('Practice', 'Bots, any mode, any map', () => ctx.go('practice'), '', 'practice'),
-        tile('Settings', 'Name, theme, sound, keys', () => ctx.go('settings'), '', 'settings'),
-    )
-    panel.append(tiles)
+        )
+        add(
+            'Settings',
+            'Player name, sound and controls',
+            () => ctx.go('settings'),
+            'audio volume keyboard controls fullscreen name',
+            'settings',
+        )
+        if (!room) {
+            for (const m of MODES)
+                add(
+                    MODE_NAMES[m.id] ?? m.id,
+                    m.blurb,
+                    () => {
+                        draft.mode = m.id
+                        ctx.go('practice')
+                    },
+                    'mode ' + m.id,
+                    '',
+                    true,
+                )
+            for (const m of MAPS)
+                add(
+                    m.name,
+                    m.size,
+                    () => {
+                        draft.map = m.id
+                        ctx.go('practice')
+                    },
+                    'map',
+                    '',
+                    true,
+                )
+            for (let n = 0; n <= 7; n++)
+                add(
+                    n + ' bot' + (n === 1 ? '' : 's'),
+                    'Set local opponents',
+                    () => {
+                        a.setBots(n)
+                        ctx.go('practice')
+                    },
+                    'bots ' + n,
+                    '',
+                    true,
+                )
+        }
+        for (const t of listThemes())
+            add(
+                t.name,
+                t.id === theme.id ? 'Current theme' : 'Reload with this theme',
+                () => switchTheme(t.id, 'hub'),
+                'theme',
+                '',
+                true,
+            )
+        if (!results.children.length)
+            results.append(span('No matches. Try “duel” or “3 bots”.', 'ra-note'))
+    }
+    search.oninput = filter
+    filter()
     return panel
 }
 
 function practiceScreen(ctx: MenuContext) {
     const a = ctx.actions
     const panel = el('div', 'ra-panel ra-wide')
-    panel.append(header('Practice', ctx))
+    panel.append(header('Local match', ctx))
     if (a.isOnline()) {
         panel.append(span('Leave the friends match to practise against bots.', 'ra-note'))
         panel.append(button('Leave match', () => a.leaveGame()))
@@ -153,12 +279,27 @@ function practiceScreen(ctx: MenuContext) {
         heading('Map', 'h3'),
         mapCards(map, (id) => pick(ctx, null, id)),
     )
-    const bots = Match.standings().filter((s: { local: boolean }) => !s.local).length
+    panel.append(heading('Theme', 'h3'), themePicker('practice'))
+    const bots = a.botCount()
     const botRow = row('Bots')
     botRow.append(
-        button('−', () => a.setBots(bots - 1), 'ra-small'),
+        button(
+            '−',
+            () => {
+                a.setBots(bots - 1)
+                ctx.rerender()
+            },
+            'ra-small',
+        ),
         span(String(bots), 'ra-value'),
-        button('+', () => a.setBots(bots + 1), 'ra-small'),
+        button(
+            '+',
+            () => {
+                a.setBots(bots + 1)
+                ctx.rerender()
+            },
+            'ra-small',
+        ),
     )
     panel.append(botRow)
     panel.append(
@@ -177,7 +318,7 @@ function friendsScreen(ctx: MenuContext) {
     const a = ctx.actions
     const room = a.room()
     const panel = el('div', 'ra-panel ra-wide')
-    panel.append(header(room ? 'Friends match' : 'Play with friends', ctx))
+    panel.append(header(room ? 'Match lobby' : 'Multiplayer', ctx))
     panel.append(nameRow(a))
     if (!room) {
         const mode = draft.mode && draft.mode !== 'practice' ? draft.mode : 'ffa'
@@ -191,6 +332,7 @@ function friendsScreen(ctx: MenuContext) {
             heading('Map', 'h3'),
             mapCards(map, (id) => pick(ctx, null, id)),
         )
+        panel.append(heading('Theme', 'h3'), themePicker('friends'))
         panel.append(heading('Connection', 'h3'), transportRow(ctx))
         const create = button(
             'Create match and copy link',
@@ -305,15 +447,7 @@ function settingsScreen(ctx: MenuContext) {
     const panel = el('div', 'ra-panel')
     panel.append(header('Settings', ctx), nameRow(a))
     const themeRow = row('Theme', 'ra-row ra-stack')
-    for (const t of listThemes()) {
-        themeRow.append(
-            button(
-                t.name,
-                () => switchTheme(t.id),
-                t.id === theme.id ? 'ra-chip ra-on' : 'ra-chip',
-            ),
-        )
-    }
+    themeRow.append(themePicker('settings'))
     const aimRow = row('Keyboard aim')
     aimRow.append(
         button('−', () => setKeyboardAim(-10, ctx), 'ra-small'),
@@ -386,6 +520,7 @@ function modeCards(selected: string, onPick: (id: string) => void, modes = MODES
     const grid = el('div', 'ra-cards')
     for (const m of modes) {
         const card = button('', () => onPick(m.id), `ra-card${m.id === selected ? ' ra-on' : ''}`)
+        card.setAttribute('aria-pressed', String(m.id === selected))
         card.append(
             span(MODE_NAMES[m.id] ?? m.id, 'ra-card-name'),
             span(m.blurb, 'ra-card-blurb'),
@@ -405,7 +540,8 @@ function mapCards(selected: string, onPick: (id: string) => void) {
             `ra-card ra-map${m.id === selected ? ' ra-on' : ''}`,
         )
         const img = el('img', 'ra-thumb') as HTMLImageElement
-        img.alt = m.name
+        card.setAttribute('aria-pressed', String(m.id === selected))
+        img.alt = ''
         img.src = mapThumb(m.id)
         card.append(img, span(m.name, 'ra-card-name'), span(m.size, 'ra-card-meta'))
         grid.append(card)
@@ -488,6 +624,7 @@ function linkBox(link: string) {
 function nameRow(a: MenuActions) {
     const nameRow = row('Name')
     const input = el('input', 'ra-input') as HTMLInputElement
+    input.setAttribute('aria-label', 'Player name')
     input.value = a.playerName()
     input.maxLength = 24
     input.addEventListener('change', () => a.savePlayerName(input.value))
@@ -546,10 +683,15 @@ export function roomStatus(room: RoomInfo) {
     }
 }
 
-function switchTheme(id: string) {
+function switchTheme(id: string, screen: Screen) {
     if (id === theme.id) return
     const params = new URLSearchParams(location.search)
     params.set('theme', id)
+    if (screen === 'practice' || screen === 'friends') {
+        params.set('setup', screen)
+        params.set('pickMode', draft.mode)
+        params.set('pickMap', draft.map)
+    }
     location.search = params.toString()
 }
 
@@ -565,8 +707,8 @@ function setVolume(delta: number, ctx: MenuContext) {
     ctx.rerender()
 }
 
-function tile(title: string, sub: string, onClick: () => void, extra = '', screen = '') {
-    const node = button('', onClick, `ra-tile ${extra}`)
+function tile(title: string, sub: string, onClick: () => void, screen = '') {
+    const node = button('', onClick, 'ra-tile')
     if (screen) node.dataset.screen = screen
     node.append(span(title, 'ra-tile-name'), span(sub, 'ra-tile-sub'))
     return node

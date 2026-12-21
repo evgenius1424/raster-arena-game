@@ -1,8 +1,9 @@
+import launcherStyle from './launcher.css?inline'
 import { resetInput, Sound } from '../core/helpers'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
 import { MODE_NAMES, TEAM_COLORS, mountMatchHud } from './matchHud'
-import { renderScreen, type MenuActions, type Screen } from './menu'
+import { markStarted, renderScreen, type MenuActions, type Screen } from './menu'
 import { focusOnHover, handleMenuKey, rememberFocus, restoreFocus } from './menuNav'
 import { FULLSCREEN_KEY, toggleFullscreen, watchFullscreen } from './fullscreen'
 import { devPanelOpen } from './devPanel'
@@ -42,6 +43,7 @@ export function mountOverlay() {
     ui.menu = el('div', 'ra-menu ra-hidden')
     root.append(ui.feed, ui.board, ui.menu)
     document.body.append(root)
+    ui.menu.addEventListener('mousedown', (e) => e.stopPropagation())
     focusOnHover(ui.menu)
     watchFullscreen(() => refreshMenu())
     mountMatchHud(root)
@@ -168,6 +170,8 @@ function openMenu() {
 }
 
 function closeMenu() {
+    markStarted()
+    Sound.unlock()
     resetInput()
     ui.menu?.classList.add('ra-hidden')
     ui.screen = 'hub'
@@ -186,6 +190,12 @@ function back() {
 function renderMenu(force = false) {
     if (!ui.menu) return
     const memory = rememberFocus(ui.menu, ui.menu.dataset.screen ?? '')
+    if (
+        !force &&
+        ui.screen === 'hub' &&
+        ui.menu.querySelector<HTMLInputElement>('.ra-search')?.value
+    )
+        return
     if (!force && document.activeElement instanceof HTMLInputElement && memory) return
     const panel = renderScreen(ui.screen, {
         actions: actions(),
@@ -193,19 +203,28 @@ function renderMenu(force = false) {
         go: goTo,
         rerender: () => renderMenu(true),
     })
+    const scroll = memory?.screen === ui.screen ? ui.menu.firstElementChild?.scrollTop : 0
     panel.append(navHint())
     ui.menu.replaceChildren(panel)
     ui.menu.dataset.screen = ui.screen
+    panel.scrollTop = scroll ?? 0
     restoreFocus(ui.menu, ui.screen, memory)
 }
 
+function panelShortcut() {
+    return ui.screen === 'hub'
+        ? [['/', 'search']]
+        : (ui.screen === 'practice' || ui.screen === 'friends') && !actions().room()
+          ? [['⌘/Ctrl ↵', 'confirm']]
+          : []
+}
 function navHint() {
     const hint = el('div', 'ra-navhint')
     for (const [keys, what] of [
         ['↑ ↓ ← →', 'move'],
         ['Enter', 'select'],
         ['Esc', ui.screen === 'hub' ? 'resume' : 'back'],
-        ['F', 'fullscreen'],
+        ...panelShortcut(),
     ]) {
         const item = el('span')
         item.append(span(keys, 'ra-kbd'), document.createTextNode(` ${what}`))
@@ -291,6 +310,7 @@ function injectStyle() {
 .ra-kill .ra-weapon { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: ${hex(t.dim)}; }
 .ra-fade { opacity: 0; }
 ${MENU_STYLE}
+${launcherStyle}
 `
     document.head.append(style)
 }
@@ -303,7 +323,7 @@ const MENU_STYLE = `
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ra-text);
   -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
 }
-.ra-menu, .ra-menu *, .rt-strip, .rt-strip * { cursor: none !important; }
+.ra-menu {cursor:auto} .ra-menu button{cursor:pointer} .ra-menu input{cursor:text}
 .ra-menu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 7, 9, 0.62); backdrop-filter: blur(10px) saturate(0.5); pointer-events: auto; animation: ra-fade-in .14s ease-out; }
 .ra-panel { width: 400px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 28px 30px 18px; border-radius: 14px; background: var(--ra-bg); border: 1px solid var(--ra-line); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55); scrollbar-width: thin; scrollbar-color: var(--ra-line-hi) transparent; }
 .ra-panel.ra-wide { width: 640px; }

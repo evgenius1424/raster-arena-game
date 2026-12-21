@@ -45,6 +45,54 @@ export function restoreFocus(root: HTMLElement, screen: string, memory: FocusMem
 export function handleMenuKey(root: HTMLElement, e: KeyboardEvent, onBack: () => void) {
     const active = document.activeElement as HTMLElement | null
     const typing = active instanceof HTMLInputElement && root.contains(active) && !active.readOnly
+    const search = root.querySelector<HTMLInputElement>('.ra-search')
+    const consume = () => {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        return true
+    }
+    if (e.key === 'Tab') {
+        const items = focusables(root)
+        const i = active ? items.indexOf(active) : -1
+        if (items.length) items[(i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus()
+        return consume()
+    }
+    if (e.repeat && (e.key === 'Enter' || e.key === 'Escape')) return consume()
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        root.querySelector<HTMLButtonElement>('.ra-primary:not(:disabled)')?.click()
+        return consume()
+    }
+    if (search && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (active === search) {
+            if (e.key === 'Escape') {
+                if (search.value) {
+                    search.value = ''
+                    search.dispatchEvent(new Event('input'))
+                } else onBack()
+                return consume()
+            }
+            if (e.key === 'Enter') {
+                root.querySelector<HTMLButtonElement>('.ra-tile')?.click()
+                return consume()
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                const results = root.querySelectorAll<HTMLButtonElement>('.ra-tile')
+                const index =
+                    e.key === 'ArrowDown' ? Math.min(1, results.length - 1) : results.length - 1
+                results[index]?.focus()
+                return consume()
+            }
+            e.stopImmediatePropagation()
+            return true
+        } else if (e.key === '/' || /^[a-z0-9]$/i.test(e.key)) {
+            search.focus()
+            if (e.key !== '/') {
+                search.value += e.key
+                search.dispatchEvent(new Event('input'))
+            }
+            return consume()
+        }
+    }
     if (e.key === 'Escape') {
         e.preventDefault()
         e.stopImmediatePropagation()
@@ -52,7 +100,7 @@ export function handleMenuKey(root: HTMLElement, e: KeyboardEvent, onBack: () =>
         else onBack()
         return true
     }
-    if (e.key === 'Tab') return false
+
     const direction = DIRECTIONS[typing ? arrowOnly(e.key) : e.key]
     if (direction) {
         if (typing && direction[1] === 0 && !atEdge(active as HTMLInputElement, direction[0])) {
@@ -90,6 +138,7 @@ export function focusOnHover(root: HTMLElement) {
 
 function defaultFocus(root: HTMLElement, items: HTMLElement[]) {
     return (
+        root.querySelector<HTMLElement>('.ra-search') ??
         root.querySelector<HTMLElement>('.ra-primary:not([disabled])') ??
         root.querySelector<HTMLElement>('.ra-on:not([disabled])') ??
         items.find((node) => !node.classList.contains('ra-back') && node.tagName !== 'INPUT') ??
