@@ -1,0 +1,153 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createMotion, updateMotion, updateWeapon, muzzle, RECOIL } from './motion.js'
+import { FOUNDRY_SIZES } from '../themes/foundry/character.ts'
+import { WIZARD_SIZES } from '../themes/wizard/character.ts'
+
+for (const sizes of [FOUNDRY_SIZES, WIZARD_SIZES]) {
+    test('locked stance and level gait, stride ' + sizes.stride, () => {
+        for (const hz of [60, 144])
+            for (const facing of [-1, 1])
+                for (const crouch of [false, true]) {
+                    const m = createMotion()
+                    let anchor,
+                        hip,
+                        head,
+                        plants = 0
+                    for (let i = 0; i < 3 * hz; i++) {
+                        const x = (i * 150) / hz
+                        updateMotion(
+                            m,
+                            { velocityX: 3, crouch },
+                            { x, y: 0 },
+                            sizes,
+                            facing,
+                            true,
+                            Infinity,
+                            60 / hz,
+                            (1000 * i) / hz,
+                        )
+                        const foot = m.supportFront ? m.front : m.back
+                        if (!i || m.plant) {
+                            anchor = x + foot.x * facing
+                            plants++
+                        }
+                        assert.ok(Math.abs(x + foot.x * facing - anchor) < 1)
+                        assert.equal(foot.y, 0)
+                        if (i > hz) {
+                            const neck = m.hipY - Math.cos(m.lean) * (sizes.torso + sizes.neck)
+                            hip ??= m.hipY
+                            head ??= neck
+                            assert.ok(
+                                Math.abs(hip - m.hipY) < 0.00001 && Math.abs(head - neck) < 0.00001,
+                            )
+                        }
+                    }
+                    assert.ok(plants > 20)
+                }
+    })
+    test(
+        '60 and 144 Hz match through acceleration, reversal and stop, stride ' + sizes.stride,
+        () => {
+            const a = sample(60, sizes),
+                b = sample(144, sizes)
+            for (let i = 0; i < a.length; i++)
+                for (let j = 0; j < a[i].length; j++)
+                    assert.ok(Math.abs(a[i][j] - b[i][j]) < 0.5, JSON.stringify([i, j, a[i], b[i]]))
+        },
+    )
+}
+test('reset locks after jump, correction and respawn', () => {
+    const m = createMotion()
+    const frame = (x, vy = 0, dist = Infinity, reset = false) =>
+        updateMotion(
+            m,
+            { velocityX: 3, velocityY: vy },
+            { x, y: 0 },
+            FOUNDRY_SIZES,
+            1,
+            !vy,
+            dist,
+            1,
+            100,
+            reset,
+        )
+    frame(0)
+    frame(3)
+    frame(6, -6)
+    assert.equal(m.direction, 0)
+    assert.equal(m.back.y, 0)
+    for (let i = 0; i < 8; i++) frame(9, 5)
+    const high = m.front.y
+    frame(10, 5, 4)
+    assert.ok(m.front.y < high)
+    frame(13)
+    assert.ok(m.landing && m.impact > 2)
+    frame(130)
+    assert.ok(Math.abs(m.anchor - 130) < 10 && !m.plant)
+    frame(132, 0, Infinity, true)
+    assert.equal(m.impact, 0)
+    assert.equal(m.anchor, 135.5)
+})
+test('main muzzle and rotation through kick, recovery and wall crop', () => {
+    const lengths = [11, 20, 21, 19, 24, 28, 21, 21, 25]
+    assert.equal(RECOIL.length, lengths.length)
+    for (const [id, length] of lengths.entries())
+        for (const facing of [-1, 1])
+            for (const angle of [-Math.PI / 2, -0.55, 0, 0.7, Math.PI / 2])
+                for (const grip of [
+                    { x: 1, y: -3 },
+                    { x: 7.5, y: 6.5 },
+                ]) {
+                    const m = createMotion()
+                    m.facing = facing
+                    const pos = { x: 132, y: 77 }
+                    for (let i = 0; i < 20; i++) {
+                        updateWeapon(m, id, i === 0 ? 10 : 0, 1)
+                        muzzle(m, pos, grip, angle, length, i % 2 ? 10 : Infinity)
+                        assert.equal(m.rotation, angle)
+                        assert.equal(m.aimX, pos.x + (grip.x + Math.cos(angle) * length) * facing)
+                        assert.equal(m.aimY, pos.y + grip.y + Math.sin(angle) * length)
+                        assert.ok(m.recoil > 0)
+                        assert.ok(
+                            Math.abs(
+                                (m.tipX - grip.x) * Math.sin(angle) -
+                                    (m.tipY - grip.y) * Math.cos(angle),
+                            ) < 1e-8,
+                        )
+                    }
+                }
+})
+function sample(hz, s) {
+    const m = createMotion(),
+        out = []
+    for (let i = 0; i <= hz * 3; i++) {
+        const t = i / hz,
+            x = 132 * Math.min(t, Math.max(0, 2 - t))
+        updateMotion(
+            m,
+            { velocityX: t <= 1 ? 3 : t <= 2 ? -3 : 0 },
+            { x, y: 0 },
+            s,
+            1,
+            true,
+            Infinity,
+            i ? 60 / hz : 0,
+            t * 1000,
+        )
+        if (i % (hz / 12) === 0)
+            out.push([
+                m.front.x,
+                m.front.y,
+                m.back.x,
+                m.back.y,
+                m.hipX,
+                m.hipY,
+                m.lean * s.torso,
+                m.headX,
+                m.armX,
+                m.sway * 12,
+            ])
+    }
+    return out
+}

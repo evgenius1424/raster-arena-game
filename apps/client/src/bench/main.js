@@ -146,8 +146,11 @@ function renderMap(ctx) {
 function step(ctx) {
     time += FRAME_MS
     for (const p of ctx.players) p.prevAimAngle = p.aimAngle
-    const ticks = Physics.consumeTicks(time)
-    for (let i = 0; i < ticks; i++) tick(ctx)
+    if (ctx.scenario.pose) ctx.scenario.pose(ctx, (ctx.memo.frame = (ctx.memo.frame ?? -1) + 1))
+    else {
+        const ticks = Physics.consumeTicks(time)
+        for (let i = 0; i < ticks; i++) tick(ctx)
+    }
     Render.renderGame(ctx.players[0], ctx.remotes)
 }
 

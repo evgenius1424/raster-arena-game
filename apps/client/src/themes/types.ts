@@ -21,6 +21,7 @@ export interface Art {
 }
 
 export interface CharacterArt {
+    gear: Art
     head: Art
     torso: Art
     upperArm: Art
