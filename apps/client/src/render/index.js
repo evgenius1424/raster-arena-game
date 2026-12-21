@@ -19,7 +19,7 @@ import {
     addShaftShot,
     renderEffects as renderFx,
 } from './effects'
-import { initCamera, recalcCamera, setCameraHud, updateCamera } from './camera'
+import { initCamera, recalcCamera, setCameraFollow, setCameraHud, updateCamera } from './camera'
 import { createFpsMeter } from './hud'
 
 export const frameTimings = { players: 0, effects: 0, camera: 0, hud: 0, draw: 0 }
@@ -38,6 +38,7 @@ export const Render = {
     initSprites,
     setSceneReady,
     setHudVisible,
+    setCameraFollow,
     applyTheme,
     snapshot,
     renderGame,

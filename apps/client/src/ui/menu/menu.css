@@ -80,14 +80,8 @@
     letter-spacing: 0.2em;
     text-transform: uppercase;
     white-space: nowrap;
-    background: repeating-linear-gradient(
-        0deg,
-        #fff 0 0.045em,
-        rgba(255, 255, 255, 0.42) 0 0.075em
-    );
-    background-clip: text;
-    -webkit-background-clip: text;
-    color: transparent;
+    color: #fff;
+    text-shadow: 0 4px 40px rgba(0, 0, 0, 0.45);
 }
 
 .title-dock {
@@ -168,6 +162,134 @@
 
 .title p kbd {
     margin-right: 2px;
+}
+
+.touch {
+    gap: 14px;
+    padding: 180px max(18px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom))
+        max(18px, env(safe-area-inset-left));
+    background: linear-gradient(transparent, rgba(5, 6, 8, 0.55) 42%, rgba(5, 6, 8, 0.94));
+}
+
+.touch h1 {
+    width: 100%;
+    max-width: 480px;
+    margin: 0;
+    font-size: min(22.5vw, 104px);
+    line-height: 0.86;
+    letter-spacing: -0.035em;
+}
+
+.touch h1 span {
+    display: block;
+}
+
+.touch-panel {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+    max-width: 480px;
+    pointer-events: auto;
+}
+
+.touch-cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.menu-root .touch button {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s var(--out);
+}
+
+.menu-root .touch button:active {
+    transform: scale(0.97);
+}
+
+.menu-root .touch-card {
+    display: grid;
+    gap: 9px;
+    min-width: 0;
+    padding: 6px 6px 11px;
+    border-radius: 18px;
+    text-align: left;
+    background: var(--glass);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(20px) saturate(1.4);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+}
+
+.touch-card img {
+    width: 100%;
+    height: 84px;
+    border-radius: 13px;
+    object-fit: cover;
+}
+
+.touch-card .title-pick {
+    padding: 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.menu-root .touch-send {
+    height: 52px;
+    border-radius: 16px;
+    background: var(--text);
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.touch p {
+    margin: 0;
+    text-wrap: balance;
+    text-align: center;
+}
+
+@media (orientation: landscape) {
+    .touch {
+        grid-template-columns: 1fr minmax(0, 400px);
+        align-items: end;
+        gap: 24px;
+        padding-top: 90px;
+    }
+
+    .touch h1 {
+        justify-self: start;
+        font-size: min(11vw, 20vh, 104px);
+    }
+
+    .touch-panel {
+        gap: 8px;
+    }
+
+    .menu-root .touch-card {
+        grid-template-columns: 56px 1fr;
+        align-items: center;
+        padding: 6px;
+    }
+
+    .touch-card img {
+        height: 42px;
+        border-radius: 11px;
+    }
+
+    .touch-card .title-pick {
+        padding: 0;
+        font-size: 14px;
+    }
+
+    .menu-root .touch-send {
+        height: 46px;
+    }
+
+    .touch p {
+        display: none;
+    }
 }
 
 .pal-scrim {
@@ -561,7 +683,7 @@
 
 .menu-toast {
     position: absolute;
-    top: 7vh;
+    top: max(7vh, calc(env(safe-area-inset-top) + 10px));
     left: 50%;
     padding: 10px 18px;
     border-radius: 11px;
@@ -655,5 +777,11 @@
     .menu-root * {
         animation: none !important;
         transition: none !important;
+    }
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .pal-foot {
+        display: none;
     }
 }

@@ -31,6 +31,7 @@ import { chooseAutoSwitch, createWeaponTracker } from '../game/weaponChoice'
 import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
 import { copyText } from '../ui/clipboard'
 import { wipe } from '../ui/wipe'
+import { isTouch } from '../ui/device'
 import { activeTheme, onThemeChange, saveActiveTheme, setActiveTheme } from '../themes/active'
 import { createRecorder } from '../game/recorder'
 import { mountDevPanel } from '../ui/devPanel'
@@ -216,6 +217,7 @@ function startDemo() {
     demo.active = true
     setAutoBotEnabled(true, 'medium')
     Render.setHudVisible(false)
+    Render.setCameraFollow(isTouch)
 }
 
 function endDemo() {
@@ -223,6 +225,7 @@ function endDemo() {
     demo.active = false
     setAutoBotEnabled(false)
     Render.setHudVisible(true)
+    Render.setCameraFollow(false)
     restartMatch()
 }
 
@@ -322,7 +325,7 @@ function setupPointerLock() {
     gameRoot?.addEventListener('click', () => {
         Sound.unlock()
         const canvas = gameRoot.querySelector('canvas')
-        if (canvas && document.pointerLockElement !== canvas) {
+        if (!isTouch && canvas && document.pointerLockElement !== canvas) {
             canvas.requestPointerLock()
         }
     })

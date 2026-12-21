@@ -12,6 +12,7 @@ import type { MenuActions } from './menu/types'
 import { FULLSCREEN_KEY, toggleFullscreen, watchFullscreen } from './fullscreen'
 import { themedStyle } from './themedStyle'
 import './menu/menu.css'
+import { isTouch } from './device'
 import { devPanelOpen } from './devPanel'
 
 type Standing = {
@@ -102,7 +103,7 @@ export function mountOverlay() {
         }
     })
     document.getElementById('game')?.addEventListener('click', () => {
-        if (actions().isDemo()) resumeMatch()
+        if (!isTouch && actions().isDemo()) resumeMatch()
     })
     document.addEventListener('keyup', (e) => {
         if (e.key === 'Tab') showBoard(false)
