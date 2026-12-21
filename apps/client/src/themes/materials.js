@@ -1,6 +1,7 @@
 import { surfaces } from './grid'
 
 export const materials = {
+    noir: ['steel'],
     foundry: ['steel', 'concrete', 'glass', 'rubber'],
     wizard: ['stone', 'wood', 'iron'],
 }

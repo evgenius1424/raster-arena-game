@@ -1,3 +1,4 @@
+import { weather } from './weather'
 import { startLights } from './lights'
 import { backdrop, renderer, stage, theme, world } from './app'
 import { createHUD, updateHUD } from './hud'
@@ -65,6 +66,7 @@ function renderGame(player, bots = []) {
     renderPlayers(player, bots)
     const players = performance.now()
     renderEffects(player)
+    weather([player, ...bots.map((b) => b.player ?? b)])
     const effects = performance.now()
     updateCamera(player)
     const camera = performance.now()
