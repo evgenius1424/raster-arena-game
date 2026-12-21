@@ -140,7 +140,7 @@ function analyze(map: MapGrid) {
             }
         }
     }
-    return { floors, ceilings, platforms, open, walls, inner, outer, receivers }
+    return { floors, ceilings, platforms, walls, inner, outer, receivers }
 }
 
 function faceGradient(ctx: CanvasRenderingContext2D, dx: number, dy: number, alpha: number) {

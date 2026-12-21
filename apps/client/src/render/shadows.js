@@ -6,6 +6,8 @@ import { clipSpan, FADE_HEIGHT, findSurface } from './surface'
 
 const soft = gradient(0.32)
 const dense = gradient(0.78)
+// Most of the ellipse falls on the platform's face, where the feet don't hide it.
+const RISE = 0.3
 let grid
 
 export function setShadowGrid(map) {
@@ -45,7 +47,7 @@ export function updateShadow(rig) {
     if (simple) {
         if (height > 1) return hideShadow(rig)
         shadow.ambient.visible = false
-        place(shadow, shadow.core, run, x, top, 12, 4, 0.53)
+        place(shadow, shadow.core, run, x, top, 15, 8, 0.6)
         return
     }
     const lift = height / FADE_HEIGHT
@@ -58,9 +60,9 @@ export function updateShadow(rig) {
         run,
         x,
         top,
-        17 + spread + 10 * lift,
-        7 + 5 * lift - impact,
-        0.46 * (1 - lift),
+        20 + spread + 10 * lift,
+        13 + 5 * lift - impact,
+        0.55 * (1 - lift),
     )
     if (height >= 14) shadow.core.visible = false
     else
@@ -70,8 +72,8 @@ export function updateShadow(rig) {
             run,
             x,
             top,
-            10 + spread + 4 * lift,
-            3.8 - impact,
+            14 + spread + 4 * lift,
+            7 - impact,
             (0.68 + 0.25 * impact) * (1 - height / 14),
         )
 }
@@ -83,7 +85,7 @@ function place(shadow, sprite, run, x, y, radius, h, alpha) {
         sprite.visible = false
         return
     }
-    sprite.position.set(shadow.left, y - h * 0.42)
+    sprite.position.set(shadow.left, y - h * RISE)
     sprite.scale.set(width / 64, h / 64)
     sprite.alpha = alpha
     sprite.visible = true
