@@ -28,6 +28,7 @@ Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
 | 11  | Visual performance baseline  | [phase-11-visual-baseline.md](phase-11-visual-baseline.md)   | Same seed gives the same particles, draw calls and sprites; baselines checked in                                                                                                                                 |
 | 12  | Character grounding          | [phase-12-grounding.md](phase-12-grounding.md)               | Shadows stay on exposed surfaces in both themes, moving median within 3% and map bake within 20% of main                                                                                                         |
 | 13  | Character motion             | [phase-13-character-motion.md](phase-13-character-motion.md) | Planted drift under 1 px, matching poses within 0.5 px, level gait, exact aim and player updates within 10% of main                                                                                              |
+| 14  | Local lighting               | [phase-14-local-lighting.md](phase-14-local-lighting.md)     | No spill through one tile, bounded stacked fire, firing and explosions within 10% median and 15% p95 of main                                                                                                     |
 
 ## Dev URL parameters
 
