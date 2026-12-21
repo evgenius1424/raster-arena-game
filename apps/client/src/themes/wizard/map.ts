@@ -37,7 +37,7 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTML
     const torches = placeTorches(map, ceilings, rng)
 
     paintBackWall(ctx, width, height, seed)
-    masonry(ctx, map, windows, createRng(seed ^ 0x2def))
+    masonry(ctx, map, windows, seed)
     paintWindows(ctx, windows, rng)
     grain(ctx, 0, 0, width, height, 0.21, density)
     paintTorchLight(ctx, torches)
@@ -443,13 +443,15 @@ function candle(ctx: Ctx, x: number, y: number, h: number, d: number) {
     flame(ctx, d, x, y - h - 0.2, 2.4)
 }
 
-function masonry(ctx: Ctx, map: MapGrid, windows: Window[], rng: Rng) {
-    const { bays, ceilings, inner, corridors } = surfaces(map)
+function masonry(ctx: Ctx, map: MapGrid, windows: Window[], seed: number) {
+    const rng = createRng(seed ^ 0x2def)
+    const { bays, supports, inner } = surfaces(map)
     ctx.save()
     for (const { from, to, row } of bays) {
         const x = ((from + to + 1) * map.tileW) / 2
         const y = row * map.tileH
         if (
+            hash2(from, row, seed ^ 0x3c2) > 0.52 ||
             windows.some(
                 (win) =>
                     win.x < x + 24 && win.x + win.w > x - 24 && win.y < y && win.y + win.h > y - 60,
@@ -470,15 +472,13 @@ function masonry(ctx: Ctx, map: MapGrid, windows: Window[], rng: Rng) {
         ctx.stroke()
         ctx.fillStyle = '#27223c'
         for (const dx of [-21, 13]) ctx.fillRect(x + dx, y - 10, 8, 10)
-        if (rng() < 0.5) rune(ctx, x, y - 29, '#494264')
+        if (rng() < 0.5) {
+            ctx.globalAlpha = 0.35
+            rune(ctx, x, y - 29, '#494264')
+            ctx.globalAlpha = 1
+        }
     }
-    for (const { row, from, to } of ceilings) {
-        if (
-            !row ||
-            to - from < 2 ||
-            corridors.some((c) => c.row - row <= 4 && c.row > row && c.from <= to && c.to >= from)
-        )
-            continue
+    for (const { row, from, to } of supports) {
         const x = from * map.tileW,
             y = (row + 1) * map.tileH,
             w = (to - from + 1) * map.tileW

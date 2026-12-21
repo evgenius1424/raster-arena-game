@@ -31,14 +31,14 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     )
 
     paintBackWall(ctx, width, height, seed)
-    serviceBays(ctx, map, createRng(seed ^ 0x6daa))
+    serviceBays(ctx, map, seed)
     paintPipes(ctx, map, width, height, rng)
     braces(ctx, map)
     grain(ctx, 0, 0, width, height, 0.25, density)
     paintLampLight(ctx, lamps)
     paintContacts(ctx, map)
     paintCables(ctx, map, ceilings, rng)
-    paintTiles(ctx, map, strips)
+    paintTiles(ctx, map, strips, seed)
     paintPlatforms(ctx, map, 'foundry')
     paintLips(ctx, map, C.edgeLight)
     grain(ctx, 0, 0, width, height, 0.12, density)
@@ -109,14 +109,16 @@ function paintPipes(ctx: Ctx, map: MapGrid, width: number, height: number, rng: 
     }
 }
 
-function paintTiles(ctx: Ctx, map: MapGrid, strips: Run[]) {
+function paintTiles(ctx: Ctx, map: MapGrid, strips: Run[], seed: number) {
     const stripSet = new Set<string>()
     for (const run of strips)
         for (let c = run.from; c <= run.to; c++) stripSet.add(`${c},${run.row}`)
-    forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, stripSet.has(`${col},${row}`)))
+    forEachSolid(map, (col, row) =>
+        paintTile(ctx, map, col, row, stripSet.has(`${col},${row}`), seed),
+    )
 }
 
-function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, strip: boolean) {
+function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, strip: boolean, seed: number) {
     const s = (c: number, r: number) => map.solid(c, r)
     const top = !s(col, row - 1)
     const bottom = !s(col, row + 1)
@@ -179,7 +181,12 @@ function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, strip: bool
         ctx.fillStyle = rgba(C.edgeDark, 0.9)
         ctx.fillRect(x + tw - 1.2, y, 1.2, th)
     }
-    if (top && (left || right) && materialAt(map, 'foundry', col, row) === 'steel') {
+    if (
+        top &&
+        (left || right) &&
+        hash2(col, row, seed ^ 0x781) < 0.45 &&
+        materialAt(map, 'foundry', col, row) === 'steel'
+    ) {
         const joint = left ? x + 2 : x + tw - 9
         ctx.fillStyle = '#353344'
         ctx.fillRect(joint, y + 10, 7, 4)
@@ -320,11 +327,13 @@ function rivet(ctx: Ctx, x: number, y: number, r: number, color: string) {
     ctx.fill()
 }
 
-function serviceBays(ctx: Ctx, map: MapGrid, rng: Rng) {
+function serviceBays(ctx: Ctx, map: MapGrid, seed: number) {
+    const rng = createRng(seed ^ 0x6daa)
     for (const { row, from, to } of surfaces(map).bays) {
         const x = ((from + to + 1) * map.tileW) / 2
         const y = row * map.tileH
         const door = to - from >= 2
+        if (hash2(from, row, seed ^ 0x7ab) > (door ? 0.72 : 0.28)) continue
         const w = door ? 23 : 13
         const h = door ? 54 : 34
         ctx.fillStyle = '#0d1321'
@@ -353,15 +362,9 @@ function serviceBays(ctx: Ctx, map: MapGrid, rng: Rng) {
 }
 
 function braces(ctx: Ctx, map: MapGrid) {
-    const { ceilings, corridors, suspended } = surfaces(map)
-    for (const run of ceilings) {
+    const { supports, suspended } = surfaces(map)
+    for (const run of supports) {
         const { from, to, row } = run
-        if (
-            !row ||
-            to - from < 2 ||
-            corridors.some((c) => c.row - row <= 4 && c.row > row && c.from <= to && c.to >= from)
-        )
-            continue
         const y = (row + 1) * map.tileH
         const x = from * map.tileW
         const w = (to - from + 1) * map.tileW

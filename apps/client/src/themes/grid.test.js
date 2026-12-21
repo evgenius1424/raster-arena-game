@@ -42,3 +42,9 @@ test('the same grid can be baked for both themes without leaking platform materi
         assert.equal(materialAt(map, theme, 4, 1), kind)
     }
 })
+
+test('supports need a clear underside outside low passages', () => {
+    const s = surfaces(grid('.....', '.###.', '.....', '.....', '.....', '.....', '#####'))
+    assert.deepEqual(s.supports, s.long)
+    assert.deepEqual(surfaces(grid('.....', '.###.', '.....', '#####')).supports, [])
+})

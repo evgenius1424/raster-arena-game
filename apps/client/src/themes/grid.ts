@@ -165,7 +165,15 @@ function analyze(map: MapGrid) {
             if (c < cols) clearance[c] = floor ? 0 : height + 1
         }
     }
+    const supports = ceilings.filter(({ row, from, to }) => {
+        if (row === 0 || to - from < 2 || row + 2 >= rows) return false
+        for (let c = from; c <= to; c++) if (solid(c, row + 2)) return false
+        return !corridors.some(
+            (c) => c.row > row && c.row - row <= 4 && c.from <= to && c.to >= from,
+        )
+    })
     return {
+        supports,
         floors,
         ceilings,
         platforms,
