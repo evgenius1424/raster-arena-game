@@ -244,7 +244,12 @@ export interface ThemePack {
     id: string
     name: string
     clearColor: number
-    bakeMap(map: MapGrid, seed: number, density: number): HTMLCanvasElement
+    bakeMap(
+        map: MapGrid,
+        seed: number,
+        density: number,
+        onTorch?: (x: number, y: number) => void,
+    ): HTMLCanvasElement
     background(width: number, height: number, density: number): HTMLCanvasElement
     sizes: CharacterSizes
     skinColor(skinId: string): string

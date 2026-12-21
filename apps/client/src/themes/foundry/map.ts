@@ -31,16 +31,18 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     )
 
     paintBackWall(ctx, width, height, seed)
+    serviceBays(ctx, map, seed)
     paintPipes(ctx, map, width, height, rng)
-    grain(ctx, 0, 0, width, height, 0.35, density)
+    braces(ctx, map)
+    grain(ctx, 0, 0, width, height, 0.25, density)
     paintLampLight(ctx, lamps)
     paintContacts(ctx, map)
-    paintTiles(ctx, map, strips)
+    paintCables(ctx, map, ceilings, rng)
+    paintTiles(ctx, map, strips, seed)
     paintPlatforms(ctx, map, 'foundry')
     paintLips(ctx, map, C.edgeLight)
     grain(ctx, 0, 0, width, height, 0.12, density)
     paintStripGlow(ctx, map, strips)
-    paintCables(ctx, map, ceilings, rng)
     paintLampFixtures(ctx, lamps)
     return canvas
 }
@@ -66,7 +68,7 @@ function paintBackWall(ctx: Ctx, width: number, height: number, seed: number) {
             rivet(ctx, px + PANEL_W - 5, py + 5, 1.1, C.wallRivet)
             rivet(ctx, px + 5, py + PANEL_H - 5, 1.1, C.wallRivet)
             rivet(ctx, px + PANEL_W - 5, py + PANEL_H - 5, 1.1, C.wallRivet)
-            if (h < 0.2) vent(ctx, px + 14, py + 15, PANEL_W - 28, PANEL_H - 30)
+            if (h < 0.12) vent(ctx, px + 14, py + 15, PANEL_W - 28, PANEL_H - 30)
         }
     }
 }
@@ -107,14 +109,16 @@ function paintPipes(ctx: Ctx, map: MapGrid, width: number, height: number, rng: 
     }
 }
 
-function paintTiles(ctx: Ctx, map: MapGrid, strips: Run[]) {
+function paintTiles(ctx: Ctx, map: MapGrid, strips: Run[], seed: number) {
     const stripSet = new Set<string>()
     for (const run of strips)
         for (let c = run.from; c <= run.to; c++) stripSet.add(`${c},${run.row}`)
-    forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, stripSet.has(`${col},${row}`)))
+    forEachSolid(map, (col, row) =>
+        paintTile(ctx, map, col, row, stripSet.has(`${col},${row}`), seed),
+    )
 }
 
-function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, strip: boolean) {
+function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, strip: boolean, seed: number) {
     const s = (c: number, r: number) => map.solid(c, r)
     const top = !s(col, row - 1)
     const bottom = !s(col, row + 1)
@@ -176,6 +180,21 @@ function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, strip: bool
     if (right) {
         ctx.fillStyle = rgba(C.edgeDark, 0.9)
         ctx.fillRect(x + tw - 1.2, y, 1.2, th)
+    }
+    if (
+        top &&
+        (left || right) &&
+        hash2(col, row, seed ^ 0x781) < 0.45 &&
+        materialAt(map, 'foundry', col, row) === 'steel'
+    ) {
+        const joint = left ? x + 2 : x + tw - 9
+        ctx.fillStyle = '#353344'
+        ctx.fillRect(joint, y + 10, 7, 4)
+        ctx.fillStyle = '#97704a'
+        ctx.fillRect(joint + 1, y + 10, 2, 3)
+        ctx.fillRect(joint + 5, y + 10, 1, 2)
+        ctx.fillStyle = '#99a4b9'
+        ctx.fillRect(joint + 1, y + 1, 4, 1)
     }
     if (strip) {
         ctx.fillStyle = C.edgeDark
@@ -266,6 +285,11 @@ function paintCables(ctx: Ctx, map: MapGrid, ceilings: Run[], rng: Rng) {
 }
 
 function cable(ctx: Ctx, x0: number, x1: number, y: number, sag: number) {
+    for (const x of [x0, x1]) {
+        ctx.fillStyle = C.edgeDark
+        ctx.fillRect(x - 2, y, 4, 3)
+        rivet(ctx, x, y + 1, 0.75, C.edgeMid)
+    }
     const path = (dy: number) => {
         ctx.beginPath()
         ctx.moveTo(x0, y + dy)
@@ -301,4 +325,68 @@ function rivet(ctx: Ctx, x: number, y: number, r: number, color: string) {
     ctx.beginPath()
     ctx.arc(x, y, r, 0, Math.PI * 2)
     ctx.fill()
+}
+
+function serviceBays(ctx: Ctx, map: MapGrid, seed: number) {
+    const rng = createRng(seed ^ 0x6daa)
+    for (const { row, from, to } of surfaces(map).bays) {
+        const x = ((from + to + 1) * map.tileW) / 2
+        const y = row * map.tileH
+        const door = to - from >= 2
+        if (hash2(from, row, seed ^ 0x7ab) > (door ? 0.72 : 0.28)) continue
+        const w = door ? 23 : 13
+        const h = door ? 54 : 34
+        ctx.fillStyle = '#0d1321'
+        ctx.fillRect(x - w - 3, y - h - 3, w * 2 + 6, h + 3)
+        ctx.fillStyle = vGradient(ctx, y - h, y, [
+            [0, '#262f44'],
+            [1, '#141b2a'],
+        ])
+        ctx.fillRect(x - w, y - h, w * 2, h)
+        ctx.fillStyle = '#111827'
+        ctx.fillRect(x, y - h, 2, h)
+        if (door) {
+            for (let i = -3; i <= 3; i++) {
+                ctx.fillStyle = '#564733'
+                ctx.fillRect(x + i * 5, y - h + 3, 3, 2)
+            }
+        } else vent(ctx, x - 10, y - h + 4, 20, 10)
+        ctx.fillStyle = '#354156'
+        ctx.fillRect(x - 5, y - 21, 3, 6)
+        ctx.fillRect(x + 4, y - 21, 3, 6)
+        ctx.fillStyle = 'rgba(6,9,16,0.48)'
+        ctx.beginPath()
+        ctx.ellipse(x + (rng() - 0.5) * w, y, 6 + rng() * 12, 2 + rng() * 2, 0, 0, Math.PI * 2)
+        ctx.fill()
+    }
+}
+
+function braces(ctx: Ctx, map: MapGrid) {
+    const { supports, suspended } = surfaces(map)
+    for (const run of supports) {
+        const { from, to, row } = run
+        const y = (row + 1) * map.tileH
+        const x = from * map.tileW
+        const w = (to - from + 1) * map.tileW
+        const depth = suspended.some((r) => r.row === row && r.from === from) ? 8 : 13
+        for (const side of [1, -1]) {
+            ctx.save()
+            ctx.translate(side === 1 ? x : x + w, y)
+            ctx.scale(side, 1)
+            ctx.beginPath()
+            ctx.moveTo(6, 0)
+            ctx.lineTo(6, depth)
+            ctx.lineTo(32, 0)
+            ctx.strokeStyle = '#101727'
+            ctx.lineWidth = 5
+            ctx.stroke()
+            ctx.strokeStyle = '#303c52'
+            ctx.lineWidth = 2
+            ctx.stroke()
+            ctx.fillStyle = '#30394e'
+            ctx.fillRect(2, 0, 10, 5)
+            rivet(ctx, 7, 2, 1, C.edgeDark)
+            ctx.restore()
+        }
+    }
 }

@@ -26,7 +26,14 @@ interface Window {
 
 type Ctx = CanvasRenderingContext2D
 
-export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTMLCanvasElement {
+const CORBEL = [26, 17, 9]
+
+export function bakeWizardMap(
+    map: MapGrid,
+    seed: number,
+    density: number,
+    onTorch?: (x: number, y: number) => void,
+): HTMLCanvasElement {
     const width = map.cols * map.tileW
     const height = map.rows * map.tileH
     const { canvas, ctx } = createArt(width, height, density)
@@ -37,19 +44,21 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTML
     const torches = placeTorches(map, ceilings, rng)
 
     paintBackWall(ctx, width, height, seed)
+    masonry(ctx, map, windows, seed)
     paintWindows(ctx, windows, rng)
-    grain(ctx, 0, 0, width, height, 0.3, density)
+    grain(ctx, 0, 0, width, height, 0.21, density)
     paintTorchLight(ctx, torches)
+    paintVines(ctx, map, ceilings, createRng(seed ^ 0x481))
+    paintBanners(ctx, map, ceilings, torches, createRng(seed ^ 0x482))
     paintContacts(ctx, map)
     forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, seed))
     paintPlatforms(ctx, map, 'wizard')
     paintLips(ctx, map, shade(W.stoneTop, 0.55))
     grain(ctx, 0, 0, width, height, 0.14, density)
     paintMoss(ctx, map, floors, rng)
-    paintVines(ctx, map, ceilings, rng)
-    paintBanners(ctx, map, ceilings, rng)
-    paintCandles(ctx, map, floors, rng, density)
+    paintCandles(ctx, map, floors, createRng(seed ^ 0x483), density)
     paintTorches(ctx, torches, density)
+    if (onTorch) for (const t of torches) onTorch(t.x, t.y - 5)
     return canvas
 }
 
@@ -190,7 +199,7 @@ function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, seed: numbe
         const offset = brickRow % 2 ? BRICK_W / 2 : 0
         for (let bx = x - offset - (x % BRICK_W); bx < x + tw; bx += BRICK_W) {
             const h = hash2(Math.floor(bx / BRICK_W), brickRow, seed)
-            const base = deep ? W.stoneDeep : shade(W.stoneMid, (h - 0.5) * 0.25)
+            const base = deep ? W.stoneDeep : shade(W.stoneMid, (h - 0.5) * 0.34)
             const top0 = by === 0 && top
             ctx.fillStyle = vGradient(ctx, y + by, y + by + BRICK_H, [
                 [0, top0 ? W.stoneTop : shade(base, 0.12)],
@@ -212,6 +221,7 @@ function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, seed: numbe
         ])
         ctx.fillRect(x, y, tw, 3)
     }
+    if (top && hash2(col, row, seed ^ 0x172) < 0.2) crack(ctx, x + tw / 2, y + 2, 0.65)
     if (bottom) {
         ctx.fillStyle = vGradient(ctx, y + th - 4, y + th, [
             [0, rgba(W.ink, 0)],
@@ -317,13 +327,14 @@ function vine(ctx: Ctx, x: number, y: number, len: number, rng: Rng) {
     }
 }
 
-function paintBanners(ctx: Ctx, map: MapGrid, ceilings: Run[], rng: Rng) {
+function paintBanners(ctx: Ctx, map: MapGrid, ceilings: Run[], torches: Torch[], rng: Rng) {
     for (const run of ceilings) {
-        if (run.to - run.from < 4 || rng() > 0.45) continue
+        if (run.to - run.from < 4 || rng() > 0.7) continue
         const y = (run.row + 1) * map.tileH
         const x = (run.from + 1 + Math.floor(rng() * (run.to - run.from - 2))) * map.tileW + 8
         const h = Math.min(30, reachBelow(map, x, run.row + 1, 60) - 14)
         if (h < 14) continue
+        if (torches.some((t) => Math.abs(t.x - x - 6) < 16 && Math.abs(t.y - y) < 40)) continue
         banner(ctx, x, y, 12, h, rng() < 0.5 ? '#5a2a8a' : '#2a3a7a')
     }
 }
@@ -335,6 +346,8 @@ function banner(ctx: Ctx, x: number, y: number, w: number, h: number, color: str
     ctx.moveTo(x, y + 1)
     ctx.lineTo(x + w, y + 1)
     ctx.lineTo(x + w, y + h)
+    ctx.lineTo(x + w - 2, y + h - 4)
+    ctx.lineTo(x + w - 3, y + h - 2)
     ctx.lineTo(x + w / 2, y + h - 4)
     ctx.lineTo(x, y + h)
     ctx.closePath()
@@ -343,7 +356,7 @@ function banner(ctx: Ctx, x: number, y: number, w: number, h: number, color: str
         [1, shade(color, -0.4)],
     ])
     ctx.fill()
-    ctx.strokeStyle = W.gold
+    ctx.strokeStyle = W.goldDark
     ctx.lineWidth = 0.7
     ctx.stroke()
     ctx.fillStyle = W.gold
@@ -354,6 +367,8 @@ function banner(ctx: Ctx, x: number, y: number, w: number, h: number, color: str
     ctx.lineTo(x + w / 2 - 2.6, y + h * 0.45)
     ctx.closePath()
     ctx.fill()
+    ctx.fillStyle = '#513329'
+    for (const dx of [1, w - 3]) ctx.fillRect(x + dx, y, 2, 4)
     ctx.fillStyle = rgba('#000000', 0.25)
     ctx.fillRect(x + w - 2.4, y + 1, 2.4, h - 2)
 }
@@ -411,8 +426,8 @@ function paintTorches(ctx: Ctx, torches: Torch[], d: number) {
 
 function paintCandles(ctx: Ctx, map: MapGrid, floors: Run[], rng: Rng, d: number) {
     for (const run of floors) {
-        if (run.row === 0 || rng() > 0.3) continue
-        const x = (run.from + rng() * (run.to - run.from + 1)) * map.tileW
+        if (run.row === 0 || run.from === run.to || rng() > 0.32) continue
+        const x = rng() < 0.5 ? run.from * map.tileW + 5 : (run.to + 1) * map.tileW - 12
         const y = run.row * map.tileH
         if (map.solid(Math.floor(x / map.tileW), run.row - 1)) continue
         const count = 1 + Math.floor(rng() * 3)
@@ -424,7 +439,7 @@ function candle(ctx: Ctx, x: number, y: number, h: number, d: number) {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.fillStyle = radial(ctx, x, y - h - 2, 14, [
-        [0, rgba(W.fire, 0.3)],
+        [0, rgba(W.fire, 0.16)],
         [1, rgba(W.fire, 0)],
     ])
     ctx.fillRect(x - 14, y - h - 16, 28, 28)
@@ -434,5 +449,75 @@ function candle(ctx: Ctx, x: number, y: number, h: number, d: number) {
         [1, '#b8a88a'],
     ])
     ctx.fillRect(x - 0.9, y - h, 1.8, h)
-    flame(ctx, d, x, y - h - 0.2, 3)
+    flame(ctx, d, x, y - h - 0.2, 2.4)
+}
+
+function masonry(ctx: Ctx, map: MapGrid, windows: Window[], seed: number) {
+    const rng = createRng(seed ^ 0x2def)
+    const { bays, supports, inner } = surfaces(map)
+    ctx.save()
+    for (const { from, to, row } of bays) {
+        const x = ((from + to + 1) * map.tileW) / 2
+        const y = row * map.tileH
+        if (
+            hash2(from, row, seed ^ 0x3c2) > 0.52 ||
+            windows.some(
+                (win) =>
+                    win.x < x + 24 && win.x + win.w > x - 24 && win.y < y && win.y + win.h > y - 60,
+            )
+        )
+            continue
+        ctx.beginPath()
+        ctx.moveTo(x - 17, y)
+        ctx.arc(x, y - 34, 17, Math.PI, 2 * Math.PI)
+        ctx.lineTo(x + 17, y)
+        ctx.fillStyle = vGradient(ctx, y - 52, y, [
+            [0, '#110e21'],
+            [1, '#211d36'],
+        ])
+        ctx.fill()
+        ctx.lineWidth = 6
+        for (let i = 0; i < 7; i++) {
+            const a = Math.PI * (1 + i / 7)
+            ctx.beginPath()
+            ctx.arc(x, y - 34, 19, a + 0.03, a + Math.PI / 7 - 0.03)
+            ctx.strokeStyle = backStone(from + i, row, seed)
+            ctx.stroke()
+        }
+        for (const dx of [-22, 16])
+            for (let i = 0; i < 4; i++) {
+                ctx.fillStyle = backStone(from + dx, row + i, seed)
+                ctx.fillRect(x + dx, y - 33 + i * 8.5, 6, 7.5)
+            }
+        if (rng() < 0.5) {
+            ctx.globalAlpha = 0.35
+            rune(ctx, x, y - 29, '#494264')
+            ctx.globalAlpha = 1
+        }
+    }
+    for (const { row, from, to } of supports) {
+        const y = (row + 1) * map.tileH
+        for (const side of [1, -1]) {
+            const x = (side === 1 ? from : to + 1) * map.tileW
+            CORBEL.forEach((w, i) => {
+                const left = side === 1 ? x + 2 : x - 2 - w
+                ctx.fillStyle = W.ink
+                ctx.fillRect(left - 1, y + i * 6, w + 2, 7)
+                ctx.fillStyle = backStone(from + i, row + side, seed)
+                ctx.fillRect(left, y + i * 6, w, 5)
+            })
+        }
+    }
+    ctx.fillStyle = 'rgba(18,34,36,.46)'
+    for (const { x, y, dx, dy } of inner) {
+        if (dy > 0) continue
+        ctx.beginPath()
+        ctx.ellipse(x + dx * 4, y, 13, 6, 0, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    ctx.restore()
+}
+
+function backStone(col: number, row: number, seed: number) {
+    return shade('#3b3645', (hash2(col, row, seed ^ 0x51c) - 0.5) * 0.3)
 }

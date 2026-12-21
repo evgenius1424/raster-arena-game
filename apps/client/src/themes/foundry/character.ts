@@ -26,8 +26,8 @@ const SKINS: Record<string, string> = {
     nuker: '#4dffa0',
 }
 
-const SUIT = '#2d3546'
-const PLATE = '#6a7891'
+const SUIT = '#3a4458'
+const PLATE = '#798aa6'
 const BOOT = '#161a23'
 const LINE = 0.7
 

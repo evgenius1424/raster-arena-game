@@ -140,7 +140,54 @@ function analyze(map: MapGrid) {
             }
         }
     }
-    return { floors, ceilings, platforms, walls, inner, outer, receivers }
+    const long = platforms.filter((run) => run.to - run.from >= 2)
+    const short = platforms.filter((run) => run.to - run.from < 2)
+    const suspended = platforms.filter(
+        ({ from, to, row }) =>
+            from > 0 && to + 1 < cols && !solid(from - 1, row) && !solid(to + 1, row),
+    )
+    const clearance = new Uint16Array(cols)
+    const corridors: Run[] = []
+    const bays: Run[] = []
+    for (let row = 0; row < rows; row++) {
+        let start = 0
+        let last = 0
+        for (let c = 0; c <= cols; c++) {
+            const floor = c < cols && solid(c, row)
+            const height = clearance[c]
+            const kind = !floor ? 0 : height >= 4 ? 2 : height && height < row ? 1 : 0
+            if (kind !== last) {
+                if (last && c - start >= 2)
+                    (last === 1 ? corridors : bays).push({ row, from: start, to: c - 1 })
+                start = c
+                last = kind
+            }
+            if (c < cols) clearance[c] = floor ? 0 : height + 1
+        }
+    }
+    const supports = ceilings.filter(({ row, from, to }) => {
+        if (row === 0 || to - from < 2 || row + 2 >= rows) return false
+        for (let c = from; c <= to; c++) if (solid(c, row + 2)) return false
+        return !corridors.some(
+            (c) => c.row > row && c.row - row <= 4 && c.from <= to && c.to >= from,
+        )
+    })
+    return {
+        supports,
+        floors,
+        ceilings,
+        platforms,
+        walls,
+        inner,
+        outer,
+        receivers,
+        open,
+        long,
+        short,
+        suspended,
+        corridors,
+        bays,
+    }
 }
 
 function faceGradient(ctx: CanvasRenderingContext2D, dx: number, dy: number, alpha: number) {

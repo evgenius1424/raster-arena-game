@@ -14,6 +14,8 @@ import { World } from '../game/world'
 import { Render, frameTimings } from '../render'
 import { renderer, stage, theme } from '../render/app'
 import { loadAssets } from '../render/assets'
+import { createMapGrid } from '../render/map'
+import { listThemes } from '../themes'
 import { getView } from '../render/camera'
 import { setClock } from '../render/clock'
 import { fxStats, particleCount } from '../render/fx'
@@ -58,7 +60,9 @@ async function start(scenario) {
         step(ctx)
         probe.waitForGpu()
     }
-    finish(await measure(ctx, scenario, probe))
+    const result = await measure(ctx, scenario, probe)
+    if (scenarioId === 'churn') result.bakes = await measureBakes()
+    finish(result)
 }
 
 async function createScene(scenario) {
@@ -326,4 +330,35 @@ function finish(result) {
 
 function nextFrame() {
     return new Promise((resolve) => requestAnimationFrame(resolve))
+}
+
+async function measureBakes() {
+    const density = getView().density
+    const seed = hashString(seedText)
+    const bakes = []
+    for (const map of ['crucible', 'spire']) {
+        if (!(await Map.loadFromName(map))) throw new Error('Missing map ' + map)
+        for (const pack of listThemes()) {
+            const samples = []
+            let textureBytes
+            for (let i = 0; i < 21; i++) {
+                const grid = createMapGrid()
+                const start = performance.now()
+                const canvas = pack.bakeMap(grid, seed, density)
+                const elapsed = performance.now() - start
+                if (i) samples.push(elapsed)
+                textureBytes = canvas.width * canvas.height * 4
+                canvas.width = 0
+            }
+            bakes.push({
+                map,
+                theme: pack.id,
+                density,
+                textureBytes,
+                samples: samples.length,
+                bakeMs: summarize(samples),
+            })
+        }
+    }
+    return bakes
 }

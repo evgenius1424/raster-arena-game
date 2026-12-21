@@ -111,7 +111,7 @@ export function addExplosion(x, y, type, proj) {
         size0: r * 0.38,
         size1: ringDiameter(r),
         color: style.fire,
-        alpha: 0.67,
+        alpha: 0.49,
         life: plasma ? 9 : bfg ? 20 : 15,
         expansion: 0.52,
     })
