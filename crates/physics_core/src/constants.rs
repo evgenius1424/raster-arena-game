@@ -32,7 +32,7 @@ pub const STAND_HEAD_OFFSET: f32 = 16.0;
 pub const SPEED_JUMP_Y: [f32; 7] = [0.0, 0.0, 0.4, 0.8, 1.0, 1.2, 1.4];
 pub const SPEED_JUMP_X: [f32; 7] = [0.0, 0.33, 0.8, 1.1, 1.4, 1.8, 2.2];
 
-pub const DEFAULT_AMMO: [i32; WEAPON_COUNT] = [-1, 100, 0, 0, 0, 0, 0, 0, 0];
+pub const DEFAULT_AMMO: [i32; WEAPON_COUNT] = [-1, 100, 0, 3, 5, 0, 0, 0, 0];
 pub const FULL_AMMO: [i32; WEAPON_COUNT] = [-1, 100, 10, 5, 20, 10, 30, 50, 2];
 pub const PICKUP_AMMO: [i32; WEAPON_COUNT] = [-1, 50, 10, 5, 5, 5, 30, 50, 2];
 pub const MAX_AMMO: [i32; WEAPON_COUNT] = [-1, 150, 20, 10, 20, 10, 60, 100, 2];

@@ -689,7 +689,7 @@ mod tests {
         let state = &mut sim.players.states[0];
         assert_eq!(state.current_weapon, WeaponId::Machine as i32);
         assert_eq!(state.ammo, physics_core::constants::DEFAULT_AMMO);
-        assert_eq!(state.weapons.iter().filter(|&&owned| owned).count(), 2);
+        assert_eq!(state.weapons.iter().filter(|&&owned| owned).count(), 4);
         apply_input_to_state(
             &PlayerInput {
                 weapon_switch: Some(WeaponId::Bfg),
