@@ -1,3 +1,39 @@
-import { getTheme } from './index'
+import { getTheme, listThemes } from './index'
 
-export const activeTheme = getTheme(new URLSearchParams(location.search).get('theme'))
+const STORAGE_KEY = 'ra-theme'
+const listeners = new Set<() => void>()
+
+export let activeTheme = getTheme(readThemeId())
+let savedId = activeTheme.id
+
+export function setActiveTheme(id: string) {
+    const next = getTheme(id)
+    if (next === activeTheme) return
+    activeTheme = next
+    for (const fn of listeners) fn()
+}
+
+export function savedThemeId() {
+    return savedId
+}
+
+export function saveActiveTheme() {
+    savedId = activeTheme.id
+    localStorage.setItem(STORAGE_KEY, activeTheme.id)
+    const url = new URL(location.href)
+    if (!url.searchParams.has('theme')) return
+    url.searchParams.set('theme', activeTheme.id)
+    history.replaceState(history.state, '', url)
+}
+
+export function onThemeChange(fn: () => void) {
+    listeners.add(fn)
+    return () => listeners.delete(fn)
+}
+
+function readThemeId() {
+    const params = new URLSearchParams(location.search)
+    if (params.has('theme') || params.has('bench')) return params.get('theme')
+    const saved = localStorage.getItem(STORAGE_KEY)
+    return listThemes().some((theme) => theme.id === saved) ? saved : null
+}

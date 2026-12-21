@@ -1,10 +1,17 @@
-import { resetInput, Sound } from '../core/helpers'
+import { createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { resetInput } from '../core/helpers'
 import { Match } from '../game/match'
-import { activeTheme as theme } from '../themes/active'
-import { MODE_NAMES, TEAM_COLORS, mountMatchHud } from './matchHud'
-import { renderScreen, type MenuActions, type Screen } from './menu'
-import { focusOnHover, handleMenuKey, rememberFocus, restoreFocus } from './menuNav'
+import { activeTheme as theme, onThemeChange } from '../themes/active'
+import { TEAM_COLORS, mountMatchHud } from './matchHud'
+import { modeOf } from './menu/catalog'
+import { Shell } from './menu/Shell'
+import { stepTheme } from './menu/rows'
+import { menu, refresh, toast } from './menu/store'
+import type { MenuActions } from './menu/types'
 import { FULLSCREEN_KEY, toggleFullscreen, watchFullscreen } from './fullscreen'
+import { themedStyle } from './themedStyle'
+import './menu/menu.css'
 import { devPanelOpen } from './devPanel'
 
 type Standing = {
@@ -22,6 +29,8 @@ type KillEvent = {
     weapon: number | null
     localInvolved: boolean
 }
+const THEME_KEY = 't'
+const MENU_KEY = 'k'
 const FEED_LIMIT = 5
 const FEED_TTL_MS = 4500
 
@@ -29,39 +38,51 @@ const ui = {
     root: null as HTMLElement | null,
     feed: null as HTMLElement | null,
     board: null as HTMLElement | null,
-    menu: null as HTMLElement | null,
-    screen: 'hub' as Screen,
 }
 
 export function mountOverlay() {
-    injectStyle()
+    themedStyle(overlayStyle)
     const root = el('div', 'ra-overlay')
     ui.root = root
     ui.feed = el('div', 'ra-feed')
     ui.board = el('div', 'ra-board ra-hidden')
-    ui.menu = el('div', 'ra-menu ra-hidden')
-    root.append(ui.feed, ui.board, ui.menu)
+    const shell = el('div', 'menu-root')
+    root.append(ui.feed, ui.board, shell)
     document.body.append(root)
-    focusOnHover(ui.menu)
-    watchFullscreen(() => refreshMenu())
+    document.body.classList.toggle('ra-demo', actions().isDemo())
+    createRoot(shell).render(
+        createElement(Shell, {
+            actions: actions(),
+            open: openMenu,
+            close: closeMenu,
+            play: resumeMatch,
+        }),
+    )
+    watchFullscreen(refresh)
+    onThemeChange(refresh)
     mountMatchHud(root)
 
     Match.onKill((event: KillEvent) => pushFeed(event))
     Match.onChange(() => {
         if (!ui.board?.classList.contains('ra-hidden')) renderBoard()
-        if (!ui.menu?.classList.contains('ra-hidden')) renderMenu()
+        refresh()
     })
 
     let wasLocked = false
     document.addEventListener('pointerlockchange', () => {
         const locked = !!document.pointerLockElement
-        if (wasLocked && !locked && !menuOpen() && !devPanelOpen()) openMenu()
+        if (wasLocked && !locked && !menu.open && !devPanelOpen()) openMenu()
         wasLocked = locked
     })
     window.addEventListener(
         'keydown',
         (e) => {
-            if (menuOpen() && ui.menu) handleMenuKey(ui.menu, e, back)
+            if (e.key.toLowerCase() !== MENU_KEY || !(e.metaKey || e.ctrlKey)) return
+            e.preventDefault()
+            e.stopImmediatePropagation()
+            if (e.repeat) return
+            if (menu.open) closeMenu()
+            else openMenu()
         },
         true,
     )
@@ -69,13 +90,19 @@ export function mountOverlay() {
         if (isTyping(e)) return
         if (e.key.toLowerCase() === FULLSCREEN_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
             void toggleFullscreen()
+        } else if (e.key.toLowerCase() === THEME_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
+            stepTheme(actions(), 1)
+            if (!actions().isDemo()) toast(theme.name)
         } else if (e.key === 'Tab') {
             e.preventDefault()
-            showBoard(true)
+            if (!actions().isDemo()) showBoard(true)
         } else if (e.key === 'Escape') {
             e.preventDefault()
-            if (!menuOpen()) openMenu()
+            if (!menu.open) openMenu()
         }
+    })
+    document.getElementById('game')?.addEventListener('click', () => {
+        if (actions().isDemo()) resumeMatch()
     })
     document.addEventListener('keyup', (e) => {
         if (e.key === 'Tab') showBoard(false)
@@ -106,7 +133,7 @@ function pushFeed(event: KillEvent) {
 
 function matchLine() {
     const m = Match.state
-    const parts = [MODE_NAMES[m.mode] ?? m.mode, m.phase]
+    const parts = [modeOf(m.mode).name, m.phase]
     if (m.leftMs !== null) parts.push(clock(m.leftMs))
     if (m.fragLimit > 0) parts.push(`to ${m.fragLimit}`)
     return parts.join(' · ')
@@ -144,86 +171,42 @@ function renderBoard() {
     ui.board.replaceChildren(heading('Scores'), span(matchLine(), 'ra-note'), table)
 }
 
-export function showMenu(screen: Screen = ui.screen) {
-    ui.screen = screen
-    if (menuOpen()) renderMenu(true)
-    else openMenu()
+export function showMenu() {
+    if (!menu.open) openMenu()
+    else refresh()
 }
 
 export function refreshMenu() {
-    if (menuOpen()) renderMenu()
-}
-
-function menuOpen() {
-    return !!ui.menu && !ui.menu.classList.contains('ra-hidden')
+    if (menu.open) refresh()
 }
 
 function openMenu() {
-    if (!ui.menu) return
     resetInput()
+    menu.open = true
     if (document.pointerLockElement) document.exitPointerLock()
-    ui.menu.classList.remove('ra-hidden')
-    Match.setPaused(!actions().isOnline())
-    renderMenu(true)
+    showBoard(false)
+    Match.setPaused(!actions().isOnline() && !actions().isDemo())
+    refresh()
 }
 
 function closeMenu() {
+    if (!actions().isDemo()) return resumeMatch()
+    menu.open = false
+    refresh()
+}
+
+function resumeMatch() {
     resetInput()
-    ui.menu?.classList.add('ra-hidden')
-    ui.screen = 'hub'
+    if (actions().isDemo()) ui.feed?.replaceChildren()
+    actions().play()
+    menu.open = false
+    document.body.classList.remove('ra-demo')
     Match.setPaused(false)
+    refresh()
     ;(document.activeElement as HTMLElement | null)?.blur()
     const canvas = document.querySelector<HTMLCanvasElement>('#game canvas')
     const lock = canvas?.requestPointerLock() as Promise<void> | undefined
     lock?.catch?.(() => {})
-}
-
-function back() {
-    if (ui.screen !== 'hub') goTo('hub')
-    else closeMenu()
-}
-
-function renderMenu(force = false) {
-    if (!ui.menu) return
-    const memory = rememberFocus(ui.menu, ui.menu.dataset.screen ?? '')
-    if (!force && document.activeElement instanceof HTMLInputElement && memory) return
-    const panel = renderScreen(ui.screen, {
-        actions: actions(),
-        close: closeMenu,
-        go: goTo,
-        rerender: () => renderMenu(true),
-    })
-    panel.append(navHint())
-    ui.menu.replaceChildren(panel)
-    ui.menu.dataset.screen = ui.screen
-    restoreFocus(ui.menu, ui.screen, memory)
-}
-
-function navHint() {
-    const hint = el('div', 'ra-navhint')
-    for (const [keys, what] of [
-        ['↑ ↓ ← →', 'move'],
-        ['Enter', 'select'],
-        ['Esc', ui.screen === 'hub' ? 'resume' : 'back'],
-        ['F', 'fullscreen'],
-    ]) {
-        const item = el('span')
-        item.append(span(keys, 'ra-kbd'), document.createTextNode(` ${what}`))
-        hint.append(item)
-    }
-    return hint
-}
-
-function goTo(screen: Screen) {
-    const from = ui.screen
-    ui.screen = screen
-    Sound.play('uiTick')
-    renderMenu(true)
-    if (screen === 'hub' && from !== 'hub') focusTile(from)
-}
-
-function focusTile(screen: Screen) {
-    ui.menu?.querySelector<HTMLElement>(`[data-screen="${screen}"]`)?.focus()
 }
 
 function actions(): MenuActions {
@@ -279,10 +262,9 @@ function rgba(color: number, alpha: number) {
     return `rgba(${(color >> 16) & 255},${(color >> 8) & 255},${color & 255},${alpha})`
 }
 
-function injectStyle() {
+function overlayStyle() {
     const t = theme.ui
-    const style = document.createElement('style')
-    style.textContent = `
+    return `
 .ra-overlay { position: fixed; inset: 0; pointer-events: none; font-family: ${t.font}; color: ${hex(t.text)}; z-index: 20; }
 .ra-hidden { display: none !important; }
 .ra-feed { position: absolute; top: 16px; right: 20px; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
@@ -290,88 +272,21 @@ function injectStyle() {
 .ra-kill-local { border-color: ${rgba(t.accent, 0.7)}; }
 .ra-kill .ra-weapon { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: ${hex(t.dim)}; }
 .ra-fade { opacity: 0; }
-${MENU_STYLE}
+${BOARD_STYLE}
 `
-    document.head.append(style)
 }
 
-const MENU_STYLE = `
-.ra-menu, .ra-board {
-  --ra-bg: rgba(17, 18, 21, 0.94); --ra-line: rgba(255, 255, 255, 0.08); --ra-line-hi: rgba(255, 255, 255, 0.32);
-  --ra-fill: rgba(255, 255, 255, 0.035); --ra-fill-hi: rgba(255, 255, 255, 0.09); --ra-sel: rgba(255, 255, 255, 0.13);
-  --ra-text: #ededf0; --ra-dim: #8e929b; --ra-faint: #5f636b; --ra-ink: #0e0f11; --ra-good: #7fd99a; --ra-bad: #ff8a80;
+const BOARD_STYLE = `
+.ra-board {
+  --ra-bg: rgba(17, 18, 21, 0.94); --ra-line: rgba(255, 255, 255, 0.08); --ra-fill-hi: rgba(255, 255, 255, 0.09); --ra-text: #ededf0; --ra-dim: #8e929b;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ra-text);
   -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums;
 }
-.ra-menu, .ra-menu *, .rt-strip, .rt-strip * { cursor: none !important; }
-.ra-menu { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6, 7, 9, 0.62); backdrop-filter: blur(10px) saturate(0.5); pointer-events: auto; animation: ra-fade-in .14s ease-out; }
-.ra-panel { width: 400px; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 28px 30px 18px; border-radius: 14px; background: var(--ra-bg); border: 1px solid var(--ra-line); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55); scrollbar-width: thin; scrollbar-color: var(--ra-line-hi) transparent; }
-.ra-panel.ra-wide { width: 640px; }
-.ra-menu h2, .ra-board h2 { margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--ra-text); }
-.ra-menu h3 { margin: 24px 0 10px; font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; color: var(--ra-dim); }
-.ra-panel button { font: inherit; font-size: 15px; font-weight: 600; color: var(--ra-text); background: var(--ra-fill); border: 1px solid var(--ra-line); border-radius: 9px; padding: 11px 14px; width: 100%; margin-top: 8px; transition: background .12s, border-color .12s, transform .12s; outline: none; }
-.ra-panel button:hover, .ra-panel button:focus { background: var(--ra-fill-hi); border-color: var(--ra-line-hi); }
-.ra-panel button:focus { box-shadow: 0 0 0 2px var(--ra-ink), 0 0 0 4px var(--ra-text); }
-.ra-panel button:active { transform: scale(0.985); }
-.ra-panel button:disabled { opacity: 0.4; }
-.ra-panel button.ra-primary { background: var(--ra-text); color: var(--ra-ink); border-color: transparent; font-weight: 700; }
-.ra-panel button.ra-primary:hover, .ra-panel button.ra-primary:focus { background: #fff; }
-.ra-panel button.ra-on { background: var(--ra-sel); border-color: var(--ra-text); }
-.ra-panel button.ra-small, .ra-panel button.ra-chip { width: auto; margin: 0; padding: 7px 13px; font-size: 14px; }
-.ra-panel button.ra-small { min-width: 36px; }
-.ra-panel .ra-input { font: inherit; font-size: 15px; color: var(--ra-text); background: var(--ra-fill); border: 1px solid var(--ra-line); border-radius: 9px; padding: 9px 11px; flex: 1; min-width: 0; outline: none; }
-.ra-panel .ra-input:focus { border-color: var(--ra-line-hi); background: var(--ra-fill-hi); }
-.ra-panel .ra-link { width: 100%; box-sizing: border-box; margin-top: 8px; font-size: 13px; }
-.ra-panel .ra-status { display: block; margin-top: 6px; font-weight: 600; }
-.ra-panel .ra-note { display: block; margin-top: 6px; font-size: 12.5px; color: var(--ra-dim); line-height: 1.45; }
-.ra-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
-.ra-stack .ra-label { flex-basis: 100%; }
-.ra-label { flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; color: var(--ra-dim); }
-.ra-value.ra-fill { min-width: 84px; font-size: 15px; }
-.ra-value { min-width: 44px; text-align: center; font-size: 17px; font-weight: 700; }
-.ra-controls { display: grid; gap: 2px; }
-.ra-control { display: flex; justify-content: space-between; font-size: 13.5px; padding: 6px 0; border-top: 1px solid var(--ra-line); }
-.ra-control:first-child { border-top: 0; }
-.ra-keys { font-weight: 600; color: var(--ra-text); }
-.ra-what { color: var(--ra-dim); }
-.ra-brand { font-size: 22px; font-weight: 800; letter-spacing: 7px; white-space: nowrap; text-transform: uppercase; color: var(--ra-text); }
-.ra-recipe { display: block; margin: 6px 0 18px; font-size: 13px; color: var(--ra-dim); }
-.ra-tiles { display: grid; gap: 8px; margin-top: 10px; }
-.ra-panel button.ra-tile { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 12px; margin: 0; padding: 13px 16px; text-align: left; }
-.ra-panel button.ra-tile::after { content: '›'; grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 22px; color: var(--ra-faint); transition: transform .12s, color .12s; }
-.ra-panel button.ra-tile:hover::after, .ra-panel button.ra-tile:focus::after { color: var(--ra-text); transform: translateX(2px); }
-.ra-tile-name { font-size: 16px; font-weight: 700; }
-.ra-tile-sub, .ra-card-blurb { font-size: 12.5px; font-weight: 500; color: var(--ra-dim); line-height: 1.4; }
-.ra-header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
-.ra-header h2 { margin: 0; }
-.ra-panel button.ra-back { width: auto; margin: 0; padding: 5px 11px; font-size: 13px; color: var(--ra-dim); }
-.ra-panel button.ra-back:hover, .ra-panel button.ra-back:focus { color: var(--ra-text); }
-.ra-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.ra-maps { grid-template-columns: repeat(2, 1fr); }
-.ra-panel button.ra-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; padding: 12px 13px; text-align: left; min-height: 96px; }
-.ra-panel button.ra-card.ra-on::before { content: ''; position: absolute; top: 12px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--ra-text); }
-.ra-card-name { font-size: 14.5px; font-weight: 700; }
-.ra-card-meta { margin-top: auto; font-size: 11.5px; font-weight: 600; letter-spacing: 0.5px; color: var(--ra-text); opacity: 0.75; }
-.ra-panel button.ra-map { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; column-gap: 12px; min-height: 0; align-items: start; }
-.ra-thumb { grid-row: span 2; height: 84px; image-rendering: pixelated; border-radius: 4px; filter: grayscale(1) contrast(1.1); opacity: 0.85; }
-.ra-on .ra-thumb, .ra-map:focus .ra-thumb, .ra-map:hover .ra-thumb { filter: none; opacity: 1; }
-.ra-map .ra-card-meta { margin-top: 4px; }
-.ra-linkbox { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
-.ra-linkbox .ra-link { margin: 0; flex: 1; }
-.ra-players { display: grid; gap: 4px; }
-.ra-player { display: flex; justify-content: space-between; padding: 8px 11px; border-radius: 8px; background: var(--ra-fill); font-weight: 600; }
-.ra-player.ra-me .ra-player-name::after { content: ' (you)'; color: var(--ra-dim); font-weight: 500; }
-.ra-player-ready { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--ra-good); }
-.ra-error { color: var(--ra-bad) !important; }
-.ra-navhint { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: center; margin: 22px -30px 0; padding: 12px 16px 0; border-top: 1px solid var(--ra-line); font-size: 11.5px; color: var(--ra-faint); }
-.ra-kbd { display: inline-block; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--ra-line-hi); color: var(--ra-dim); font-size: 11px; font-weight: 600; }
+.ra-board h2 { margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; }
 .ra-board { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); min-width: 400px; padding: 20px 24px; border-radius: 14px; background: var(--ra-bg); border: 1px solid var(--ra-line); box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55); backdrop-filter: blur(10px); }
 .ra-board .ra-note { display: block; margin-bottom: 10px; font-size: 12.5px; color: var(--ra-dim); }
 .ra-board table { width: 100%; border-collapse: collapse; font-size: 16px; }
 .ra-board th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--ra-dim); padding: 6px 8px; }
 .ra-board td { padding: 8px; border-top: 1px solid var(--ra-line); font-weight: 600; }
 .ra-board tr.ra-me td { background: var(--ra-fill-hi); }
-@keyframes ra-fade-in { from { opacity: 0; } }
-@media (max-width: 700px) { .ra-panel.ra-wide { width: calc(100vw - 24px); } .ra-cards { grid-template-columns: repeat(2, 1fr); } }
-@media (prefers-reduced-motion: reduce) { .ra-menu { animation: none; } .ra-panel button { transition: none; } }
 `

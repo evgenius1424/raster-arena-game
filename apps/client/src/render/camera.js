@@ -5,6 +5,7 @@ import { now as clockNow } from './clock'
 import { visualRandom } from './random'
 import { canvasTexture } from './textures'
 import { layoutHUD } from './hud'
+import { activeTheme as theme } from '../themes/active'
 
 const MARGIN = 8
 const MAX_DENSITY = 4
@@ -21,15 +22,17 @@ let rendererRef = null
 let worldRef = null
 let hudRef = null
 let backdropRef = null
-let themeRef = null
 let backdropSprite = null
 
-export function initCamera({ renderer, world, hud, backdrop, theme }) {
+export function initCamera({ renderer, world, hud, backdrop }) {
     rendererRef = renderer
     worldRef = world
     hudRef = hud
     backdropRef = backdrop
-    themeRef = theme
+}
+
+export function setCameraHud(hud) {
+    hudRef = hud
 }
 
 export function onDensityChange(fn) {
@@ -108,9 +111,9 @@ export function getRenderPosition(player) {
 }
 
 function rebuildBackdrop() {
-    if (!backdropRef || !themeRef) return
+    if (!backdropRef) return
     backdropSprite?.destroy(true)
-    const canvas = themeRef.background(innerWidth, innerHeight, rendererRef.resolution)
+    const canvas = theme.background(innerWidth, innerHeight, rendererRef.resolution)
     backdropSprite = new PIXI.Sprite(canvasTexture(canvas))
     backdropSprite.width = innerWidth
     backdropSprite.height = innerHeight

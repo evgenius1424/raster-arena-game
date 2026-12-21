@@ -2,7 +2,7 @@ import * as PIXI from 'pixi.js'
 import { Assets } from 'pixi.js'
 import { activeTheme } from '../themes/active'
 
-export const theme = activeTheme
+export { activeTheme as theme }
 export const app = await initApp()
 export const { renderer, stage } = app
 
@@ -51,7 +51,7 @@ async function initApp() {
         await app.init({
             width: innerWidth,
             height: innerHeight,
-            background: theme.clearColor,
+            background: activeTheme.clearColor,
             autoDensity: true,
             resolution: Math.min(devicePixelRatio || 1, 3),
             antialias: true,

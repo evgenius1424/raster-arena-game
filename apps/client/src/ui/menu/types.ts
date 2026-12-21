@@ -1,0 +1,57 @@
+import type { ReactNode } from 'react'
+
+export type Page = 'root' | 'theme' | 'map' | 'mode' | 'settings' | 'controls' | 'name'
+
+export type RoomInfo = {
+    role: 'host' | 'guest' | 'member'
+    via: 'server' | 'p2p'
+    notice?: string | null
+    code: string
+    link: string
+    created?: boolean
+    status: 'connecting' | 'hosting' | 'joined' | 'failed' | 'closed'
+    error?: string
+    players: number | null
+    online: boolean
+    route?: 'direct' | 'relayed' | 'server' | null
+    pingMs: number | null
+}
+
+export type MenuActions = {
+    setBots(count: number): void
+    botCount(): number
+    setMode(mode: string): void
+    loadMap(name: string): Promise<boolean>
+    restartMatch(): void
+    setTheme(id: string): void
+    saveTheme(): void
+    isDemo(): boolean
+    play(): void
+    isOnline(): boolean
+    room(): RoomInfo | null
+    hostGame(recipe: { mode: string; map: string }): Promise<void>
+    leaveGame(): void
+    botFill(): number
+    setBotFill(target: number): void
+    playerName(): string
+    savePlayerName(name: string): void
+    currentMap(): string
+}
+
+export type Row = {
+    id: string
+    label: string
+    hint?: string
+    value?: string
+    meter?: number
+    icon?: ReactNode
+    thumb?: string
+    keywords?: string[]
+    current?: boolean
+    opens?: boolean
+    action?: string
+    step?(direction: number): void
+    run(): void
+}
+
+export type Section = { id: string; heading?: string; rows: Row[] }

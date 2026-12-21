@@ -30,7 +30,8 @@ import { applyWeaponInput, clearInputFrame } from '../game/input'
 import { chooseAutoSwitch, createWeaponTracker } from '../game/weaponChoice'
 import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
 import { copyText } from '../ui/clipboard'
-import { mountTitle } from '../ui/title'
+import { wipe } from '../ui/wipe'
+import { activeTheme, onThemeChange, saveActiveTheme, setActiveTheme } from '../themes/active'
 import { createRecorder } from '../game/recorder'
 import { mountDevPanel } from '../ui/devPanel'
 import { devSections } from './devTweaks'
@@ -63,6 +64,7 @@ let lastNetDebugUpdateAt = 0
 let cachedNetDebugText = ''
 let lastAppliedWorldSnapshotTick = -1
 let seenItemStates = false
+const demo = { active: false }
 const slowMo = { last: 0, time: 0, until: 0 }
 const botPeers = createBotPeers({ openLink: openBotLink, predict: predictNetworkInput })
 const botFill = {
@@ -129,9 +131,14 @@ autoConnectFromLobby()
 autoConnectRoom()
 Match.setActions({
     setBots,
+    botCount: () => BotManager.getBots().length,
     setMode,
     loadMap,
     restartMatch,
+    setTheme,
+    saveTheme: saveActiveTheme,
+    isDemo: () => demo.active,
+    play: endDemo,
     isOnline: () => network.isActive(),
     room: roomInfo,
     hostGame,
@@ -142,10 +149,14 @@ Match.setActions({
     savePlayerName,
     currentMap,
 })
+onThemeChange(() => {
+    Render.applyTheme()
+    Sound.applyTheme()
+})
 listenForMatchSounds()
+if (!readRoomParams() && !window.__GAME_ROOM_ID) startDemo()
 mountOverlay()
-if (!readRoomParams()) mountTitle()
-else if (p2p.room?.created) showMenu('friends')
+if (p2p.room?.created) showMenu()
 if (import.meta.env.DEV) {
     window.__ra = { localPlayer, Physics, Sound, network, Match }
     void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
@@ -184,15 +195,35 @@ function setBots(count) {
 }
 
 async function loadMap(name) {
-    const loaded = await Map.loadFromName(name)
-    if (!loaded) return false
     await preloadNavGraph(name)
-    Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
-    Sound.setGrid(soundGrid())
-    Render.renderMap()
+    return wipe(Render.snapshot(), async () => {
+        const loaded = await Map.loadFromName(name)
+        if (!loaded) return false
+        Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+        Sound.setGrid(soundGrid())
+        Render.renderMap()
+        restartMatch()
+        syncUrl({ mapfile: name })
+        return true
+    })
+}
+
+function setTheme(id) {
+    if (id !== activeTheme.id) void wipe(Render.snapshot(), () => setActiveTheme(id))
+}
+
+function startDemo() {
+    demo.active = true
+    setAutoBotEnabled(true, 'medium')
+    Render.setHudVisible(false)
+}
+
+function endDemo() {
+    if (!demo.active) return
+    demo.active = false
+    setAutoBotEnabled(false)
+    Render.setHudVisible(true)
     restartMatch()
-    syncUrl({ mapfile: name })
-    return true
 }
 
 function restartMatch() {
@@ -212,6 +243,7 @@ function respawnEveryone() {
     for (const bot of BotManager.getBots()) BotManager.respawnBot(bot)
     localPlayer.respawn()
     spawnPlayer(localPlayer)
+    if (autoBot.enabled) autoBot.controller.onRespawn()
 }
 
 function soundGrid() {
@@ -509,7 +541,7 @@ function initNetwork() {
             if (!p2p.room) return
             p2p.room.status = 'failed'
             p2p.room.error = reason === 'room_full' ? 'the match is full' : reason
-            showMenu('friends')
+            showMenu()
         },
         onMatch: (json) => {
             Match.applyRemote(json, localPlayer.id)
@@ -521,7 +553,7 @@ function initNetwork() {
             lastAppliedWorldSnapshotTick = -1
             if (p2p.room?.status !== 'joined') return
             p2p.room.status = 'closed'
-            showMenu('friends')
+            showMenu()
             if (p2p.room.role === 'guest') void moveToServer(p2p.room, recipe)
         },
         onRoomState: async (room) => {
@@ -641,7 +673,7 @@ async function autoConnectRoom() {
         if (room.via === 'server' && (await moveToBrowser(room, created))) return
         p2p.room.status = 'failed'
         p2p.room.error = err.message
-        showMenu('friends')
+        showMenu()
     }
 }
 
@@ -662,7 +694,7 @@ async function hostPeerRoom(room) {
         link: p2p.session.localLink,
     })
     p2p.room.status = 'hosting'
-    if (p2p.room.created) showMenu('friends')
+    if (p2p.room.created) showMenu()
     else refreshMenu()
 }
 
@@ -715,7 +747,7 @@ async function moveToServer(room, recipe = null) {
     } catch (err) {
         p2p.room.status = 'failed'
         p2p.room.error = err.message
-        showMenu('friends')
+        showMenu()
         return true
     }
 }
@@ -740,7 +772,7 @@ async function moveToBrowser(room, created) {
     } catch (err) {
         p2p.room.status = 'failed'
         p2p.room.error = err.message
-        showMenu('friends')
+        showMenu()
     }
     return true
 }

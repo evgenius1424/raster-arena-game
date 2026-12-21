@@ -12,8 +12,9 @@ Pick up weapons, hunt other players, dominate the scoreboard. Matches are instan
 - **Aim** — mouse or `↑` / `↓`, face left or right with `←` / `→`
 - **Shoot** — left click or `Space`
 - **Switch weapon** — `Q` / `E` for previous / next, or with the right hand the key left of right `Shift` (`/`, `-` on German keyboards) / right `Shift`; `PgUp` / `PgDn` and the scroll wheel work too. `1`–`9` jumps straight to a weapon. Cycling skips weapons that are out of ammo.
-- **Auto-switch** — picking up a stronger weapon takes it out right away, and an empty weapon switches to your best one with ammo. Change it under `Esc` → Settings → _Switch on pickup_ (If better · Always · Never). Strength order: Nova/BFG › Lance/Rail › Hornet/Rocket › Arc/Shaft › Ion/Plasma › Scatter/Shotgun › Lobber/Grenade › Stinger/MG › Breaker/Gauntlet.
-- **Scores** — `Tab`, **menu** — `Esc`
+- **Auto-switch** — picking up a stronger weapon takes it out right away, and an empty weapon switches to your best one with ammo. Change it under `Esc` → Settings → _Switch weapon on pickup_ (If better · Always · Never). Strength order: Nova/BFG › Lance/Rail › Hornet/Rocket › Arc/Shaft › Ion/Plasma › Scatter/Shotgun › Lobber/Grenade › Stinger/MG › Breaker/Gauntlet.
+- **Scores** — `Tab`, **next theme** — `T`
+- **Menu** — `Esc` or `Ctrl`/`Cmd` + `K`. Type what you want, such as `duel spire 3 bots` or `lance friends`, and press `Enter`. `←` / `→` change the selected row in place.
 - **Dev panel** — `~` (FPS meter, net stats, autopilot and other tweaks)
 
 ---
@@ -25,7 +26,7 @@ npm install
 npm run play
 ```
 
-Opens straight into a local match against one bot at http://localhost:8080. Add `?bots=3` for more bots or `?mapfile=spire` for another map. No server needed.
+Opens on a live bot fight at http://localhost:8080. Press `Enter` or any movement key to take over. Add `?bots=3` for more bots or `?mapfile=spire` for another map. No server needed.
 
 Multiplayer screens are being rebuilt; see [docs/spec](docs/spec/README.md).
 
@@ -33,7 +34,7 @@ Multiplayer screens are being rebuilt; see [docs/spec](docs/spec/README.md).
 
 ## Themes
 
-Every sprite and sound is generated in code, and a theme decides how the same nine weapons look, sound and are named. Sound is positional: enemies are heard from their side and distance, muffled through walls, with a theme reverb (see `docs/spec/phase-8-audio.md`). Pick one in the `Esc` menu or with `?theme=`.
+Every sprite and sound is generated in code, and a theme decides how the same nine weapons look, sound and are named. Sound is positional: enemies are heard from their side and distance, muffled through walls, with a theme reverb (see `docs/spec/phase-8-audio.md`). Press `T` to swap it live, pick one in the menu, or use `?theme=`.
 
 - **Neon Foundry** (`foundry`) — Breaker · Stinger · Scatter · Lobber · Hornet · Lance · Ion · Arc · Nova
 - **Wizard Duel** (`wizard`) — Staff · Sparks · Shards · Flask · Fireball · Bolt · Orbs · Sunbeam · Curse

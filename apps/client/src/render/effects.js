@@ -18,7 +18,7 @@ const RETICLE_RADIUS = 3
 const MUZZLE_SNAP = 10
 const RETICLE_REACH = 64
 const PELLET_SPARK_BUDGET = 5
-const fx = theme.fx
+let fx = theme.fx
 
 const state = { rails: [], shafts: [], melee: [], focus: null, pellets: 0 }
 const pools = { body: [], glow: [] }
@@ -44,6 +44,7 @@ const markLayer = new PIXI.Container()
 let grid
 export function setEffectGrid(map) {
     grid = map
+    fx = theme.fx
     clearMarks(marks)
     if (quality.fx.decals && !markLayer.parent) {
         projectiles.parent.addChildAt(markLayer, projectiles.parent.getChildIndex(projectiles))
@@ -57,7 +58,7 @@ export function setEffectGrid(map) {
     releaseMissing(strips)
     const density = getView().density
     for (const kind of Object.keys(profiles)) {
-        const key = kind + density
+        const key = `${theme.id}:${kind}:${density}`
         if (!projectileTextures.has(key))
             projectileTextures.set(key, canvasTexture(theme.projectile(kind, density).canvas))
         art[kind] = projectileTextures.get(key)
@@ -671,7 +672,7 @@ function renderAimLine(player) {
     aimLine.clear()
     const glow = reticle.glow ?? createReticleGlow()
     glow.visible = false
-    if (!player || player.dead || player.currentWeapon === 0) return
+    if (!aimLine.visible || !player || player.dead || player.currentWeapon === 0) return
     const now = clockNow()
     const dt = reticle.last ? Math.min(50, now - reticle.last) / 16.67 : 1
     reticle.last = now
