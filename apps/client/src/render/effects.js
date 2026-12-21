@@ -1,4 +1,4 @@
-import { flash, drawLights } from './lights'
+import { flash, drawLights, trackLight } from './lights'
 import * as PIXI from 'pixi.js'
 import { Settings } from '../core/helpers'
 import { Projectiles } from '../game/projectiles'
@@ -383,6 +383,7 @@ function renderProjectiles() {
         body.y = y
         body.rotation = proj.type === 'grenade' ? proj.age * 0.25 : angle
 
+        if (fx.projectile[proj.type]?.light) trackLight(proj.id, x, y, style.glow, style.light)
         trail(proj, style, x, y, angle)
     }
 }

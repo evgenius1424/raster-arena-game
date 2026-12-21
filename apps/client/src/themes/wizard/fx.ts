@@ -27,10 +27,28 @@ export const WIZARD_WEAPON_NAMES = [
 
 export const WIZARD_FX: FxStyle = {
     projectile: {
-        rocket: { glow: 0xff8a2a, glowSize: 18, trail: 'smoke', trailColor: 0xff9a3d },
-        plasma: { glow: 0xb77bff, glowSize: 10, trail: 'sparks', trailColor: 0xd9a8ff },
+        rocket: {
+            light: { radius: 90, attack: 14, decay: 75, power: 0.32 },
+            glow: 0xff8a2a,
+            glowSize: 18,
+            trail: 'smoke',
+            trailColor: 0xff9a3d,
+        },
+        plasma: {
+            light: { radius: 69, attack: 14, decay: 75, power: 0.25 },
+            glow: 0xb77bff,
+            glowSize: 10,
+            trail: 'sparks',
+            trailColor: 0xd9a8ff,
+        },
         grenade: { glow: 0x7dff8a, glowSize: 7, trail: 'sparks', trailColor: 0x7dff8a },
-        bfg: { glow: 0x5bff9e, glowSize: 24, trail: 'sparks', trailColor: 0x5bff9e },
+        bfg: {
+            light: { radius: 112, attack: 14, decay: 75, power: 0.37 },
+            glow: 0x5bff9e,
+            glowSize: 24,
+            trail: 'sparks',
+            trailColor: 0x5bff9e,
+        },
     },
     explosion: {
         rocket: {

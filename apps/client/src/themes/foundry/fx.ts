@@ -27,10 +27,28 @@ export const FOUNDRY_WEAPON_NAMES = [
 
 export const FOUNDRY_FX: FxStyle = {
     projectile: {
-        rocket: { glow: 0xff8a2e, glowSize: 16, trail: 'smoke', trailColor: 0xff9a3d },
-        plasma: { glow: 0x45f3ff, glowSize: 9, trail: 'sparks', trailColor: 0x45f3ff },
+        rocket: {
+            light: { radius: 90, attack: 14, decay: 75, power: 0.32 },
+            glow: 0xff8a2e,
+            glowSize: 16,
+            trail: 'smoke',
+            trailColor: 0xff9a3d,
+        },
+        plasma: {
+            light: { radius: 69, attack: 14, decay: 75, power: 0.25 },
+            glow: 0x45f3ff,
+            glowSize: 9,
+            trail: 'sparks',
+            trailColor: 0x45f3ff,
+        },
         grenade: { glow: 0x7dff6a, glowSize: 6, trail: 'smoke', trailColor: 0x7dff6a },
-        bfg: { glow: 0x7dff6a, glowSize: 22, trail: 'sparks', trailColor: 0x7dff6a },
+        bfg: {
+            light: { radius: 112, attack: 14, decay: 75, power: 0.37 },
+            glow: 0x7dff6a,
+            glowSize: 22,
+            trail: 'sparks',
+            trailColor: 0x7dff6a,
+        },
     },
     explosion: {
         rocket: {

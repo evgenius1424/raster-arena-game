@@ -1,7 +1,7 @@
 import { surfaces } from '../themes/grid'
 
 export const MAX_REFLECTION = 0.38
-const RELEASE_MS = 55
+const RELEASE_MS = 85
 
 export function createLights(grid, capacity) {
     const faces = []
@@ -24,7 +24,6 @@ export function createLights(grid, capacity) {
         x: 0,
         y: 0,
         time: 0,
-        frame: 0,
     }
 }
 
@@ -32,10 +31,9 @@ export function beginLights(pool, cap, x, y, time) {
     pool.cap = cap
     pool.x = x
     pool.y = y
-    pool.frame++
     for (let i = 0; i < pool.slots.length; i++) {
         const s = pool.slots[i]
-        if (i >= cap || (s.owner !== null && s.seen < pool.frame - 1)) s.power = 0
+        if (i >= cap) s.power = 0
         if (s.power) s.power = envelope(s, time)
     }
 }
@@ -49,12 +47,13 @@ export function castLight(pool, x, y, color, style, time, importance, owner = nu
         if (owner !== null && s.power && owner === s.owner) {
             s.x = x
             s.y = y
-            s.seen = pool.frame
             s.last = time
             s.power = envelope(s, time)
             return
         }
-        const rank = s.power ? priority(pool, s.x, s.y, s.power, s.importance) : 0
+        const rank = s.power
+            ? priority(pool, s.x, s.y, s.owner !== null ? s.style.power : s.power, s.importance)
+            : 0
         if (rank < lowest) {
             lowest = rank
             target = s
@@ -69,7 +68,6 @@ export function castLight(pool, x, y, color, style, time, importance, owner = nu
     target.start = target.last = time
     target.importance = importance
     target.owner = owner
-    target.seen = pool.frame
     target.power = envelope(target, time)
 }
 
@@ -161,7 +159,7 @@ function priority(pool, x, y, power, importance) {
 function envelope(s, time) {
     const { attack, decay, power } = s.style
     const age = time - s.start
-    if (age < attack) return power * (0.6 + (0.4 * age) / attack)
+    if (attack && age < attack) return power * (0.6 + (0.4 * age) / attack)
     const t = Math.max(0, 1 - (time - s.last - (s.owner === null ? attack : 0)) / decay)
     return power * (s.importance === 3 ? 0.17 * t + 0.83 * t ** 5 : t * t)
 }

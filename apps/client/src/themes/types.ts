@@ -62,6 +62,7 @@ export type ItemId =
 export type ProjectileKind = 'rocket' | 'plasma' | 'grenade' | 'bfg'
 
 export interface ProjectileFx {
+    light?: LightStyle
     glow: number
     glowSize: number
     trail: 'smoke' | 'sparks' | 'none'
