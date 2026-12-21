@@ -11,6 +11,7 @@ test('length and end support are independent', () => {
     assert.deepEqual(s.suspended, s.long)
     assert.equal(s, surfaces(map))
 })
+
 test('a low ceiling splits the clear space above a continuous floor', () => {
     const s = surfaces(grid('.......', '..###..', '.......', '.......', '#######'))
     assert.deepEqual(s.bays, [
@@ -19,20 +20,12 @@ test('a low ceiling splits the clear space above a continuous floor', () => {
     ])
     assert.deepEqual(s.corridors, [{ row: 4, from: 2, to: 4 }])
 })
+
 test('open sky is not a corridor and a lone post cannot host a bay', () => {
     const s = surfaces(grid('.....', '.....', '.....', '##...', '....#'))
     assert.deepEqual(s.corridors, [])
     assert.deepEqual(s.bays, [])
 })
-function grid(...rows) {
-    return {
-        rows: rows.length,
-        cols: rows[0].length,
-        tileW: 32,
-        tileH: 16,
-        solid: (c, r) => rows[r]?.[c] === '#',
-    }
-}
 
 test('the same grid can be baked for both themes without leaking platform materials', () => {
     const map = grid('......', '..###.', '......')
@@ -45,6 +38,16 @@ test('the same grid can be baked for both themes without leaking platform materi
 
 test('supports need a clear underside outside low passages', () => {
     const s = surfaces(grid('.....', '.###.', '.....', '.....', '.....', '.....', '#####'))
-    assert.deepEqual(s.supports, s.long)
+    assert.deepEqual(s.supports, [{ row: 1, from: 1, to: 3 }])
     assert.deepEqual(surfaces(grid('.....', '.###.', '.....', '#####')).supports, [])
 })
+
+function grid(...rows) {
+    return {
+        rows: rows.length,
+        cols: rows[0].length,
+        tileW: 32,
+        tileH: 16,
+        solid: (c, r) => rows[r]?.[c] === '#',
+    }
+}
