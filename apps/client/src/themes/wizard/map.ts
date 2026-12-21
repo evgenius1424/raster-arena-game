@@ -26,6 +26,8 @@ interface Window {
 
 type Ctx = CanvasRenderingContext2D
 
+const CORBEL = [26, 17, 9]
+
 export function bakeWizardMap(
     map: MapGrid,
     seed: number,
@@ -47,7 +49,7 @@ export function bakeWizardMap(
     grain(ctx, 0, 0, width, height, 0.21, density)
     paintTorchLight(ctx, torches)
     paintVines(ctx, map, ceilings, createRng(seed ^ 0x481))
-    paintBanners(ctx, map, ceilings, createRng(seed ^ 0x482))
+    paintBanners(ctx, map, ceilings, torches, createRng(seed ^ 0x482))
     paintContacts(ctx, map)
     forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, seed))
     paintPlatforms(ctx, map, 'wizard')
@@ -325,13 +327,14 @@ function vine(ctx: Ctx, x: number, y: number, len: number, rng: Rng) {
     }
 }
 
-function paintBanners(ctx: Ctx, map: MapGrid, ceilings: Run[], rng: Rng) {
+function paintBanners(ctx: Ctx, map: MapGrid, ceilings: Run[], torches: Torch[], rng: Rng) {
     for (const run of ceilings) {
-        if (run.to - run.from < 4 || rng() > 0.45) continue
+        if (run.to - run.from < 4 || rng() > 0.7) continue
         const y = (run.row + 1) * map.tileH
         const x = (run.from + 1 + Math.floor(rng() * (run.to - run.from - 2))) * map.tileW + 8
         const h = Math.min(30, reachBelow(map, x, run.row + 1, 60) - 14)
         if (h < 14) continue
+        if (torches.some((t) => Math.abs(t.x - x - 6) < 16 && Math.abs(t.y - y) < 40)) continue
         banner(ctx, x, y, 12, h, rng() < 0.5 ? '#5a2a8a' : '#2a3a7a')
     }
 }
@@ -473,11 +476,19 @@ function masonry(ctx: Ctx, map: MapGrid, windows: Window[], seed: number) {
             [1, '#211d36'],
         ])
         ctx.fill()
-        ctx.lineWidth = 5
-        ctx.strokeStyle = '#393253'
-        ctx.stroke()
-        ctx.fillStyle = '#27223c'
-        for (const dx of [-21, 13]) ctx.fillRect(x + dx, y - 10, 8, 10)
+        ctx.lineWidth = 6
+        for (let i = 0; i < 7; i++) {
+            const a = Math.PI * (1 + i / 7)
+            ctx.beginPath()
+            ctx.arc(x, y - 34, 19, a + 0.03, a + Math.PI / 7 - 0.03)
+            ctx.strokeStyle = backStone(from + i, row, seed)
+            ctx.stroke()
+        }
+        for (const dx of [-22, 16])
+            for (let i = 0; i < 4; i++) {
+                ctx.fillStyle = backStone(from + dx, row + i, seed)
+                ctx.fillRect(x + dx, y - 33 + i * 8.5, 6, 7.5)
+            }
         if (rng() < 0.5) {
             ctx.globalAlpha = 0.35
             rune(ctx, x, y - 29, '#494264')
@@ -485,19 +496,17 @@ function masonry(ctx: Ctx, map: MapGrid, windows: Window[], seed: number) {
         }
     }
     for (const { row, from, to } of supports) {
-        const x = from * map.tileW,
-            y = (row + 1) * map.tileH,
-            w = (to - from + 1) * map.tileW
-        ctx.beginPath()
-        ctx.moveTo(x, y)
-        ctx.lineTo(x, y + 21)
-        ctx.quadraticCurveTo(x + w / 2, y - 13, x + w, y + 21)
-        ctx.lineTo(x + w, y)
-        ctx.fillStyle = '#1c192e'
-        ctx.fill()
-        ctx.strokeStyle = '#39314c'
-        ctx.lineWidth = 4
-        ctx.stroke()
+        const y = (row + 1) * map.tileH
+        for (const side of [1, -1]) {
+            const x = (side === 1 ? from : to + 1) * map.tileW
+            CORBEL.forEach((w, i) => {
+                const left = side === 1 ? x + 2 : x - 2 - w
+                ctx.fillStyle = W.ink
+                ctx.fillRect(left - 1, y + i * 6, w + 2, 7)
+                ctx.fillStyle = backStone(from + i, row + side, seed)
+                ctx.fillRect(left, y + i * 6, w, 5)
+            })
+        }
     }
     ctx.fillStyle = 'rgba(18,34,36,.46)'
     for (const { x, y, dx, dy } of inner) {
@@ -507,4 +516,8 @@ function masonry(ctx: Ctx, map: MapGrid, windows: Window[], seed: number) {
         ctx.fill()
     }
     ctx.restore()
+}
+
+function backStone(col: number, row: number, seed: number) {
+    return shade('#3b3645', (hash2(col, row, seed ^ 0x51c) - 0.5) * 0.3)
 }

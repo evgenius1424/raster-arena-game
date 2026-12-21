@@ -5,7 +5,7 @@ Gate: read the landing edge of any span at 1x, even in grayscale under overlappi
 ## Structure
 
 - Classify thin runs by length and end support. Reserve low passages for play. Find clear rectangles above floors for recessed service bays and stone niches.
-- Give long spans shallow trusses or arches. Fix cables to the underside and concentrate weathering at joints and floor contact. Seed each new variation independently.
+- Give long spans shallow trusses or stone corbels. Fix cables to the underside and concentrate weathering at joints and floor contact. Seed each new variation independently.
 - Keep one material per span through `materialAt`. Preserve the top lip, team colour and strip source. Separate surfaces by grain, reflection, wear and contact shade.
 - `recalcCamera` fits and centres the entire grid. Only shake displaces it during play. Skip parallax.
 
