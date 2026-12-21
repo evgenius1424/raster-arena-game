@@ -15,7 +15,7 @@ const DEATH_FALL_MS = 420
 const DEATH_FADE_MS = 1400
 const HEAD_TURN = 0.45
 const HEAD_TURN_MAX = 0.4
-const STRIDE_SINK = 1
+const STRIDE_SINK = 1.15
 const SOLE = 1.2
 const HIT_TINT = 0xff9a8a
 const HIT_FLASH_MS = 90
@@ -47,6 +47,10 @@ export function createRig(skinId) {
         weapon: s(),
         weaponId: -1,
         phase: 0,
+        stance: 0,
+        air: 0,
+        impact: 0,
+        lean: 0,
         walk: 0,
         recoil: 0,
         lastCooldown: 0,
@@ -112,21 +116,32 @@ export function updateRig(rig, player, pos) {
     rig.body.y = 0
     rig.root.alpha = 1
 
-    const crouch = !!player.crouch
-    const stride = sizes.stride * (crouch ? 0.55 : 1)
-    const lift = sizes.stepLift * (crouch ? 0.5 : 1)
+    // Keep the gun and world transform on gameplay time. Only the skeleton eases.
+    const blend = 1 - Math.exp(-0.34 * dt)
+    const stance = (rig.stance += (Number(!!player.crouch) - rig.stance) * blend)
+    const air = (rig.air += (Number(!grounded) - rig.air) * blend)
+    const stride = sizes.stride * (1 - 0.45 * stance)
+    const lift = sizes.stepLift * (1 - 0.5 * stance)
     const targetWalk = grounded ? Math.min(1, speed / 1.2) : 0
-    rig.walk += (targetWalk - rig.walk) * Math.min(1, WALK_BLEND_RATE * dt)
-    if (grounded && speed > 0.05) rig.phase = (rig.phase + (speed * dt) / (4 * stride)) % 1
+    rig.walk += (targetWalk - rig.walk) * (1 - Math.pow(1 - WALK_BLEND_RATE, dt))
+    // Reverse the planted foot when backing away while firing.
+    if (grounded && speed > 0.05) rig.phase = (rig.phase + (vx * dt) / (4 * stride) + 1) % 1
 
     const ground = sizes.hipY + sizes.thigh + sizes.shin - SOLE
-    const sink = crouch ? 0 : rig.walk * STRIDE_SINK
-    const hip = { x: 0, y: (crouch ? CROUCH_HIP : sizes.hipY) + sink }
-    const lean = crouch
-        ? CROUCH_LEAN
-        : clamp(vx * 0.06, -0.18, 0.22) * rig.walk + (grounded ? 0 : -0.06)
+    const cycle = rig.phase * 4 * Math.PI
+    const sink = rig.walk * (STRIDE_SINK + 0.8 * Math.sin(cycle))
+    const breath =
+        (1 - rig.walk) * (1 - air) * 0.34 * Math.sin(now * 0.0034 + String(rig.skinId).length)
+    const hip = { x: 0, y: lerp(sizes.hipY + sink + breath + rig.impact, CROUCH_HIP, stance) }
+    rig.impact *= Math.exp(-0.24 * dt)
+    const targetLean = lerp(
+        clamp(vx * 0.06, -0.18, 0.22) * rig.walk - air * 0.06,
+        CROUCH_LEAN,
+        stance,
+    )
+    const lean = (rig.lean += (targetLean - rig.lean) * blend)
 
-    const feet = legTargets(rig, grounded, crouch, vy, ground, stride, lift)
+    const feet = legTargets(rig, stance, vy, ground, stride, lift)
     const half = sizes.hipSpread / 2
     placeLimb(rig.backLeg, { x: hip.x - half, y: hip.y }, feet.back, sizes.thigh, sizes.shin, 1)
     placeLimb(rig.frontLeg, { x: hip.x + half, y: hip.y }, feet.front, sizes.thigh, sizes.shin, 1)
@@ -151,7 +166,9 @@ export function updateRig(rig, player, pos) {
     rig.recoil *= Math.pow(RECOIL_DECAY, dt)
 
     const art = setWeapon(rig, player.currentWeapon)
-    const grip = crouch ? PhysicsConstants.WEAPON_PIVOT.crouch : PhysicsConstants.WEAPON_PIVOT.stand
+    const grip = player.crouch
+        ? PhysicsConstants.WEAPON_PIVOT.crouch
+        : PhysicsConstants.WEAPON_PIVOT.stand
     const barrel = PhysicsConstants.getBarrelLength(player.currentWeapon)
     const room = wallRoom(pos, facing, grip, localAim, barrel)
     const reach = barrel - rig.recoil
@@ -213,8 +230,10 @@ function react(rig, player, pos, grounded, vy, speed, now) {
         rig.hitUntil = now + HIT_FLASH_MS
         playerHit(pos.x, pos.y)
     }
-    if (grounded && !last.grounded && last.vy > LAND_MIN_SPEED)
+    if (grounded && !last.grounded && last.vy > LAND_MIN_SPEED && !last.dead) {
+        rig.impact = Math.min(3, last.vy * 0.45)
         dustPuff(pos.x, feet, Math.min(1.5, last.vy / 5), 0)
+    }
     if (!grounded && last.grounded && vy < 0) dustPuff(pos.x, feet, 0.5, 0)
     if (grounded && speed > RUN_DUST_SPEED) {
         const step = Math.floor(rig.phase * 2)
@@ -234,22 +253,18 @@ function skinTint(rig) {
     return parseInt(theme.skinColor(rig.skinId).slice(1), 16)
 }
 
-function legTargets(rig, grounded, crouch, vy, ground, stride, lift) {
-    if (!grounded) {
-        if (vy < 0) return { front: { x: 5, y: ground - 8 }, back: { x: -4, y: ground - 3 } }
-        return { front: { x: 4, y: ground - 3 }, back: { x: -4, y: ground - 1 } }
+function legTargets(rig, stance, vy, ground, stride, lift) {
+    // The leading knee opens gradually through the apex.
+    const fall = clamp(0.5 + vy / 6, 0, 1)
+    function foot(phase, restX, airX, height) {
+        const target = gaitFoot(phase, stride, lift, ground)
+        target.x = lerp(lerp(restX, target.x, rig.walk), airX, rig.air)
+        target.y = lerp(lerp(ground, target.y, rig.walk), ground - height, rig.air)
+        return target
     }
-    const idle = crouch
-        ? { front: { x: 7, y: ground }, back: { x: -6, y: ground } }
-        : { front: { x: 3.5, y: ground }, back: { x: -3.5, y: ground } }
-    const gait = {
-        front: gaitFoot(rig.phase, stride, lift, ground),
-        back: gaitFoot((rig.phase + 0.5) % 1, stride, lift, ground),
-    }
-    const w = rig.walk
     return {
-        front: { x: lerp(idle.front.x, gait.front.x, w), y: lerp(idle.front.y, gait.front.y, w) },
-        back: { x: lerp(idle.back.x, gait.back.x, w), y: lerp(idle.back.y, gait.back.y, w) },
+        front: foot(rig.phase, lerp(3.5, 7, stance), 5 - fall, 8 - 5 * fall),
+        back: foot((rig.phase + 0.5) % 1, lerp(-3.5, -6, stance), -4, 3 - 2 * fall),
     }
 }
 

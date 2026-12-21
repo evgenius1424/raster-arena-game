@@ -1,3 +1,4 @@
+import { skylight } from '../skylight'
 import { createRng, hash2, type Rng } from '@game/sprites'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import { findRuns, forEachSolid, isCeiling, lowestSolidRow, reachBelow, type Run } from '../grid'
@@ -41,6 +42,7 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTML
     paintWindows(ctx, windows, rng)
     grain(ctx, 0, 0, width, height, 0.3, density)
     paintTorchLight(ctx, torches)
+    skylight(ctx, map, seed, '#ab9cff')
     paintShadows(ctx, map)
     forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, seed))
     grain(ctx, 0, 0, width, height, 0.14, density)
