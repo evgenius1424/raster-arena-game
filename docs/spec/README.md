@@ -30,6 +30,7 @@ Full plan: https://claude.ai/artifact/JvcnxMYiYek9J3Ckpn2djN
 | 13  | Character motion             | [phase-13-character-motion.md](phase-13-character-motion.md) | Planted drift under 1 px, matching poses within 0.5 px, level gait, exact aim and player updates within 10% of main                                                                                              |
 | 14  | Local lighting               | [phase-14-local-lighting.md](phase-14-local-lighting.md)     | No spill through one tile, bounded stacked fire, firing and explosions within 10% median and 15% p95 of main                                                                                                     |
 | 15  | Combat effects               | [phase-15-combat-fx.md](phase-15-combat-fx.md)               | Material impacts, stable trails, splash within one tile, no higher explosion particle peak and at most +15% p95                                                                                                  |
+| 16  | Maps and materials           | [phase-16-maps-materials.md](phase-16-maps-materials.md)     | Deterministic structural detail, unchanged solid mask, +20% median bake limit and final grayscale combat review                                                                                                  |
 
 ## Dev URL parameters
 
