@@ -79,7 +79,7 @@ const LENGTHS: Record<string, string> = {
 }
 const CONTROLS: [string, string][] = [
     ['W A S D', 'move, jump, crouch'],
-    ['Mouse or ↑ ↓', 'aim · tap or hold'],
+    ['Mouse or ↑ ↓', 'aim'],
     ['← →', 'look left or right'],
     ['Click or Space', 'fire'],
     ['Q  E', 'previous, next weapon'],
