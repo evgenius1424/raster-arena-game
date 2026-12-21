@@ -39,7 +39,7 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTML
     paintBackWall(ctx, width, height, seed)
     masonry(ctx, map, windows, createRng(seed ^ 0x2def))
     paintWindows(ctx, windows, rng)
-    grain(ctx, 0, 0, width, height, 0.3, density)
+    grain(ctx, 0, 0, width, height, 0.21, density)
     paintTorchLight(ctx, torches)
     paintVines(ctx, map, ceilings, createRng(seed ^ 0x481))
     paintBanners(ctx, map, ceilings, createRng(seed ^ 0x482))
@@ -49,7 +49,7 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTML
     paintLips(ctx, map, shade(W.stoneTop, 0.55))
     grain(ctx, 0, 0, width, height, 0.14, density)
     paintMoss(ctx, map, floors, rng)
-    paintCandles(ctx, map, floors, rng, density)
+    paintCandles(ctx, map, floors, createRng(seed ^ 0x483), density)
     paintTorches(ctx, torches, density)
     return canvas
 }
@@ -417,8 +417,8 @@ function paintTorches(ctx: Ctx, torches: Torch[], d: number) {
 
 function paintCandles(ctx: Ctx, map: MapGrid, floors: Run[], rng: Rng, d: number) {
     for (const run of floors) {
-        if (run.row === 0 || rng() > 0.3) continue
-        const x = (run.from + rng() * (run.to - run.from + 1)) * map.tileW
+        if (run.row === 0 || run.from === run.to || rng() > 0.32) continue
+        const x = rng() < 0.5 ? run.from * map.tileW + 5 : (run.to + 1) * map.tileW - 12
         const y = run.row * map.tileH
         if (map.solid(Math.floor(x / map.tileW), run.row - 1)) continue
         const count = 1 + Math.floor(rng() * 3)
@@ -430,7 +430,7 @@ function candle(ctx: Ctx, x: number, y: number, h: number, d: number) {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.fillStyle = radial(ctx, x, y - h - 2, 14, [
-        [0, rgba(W.fire, 0.3)],
+        [0, rgba(W.fire, 0.16)],
         [1, rgba(W.fire, 0)],
     ])
     ctx.fillRect(x - 14, y - h - 16, 28, 28)
@@ -440,7 +440,7 @@ function candle(ctx: Ctx, x: number, y: number, h: number, d: number) {
         [1, '#b8a88a'],
     ])
     ctx.fillRect(x - 0.9, y - h, 1.8, h)
-    flame(ctx, d, x, y - h - 0.2, 3)
+    flame(ctx, d, x, y - h - 0.2, 2.4)
 }
 
 function masonry(ctx: Ctx, map: MapGrid, windows: Window[], rng: Rng) {

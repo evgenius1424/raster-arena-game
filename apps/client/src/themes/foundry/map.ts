@@ -34,7 +34,7 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     serviceBays(ctx, map, createRng(seed ^ 0x6daa))
     paintPipes(ctx, map, width, height, rng)
     braces(ctx, map)
-    grain(ctx, 0, 0, width, height, 0.35, density)
+    grain(ctx, 0, 0, width, height, 0.25, density)
     paintLampLight(ctx, lamps)
     paintContacts(ctx, map)
     paintCables(ctx, map, ceilings, rng)
@@ -68,7 +68,7 @@ function paintBackWall(ctx: Ctx, width: number, height: number, seed: number) {
             rivet(ctx, px + PANEL_W - 5, py + 5, 1.1, C.wallRivet)
             rivet(ctx, px + 5, py + PANEL_H - 5, 1.1, C.wallRivet)
             rivet(ctx, px + PANEL_W - 5, py + PANEL_H - 5, 1.1, C.wallRivet)
-            if (h < 0.2) vent(ctx, px + 14, py + 15, PANEL_W - 28, PANEL_H - 30)
+            if (h < 0.12) vent(ctx, px + 14, py + 15, PANEL_W - 28, PANEL_H - 30)
         }
     }
 }

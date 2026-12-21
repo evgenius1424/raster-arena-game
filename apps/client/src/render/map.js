@@ -16,7 +16,7 @@ import { onRigContact, setRigGrid, weaponSprite } from './rig'
 const TEAM_BY_COLOR = { 0xff4444: 'red', 0x4444ff: 'blue' }
 
 const ITEM_BOB = 1.5
-const ITEM_GLOW = 52
+const ITEM_GLOW = 43
 
 const itemSprites = []
 let bakedTexture = null
@@ -95,7 +95,7 @@ export function updateItemSprites() {
         if (!entry.active) continue
         const wave = Math.sin(t * 2.2 + entry.phase)
         entry.sprite.y = entry.y + wave * ITEM_BOB
-        entry.glow.alpha = 0.8 + wave * 0.15
+        entry.glow.alpha = 0.72 + wave * 0.09
         entry.glow.scale.set((ITEM_GLOW + wave * 2) / 128)
         if (entry.item.type === 'quad' || entry.item.type === 'health100')
             entry.sprite.rotation = Math.sin(t * 1.3) * 0.15
