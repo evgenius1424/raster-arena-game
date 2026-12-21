@@ -1,10 +1,13 @@
 import * as PIXI from 'pixi.js'
 import { fxGlow, fxLight, fxSmoke } from './app'
+import { now as clockNow } from './clock'
+import { quality } from './quality'
+import { visualRandom } from './random'
 
 export const FX = { glow: null, puff: null, spark: null, ring: null }
+export const fxStats = { emitted: 0, dropped: 0 }
 
 const TEX_SIZE = { glow: 128, puff: 96, spark: 64, ring: 128 }
-const MAX_PARTICLES = 1500
 const particles = []
 const pools = { glow: [], smoke: [], light: [] }
 const LAYERS = { glow: () => fxGlow, smoke: () => fxSmoke, light: () => fxLight }
@@ -18,11 +21,18 @@ export function initFxTextures() {
 }
 
 export function emit(p) {
-    if (particles.length >= MAX_PARTICLES && (p.low || particles.length >= MAX_PARTICLES * 1.2))
+    const layer = p.layer ?? (p.add === false ? 'smoke' : 'glow')
+    if (layer === 'light' && !quality.fx.lights) return
+    if (layer === 'smoke' && !quality.fx.smoke) return
+    const cap = quality.maxParticles
+    if (particles.length >= cap && (p.low || particles.length >= cap * 1.2)) {
+        fxStats.dropped++
         return
+    }
+    fxStats.emitted++
     particles.push({
         tex: p.tex ?? 'glow',
-        layer: p.layer ?? (p.add === false ? 'smoke' : 'glow'),
+        layer,
         x: p.x,
         y: p.y,
         vx: p.vx ?? 0,
@@ -37,7 +47,7 @@ export function emit(p) {
         alpha: p.alpha ?? 1,
         fadeIn: p.fadeIn ?? 0,
         color: p.color ?? 0xffffff,
-        rotation: p.rotation ?? Math.random() * Math.PI * 2,
+        rotation: p.rotation ?? visualRandom() * Math.PI * 2,
         spin: p.spin ?? 0,
         stretch: p.stretch ?? 0,
     })
@@ -52,7 +62,7 @@ export function burst(count, make) {
 }
 
 export function updateFx() {
-    const now = performance.now()
+    const now = clockNow()
     const dt = lastTime ? Math.min(50, now - lastTime) / 16.67 : 1
     lastTime = now
     hide(pools.glow)
@@ -90,7 +100,7 @@ export function clearFx() {
 }
 
 export function rand(min, max) {
-    return min + Math.random() * (max - min)
+    return min + visualRandom() * (max - min)
 }
 
 function draw(p) {

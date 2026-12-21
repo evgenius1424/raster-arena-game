@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js'
 import { activeTheme as theme } from '../themes/active'
 import { getView } from './camera'
+import { now as clockNow } from './clock'
 import { canvasTexture } from './textures'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { dustPuff, muzzleFlash, playerDeath, playerHit, playerSpawn, setMuzzle } from './effects'
@@ -92,7 +93,7 @@ export function weaponSprite(weaponId) {
 
 export function updateRig(rig, player, pos) {
     if (rig.density !== getView().density) applyParts(rig)
-    const now = performance.now()
+    const now = clockNow()
     const dt = rig.lastTime ? Math.min(50, now - rig.lastTime) / 16.67 : 1
     rig.lastTime = now
 

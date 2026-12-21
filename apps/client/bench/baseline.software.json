@@ -1,0 +1,1756 @@
+{
+    "label": "software rendering",
+    "measuredAt": "2026-12-21T11:46:23.991Z",
+    "machine": {
+        "cpu": "Apple M6",
+        "memoryGB": 32,
+        "os": "Darwin 27.3.0",
+        "browser": "159.0.8154.112"
+    },
+    "note": "SwiftShader on the same MacBook, not the cloud container",
+    "results": {
+        "empty": {
+            "countersMatch": true,
+            "runs": [
+                {
+                    "scenario": "empty",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 600,
+                    "simulatedSeconds": 10,
+                    "counters": {
+                        "particlePeak": 2,
+                        "particleTotal": 34,
+                        "particlesEmitted": 2,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 31,
+                        "drawCallTotal": 17404,
+                        "spritePeak": 69,
+                        "spriteTotal": 39338
+                    },
+                    "perFrame": {
+                        "drawCalls": 29,
+                        "textureBinds": 52.1,
+                        "textureUploads": 0,
+                        "allocatedKB": 60.6
+                    },
+                    "frameMs": {
+                        "mean": 16.804,
+                        "p50": 16.28,
+                        "p95": 20.47,
+                        "p99": 22.955,
+                        "max": 33.715
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.025,
+                            "p50": 0.025,
+                            "p95": 0.04,
+                            "p99": 0.055,
+                            "max": 0.075
+                        },
+                        "effects": {
+                            "mean": 0.028,
+                            "p50": 0.025,
+                            "p95": 0.045,
+                            "p99": 0.07,
+                            "max": 0.225
+                        },
+                        "camera": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.01
+                        },
+                        "hud": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.01
+                        },
+                        "draw": {
+                            "mean": 0.105,
+                            "p50": 0.1,
+                            "p95": 0.16,
+                            "p99": 0.22,
+                            "max": 0.265
+                        },
+                        "gpuWait": {
+                            "mean": 16.643,
+                            "p50": 16.135,
+                            "p95": 20.235,
+                            "p99": 22.75,
+                            "max": 33.53
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 17.25,
+                        "p50": 16.665,
+                        "p95": 16.67,
+                        "p99": 33.335,
+                        "max": 33.335
+                    },
+                    "longFrames": {
+                        "over16_7": 228,
+                        "over8_3": 600
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 12.58,
+                            "objectsMB": 7.12,
+                            "buffersMB": 5.46
+                        },
+                        "after": {
+                            "totalMB": 19.03,
+                            "objectsMB": 7.23,
+                            "buffersMB": 11.8
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 42,
+                        "after": 43
+                    }
+                },
+                {
+                    "scenario": "empty",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 600,
+                    "simulatedSeconds": 10,
+                    "counters": {
+                        "particlePeak": 2,
+                        "particleTotal": 34,
+                        "particlesEmitted": 2,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 31,
+                        "drawCallTotal": 17404,
+                        "spritePeak": 69,
+                        "spriteTotal": 39338
+                    },
+                    "perFrame": {
+                        "drawCalls": 29,
+                        "textureBinds": 52.1,
+                        "textureUploads": 0,
+                        "allocatedKB": 61.4
+                    },
+                    "frameMs": {
+                        "mean": 16.214,
+                        "p50": 15.635,
+                        "p95": 19.755,
+                        "p99": 22.06,
+                        "max": 36.81
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.022,
+                            "p50": 0.02,
+                            "p95": 0.035,
+                            "p99": 0.045,
+                            "max": 0.075
+                        },
+                        "effects": {
+                            "mean": 0.025,
+                            "p50": 0.025,
+                            "p95": 0.04,
+                            "p99": 0.055,
+                            "max": 0.22
+                        },
+                        "camera": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.015
+                        },
+                        "hud": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.01
+                        },
+                        "draw": {
+                            "mean": 0.098,
+                            "p50": 0.09,
+                            "p95": 0.145,
+                            "p99": 0.185,
+                            "max": 0.41
+                        },
+                        "gpuWait": {
+                            "mean": 16.068,
+                            "p50": 15.505,
+                            "p95": 19.425,
+                            "p99": 21.82,
+                            "max": 36.59
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 17,
+                        "p50": 16.665,
+                        "p95": 16.67,
+                        "p99": 33.33,
+                        "max": 33.34
+                    },
+                    "longFrames": {
+                        "over16_7": 131,
+                        "over8_3": 600
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 11.99,
+                            "objectsMB": 6.68,
+                            "buffersMB": 5.32
+                        },
+                        "after": {
+                            "totalMB": 22.4,
+                            "objectsMB": 7.44,
+                            "buffersMB": 14.97
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 42,
+                        "after": 43
+                    }
+                }
+            ]
+        },
+        "moving": {
+            "countersMatch": true,
+            "runs": [
+                {
+                    "scenario": "moving",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 900,
+                    "simulatedSeconds": 15,
+                    "counters": {
+                        "particlePeak": 37,
+                        "particleTotal": 13579,
+                        "particlesEmitted": 518,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 29,
+                        "drawCallTotal": 16008,
+                        "spritePeak": 170,
+                        "spriteTotal": 128952
+                    },
+                    "perFrame": {
+                        "drawCalls": 17.8,
+                        "textureBinds": 116.1,
+                        "textureUploads": 0,
+                        "allocatedKB": 83.3
+                    },
+                    "frameMs": {
+                        "mean": 15.365,
+                        "p50": 15.14,
+                        "p95": 18.1,
+                        "p99": 19.635,
+                        "max": 22.175
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.035,
+                            "p50": 0.035,
+                            "p95": 0.055,
+                            "p99": 0.07,
+                            "max": 0.33
+                        },
+                        "effects": {
+                            "mean": 0.027,
+                            "p50": 0.025,
+                            "p95": 0.04,
+                            "p99": 0.055,
+                            "max": 0.19
+                        },
+                        "camera": {
+                            "mean": 0,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.005
+                        },
+                        "hud": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.01
+                        },
+                        "draw": {
+                            "mean": 0.097,
+                            "p50": 0.095,
+                            "p95": 0.135,
+                            "p99": 0.17,
+                            "max": 0.39
+                        },
+                        "gpuWait": {
+                            "mean": 15.204,
+                            "p50": 14.985,
+                            "p95": 17.86,
+                            "p99": 19.425,
+                            "max": 21.975
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 16.759,
+                        "p50": 16.665,
+                        "p95": 16.67,
+                        "p99": 16.67,
+                        "max": 33.335
+                    },
+                    "longFrames": {
+                        "over16_7": 78,
+                        "over8_3": 900
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 12.14,
+                            "objectsMB": 6.94,
+                            "buffersMB": 5.19
+                        },
+                        "after": {
+                            "totalMB": 24.24,
+                            "objectsMB": 7.62,
+                            "buffersMB": 16.61
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 94,
+                        "after": 96
+                    }
+                },
+                {
+                    "scenario": "moving",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 900,
+                    "simulatedSeconds": 15,
+                    "counters": {
+                        "particlePeak": 37,
+                        "particleTotal": 13579,
+                        "particlesEmitted": 518,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 29,
+                        "drawCallTotal": 16008,
+                        "spritePeak": 170,
+                        "spriteTotal": 128952
+                    },
+                    "perFrame": {
+                        "drawCalls": 17.8,
+                        "textureBinds": 116.1,
+                        "textureUploads": 0,
+                        "allocatedKB": 82.5
+                    },
+                    "frameMs": {
+                        "mean": 16.771,
+                        "p50": 15.775,
+                        "p95": 21.945,
+                        "p99": 27.505,
+                        "max": 47.485
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.036,
+                            "p50": 0.035,
+                            "p95": 0.06,
+                            "p99": 0.075,
+                            "max": 0.32
+                        },
+                        "effects": {
+                            "mean": 0.03,
+                            "p50": 0.03,
+                            "p95": 0.05,
+                            "p99": 0.065,
+                            "max": 0.24
+                        },
+                        "camera": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.055
+                        },
+                        "hud": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.025
+                        },
+                        "draw": {
+                            "mean": 0.112,
+                            "p50": 0.105,
+                            "p95": 0.175,
+                            "p99": 0.23,
+                            "max": 0.645
+                        },
+                        "gpuWait": {
+                            "mean": 16.591,
+                            "p50": 15.615,
+                            "p95": 21.705,
+                            "p99": 27.295,
+                            "max": 46.745
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 17.649,
+                        "p50": 16.665,
+                        "p95": 33.33,
+                        "p99": 33.335,
+                        "max": 50
+                    },
+                    "longFrames": {
+                        "over16_7": 305,
+                        "over8_3": 900
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 12.51,
+                            "objectsMB": 7.01,
+                            "buffersMB": 5.5
+                        },
+                        "after": {
+                            "totalMB": 21.25,
+                            "objectsMB": 7.63,
+                            "buffersMB": 13.62
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 94,
+                        "after": 96
+                    }
+                }
+            ]
+        },
+        "firing": {
+            "countersMatch": true,
+            "runs": [
+                {
+                    "scenario": "firing",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 900,
+                    "simulatedSeconds": 15,
+                    "counters": {
+                        "particlePeak": 494,
+                        "particleTotal": 298118,
+                        "particlesEmitted": 17625,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 47,
+                        "drawCallTotal": 35024,
+                        "spritePeak": 613,
+                        "spriteTotal": 422938
+                    },
+                    "perFrame": {
+                        "drawCalls": 38.9,
+                        "textureBinds": 149.2,
+                        "textureUploads": 0.33,
+                        "allocatedKB": 184.2
+                    },
+                    "frameMs": {
+                        "mean": 22.29,
+                        "p50": 21.895,
+                        "p95": 25.625,
+                        "p99": 30.465,
+                        "max": 42.805
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.033,
+                            "p50": 0.03,
+                            "p95": 0.05,
+                            "p99": 0.125,
+                            "max": 0.255
+                        },
+                        "effects": {
+                            "mean": 0.118,
+                            "p50": 0.11,
+                            "p95": 0.175,
+                            "p99": 0.26,
+                            "max": 0.99
+                        },
+                        "camera": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.005
+                        },
+                        "hud": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.01,
+                            "max": 0.015
+                        },
+                        "draw": {
+                            "mean": 0.197,
+                            "p50": 0.175,
+                            "p95": 0.305,
+                            "p99": 0.41,
+                            "max": 0.555
+                        },
+                        "gpuWait": {
+                            "mean": 21.941,
+                            "p50": 21.54,
+                            "p95": 25.215,
+                            "p99": 29.99,
+                            "max": 42.43
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 22.431,
+                        "p50": 16.67,
+                        "p95": 33.335,
+                        "p99": 33.335,
+                        "max": 50
+                    },
+                    "longFrames": {
+                        "over16_7": 900,
+                        "over8_3": 900
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 12.85,
+                            "objectsMB": 7.63,
+                            "buffersMB": 5.22
+                        },
+                        "after": {
+                            "totalMB": 18.4,
+                            "objectsMB": 8.98,
+                            "buffersMB": 9.42
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 100,
+                        "after": 100
+                    }
+                },
+                {
+                    "scenario": "firing",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 900,
+                    "simulatedSeconds": 15,
+                    "counters": {
+                        "particlePeak": 494,
+                        "particleTotal": 298118,
+                        "particlesEmitted": 17625,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 47,
+                        "drawCallTotal": 35024,
+                        "spritePeak": 613,
+                        "spriteTotal": 422938
+                    },
+                    "perFrame": {
+                        "drawCalls": 38.9,
+                        "textureBinds": 149.2,
+                        "textureUploads": 0.33,
+                        "allocatedKB": 184.3
+                    },
+                    "frameMs": {
+                        "mean": 21.75,
+                        "p50": 21.535,
+                        "p95": 24.815,
+                        "p99": 26.06,
+                        "max": 27.265
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.028,
+                            "p50": 0.025,
+                            "p95": 0.045,
+                            "p99": 0.085,
+                            "max": 0.255
+                        },
+                        "effects": {
+                            "mean": 0.105,
+                            "p50": 0.1,
+                            "p95": 0.145,
+                            "p99": 0.245,
+                            "max": 0.295
+                        },
+                        "camera": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.005
+                        },
+                        "hud": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.01
+                        },
+                        "draw": {
+                            "mean": 0.176,
+                            "p50": 0.16,
+                            "p95": 0.275,
+                            "p99": 0.345,
+                            "max": 1.08
+                        },
+                        "gpuWait": {
+                            "mean": 21.44,
+                            "p50": 21.23,
+                            "p95": 24.425,
+                            "p99": 25.62,
+                            "max": 26.78
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 21.875,
+                        "p50": 16.67,
+                        "p95": 33.335,
+                        "p99": 33.335,
+                        "max": 33.34
+                    },
+                    "longFrames": {
+                        "over16_7": 900,
+                        "over8_3": 900
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 13.14,
+                            "objectsMB": 7.73,
+                            "buffersMB": 5.41
+                        },
+                        "after": {
+                            "totalMB": 17.94,
+                            "objectsMB": 8.52,
+                            "buffersMB": 9.42
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 100,
+                        "after": 100
+                    }
+                }
+            ]
+        },
+        "projectiles": {
+            "countersMatch": true,
+            "runs": [
+                {
+                    "scenario": "projectiles",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 900,
+                    "simulatedSeconds": 15,
+                    "counters": {
+                        "particlePeak": 1767,
+                        "particleTotal": 1420086,
+                        "particlesEmitted": 85147,
+                        "particlesDropped": 35202,
+                        "drawCallPeak": 135,
+                        "drawCallTotal": 107402,
+                        "spritePeak": 1936,
+                        "spriteTotal": 1576333
+                    },
+                    "perFrame": {
+                        "drawCalls": 119.3,
+                        "textureBinds": 228.3,
+                        "textureUploads": 0.25,
+                        "allocatedKB": 516.5
+                    },
+                    "frameMs": {
+                        "mean": 67.926,
+                        "p50": 68.275,
+                        "p95": 81.47,
+                        "p99": 84.905,
+                        "max": 89.475
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.03,
+                            "p50": 0.03,
+                            "p95": 0.04,
+                            "p99": 0.05,
+                            "max": 0.27
+                        },
+                        "effects": {
+                            "mean": 0.395,
+                            "p50": 0.39,
+                            "p95": 0.475,
+                            "p99": 0.61,
+                            "max": 1.445
+                        },
+                        "camera": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.01
+                        },
+                        "hud": {
+                            "mean": 0.003,
+                            "p50": 0,
+                            "p95": 0.01,
+                            "p99": 0.015,
+                            "max": 0.025
+                        },
+                        "draw": {
+                            "mean": 0.464,
+                            "p50": 0.445,
+                            "p95": 0.595,
+                            "p99": 0.73,
+                            "max": 0.94
+                        },
+                        "gpuWait": {
+                            "mean": 67.033,
+                            "p50": 67.39,
+                            "p95": 80.59,
+                            "p99": 84.025,
+                            "max": 88.46
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 68.166,
+                        "p50": 66.665,
+                        "p95": 83.33,
+                        "p99": 83.335,
+                        "max": 99.995
+                    },
+                    "longFrames": {
+                        "over16_7": 900,
+                        "over8_3": 900
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 16.34,
+                            "objectsMB": 10.45,
+                            "buffersMB": 5.89
+                        },
+                        "after": {
+                            "totalMB": 22.61,
+                            "objectsMB": 11.69,
+                            "buffersMB": 10.91
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 101,
+                        "after": 101
+                    }
+                },
+                {
+                    "scenario": "projectiles",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 900,
+                    "simulatedSeconds": 15,
+                    "counters": {
+                        "particlePeak": 1767,
+                        "particleTotal": 1420086,
+                        "particlesEmitted": 85147,
+                        "particlesDropped": 35202,
+                        "drawCallPeak": 135,
+                        "drawCallTotal": 107402,
+                        "spritePeak": 1936,
+                        "spriteTotal": 1576333
+                    },
+                    "perFrame": {
+                        "drawCalls": 119.3,
+                        "textureBinds": 228.3,
+                        "textureUploads": 0.25,
+                        "allocatedKB": 513.2
+                    },
+                    "frameMs": {
+                        "mean": 67.526,
+                        "p50": 67.935,
+                        "p95": 80.625,
+                        "p99": 86.105,
+                        "max": 91.81
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.027,
+                            "p50": 0.025,
+                            "p95": 0.04,
+                            "p99": 0.045,
+                            "max": 0.26
+                        },
+                        "effects": {
+                            "mean": 0.394,
+                            "p50": 0.385,
+                            "p95": 0.47,
+                            "p99": 0.625,
+                            "max": 1.365
+                        },
+                        "camera": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.01
+                        },
+                        "hud": {
+                            "mean": 0.003,
+                            "p50": 0,
+                            "p95": 0.01,
+                            "p99": 0.015,
+                            "max": 0.025
+                        },
+                        "draw": {
+                            "mean": 0.471,
+                            "p50": 0.45,
+                            "p95": 0.595,
+                            "p99": 0.75,
+                            "max": 0.965
+                        },
+                        "gpuWait": {
+                            "mean": 66.63,
+                            "p50": 67.015,
+                            "p95": 79.84,
+                            "p99": 85.055,
+                            "max": 90.88
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 67.758,
+                        "p50": 66.665,
+                        "p95": 83.33,
+                        "p99": 83.335,
+                        "max": 100
+                    },
+                    "longFrames": {
+                        "over16_7": 900,
+                        "over8_3": 900
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 16.24,
+                            "objectsMB": 10.74,
+                            "buffersMB": 5.5
+                        },
+                        "after": {
+                            "totalMB": 21.72,
+                            "objectsMB": 11.33,
+                            "buffersMB": 10.4
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 101,
+                        "after": 101
+                    }
+                }
+            ]
+        },
+        "explosions": {
+            "countersMatch": true,
+            "runs": [
+                {
+                    "scenario": "explosions",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 900,
+                    "simulatedSeconds": 15,
+                    "counters": {
+                        "particlePeak": 328,
+                        "particleTotal": 210763,
+                        "particlesEmitted": 6692,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 35,
+                        "drawCallTotal": 29704,
+                        "spritePeak": 434,
+                        "spriteTotal": 330409
+                    },
+                    "perFrame": {
+                        "drawCalls": 33,
+                        "textureBinds": 135.2,
+                        "textureUploads": 0,
+                        "allocatedKB": 129.6
+                    },
+                    "frameMs": {
+                        "mean": 23.437,
+                        "p50": 23.755,
+                        "p95": 26.25,
+                        "p99": 27.08,
+                        "max": 28.84
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.019,
+                            "p50": 0.015,
+                            "p95": 0.025,
+                            "p99": 0.045,
+                            "max": 0.31
+                        },
+                        "effects": {
+                            "mean": 0.065,
+                            "p50": 0.06,
+                            "p95": 0.095,
+                            "p99": 0.2,
+                            "max": 0.255
+                        },
+                        "camera": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.09
+                        },
+                        "hud": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.01
+                        },
+                        "draw": {
+                            "mean": 0.115,
+                            "p50": 0.11,
+                            "p95": 0.15,
+                            "p99": 0.235,
+                            "max": 0.345
+                        },
+                        "gpuWait": {
+                            "mean": 23.237,
+                            "p50": 23.535,
+                            "p95": 26.055,
+                            "p99": 26.835,
+                            "max": 28.18
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 23.525,
+                        "p50": 16.67,
+                        "p95": 33.335,
+                        "p99": 33.335,
+                        "max": 33.34
+                    },
+                    "longFrames": {
+                        "over16_7": 900,
+                        "over8_3": 900
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 13.05,
+                            "objectsMB": 7.55,
+                            "buffersMB": 5.5
+                        },
+                        "after": {
+                            "totalMB": 17.2,
+                            "objectsMB": 7.81,
+                            "buffersMB": 9.39
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 95,
+                        "after": 96
+                    }
+                },
+                {
+                    "scenario": "explosions",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 900,
+                    "simulatedSeconds": 15,
+                    "counters": {
+                        "particlePeak": 328,
+                        "particleTotal": 210763,
+                        "particlesEmitted": 6692,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 35,
+                        "drawCallTotal": 29704,
+                        "spritePeak": 434,
+                        "spriteTotal": 330409
+                    },
+                    "perFrame": {
+                        "drawCalls": 33,
+                        "textureBinds": 135.2,
+                        "textureUploads": 0,
+                        "allocatedKB": 128.2
+                    },
+                    "frameMs": {
+                        "mean": 23.348,
+                        "p50": 23.735,
+                        "p95": 26.08,
+                        "p99": 26.8,
+                        "max": 28.17
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.019,
+                            "p50": 0.015,
+                            "p95": 0.025,
+                            "p99": 0.1,
+                            "max": 0.285
+                        },
+                        "effects": {
+                            "mean": 0.066,
+                            "p50": 0.065,
+                            "p95": 0.1,
+                            "p99": 0.19,
+                            "max": 0.285
+                        },
+                        "camera": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.01
+                        },
+                        "hud": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.01
+                        },
+                        "draw": {
+                            "mean": 0.112,
+                            "p50": 0.11,
+                            "p95": 0.14,
+                            "p99": 0.225,
+                            "max": 0.865
+                        },
+                        "gpuWait": {
+                            "mean": 23.15,
+                            "p50": 23.525,
+                            "p95": 25.865,
+                            "p99": 26.6,
+                            "max": 27.985
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 23.433,
+                        "p50": 16.67,
+                        "p95": 33.335,
+                        "p99": 33.335,
+                        "max": 33.34
+                    },
+                    "longFrames": {
+                        "over16_7": 900,
+                        "over8_3": 900
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 13.27,
+                            "objectsMB": 7.69,
+                            "buffersMB": 5.58
+                        },
+                        "after": {
+                            "totalMB": 17.79,
+                            "objectsMB": 7.91,
+                            "buffersMB": 9.88
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 95,
+                        "after": 96
+                    }
+                }
+            ]
+        },
+        "combat": {
+            "countersMatch": true,
+            "runs": [
+                {
+                    "scenario": "combat",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 3600,
+                    "simulatedSeconds": 60,
+                    "counters": {
+                        "particlePeak": 348,
+                        "particleTotal": 367882,
+                        "particlesEmitted": 21050,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 27,
+                        "drawCallTotal": 54884,
+                        "spritePeak": 447,
+                        "spriteTotal": 802808
+                    },
+                    "perFrame": {
+                        "drawCalls": 15.2,
+                        "textureBinds": 50.9,
+                        "textureUploads": 0.07,
+                        "allocatedKB": 111.2
+                    },
+                    "frameMs": {
+                        "mean": 16.104,
+                        "p50": 15.925,
+                        "p95": 18.4,
+                        "p99": 19.495,
+                        "max": 21.765
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.019,
+                            "p50": 0.015,
+                            "p95": 0.03,
+                            "p99": 0.04,
+                            "max": 0.215
+                        },
+                        "effects": {
+                            "mean": 0.037,
+                            "p50": 0.035,
+                            "p95": 0.065,
+                            "p99": 0.09,
+                            "max": 0.26
+                        },
+                        "camera": {
+                            "mean": 0,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.005
+                        },
+                        "hud": {
+                            "mean": 0.002,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.01,
+                            "max": 0.16
+                        },
+                        "draw": {
+                            "mean": 0.087,
+                            "p50": 0.08,
+                            "p95": 0.125,
+                            "p99": 0.315,
+                            "max": 1.865
+                        },
+                        "gpuWait": {
+                            "mean": 15.96,
+                            "p50": 15.78,
+                            "p95": 18.22,
+                            "p99": 19.245,
+                            "max": 21.355
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 16.907,
+                        "p50": 16.665,
+                        "p95": 16.67,
+                        "p99": 33.33,
+                        "max": 33.335
+                    },
+                    "longFrames": {
+                        "over16_7": 1001,
+                        "over8_3": 3600
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 13.36,
+                            "objectsMB": 7.78,
+                            "buffersMB": 5.57
+                        },
+                        "after": {
+                            "totalMB": 24.57,
+                            "objectsMB": 9.39,
+                            "buffersMB": 15.18
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 53,
+                        "after": 67
+                    }
+                },
+                {
+                    "scenario": "combat",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 3600,
+                    "simulatedSeconds": 60,
+                    "counters": {
+                        "particlePeak": 348,
+                        "particleTotal": 367882,
+                        "particlesEmitted": 21050,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 27,
+                        "drawCallTotal": 54884,
+                        "spritePeak": 447,
+                        "spriteTotal": 802808
+                    },
+                    "perFrame": {
+                        "drawCalls": 15.2,
+                        "textureBinds": 50.9,
+                        "textureUploads": 0.07,
+                        "allocatedKB": 111.1
+                    },
+                    "frameMs": {
+                        "mean": 16.197,
+                        "p50": 16.035,
+                        "p95": 18.48,
+                        "p99": 19.69,
+                        "max": 21.575
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.018,
+                            "p50": 0.015,
+                            "p95": 0.03,
+                            "p99": 0.04,
+                            "max": 0.21
+                        },
+                        "effects": {
+                            "mean": 0.037,
+                            "p50": 0.035,
+                            "p95": 0.07,
+                            "p99": 0.09,
+                            "max": 0.285
+                        },
+                        "camera": {
+                            "mean": 0,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.145
+                        },
+                        "hud": {
+                            "mean": 0.002,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.01,
+                            "max": 0.175
+                        },
+                        "draw": {
+                            "mean": 0.088,
+                            "p50": 0.08,
+                            "p95": 0.125,
+                            "p99": 0.31,
+                            "max": 1.815
+                        },
+                        "gpuWait": {
+                            "mean": 16.052,
+                            "p50": 15.9,
+                            "p95": 18.27,
+                            "p99": 19.505,
+                            "max": 21.42
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 16.925,
+                        "p50": 16.665,
+                        "p95": 16.67,
+                        "p99": 33.33,
+                        "max": 33.335
+                    },
+                    "longFrames": {
+                        "over16_7": 1088,
+                        "over8_3": 3600
+                    },
+                    "mapReadyMs": null,
+                    "heap": {
+                        "before": {
+                            "totalMB": 14.23,
+                            "objectsMB": 8.54,
+                            "buffersMB": 5.69
+                        },
+                        "after": {
+                            "totalMB": 24.57,
+                            "objectsMB": 9.39,
+                            "buffersMB": 15.18
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 53,
+                        "after": 67
+                    }
+                }
+            ]
+        },
+        "churn": {
+            "countersMatch": true,
+            "runs": [
+                {
+                    "scenario": "churn",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 630,
+                    "simulatedSeconds": 10.5,
+                    "counters": {
+                        "particlePeak": 187,
+                        "particleTotal": 71758,
+                        "particlesEmitted": 3551,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 33,
+                        "drawCallTotal": 19038,
+                        "spritePeak": 325,
+                        "spriteTotal": 159466
+                    },
+                    "perFrame": {
+                        "drawCalls": 30.2,
+                        "textureBinds": 131.5,
+                        "textureUploads": 0.08,
+                        "allocatedKB": 126.2
+                    },
+                    "frameMs": {
+                        "mean": 20.543,
+                        "p50": 16.87,
+                        "p95": 18.77,
+                        "p99": 128.455,
+                        "max": 138.535
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.029,
+                            "p50": 0.025,
+                            "p95": 0.055,
+                            "p99": 0.135,
+                            "max": 0.51
+                        },
+                        "effects": {
+                            "mean": 0.046,
+                            "p50": 0.04,
+                            "p95": 0.08,
+                            "p99": 0.205,
+                            "max": 0.44
+                        },
+                        "camera": {
+                            "mean": 0,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.005
+                        },
+                        "hud": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.01,
+                            "max": 0.02
+                        },
+                        "draw": {
+                            "mean": 0.104,
+                            "p50": 0.095,
+                            "p95": 0.165,
+                            "p99": 0.295,
+                            "max": 0.69
+                        },
+                        "gpuWait": {
+                            "mean": 20.363,
+                            "p50": 16.7,
+                            "p95": 18.59,
+                            "p99": 127.925,
+                            "max": 136.91
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 24.697,
+                        "p50": 16.665,
+                        "p95": 33.335,
+                        "p99": 349.99,
+                        "max": 366.655
+                    },
+                    "longFrames": {
+                        "over16_7": 382,
+                        "over8_3": 630
+                    },
+                    "mapReadyMs": {
+                        "mean": 252.586,
+                        "p50": 147.9,
+                        "p95": 381.7,
+                        "p99": 381.9,
+                        "max": 381.9
+                    },
+                    "heap": {
+                        "before": {
+                            "totalMB": 12.08,
+                            "objectsMB": 7.15,
+                            "buffersMB": 4.92
+                        },
+                        "after": {
+                            "totalMB": 23.01,
+                            "objectsMB": 7.94,
+                            "buffersMB": 15.07
+                        },
+                        "afterFirstMapChange": {
+                            "totalMB": 16.46,
+                            "objectsMB": 7.44,
+                            "buffersMB": 9.01
+                        },
+                        "afterBothMaps": {
+                            "totalMB": 18.38,
+                            "objectsMB": 7.39,
+                            "buffersMB": 10.99
+                        },
+                        "after20MoreMapChanges": {
+                            "totalMB": 25.74,
+                            "objectsMB": 8.98,
+                            "buffersMB": 16.76
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 94,
+                        "after": 96
+                    }
+                },
+                {
+                    "scenario": "churn",
+                    "seed": "1",
+                    "environment": {
+                        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)",
+                        "rendering": "software",
+                        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+                        "build": "production",
+                        "viewport": "1280x720",
+                        "devicePixelRatio": 1,
+                        "resolution": 1,
+                        "density": 2,
+                        "theme": "foundry",
+                        "map": "crucible",
+                        "quality": "high",
+                        "fx": {
+                            "lights": true,
+                            "smoke": true
+                        },
+                        "fineTimer": true
+                    },
+                    "frames": 630,
+                    "simulatedSeconds": 10.5,
+                    "counters": {
+                        "particlePeak": 187,
+                        "particleTotal": 71758,
+                        "particlesEmitted": 3551,
+                        "particlesDropped": 0,
+                        "drawCallPeak": 33,
+                        "drawCallTotal": 19038,
+                        "spritePeak": 325,
+                        "spriteTotal": 159466
+                    },
+                    "perFrame": {
+                        "drawCalls": 30.2,
+                        "textureBinds": 131.5,
+                        "textureUploads": 0.08,
+                        "allocatedKB": 126
+                    },
+                    "frameMs": {
+                        "mean": 20.582,
+                        "p50": 16.99,
+                        "p95": 18.81,
+                        "p99": 128.69,
+                        "max": 134.205
+                    },
+                    "phaseMs": {
+                        "players": {
+                            "mean": 0.029,
+                            "p50": 0.025,
+                            "p95": 0.055,
+                            "p99": 0.095,
+                            "max": 0.36
+                        },
+                        "effects": {
+                            "mean": 0.045,
+                            "p50": 0.04,
+                            "p95": 0.075,
+                            "p99": 0.215,
+                            "max": 0.605
+                        },
+                        "camera": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.005,
+                            "max": 0.005
+                        },
+                        "hud": {
+                            "mean": 0.001,
+                            "p50": 0,
+                            "p95": 0.005,
+                            "p99": 0.01,
+                            "max": 0.025
+                        },
+                        "draw": {
+                            "mean": 0.11,
+                            "p50": 0.1,
+                            "p95": 0.18,
+                            "p99": 0.29,
+                            "max": 1.19
+                        },
+                        "gpuWait": {
+                            "mean": 20.396,
+                            "p50": 16.79,
+                            "p95": 18.62,
+                            "p99": 128.38,
+                            "max": 132.505
+                        }
+                    },
+                    "intervalMs": {
+                        "mean": 24.696,
+                        "p50": 16.665,
+                        "p95": 33.33,
+                        "p99": 349.99,
+                        "max": 366.655
+                    },
+                    "longFrames": {
+                        "over16_7": 403,
+                        "over8_3": 630
+                    },
+                    "mapReadyMs": {
+                        "mean": 251.638,
+                        "p50": 143.1,
+                        "p95": 385.7,
+                        "p99": 386.3,
+                        "max": 386.3
+                    },
+                    "heap": {
+                        "before": {
+                            "totalMB": 12.2,
+                            "objectsMB": 7.09,
+                            "buffersMB": 5.11
+                        },
+                        "after": {
+                            "totalMB": 22.99,
+                            "objectsMB": 7.92,
+                            "buffersMB": 15.07
+                        },
+                        "afterFirstMapChange": {
+                            "totalMB": 16.5,
+                            "objectsMB": 7.12,
+                            "buffersMB": 9.37
+                        },
+                        "afterBothMaps": {
+                            "totalMB": 19.01,
+                            "objectsMB": 7.62,
+                            "buffersMB": 11.39
+                        },
+                        "after20MoreMapChanges": {
+                            "totalMB": 24.59,
+                            "objectsMB": 7.96,
+                            "buffersMB": 16.63
+                        }
+                    },
+                    "gpuTextures": {
+                        "before": 94,
+                        "after": 96
+                    }
+                }
+            ]
+        }
+    }
+}

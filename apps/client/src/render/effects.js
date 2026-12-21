@@ -4,6 +4,8 @@ import { Projectiles } from '../game/projectiles'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { aimLine, beams, projectiles, theme } from './app'
 import { getRenderPosition, getView, shake } from './camera'
+import { now as clockNow } from './clock'
+import { visualRandom } from './random'
 import { canvasTexture } from './textures'
 import { FX, burst, emit, light, rand, updateFx } from './fx'
 
@@ -53,7 +55,8 @@ export function addExplosion(x, y, type) {
             tex: 'puff',
             size0: r * rand(0.6, 0.9),
             size1: r * rand(1.1, 1.6),
-            color: Math.random() < 0.2 ? style.core : Math.random() < 0.6 ? style.fire : style.edge,
+            color:
+                visualRandom() < 0.2 ? style.core : visualRandom() < 0.6 ? style.fire : style.edge,
             alpha: 0.65,
             life: rand(14, 26),
             spin: rand(-0.05, 0.05),
@@ -73,7 +76,7 @@ export function addExplosion(x, y, type) {
             size0: rand(3, 6),
             size1: 2,
             stretch: 0.45,
-            color: Math.random() < 0.5 ? style.core : style.fire,
+            color: visualRandom() < 0.5 ? style.core : style.fire,
             life: rand(16, 34),
         }
     })
@@ -103,8 +106,8 @@ export function setMuzzle(id, x, y, aimX = x, aimY = y) {
         m.y = y
         m.aimX = aimX
         m.aimY = aimY
-        m.t = performance.now()
-    } else muzzles.set(id, { x, y, aimX, aimY, t: performance.now() })
+        m.t = clockNow()
+    } else muzzles.set(id, { x, y, aimX, aimY, t: clockNow() })
 }
 
 export function addRailShot(shot) {
@@ -159,7 +162,7 @@ export function addShaftShot(shot) {
         age: 0,
         life: 6,
     })
-    if (Math.random() < 0.5) impactSparks(shot.trace.x, shot.trace.y, fx.shaft.glow, 2, 0.6)
+    if (visualRandom() < 0.5) impactSparks(shot.trace.x, shot.trace.y, fx.shaft.glow, 2, 0.6)
 }
 
 export function addBulletImpact(x, y, options = {}) {
@@ -262,7 +265,7 @@ export function playerDeath(x, y, color) {
             size0: rand(4, 7),
             size1: 2,
             stretch: 0.4,
-            color: Math.random() < 0.5 ? color : fx.hit,
+            color: visualRandom() < 0.5 ? color : fx.hit,
             life: rand(18, 32),
         }
     })
@@ -357,7 +360,7 @@ function renderProjectiles() {
     hide(pools.body)
     hide(pools.glow)
     const alpha = Math.min(1, Math.max(0, Physics.getAlpha()))
-    const now = performance.now()
+    const now = clockNow()
 
     for (const proj of Projectiles.getAll()) {
         if (!proj.active) continue
@@ -399,7 +402,7 @@ function fromMuzzle(shot) {
 }
 
 function nearestMuzzle(x, y, radius) {
-    const now = performance.now()
+    const now = clockNow()
     let best = null
     let bestD = radius
     for (const m of muzzles.values()) {
@@ -547,7 +550,7 @@ function drawMelee(hit) {
     const c = meleeCenter(hit)
     const alpha = 1 - hit.age / hit.life
     for (let j = 0; j < 6; j++) {
-        const a = Math.random() * Math.PI * 2
+        const a = visualRandom() * Math.PI * 2
         const d = rand(2, 6)
         beams.moveTo(c.x, c.y)
         beams.lineTo(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d)
@@ -575,7 +578,7 @@ function renderAimLine(player) {
     const glow = reticle.glow ?? createReticleGlow()
     glow.visible = false
     if (!player || player.dead || player.currentWeapon === 0) return
-    const now = performance.now()
+    const now = clockNow()
     const dt = reticle.last ? Math.min(50, now - reticle.last) / 16.67 : 1
     reticle.last = now
     const cooldown = player.fireCooldown ?? 0
