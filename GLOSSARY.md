@@ -74,6 +74,7 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | **Room**      | The place friends meet, named by a code                             | `src/net/p2p/room.js`, `apps/server/src/room.rs` | lobby             |
 | **Transport** | Where the match runs: `server` or `p2p`                             | `src/net/transport.js`                           | lobby, connection |
 | **Server**    | The Rust process that runs rooms                                    | `apps/server`, `src/net/serverUrl.js`            | backend           |
+| **LAN match** | A server room that one computer serves to its own network           | `scripts/lan.mjs`                                | local host        |
 | **Host**      | The browser that runs a `p2p` match                                 | `crates/game_sim/src/host.rs`, `src/net/host`    | owner             |
 | **Guest**     | A player joined to a host                                           | `src/net/p2p/room.js`                            | client            |
 | **Member**    | A player in a server room                                           | `src/net/p2p/room.js`                            |                   |

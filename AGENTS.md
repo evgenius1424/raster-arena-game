@@ -30,6 +30,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 
 ```sh
 npm run play                                 # client on :8080, no server needed
+npm run lan                                  # client and server for the local network
 cargo run -p raster-arena-server             # server on :3001, from the repo root
 npm test -w @game/client && cargo test       # tests
 cd apps/client && npx tsc -p .               # types
