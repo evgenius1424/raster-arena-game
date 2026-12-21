@@ -9,7 +9,7 @@ import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
 import { FX, emit } from './fx'
 import { setShadowGrid } from './shadows'
-import { weaponSprite } from './rig'
+import { setRigGrid, weaponSprite } from './rig'
 
 const TEAM_BY_COLOR = { 0xff4444: 'red', 0x4444ff: 'blue' }
 
@@ -37,6 +37,7 @@ export function renderMap() {
     const started = performance.now()
     const grid = createMapGrid()
     setShadowGrid(grid)
+    setRigGrid(grid)
     const canvas = theme.bakeMap(grid, mapSeed(), density)
     bakedTexture = canvasTexture(canvas)
     const sprite = new PIXI.Sprite(bakedTexture)

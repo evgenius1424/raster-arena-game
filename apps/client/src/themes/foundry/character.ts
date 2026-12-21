@@ -38,7 +38,7 @@ export function foundrySkinColor(skinId: string): string {
 }
 
 export function foundryCharacter(skin: string, darken: number, density: number): CharacterArt {
-    const parts = { head, torso, upperArm, foreArm, thigh, shin }
+    const parts = { gear, head, torso, upperArm, foreArm, thigh, shin }
     const out = {} as Record<keyof CharacterArt, Art>
     for (const [name, draw] of Object.entries(parts)) {
         out[name as keyof CharacterArt] = draw(skin.startsWith('#') ? skin : '#8899aa', density)
@@ -325,4 +325,20 @@ function dim(art: Art, amount: number) {
     ctx.fillStyle = rgba('#05060a', amount)
     ctx.fillRect(0, 0, art.canvas.width, art.canvas.height)
     ctx.restore()
+}
+
+function gear(_skin: string, d: number): Art {
+    const { canvas, ctx } = createArt(8, 19, d)
+    ctx.fillStyle = C.ink
+    ctx.fillRect(2, 1, 1, 14)
+    ctx.fillStyle = PLATE
+    ctx.fillRect(1, 1, 2, 2)
+    ctx.fillStyle = C.ink
+    ctx.fillRect(1, 10, 7, 8)
+    ctx.fillStyle = SUIT
+    ctx.fillRect(2, 11, 5, 6)
+    ctx.fillStyle = PLATE
+    ctx.fillRect(2, 11, 5, 2)
+    ctx.fillRect(4, 14, 1, 1)
+    return { canvas, density: d, pivot: { x: 6, y: 12 } }
 }

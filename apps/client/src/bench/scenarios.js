@@ -18,6 +18,16 @@ const HEAP_MARKS = { 0: 'afterFirstMapChange', 2: 'afterBothMaps', 20: 'after20M
 const CHURN_MAPS = ['spire', 'crucible']
 
 export const SCENARIOS = {
+    reactions: { label: 'Hit and fall', frames: 540, actors: 1, pose: motion },
+    idle: { label: 'Idle breathing', frames: 540, actors: 1, pose: motion },
+    walk: { label: 'Walk', frames: 540, actors: 1, pose: motion },
+    run: { label: 'Run and fire', frames: 540, actors: 1, pose: motion },
+    backpedal: { label: 'Backpedal', frames: 540, actors: 1, pose: motion },
+    reverse: { label: 'Abrupt reversal', frames: 540, actors: 1, pose: motion },
+    jump: { label: 'Jump and land', frames: 540, actors: 1, pose: motion },
+    crouch: { label: 'Crouch walk', frames: 540, actors: 1, pose: motion },
+    switch: { label: 'Weapon switch', frames: 540, actors: 1, pose: motion },
+    recoil: { label: 'Recoil · all weapons', frames: 540, actors: 1, pose: motion },
     empty: { label: 'Empty arena', frames: 600, actors: 1 },
     shadows: { label: 'Contact shadows', frames: 600, actors: 4, tick: grounding },
     moving: { label: '8 moving', frames: 900, actors: 8, tick: walk },
@@ -161,4 +171,45 @@ function openPoint(random) {
         }
     }
     return { x: PhysicsConstants.TILE_W * 1.5, y: PhysicsConstants.TILE_H * 1.5 }
+}
+
+function motion({ players, scenario, memo }, frame) {
+    const p = players[0]
+    memo.spire ??= new URLSearchParams(location.search).get('mapfile') === 'spire'
+    const t = frame % 120
+    const cycle = t % 60
+    const moving = scenario === SCENARIOS.run || scenario === SCENARIOS.reverse
+    const crouch = scenario === SCENARIOS.crouch
+    const slow = crouch || scenario === SCENARIOS.walk || scenario === SCENARIOS.backpedal
+    const speed = moving ? 3 : slow ? 1.5 : 0
+    const duration = moving ? 30 : 60
+    const offset = frame % (duration * 2)
+    const jumping = scenario === SCENARIOS.jump
+    const jump = jumping && t >= 20 && t < 68
+    const rise = jump ? (t - 20) * (68 - t) * 0.125 : 0
+    p.x = p.prevX =
+        (memo.spire ? 16 : jumping ? 17 : 14) * PhysicsConstants.TILE_W +
+        speed * (Math.min(offset, duration * 2 - offset) - duration / 2)
+    p.y = p.prevY =
+        (memo.spire ? 11 : jumping ? 23 : 13) * PhysicsConstants.TILE_H -
+        PhysicsConstants.PLAYER_HALF_H -
+        rise
+    p.velocityX = speed * (frame === 0 || (offset > 0 && offset <= duration) ? 1 : -1)
+    p.velocityY = jump ? (t - 44) * 0.25 : 0
+    if (scenario === SCENARIOS.reactions) {
+        p.health = t < 15 ? 100 : t < 38 ? 90 : t < 62 ? 50 : 0
+        p.velocityX = t === 15 ? 1 : t === 38 || t === 62 ? -1 : 0
+        p.dead = t >= 62
+    }
+    p.cacheOnGround = !jump
+    p.aimAngle = p.prevAimAngle = scenario === SCENARIOS.backpedal ? Math.PI : 0
+    p.crouch = crouch && t >= 15 && t < 95
+    p.currentWeapon =
+        scenario === SCENARIOS.switch
+            ? Math.floor(frame / 24) % 9
+            : scenario === SCENARIOS.recoil
+              ? Math.floor(frame / 60) % 9
+              : WeaponId.SHOTGUN
+    p.fireCooldown =
+        (scenario === SCENARIOS.recoil || scenario === SCENARIOS.run) && cycle === 15 ? 12 : 0
 }

@@ -106,7 +106,12 @@ export async function mountCharacters(host: HTMLElement) {
                 skin: p.skin ?? 'b',
                 isOnGround: () => !p.air,
             }
-            updateRig(a.rig, player, { x: a.x, y: GROUND + (p.air ? -6 : 0), aimAngle: aim })
+            updateRig(a.rig, player, {
+                x: a.x + player.velocityX * t * 50,
+                y: GROUND + (p.air ? -6 : 0),
+                aimAngle: aim,
+            })
+            a.rig.root.x = a.x
         }
         app.renderer.render(app.stage)
         requestAnimationFrame(tick)
