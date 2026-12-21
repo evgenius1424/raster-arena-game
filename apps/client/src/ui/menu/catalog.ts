@@ -1,3 +1,5 @@
+import { MAX_BOTS } from '../../bot/params'
+
 export type QuickStart = {
     mode?: string
     map?: string
@@ -5,8 +7,6 @@ export type QuickStart = {
     bots?: number
     online?: boolean
 }
-
-export const MAX_BOTS = 7
 
 export const MODES = [
     {

@@ -1,0 +1,60 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Playback } from './playback'
+import { adaptTuning, chooseProfile, tuningFor } from './tuning'
+
+const TICK_MS = 20
+const calm = {
+    extrapolationMs: 0,
+    jitterMs: 2,
+    underrunBoostMs: 0,
+    staleSnapshots: 0,
+    unackedInputs: 1,
+    correctionErrorUnits: 0,
+}
+
+test('remote players move between two snapshots', () => {
+    const playback = started()
+    for (let tick = 0; tick <= 20; tick += 2) playback.insert(snapshot(tick, tick * 10), TICK_MS)
+    const player = {}
+    playback.apply(400, new Map([[7, player]]), TICK_MS)
+    assert.equal(player.x, playback.renderServerTimeMs / 2)
+})
+
+test('late snapshots are kept in tick order and counted as stale', () => {
+    const playback = started()
+    for (const tick of [2, 6, 4]) playback.insert(snapshot(tick, 0), TICK_MS)
+    assert.deepEqual(
+        playback.buffer.map((entry) => entry.tick),
+        [2, 4, 6],
+    )
+    assert.equal(playback.staleSnapshots, 1)
+})
+
+test('extrapolation stops at its limit when snapshots stop', () => {
+    const playback = started()
+    playback.insert(snapshot(5, 0, 1), TICK_MS)
+    const player = {}
+    playback.apply(5000, new Map([[7, player]]), TICK_MS)
+    assert.equal(playback.extrapolationMs, playback.tuning.maxExtrapolationMs)
+    assert.equal(player.x, playback.extrapolationMs / TICK_MS)
+})
+
+test('a worse link picks a steadier profile and moves towards it', () => {
+    assert.equal(chooseProfile(calm), 'aggressive')
+    assert.equal(chooseProfile({ ...calm, jitterMs: 10 }), 'balanced')
+    const bad = { ...calm, jitterMs: 30 }
+    assert.equal(chooseProfile(bad), 'stable')
+    const before = tuningFor('balanced')
+    assert.ok(adaptTuning(before, 'stable', bad).interpMaxMs > before.interpMaxMs)
+})
+
+function started() {
+    const playback = new Playback()
+    playback.handlePong({ client_time_ms: 0, server_time_ms: 0 }, 0)
+    return playback
+}
+
+function snapshot(tick, x, vx = 0) {
+    return { tick, server_time_ms: tick * TICK_MS, players: [{ id: 7, x, y: 0, vx, vy: 0 }] }
+}

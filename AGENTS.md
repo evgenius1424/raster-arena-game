@@ -15,7 +15,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 | `packages/game-wasm`     | Physics, match rules and protocol for every client       |
 | `packages/host-wasm`     | `game_sim` for a browser that hosts, loaded on demand    |
 | `apps/server`            | Rust server: WebRTC rooms around `game_sim`              |
-| `apps/client/src/app`    | Game loop and wiring                                     |
+| `apps/client/src/app`    | Game loop, input and room control                        |
 | `apps/client/src/game`   | Offline rules and prediction                             |
 | `apps/client/src/net`    | Online play                                              |
 | `apps/client/src/bot`    | Bots                                                     |
@@ -31,8 +31,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 ```sh
 npm run play                                 # client on :8080, no server needed
 cargo run -p raster-arena-server             # server on :3001, from the repo root
-npm test -w @game/client && cargo test       # tests
-cd apps/client && npx tsc -p .               # types
+npm run check                                # lint, types and every test; run before a PR
 npm run build:wasm                           # after any change in crates/ or packages/
 npm run bots:bake -w @game/client            # after a map or movement change
 npm run bench -w @game/client                # rendering cost

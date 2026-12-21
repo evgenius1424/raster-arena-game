@@ -3,7 +3,18 @@ import { getWasmModuleSync } from '../wasm/client'
 
 const MODES = ['practice', 'ffa', 'duel', 'team', 'rail', 'arena']
 
-const BOT_NAMES = ['Vex', 'Rook', 'Nyx', 'Kade', 'Juno', 'Orin', 'Sable', 'Wren', 'Pike', 'Lux']
+export const BOT_NAMES = [
+    'Vex',
+    'Rook',
+    'Nyx',
+    'Kade',
+    'Juno',
+    'Orin',
+    'Sable',
+    'Wren',
+    'Pike',
+    'Lux',
+]
 const EMPTY_STATE = Object.freeze({
     v: 0,
     mode: 'practice',

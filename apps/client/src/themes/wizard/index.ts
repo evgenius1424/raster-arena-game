@@ -19,6 +19,7 @@ export const wizard: ThemePack = {
     character: wizardCharacter,
     weapon: wizardWeapon,
     weaponName: (id) => WIZARD_WEAPON_NAMES[id] ?? 'Unknown',
+    boostName: 'ENCHANTED',
     item: wizardItem,
     projectile: wizardProjectile,
     fx: WIZARD_FX,

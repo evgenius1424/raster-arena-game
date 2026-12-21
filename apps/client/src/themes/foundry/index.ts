@@ -19,6 +19,7 @@ export const foundry: ThemePack = {
     character: foundryCharacter,
     weapon: foundryWeapon,
     weaponName: (id) => FOUNDRY_WEAPON_NAMES[id] ?? 'Unknown',
+    boostName: 'OVERDRIVE',
     item: foundryItem,
     projectile: foundryProjectile,
     fx: FOUNDRY_FX,

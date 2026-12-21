@@ -1,4 +1,5 @@
 import * as PIXI from 'pixi.js'
+import { Physics, PhysicsConstants } from '../game/physics'
 import { renderer, theme } from './app'
 import { particleCount } from './fx'
 import { canvasTexture } from './textures'
@@ -143,12 +144,12 @@ export function updateHUD(player, hud) {
     const boostTicks = player.boosted ? player.boostTimer : 0
     hud.boost.visible = boostTicks > 0
     if (boostTicks > 0) {
-        const secs = Math.ceil((boostTicks * 16) / 1000)
+        const secs = Math.ceil((boostTicks * Physics.getTickMs()) / 1000)
         if (last.boost !== secs) {
             last.boost = secs
-            hud.boostLabel.text = `OVERDRIVE  ${secs}s`
+            hud.boostLabel.text = `${theme.boostName}  ${secs}s`
         }
-        drawBar(hud.boostBar, BAR_W, 4, boostTicks / 900, ui.boost)
+        drawBar(hud.boostBar, BAR_W, 4, boostTicks / PhysicsConstants.BOOST_DURATION, ui.boost)
     }
 }
 

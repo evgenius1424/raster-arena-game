@@ -69,20 +69,21 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Online
 
-| Term          | Means                                                               | Where                                            | _Not_             |
-| ------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
-| **Room**      | The place friends meet, named by a code                             | `src/net/p2p/room.js`, `apps/server/src/room.rs` | lobby             |
-| **Transport** | Where the match runs: `server` or `p2p`                             | `src/net/transport.js`                           | lobby, connection |
-| **Server**    | The Rust process that runs rooms                                    | `apps/server`, `src/net/serverUrl.js`            | backend           |
-| **Host**      | The browser that runs a `p2p` match                                 | `crates/game_sim/src/host.rs`, `src/net/host`    | owner             |
-| **Guest**     | A player joined to a host                                           | `src/net/p2p/room.js`                            | client            |
-| **Member**    | A player in a server room                                           | `src/net/p2p/room.js`                            |                   |
-| **Owner**     | The first player still in the room. Only they set the recipe        | `crates/game_sim/src/host.rs`                    | admin, host       |
-| **Peer**      | One connection, as seen by the host                                 | `crates/game_sim/src/host.rs`                    |                   |
-| **Signaling** | Swapping WebRTC offers before a connection exists                   | `src/net/p2p/signaling.js`                       |                   |
-| **Snapshot**  | The world state sent after a tick                                   | `crates/game_sim/src/snapshot.rs`                | update, state     |
-| **Sim**       | The authoritative rules. Runs in the server and in a host's browser | `crates/game_sim/src/sim.rs`                     | world, engine     |
-| **World**     | The JavaScript mirror for offline play and prediction               | `src/game/world.js`                              | sim               |
+| Term          | Means                                                               | Where                                               | _Not_                |
+| ------------- | ------------------------------------------------------------------- | --------------------------------------------------- | -------------------- |
+| **Room**      | The place friends meet, named by a code                             | `src/app/roomControl.js`, `apps/server/src/room.rs` | lobby                |
+| **Transport** | Where the match runs: `server` or `p2p`                             | `src/net/transport.js`                              | lobby, connection    |
+| **Server**    | The Rust process that runs rooms                                    | `apps/server`, `src/net/serverUrl.js`               | backend              |
+| **Host**      | The browser that runs a `p2p` match                                 | `crates/game_sim/src/host.rs`, `src/net/host`       | owner                |
+| **Guest**     | A player joined to a host                                           | `src/net/p2p/room.js`                               | client               |
+| **Member**    | A player in a server room                                           | `src/net/p2p/room.js`                               |                      |
+| **Owner**     | The first player still in the room. Only they set the recipe        | `crates/game_sim/src/host.rs`                       | admin, host          |
+| **Peer**      | One connection, as seen by the host                                 | `crates/game_sim/src/host.rs`                       |                      |
+| **Signaling** | Swapping WebRTC offers before a connection exists                   | `src/net/p2p/signaling.js`                          |                      |
+| **Snapshot**  | The world state sent after a tick                                   | `crates/game_sim/src/snapshot.rs`                   | update, state        |
+| **Playback**  | Drawing remote players slightly in the past, between two snapshots  | `src/net/playback.js`                               | interpolation buffer |
+| **Sim**       | The authoritative rules. Runs in the server and in a host's browser | `crates/game_sim/src/sim.rs`                        | world, engine        |
+| **World**     | The JavaScript mirror for offline play and prediction               | `src/game/world.js`                                 | sim                  |
 
 ## Bots
 

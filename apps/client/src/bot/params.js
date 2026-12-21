@@ -1,5 +1,7 @@
 import TUNED from './tuned.json'
 
+export const MAX_BOTS = 7
+
 export const DEFAULT_PARAMS = Object.freeze({
     reactionTicks: 10,
     reactionJitter: 3,

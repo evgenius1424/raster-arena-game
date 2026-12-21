@@ -51,7 +51,7 @@ function canister(ctx: Ctx, d: number, w: number, h: number, color: string) {
     ctx.fillRect(3, capH + 1, 1, h - capH * 2 - 2.6)
 }
 
-function megaCore(ctx: Ctx, d: number) {
+function megaCore(ctx: Ctx) {
     const c = 10
     ctx.save()
     ctx.beginPath()
@@ -139,7 +139,7 @@ function plate(ctx: Ctx, d: number, color: string, heavy: boolean) {
     ctx.fill()
 }
 
-function overdrive(ctx: Ctx, d: number) {
+function overdrive(ctx: Ctx) {
     const c = 10
     for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2
