@@ -13,7 +13,7 @@ const ITEMS: Record<ItemId, { w: number; h: number; draw: (ctx: Ctx, d: number) 
     health100: { w: 20, h: 20, draw: megaCore },
     armor50: { w: 16, h: 16, draw: (ctx, d) => plate(ctx, d, '#ffd34d', false) },
     armor100: { w: 18, h: 18, draw: (ctx, d) => plate(ctx, d, '#ff4d5e', true) },
-    quad: { w: 20, h: 20, draw: overdrive },
+    boost: { w: 20, h: 20, draw: overdrive },
 }
 
 const cache = new Map<string, Art>()

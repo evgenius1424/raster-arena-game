@@ -34,8 +34,8 @@ pub struct PlayerState {
     pub doublejump_countdown: i32,
     pub speed_jump: i32,
     pub cache_on_ground: bool,
-    pub cache_brick_on_head: bool,
-    pub cache_brick_crouch_on_head: bool,
+    pub cache_head_blocked: bool,
+    pub cache_crouch_head_blocked: bool,
     pub last_cache_x: i32,
     pub last_cache_y: i32,
     pub health: i32,
@@ -49,8 +49,8 @@ pub struct PlayerState {
     pub fire_cooldown: i32,
     pub weapons: [bool; WEAPON_COUNT],
     pub ammo: [i32; WEAPON_COUNT],
-    pub quad_damage: bool,
-    pub quad_timer: i32,
+    pub boosted: bool,
+    pub boost_timer: i32,
     pub last_key_up: bool,
     pub last_was_jump: bool,
     pub speed_jump_dir: i32,
@@ -76,8 +76,8 @@ impl PlayerState {
             doublejump_countdown: 0,
             speed_jump: 0,
             cache_on_ground: false,
-            cache_brick_on_head: false,
-            cache_brick_crouch_on_head: false,
+            cache_head_blocked: false,
+            cache_crouch_head_blocked: false,
             last_cache_x: i32::MIN,
             last_cache_y: i32::MIN,
             health: 100,
@@ -91,8 +91,8 @@ impl PlayerState {
             fire_cooldown: 0,
             weapons: DEFAULT_AMMO.map(|ammo| ammo != 0),
             ammo: DEFAULT_AMMO,
-            quad_damage: false,
-            quad_timer: 0,
+            boosted: false,
+            boost_timer: 0,
             last_key_up: false,
             last_was_jump: false,
             speed_jump_dir: 0,
@@ -125,10 +125,10 @@ impl PlayerState {
         if self.dead && self.respawn_timer > 0 {
             self.respawn_timer -= 1;
         }
-        if self.quad_damage {
-            self.quad_timer -= 1;
-            if self.quad_timer <= 0 {
-                self.quad_damage = false;
+        if self.boosted {
+            self.boost_timer -= 1;
+            if self.boost_timer <= 0 {
+                self.boosted = false;
             }
         }
     }
@@ -152,8 +152,8 @@ impl PlayerState {
             trunc_i32((self.x + crate::constants::PLAYER_CROUCH_HALF_W) / crate::constants::TILE_W);
 
         self.cache_on_ground = crate::step::check_ground(map, col_l, col_r, self.y);
-        self.cache_brick_on_head = crate::step::check_head(map, col_l, col_r, self.y);
-        self.cache_brick_crouch_on_head =
+        self.cache_head_blocked = crate::step::check_head(map, col_l, col_r, self.y);
+        self.cache_crouch_head_blocked =
             crate::step::check_crouch_head(map, col_l_narrow, col_r_narrow, self.y);
     }
 
@@ -161,12 +161,12 @@ impl PlayerState {
         self.cache_on_ground
     }
 
-    pub fn is_brick_on_head(&self) -> bool {
-        self.cache_brick_on_head
+    pub fn is_head_blocked(&self) -> bool {
+        self.cache_head_blocked
     }
 
-    pub fn is_brick_crouch_on_head(&self) -> bool {
-        self.cache_brick_crouch_on_head
+    pub fn is_crouch_head_blocked(&self) -> bool {
+        self.cache_crouch_head_blocked
     }
 }
 

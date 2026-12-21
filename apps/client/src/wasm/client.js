@@ -5,7 +5,7 @@ export async function initWasm() {
     if (wasmModule) return wasmModule
 
     if (!wasmModulePromise) {
-        wasmModulePromise = import('@game/wasm')
+        wasmModulePromise = import('@game/game-wasm')
             .then(async (module) => {
                 await module.default()
                 wasmModule = module
@@ -25,8 +25,4 @@ export function getWasmModuleSync() {
         throw new Error('WASM module is not initialized. Call initWasm() first.')
     }
     return wasmModule
-}
-
-export function isWasmModuleReady() {
-    return wasmModule !== null
 }

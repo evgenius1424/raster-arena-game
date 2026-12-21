@@ -57,7 +57,7 @@ export type ItemId =
     | 'health100'
     | 'armor50'
     | 'armor100'
-    | 'quad'
+    | 'boost'
 
 export type ProjectileKind = 'rocket' | 'plasma' | 'grenade' | 'bfg'
 
@@ -115,7 +115,7 @@ export interface UiTokens {
     health: number
     armor: number
     danger: number
-    power: number
+    boost: number
 }
 
 export type Wave = 'sine' | 'triangle' | 'saw' | 'square' | 'noise'
@@ -211,11 +211,11 @@ export const SOUND_IDS = [
     'pickupArmor',
     'pickupArmorHeavy',
     'pickupWeapon',
-    'pickupPower',
-    'powerHum',
-    'powerFire',
-    'powerWarn',
-    'powerEnd',
+    'pickupBoost',
+    'boostHum',
+    'boostFire',
+    'boostWarn',
+    'boostEnd',
     'itemRespawn',
     'itemRespawnBig',
     'hit',

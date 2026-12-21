@@ -11,7 +11,7 @@ export function forEachSolid(map: MapGrid, fn: (col: number, row: number) => voi
         for (let col = 0; col < map.cols; col++) if (map.solid(col, row)) fn(col, row)
 }
 
-export function findRuns(map: MapGrid, test: (col: number, row: number) => boolean): Run[] {
+function findRuns(map: MapGrid, test: (col: number, row: number) => boolean): Run[] {
     const runs: Run[] = []
     for (let row = 0; row < map.rows; row++) {
         let start = -1
@@ -34,11 +34,11 @@ export function reachBelow(map: MapGrid, x: number, startRow: number, max = 110)
     return Math.max(24, (row - startRow) * map.tileH + 6)
 }
 
-export function isCeiling(map: MapGrid, col: number, row: number, floorRow: number) {
+function isCeiling(map: MapGrid, col: number, row: number, floorRow: number) {
     return row < floorRow && map.solid(col, row) && !map.solid(col, row + 1)
 }
 
-export function lowestSolidRow(map: MapGrid) {
+function lowestSolidRow(map: MapGrid) {
     for (let row = map.rows - 1; row >= 0; row--)
         for (let col = 0; col < map.cols; col++) if (map.solid(col, row)) return row
     return 0

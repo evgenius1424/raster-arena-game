@@ -12,7 +12,7 @@ const ITEMS: Record<ItemId, { w: number; h: number; draw: (ctx: Ctx, d: number) 
     health100: { w: 20, h: 20, draw: phoenixHeart },
     armor50: { w: 16, h: 17, draw: (ctx, d) => ward(ctx, d, 16, 17, W.frost, false) },
     armor100: { w: 18, h: 19, draw: (ctx, d) => ward(ctx, d, 18, 19, W.gold, true) },
-    quad: { w: 20, h: 18, draw: tome },
+    boost: { w: 20, h: 18, draw: tome },
 }
 
 const cache = new Map<string, Art>()

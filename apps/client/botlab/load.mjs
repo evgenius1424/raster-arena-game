@@ -8,9 +8,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const stubs = join(here, 'stubs')
 const STUBBED = [
     [/(^|\/)render(\/index)?$/, 'noop.js'],
-    [/(^|\/)render\/assets$/, 'noop.js'],
     [/(^|\/)audio\/sound$/, 'noop.js'],
-    [/^@game\/wasm$/, 'wasm.js'],
+    [/^@game\/game-wasm$/, 'wasm.js'],
 ]
 
 export async function loadBundle(entry) {

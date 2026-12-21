@@ -1,4 +1,4 @@
-import { createRng } from '@game/sprites'
+import { createRandom } from '../core/random'
 
 export function createArt(width: number, height: number, density: number) {
     const canvas = document.createElement('canvas')
@@ -91,7 +91,7 @@ function makeNoise() {
     canvas.height = size
     const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
     const img = ctx.createImageData(size, size)
-    const rng = createRng(1337)
+    const rng = createRandom(1337)
     for (let i = 0; i < size * size; i++) {
         const v = 90 + Math.floor(rng() * 76)
         img.data[i * 4] = v

@@ -10,7 +10,7 @@ export const WIZARD_UI: UiTokens = {
     health: 0xff5a7a,
     armor: 0x8fe3ff,
     danger: 0xff5a5a,
-    power: 0xb77bff,
+    boost: 0xb77bff,
 }
 
 export const WIZARD_WEAPON_NAMES = [
@@ -113,6 +113,6 @@ export const WIZARD_FX: FxStyle = {
         health100: 0xff8a2a,
         armor50: 0x8fe3ff,
         armor100: 0xe8c26a,
-        quad: 0xb77bff,
+        boost: 0xb77bff,
     },
 }

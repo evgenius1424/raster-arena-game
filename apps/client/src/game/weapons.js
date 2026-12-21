@@ -1,5 +1,5 @@
-import { WeaponId } from '../core/helpers'
-import { Projectiles } from './projectiles'
+import { WeaponId } from '../core/weaponId'
+import { PROJECTILE_KINDS, Projectiles } from './projectiles'
 import { Physics, PhysicsConstants } from './physics'
 import { random } from '../core/random'
 
@@ -15,8 +15,6 @@ const PROJECTILE_WEAPONS = new Set([
     WeaponId.PLASMA,
     WeaponId.BFG,
 ])
-
-const KIND_TO_TYPE = Object.freeze(['rocket', 'grenade', 'plasma', 'bfg'])
 
 export const Weapons = {
     fire(player, weaponId) {
@@ -72,7 +70,7 @@ function fireProjectile(player, weaponId) {
     const { x, y } = Physics.fireOrigin(player)
     const spawn = Physics.computeProjectileSpawn(weaponId, x, y, aimAngle)
     if (!spawn) return null
-    const projectileType = KIND_TO_TYPE[(spawn.kind | 0) & 0xff] ?? 'rocket'
+    const projectileType = PROJECTILE_KINDS[(spawn.kind | 0) & 0xff] ?? 'rocket'
 
     Projectiles.create(projectileType, spawn.x, spawn.y, spawn.velocityX, spawn.velocityY, id)
 

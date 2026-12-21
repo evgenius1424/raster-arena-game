@@ -29,7 +29,7 @@ export type MenuActions = {
     play(): void
     isOnline(): boolean
     room(): RoomInfo | null
-    hostGame(recipe: { mode: string; map: string }): Promise<void>
+    hostGame(match: { mode: string; map: string }): Promise<void>
     leaveGame(): void
     botFill(): number
     setBotFill(target: number): void

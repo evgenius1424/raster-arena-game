@@ -338,7 +338,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
             thump(150, 0.05, 0.3, { delay: 0.1 }),
         ],
     },
-    pickupPower: {
+    pickupBoost: {
         voices: [
             buzz(110, 0.5, 0.22, {
                 to: 880,
@@ -352,7 +352,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         ],
         echo: [0.15, 0.3],
     },
-    powerHum: {
+    boostHum: {
         voices: [
             loopVoice(tone(82, 0, 0.3, { tremolo: [5, 0.3] }), 1.2),
             loopVoice(buzz(164, 0, 0.1, { lowpass: 400, vibrato: [5, 0.01] }), 1.2),
@@ -360,15 +360,15 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         loop: true,
         gain: 0.5,
     },
-    powerFire: {
+    boostFire: {
         voices: [tone(1200, 0.15, 0.22, { to: 300, fm: [2, 2, 0.05] }), buzz(220, 0.12, 0.1)],
         limit: 3,
     },
-    powerWarn: {
+    boostWarn: {
         voices: arpeggio([880, 880, 880], 0.15, 0.07, 0.28),
         limit: 1,
     },
-    powerEnd: {
+    boostEnd: {
         voices: [
             tone(660, 0.5, 0.28, { to: 110 }),
             buzz(440, 0.4, 0.08, { to: 110, lowpass: [3000, 200] }),

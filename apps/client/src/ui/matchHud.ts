@@ -1,6 +1,7 @@
-import { Sound } from '../core/helpers'
+import { Sound } from '../audio/sound'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
+import { modeOf } from './menu/catalog'
 import { themedStyle } from './themedStyle'
 
 const MIN_SHOTS = 10
@@ -32,15 +33,7 @@ type State = {
     drain: boolean
 }
 
-export const MODE_NAMES: Record<string, string> = {
-    practice: 'Practice',
-    ffa: 'Free-for-all',
-    duel: 'Duel',
-    team: 'Team Deathmatch',
-    lance: 'Lance Arena',
-    arena: 'Arena',
-}
-export const TEAM_NAMES = ['', 'Red', 'Blue']
+const TEAM_NAMES = ['', 'Red', 'Blue']
 export const TEAM_COLORS = ['', '#ff5a5f', '#4da3ff']
 
 const WARN_MS = 60_000
@@ -138,7 +131,7 @@ function tickClock(state: State) {
         const sub =
             state.rules.rounds && state.round > 0
                 ? `Round ${state.round + 1}`
-                : (MODE_NAMES[state.mode] ?? '')
+                : modeOf(state.mode).name
         showBanner(String(second), sub, 'mh-count')
         Sound.play('countdownTick')
         return
@@ -256,7 +249,7 @@ function endHtml(state: State) {
         ? `Rematch voted · ${voted}/${list.length}${next}`
         : `Press ${READY_KEY.toUpperCase()} for rematch · ${voted}/${list.length}${next}`
     return `<div class="mh-panel">
-<div class="mh-mode">${MODE_NAMES[state.mode] ?? state.mode}</div>
+<div class="mh-mode">${modeOf(state.mode).name}</div>
 <div class="mh-winner" style="color:${winnerColor(state)}">${winnerText(state, list)}</div>
 <div class="mh-awards">${awards}</div>
 <table><tr><th>#</th><th>Player</th>${state.rules.rounds ? '<th>Rounds</th>' : ''}<th>Frags</th><th>Deaths</th><th>Accuracy</th></tr>${rows}</table>

@@ -1,4 +1,4 @@
-export type Recipe = {
+export type QuickStart = {
     mode?: string
     map?: string
     theme?: string
@@ -38,7 +38,7 @@ export const MODES = [
         words: ['tdm', 'teams', 'red', 'blue'],
     },
     {
-        id: 'lance',
+        id: 'rail',
         name: 'Lance Arena',
         blurb: 'Lance only, one hit kills',
         length: '5 min · 30 frags',
@@ -95,8 +95,11 @@ export function cycle<T>(list: T[], current: T, direction: number) {
     return list[(list.indexOf(current) + direction + list.length) % list.length]!
 }
 
-export function parseRecipe(query: string, themes: { id: string; name: string }[]): Recipe | null {
-    const recipe: Recipe = {}
+export function parseQuickStart(
+    query: string,
+    themes: { id: string; name: string }[],
+): QuickStart | null {
+    const quickStart: QuickStart = {}
     const words = query
         .toLowerCase()
         .replace(/(\d+)\s*bots?\b/g, '$1bots')
@@ -105,12 +108,12 @@ export function parseRecipe(query: string, themes: { id: string; name: string }[
         .filter((word) => word && !FILLER.includes(word))
     for (const word of words) {
         const bots = /^(\d+)bots$/.exec(word)
-        if (bots) recipe.bots = Math.min(MAX_BOTS, Number(bots[1]))
-        else if (ONLINE_WORDS.includes(word)) recipe.online = true
-        else if (!assign(recipe, word, themes)) return null
+        if (bots) quickStart.bots = Math.min(MAX_BOTS, Number(bots[1]))
+        else if (ONLINE_WORDS.includes(word)) quickStart.online = true
+        else if (!assign(quickStart, word, themes)) return null
     }
-    const parts = Object.keys(recipe).length
-    return parts > 1 || recipe.bots !== undefined ? recipe : null
+    const parts = Object.keys(quickStart).length
+    return parts > 1 || quickStart.bots !== undefined ? quickStart : null
 }
 
 export function parseInvite(query: string) {
@@ -137,21 +140,22 @@ export function scoreMatch(query: string, label: string, keywords: string[] = []
     return score
 }
 
-function assign(recipe: Recipe, word: string, themes: { id: string; name: string }[]) {
+function assign(quickStart: QuickStart, word: string, themes: { id: string; name: string }[]) {
     const mode =
         MODES.find((m) => m.id === word || m.words.includes(word)) ??
         MODES.find((m) => hits(word, [...split(m.name.toLowerCase()), ...m.words]))
-    if (mode && (!recipe.mode || recipe.mode === mode.id)) {
-        recipe.mode = mode.id
+    if (mode && (!quickStart.mode || quickStart.mode === mode.id)) {
+        quickStart.mode = mode.id
         return true
     }
-    if (recipe.mode && hits(word, split(modeOf(recipe.mode).name.toLowerCase()))) return true
+    if (quickStart.mode && hits(word, split(modeOf(quickStart.mode).name.toLowerCase())))
+        return true
     const map = MAPS.find((m) => hits(word, [m.id]))
-    if (map) recipe.map = map.id
+    if (map) quickStart.map = map.id
     const theme = map
         ? null
         : themes.find((t) => hits(word, [t.id, ...split(t.name.toLowerCase())]))
-    if (theme) recipe.theme = theme.id
+    if (theme) quickStart.theme = theme.id
     return !!map || !!theme
 }
 

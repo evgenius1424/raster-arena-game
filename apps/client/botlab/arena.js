@@ -8,13 +8,13 @@ import { seedRandom } from '../src/core/random'
 import { getNavGraph, nearestNode } from '../src/bot/nav/graph'
 import { setTunedParams } from '../src/bot/params'
 
-export { getNavGraph, nearestNode, setTunedParams, Physics, PhysicsConstants }
+export { getNavGraph, nearestNode, setTunedParams, PhysicsConstants }
 export { registerBakedGraph } from '../src/bot/nav/graph'
 
 export function createArena({ mapText, seed = 1 }) {
     seedRandom(seed)
     Map.loadFromText(mapText)
-    Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+    Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
     Projectiles.clear()
     Map.resetItems()
     const arena = {
@@ -112,8 +112,5 @@ function spawnPoint(arena, salt) {
     return { x: best.x, y: best.y }
 }
 
-export { scoreGoals, Mode } from '../src/bot/brain'
-export { shortestPaths } from '../src/bot/nav/planner'
-export { lineClear } from '../src/bot/combat'
 export { DEFAULT_PARAMS } from '../src/bot/params'
 export { createRecorder } from '../src/game/recorder'

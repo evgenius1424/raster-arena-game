@@ -1,4 +1,4 @@
-import { Settings } from '../core/helpers'
+import { Settings } from '../core/settings'
 import { Render } from '../render'
 import { PROFILES, quality, setQuality } from '../render/quality'
 import { isShakeEnabled, setShakeEnabled } from '../render/camera'

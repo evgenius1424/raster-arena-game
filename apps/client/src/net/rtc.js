@@ -7,8 +7,6 @@ let iceServersPromise = null
 let iceServersFetchedAt = 0
 
 export function loadIceServers() {
-    const configured = globalThis?.__NFK_ICE_SERVERS__
-    if (Array.isArray(configured) && configured.length > 0) return Promise.resolve(configured)
     if (!iceServersPromise || performance.now() - iceServersFetchedAt > ICE_REFRESH_MS) {
         iceServersFetchedAt = performance.now()
         iceServersPromise = fetchIceServers()

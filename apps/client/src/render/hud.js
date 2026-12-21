@@ -16,7 +16,7 @@ export function createHUD() {
     const container = new PIXI.Container()
     const left = panelGroup()
     const right = panelGroup()
-    const power = panelGroup()
+    const boost = panelGroup()
     const netDebug = text('', 12, ui.accent, { family: 'monospace' })
     netDebug.anchor.set(1, 0)
     netDebug.visible = false
@@ -56,44 +56,44 @@ export function createHUD() {
     })
     right.addChild(weaponName, ammo, weaponArt, ...inventory)
 
-    const powerLabel = text('', 14, ui.power, { weight: '700', spacing: 3 })
-    powerLabel.position.set(18, 10)
-    const powerBar = new PIXI.Graphics()
-    powerBar.position.set(18, 34)
-    power.addChild(powerLabel, powerBar)
-    power.visible = false
+    const boostLabel = text('', 14, ui.boost, { weight: '700', spacing: 3 })
+    boostLabel.position.set(18, 10)
+    const boostBar = new PIXI.Graphics()
+    boostBar.position.set(18, 34)
+    boost.addChild(boostLabel, boostBar)
+    boost.visible = false
 
-    container.addChild(left, right, power, netDebug)
+    container.addChild(left, right, boost, netDebug)
 
     const hud = {
         container,
         netDebug,
         left,
         right,
-        power,
+        boost,
         health,
         armor,
         weaponName,
         ammo,
         weaponArt,
         inventory,
-        powerLabel,
-        powerBar,
+        boostLabel,
+        boostBar,
         last: {},
         scale: 1,
     }
     drawPanel(left.bg, PANEL_W, PANEL_H)
     drawPanel(right.bg, PANEL_W, PANEL_H)
-    drawPanel(power.bg, PANEL_W, 48)
+    drawPanel(boost.bg, PANEL_W, 48)
     return hud
 }
 
 export function layoutHUD(hud, width, height) {
     const s = Math.min(1.4, Math.max(0.65, height / 1080))
     hud.scale = s
-    for (const part of [hud.left, hud.right, hud.power]) part.scale.set(s)
+    for (const part of [hud.left, hud.right, hud.boost]) part.scale.set(s)
     hud.left.position.set(MARGIN * s, height - (MARGIN + PANEL_H) * s)
-    hud.power.position.set(MARGIN * s, height - (MARGIN + PANEL_H + 8 + 48) * s)
+    hud.boost.position.set(MARGIN * s, height - (MARGIN + PANEL_H + 8 + 48) * s)
     hud.right.position.set(width - (MARGIN + PANEL_W) * s, height - (MARGIN + PANEL_H) * s)
     hud.netDebug.position.set(width - 20, 20)
     const res = renderer.resolution * s
@@ -140,15 +140,15 @@ export function updateHUD(player, hud) {
         slot.style.fill = i === weapon ? ui.accent : ui.text
     }
 
-    const powerTicks = player.quadDamage ? player.quadTimer : 0
-    hud.power.visible = powerTicks > 0
-    if (powerTicks > 0) {
-        const secs = Math.ceil((powerTicks * 16) / 1000)
-        if (last.power !== secs) {
-            last.power = secs
-            hud.powerLabel.text = `OVERDRIVE  ${secs}s`
+    const boostTicks = player.boosted ? player.boostTimer : 0
+    hud.boost.visible = boostTicks > 0
+    if (boostTicks > 0) {
+        const secs = Math.ceil((boostTicks * 16) / 1000)
+        if (last.boost !== secs) {
+            last.boost = secs
+            hud.boostLabel.text = `OVERDRIVE  ${secs}s`
         }
-        drawBar(hud.powerBar, BAR_W, 4, powerTicks / 900, ui.power)
+        drawBar(hud.boostBar, BAR_W, 4, boostTicks / 900, ui.boost)
     }
 }
 

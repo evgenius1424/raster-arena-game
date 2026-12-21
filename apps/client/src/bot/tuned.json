@@ -8,18 +8,12 @@
         {
             "iteration": 1,
             "diff": 5,
-            "changed": [
-                "goalStickiness",
-                "goalSight"
-            ]
+            "changed": ["goalStickiness", "goalSight"]
         },
         {
             "iteration": 2,
             "diff": 38,
-            "changed": [
-                "goalSight",
-                "pressureHealth"
-            ]
+            "changed": ["goalSight", "pressureHealth"]
         }
     ],
     "validation": {

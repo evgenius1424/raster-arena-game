@@ -1,40 +1,19 @@
-import { getWasmModuleSync, initWasm } from '../wasm/client'
+import { getWasmModuleSync } from '../wasm/client'
 
-export const MSG = {
-    HELLO: 0x01,
-    JOIN_ROOM: 0x02,
-    INPUT: 0x03,
-    PING: 0x04,
-    WELCOME: 0x81,
-    ROOM_STATE: 0x82,
-    PLAYER_JOINED: 0x83,
-    PLAYER_LEFT: 0x84,
-    SNAPSHOT: 0x85,
-    PONG: 0x86,
-}
-
-export async function initProtocolWasm() {
-    await initWasm()
-}
-
-export function getProtocolConstants() {
-    return { MSG }
-}
-
-function getProtocolModule() {
-    return getWasmModuleSync()
-}
+const MSG_MATCH_CMD = 0x05
+const CMD_READY = 0x01
+const CMD_RECIPE = 0x02
 
 export function encodeHello(username) {
-    return getProtocolModule().wasm_encode_hello(username ?? '')
+    return getWasmModuleSync().wasm_encode_hello(username ?? '')
 }
 
 export function encodeJoinRoom(roomId, map) {
-    return getProtocolModule().wasm_encode_join_room(roomId ?? '', map ?? '')
+    return getWasmModuleSync().wasm_encode_join_room(roomId ?? '', map ?? '')
 }
 
 export function encodeInput(seq, input) {
-    return getProtocolModule().wasm_encode_input(
+    return getWasmModuleSync().wasm_encode_input(
         BigInt(seq),
         input.aim_angle ?? 0,
         input.key_up ?? false,
@@ -49,9 +28,24 @@ export function encodeInput(seq, input) {
 }
 
 export function encodePing(clientTimeMs) {
-    return getProtocolModule().wasm_encode_ping(BigInt(clientTimeMs))
+    return getWasmModuleSync().wasm_encode_ping(BigInt(clientTimeMs))
 }
 
 export function decodeServerMessage(buffer) {
-    return getProtocolModule().wasm_decode_server_message(new Uint8Array(buffer))
+    return getWasmModuleSync().wasm_decode_server_message(new Uint8Array(buffer))
+}
+
+export function encodeReady(ready) {
+    return new Uint8Array([MSG_MATCH_CMD, CMD_READY, ready ? 1 : 0])
+}
+
+export function encodeRecipe(mode, timeLimitS, fragLimit) {
+    const name = new TextEncoder().encode(mode)
+    const out = new Uint8Array(3 + name.length + 8)
+    const view = new DataView(out.buffer)
+    out.set([MSG_MATCH_CMD, CMD_RECIPE, name.length])
+    out.set(name, 3)
+    view.setUint32(3 + name.length, timeLimitS, true)
+    view.setUint32(7 + name.length, fragLimit, true)
+    return out
 }

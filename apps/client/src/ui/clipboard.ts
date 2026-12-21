@@ -3,11 +3,11 @@ export async function copyText(text: string) {
         await navigator.clipboard.writeText(text)
         return true
     } catch {
-        return legacyCopy(text)
+        return copyWithSelection(text)
     }
 }
 
-function legacyCopy(text: string) {
+function copyWithSelection(text: string) {
     const area = document.createElement('textarea')
     area.value = text
     area.setAttribute('readonly', '')

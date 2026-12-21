@@ -1,5 +1,5 @@
 import { materialAt, paintPlatforms } from '../materials'
-import { createRng, hash2, type Rng } from '@game/sprites'
+import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import type { MapGrid } from '../types'
 import { surfaces, paintContacts, paintLips, forEachSolid, reachBelow, type Run } from '../grid'
@@ -22,7 +22,7 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     const width = map.cols * map.tileW
     const height = map.rows * map.tileH
     const { canvas, ctx } = createArt(width, height, density)
-    const rng = createRng(seed)
+    const rng = createRandom(seed)
 
     const { ceilings, platforms } = surfaces(map)
     const lamps = placeLamps(map, ceilings, rng)
@@ -328,7 +328,7 @@ function rivet(ctx: Ctx, x: number, y: number, r: number, color: string) {
 }
 
 function serviceBays(ctx: Ctx, map: MapGrid, seed: number) {
-    const rng = createRng(seed ^ 0x6daa)
+    const rng = createRandom(seed ^ 0x6daa)
     for (const { row, from, to } of surfaces(map).bays) {
         const x = ((from + to + 1) * map.tileW) / 2
         const y = row * map.tileH

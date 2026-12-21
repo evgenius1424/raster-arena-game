@@ -3,12 +3,11 @@ import { getNavGraph } from './nav/graph'
 import { Map } from '../game/map'
 import { Render } from '../render'
 import { PhysicsConstants } from '../game/physics'
-import { ensureModelLoaded } from '../render/assets'
 import { Match } from '../game/match'
 import { random } from '../core/random'
 
 const MIN_SPAWN_DISTANCE = 100
-const SPAWN_PROTECTION_FRAMES = PhysicsConstants.SPAWN_PROTECTION
+const SPAWN_PROTECTION_TICKS = PhysicsConstants.SPAWN_PROTECTION
 const TOP_SPAWN_CANDIDATES = 5
 
 class BotManagerClass {
@@ -22,7 +21,6 @@ class BotManagerClass {
 
     spawnBot(difficulty = 'medium', options = {}) {
         const bot = new Bot({ difficulty, ...options })
-        void ensureModelLoaded(bot.player.model, bot.player.skin)
         this.bots.push(bot)
         this.allPlayers.push(bot.player)
         Match.register(bot.player)
@@ -30,7 +28,7 @@ class BotManagerClass {
         bot.player.applyLoadout(Match.rules.loadout)
         const spawn = this.findSafeSpawn()
         this.initializePlayerAtSpawn(bot.player, spawn)
-        bot.player.spawnProtection = SPAWN_PROTECTION_FRAMES
+        bot.player.spawnProtection = SPAWN_PROTECTION_TICKS
 
         return bot
     }
@@ -68,32 +66,18 @@ class BotManagerClass {
         return this.allPlayers
     }
 
-    getOtherPlayers(excludePlayer) {
-        return this.allPlayers.filter((p) => p !== excludePlayer)
-    }
-
     notifyDamage(victim, attacker = null) {
         if (!victim) return
         const victimBot = this.bots.find((entry) => entry.player === victim)
         if (victimBot?.onDamaged) {
             victimBot.onDamaged(attacker && attacker !== victim ? attacker : null)
         }
-
-        if (!victim.dead) return
-
-        const attackerBot =
-            attacker && attacker !== victim
-                ? this.bots.find((entry) => entry.player === attacker)
-                : null
-        if (attackerBot?.onFrag) attackerBot.onFrag(victim)
-        if (victimBot?.onKilledBy)
-            victimBot.onKilledBy(attacker && attacker !== victim ? attacker : null)
     }
 
     respawnBot(bot) {
         bot.player.respawn()
         this.initializePlayerAtSpawn(bot.player, this.findSafeSpawn())
-        bot.player.spawnProtection = SPAWN_PROTECTION_FRAMES
+        bot.player.spawnProtection = SPAWN_PROTECTION_TICKS
         bot.onRespawn()
     }
 
@@ -108,7 +92,7 @@ class BotManagerClass {
         return (
             this.findDistantSpawn() ??
             this.findAnyValidSpawn() ??
-            this.findMapRespawnPoint() ??
+            this.findMapSpawn() ??
             this.findFallbackSpawn()
         )
     }
@@ -143,8 +127,8 @@ class BotManagerClass {
         return null
     }
 
-    findMapRespawnPoint() {
-        const spawn = Map.getRandomRespawn()
+    findMapSpawn() {
+        const spawn = Map.getRandomSpawn()
         if (!spawn) return null
 
         const rows = Map.getRows()
@@ -171,11 +155,11 @@ class BotManagerClass {
     }
 
     isEmptyCell(col, row) {
-        return this.isInBounds(col, row) && !Map.isBrick(col, row)
+        return this.isInBounds(col, row) && !Map.isSolid(col, row)
     }
 
     isSolidCell(col, row) {
-        return this.isInBounds(col, row) && Map.isBrick(col, row)
+        return this.isInBounds(col, row) && Map.isSolid(col, row)
     }
 
     isInBounds(col, row) {

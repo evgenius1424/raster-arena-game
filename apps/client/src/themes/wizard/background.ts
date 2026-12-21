@@ -1,4 +1,4 @@
-import { createRng } from '@game/sprites'
+import { createRandom } from '../../core/random'
 import { createArt, radial, rgba, vGradient } from '../canvas'
 
 export function wizardBackground(
@@ -7,7 +7,7 @@ export function wizardBackground(
     density: number,
 ): HTMLCanvasElement {
     const { canvas, ctx } = createArt(width, height, density)
-    const rng = createRng(4242)
+    const rng = createRandom(4242)
     ctx.fillStyle = vGradient(ctx, 0, height, [
         [0, '#120c26'],
         [0.6, '#0b0a1a'],

@@ -2,29 +2,11 @@ import { foundry } from './foundry'
 import { wizard } from './wizard'
 import type { ThemePack } from './types'
 
-export type {
-    Art,
-    CharacterArt,
-    CharacterSizes,
-    ExplosionFx,
-    FxStyle,
-    ItemId,
-    MapGrid,
-    Point,
-    ProjectileFx,
-    ProjectileKind,
-    SoundId,
-    SoundPreset,
-    ThemePack,
-    TileTeam,
-    UiTokens,
-    Voice,
-    WeaponArt,
-} from './types'
+export type { ItemId, MapGrid, ProjectileKind, SoundId, ThemePack, TileTeam } from './types'
 
 export { SOUND_IDS } from './types'
 
-export const DEFAULT_THEME = 'foundry'
+const DEFAULT_THEME = 'foundry'
 
 const THEMES: Record<string, ThemePack> = { foundry, wizard }
 

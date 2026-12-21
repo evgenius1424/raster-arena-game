@@ -1,6 +1,6 @@
 import { setEffectGrid, contactDust } from './effects'
 import * as PIXI from 'pixi.js'
-import { hashString } from '@game/sprites'
+import { hashString } from '../core/random'
 import { Map } from '../game/map'
 import { items, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
@@ -109,7 +109,7 @@ export function updateItemSprites() {
         entry.sprite.y = entry.y + wave * ITEM_BOB
         entry.glow.alpha = 0.72 + wave * 0.09
         entry.glow.scale.set((ITEM_GLOW + wave * 2) / 128)
-        if (entry.item.type === 'quad' || entry.item.type === 'health100')
+        if (entry.item.type === 'boost' || entry.item.type === 'health100')
             entry.sprite.rotation = Math.sin(t * 1.3) * 0.15
     }
 }
@@ -120,9 +120,9 @@ export function createMapGrid() {
         rows: Map.getRows(),
         tileW: PhysicsConstants.TILE_W,
         tileH: PhysicsConstants.TILE_H,
-        solid: (col, row) => Map.isBrick(col, row),
+        solid: (col, row) => Map.isSolid(col, row),
         team: (col, row) => {
-            if (!Map.isBrick(col, row)) return null
+            if (!Map.isSolid(col, row)) return null
             return TEAM_BY_COLOR[Map.getTileColor(col, row)] ?? 'neutral'
         },
     }
@@ -165,6 +165,6 @@ function respawnFlash(entry) {
 
 function mapSeed() {
     const param = new URLSearchParams(location.search).get('seed')
-    const source = param ?? `${Map.getCols()}x${Map.getRows()}:${Map.getBricksFlat().join('')}`
+    const source = param ?? `${Map.getCols()}x${Map.getRows()}:${Map.getSolidFlat().join('')}`
     return hashString(source)
 }

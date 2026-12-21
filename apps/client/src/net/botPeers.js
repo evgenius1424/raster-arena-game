@@ -4,12 +4,10 @@ import { Physics } from '../game/physics'
 import { World } from '../game/world'
 import { Bot } from '../bot/bot'
 
-export const BOT_TAG = ' (bot)'
+const BOT_TAG = ' (bot)'
 export const MAX_ONLINE_BOTS = 6
 
 const NAMES = ['Vex', 'Rook', 'Nyx', 'Kade', 'Juno', 'Orin', 'Sable', 'Wren']
-const MSG_MATCH_CMD = 0x05
-const MATCH_CMD_READY = 0x01
 const MAX_CATCHUP = 3
 
 export function isBotName(name) {
@@ -55,7 +53,7 @@ export function createBotPeers({ openLink, predict }) {
     }
 
     function step(timestamp, ticks) {
-        const tick = Math.floor(timestamp / Physics.getFrameMs())
+        const tick = Math.floor(timestamp / Physics.getTickMs())
         for (const peer of peers) {
             if (!peer.client.isActive()) continue
             stepPeer(peer, timestamp, tick, ticks)
@@ -128,5 +126,5 @@ function voteReady(peer, json) {
     if (state.phase !== 'warmup' && state.phase !== 'ended') return
     const me = state.players?.find((p) => p.id === peer.player.id)
     if (!me || me.ready) return
-    peer.client.sendMatchCommand(new Uint8Array([MSG_MATCH_CMD, MATCH_CMD_READY, 1]))
+    peer.client.sendMatchCommand(encodeReady(true))
 }

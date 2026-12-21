@@ -1,0 +1,52 @@
+# Raster Arena for agents
+
+Browser arena shooter. Rust owns physics, match rules and online play; JavaScript owns input, rendering, sound, menus and bots.
+
+Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when you introduce a concept.
+
+## Map
+
+| Path                     | Owns                                                     |
+| ------------------------ | -------------------------------------------------------- |
+| `crates/physics_core`    | Movement, projectiles, hitscan, every gameplay constant  |
+| `crates/match_rules`     | Modes, phases, scoring                                   |
+| `crates/game_sim`        | The authoritative simulation and the browser host        |
+| `crates/binary_protocol` | Wire format                                              |
+| `packages/game-wasm`     | Physics, match rules and protocol for every client       |
+| `packages/host-wasm`     | `game_sim` for a browser that hosts, loaded on demand    |
+| `apps/server`            | Rust server: WebRTC rooms around `game_sim`              |
+| `apps/client/src/app`    | Game loop and wiring                                     |
+| `apps/client/src/game`   | Offline rules and prediction                             |
+| `apps/client/src/net`    | Online play                                              |
+| `apps/client/src/bot`    | Bots                                                     |
+| `apps/client/src/render` | Pixi rendering                                           |
+| `apps/client/src/audio`  | Sound engine                                             |
+| `apps/client/src/themes` | Art, sound and names per theme                           |
+| `apps/client/src/ui`     | Menu, match HUD, dev panel                               |
+| `api/turn.ts`            | Vercel function for TURN credentials                     |
+| `formal/Match.tla`       | TLA+ model of the match phases, run by `formal/check.sh` |
+
+## Commands
+
+```sh
+npm run play                                 # client on :8080, no server needed
+cargo run -p raster-arena-server             # server on :3001, from the repo root
+npm test -w @game/client && cargo test       # tests
+cd apps/client && npx tsc -p .               # types
+npm run build:wasm                           # after any change in crates/ or packages/
+npm run bots:bake -w @game/client            # after a map or movement change
+npm run bench -w @game/client                # rendering cost
+scripts/update-vps.sh                        # deploy the server from main
+```
+
+`build:wasm` needs the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` at the version in `Cargo.lock`, and `wasm-opt` from binaryen.
+
+## Rules
+
+- `packages/*/pkg` is generated but committed, because Vercel builds without Rust. Rebuild and commit it with the Rust change.
+- Offline play runs `World` in JavaScript, online play runs `Sim` in Rust. A gameplay change needs both.
+- Bots never write player state. They fill an `InputFrame`, like a human.
+- Art and sound never change the simulation. Visual randomness comes from `render/random.js`, not `core/random.ts`.
+- Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.
+- No comments that restate code. Public functions and constants first, helpers last.
+- Design notes and plans live in [GitHub issues](https://github.com/evgenius1424/raster-arena-game/issues?q=label%3Adocumentation), not in the repo.

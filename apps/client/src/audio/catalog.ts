@@ -2,7 +2,7 @@ import type { SoundId } from '../themes/types'
 
 export type Bus = 'weapon' | 'world' | 'players' | 'items' | 'feedback' | 'ambience' | 'ui'
 
-export interface SoundMeta {
+interface SoundMeta {
     bus: Bus
     reach: number
     priority: number
@@ -66,11 +66,11 @@ export const SOUND_META: Record<SoundId, SoundMeta> = {
     pickupArmor: meta('items', 18, 0.6, 2),
     pickupArmorHeavy: meta('items', 30, 0.8, 1),
     pickupWeapon: meta('items', 16, 0.6, 2),
-    pickupPower: meta('items', 40, 0.9, 1),
-    powerHum: meta('items', 20, 0.6, 1),
-    powerFire: fire(2),
-    powerWarn: meta('items', 22, 0.85, 1),
-    powerEnd: meta('items', 22, 0.8, 1),
+    pickupBoost: meta('items', 40, 0.9, 1),
+    boostHum: meta('items', 20, 0.6, 1),
+    boostFire: fire(2),
+    boostWarn: meta('items', 22, 0.85, 1),
+    boostEnd: meta('items', 22, 0.8, 1),
     itemRespawn: meta('items', 22, 0.5, 2),
     itemRespawnBig: meta('items', 40, 0.8, 1),
     hit: feedback(),

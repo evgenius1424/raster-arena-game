@@ -1,16 +1,15 @@
 import { inputTicks, playbackTime } from './tickStream'
-import { ensureModelLoaded } from '../render/assets'
 import { Player } from '../game/player'
-import { pickMultiplayerSkin } from '../core/models'
+import { pickMultiplayerSkin } from '../core/skins'
 import {
     decodeServerMessage,
     encodeHello,
     encodeInput,
     encodeJoinRoom,
     encodePing,
-    initProtocolWasm,
 } from './protocol'
-import { getBackendWsUrl } from './wsEndpoint'
+import { initWasm } from '../wasm/client'
+import { getServerUrl } from './serverUrl'
 import {
     connectionRoute,
     loadRtcConfig,
@@ -18,7 +17,6 @@ import {
     waitForIceGatheringComplete,
 } from './rtc'
 
-const DEFAULT_SERVER_URL = getBackendWsUrl()
 const DEFAULT_MAP = 'crucible'
 const MSG_JOIN_REJECTED = 0x87
 const MSG_MATCH = 0x8a
@@ -180,10 +178,6 @@ export class NetworkClient {
         }
     }
 
-    getTuning() {
-        return { ...this.tuning }
-    }
-
     getTuningProfiles() {
         return Object.keys(TUNING_PROFILES)
     }
@@ -194,10 +188,6 @@ export class NetworkClient {
 
     isAutoTuneEnabled() {
         return this.autoTuneEnabled
-    }
-
-    getAutoTuneProfile() {
-        return this.autoTuneProfile
     }
 
     setAutoTuneEnabled(enabled) {
@@ -281,23 +271,20 @@ export class NetworkClient {
     }
 
     connect({
-        url = DEFAULT_SERVER_URL,
+        url = getServerUrl(),
         username,
         roomId,
         map = DEFAULT_MAP,
-        ticket = null,
         signaling = null,
         link = null,
     } = {}) {
         if (this.connected) return Promise.resolve()
         if (!username) return Promise.reject(new Error('Username required'))
 
-        return initProtocolWasm().then(async () => {
+        return initWasm().then(async () => {
             this.resetConnectionState()
             if (this.localPlayer) {
-                const skin = pickMultiplayerSkin(username)
-                await ensureModelLoaded(this.localPlayer.model, skin)
-                this.localPlayer.skin = skin
+                this.localPlayer.skin = pickMultiplayerSkin(username)
             }
             if (link) {
                 this.bindChannels(link.control, link.game)
@@ -305,7 +292,7 @@ export class NetworkClient {
                 return
             }
             try {
-                await this.connectWebRtc({ url, username, roomId, map, ticket, signaling })
+                await this.connectWebRtc({ url, username, roomId, map, signaling })
             } catch (err) {
                 this.handleTransportClosed()
                 throw err
@@ -352,14 +339,14 @@ export class NetworkClient {
         this.gameDataChannel.send(payload)
     }
 
-    async connectWebRtc({ url, username, roomId, map, ticket, signaling }) {
+    async connectWebRtc({ url, username, roomId, map, signaling }) {
         if (typeof RTCPeerConnection === 'undefined') {
             throw new Error('WebRTC not supported by this browser')
         }
 
         const exchange = signaling
             ? (sdp) => signaling.exchange(sdp)
-            : (sdp) => exchangeWithServer(url, ticket, sdp)
+            : (sdp) => exchangeWithServer(url, sdp)
 
         const pc = new RTCPeerConnection(await loadRtcConfig())
         this.peerConnection = pc
@@ -500,7 +487,6 @@ export class NetworkClient {
                 if (this.localPlayer) {
                     this.localPlayer.id = msg.player_id
                 }
-                this.handlers.onWelcome?.(msg)
                 break
             case 'room_state':
                 this.roomId = msg.room_id
@@ -512,7 +498,6 @@ export class NetworkClient {
                 if (msg.player?.id !== this.playerId) {
                     this.upsertRemotePlayer(msg.player)
                 }
-                this.handlers.onPlayerJoined?.(msg.player)
                 break
             case 'player_left':
                 this.removeRemotePlayer(msg.player_id)
@@ -568,7 +553,6 @@ export class NetworkClient {
             const player = this.remotePlayers.get(playerInfo.id)
             if (player.skin !== chosenSkin) {
                 player.skin = chosenSkin
-                void ensureModelLoaded(player.model, player.skin)
             }
             if (playerInfo.state) {
                 applyPlayerState(player, playerInfo.state, true)
@@ -576,11 +560,10 @@ export class NetworkClient {
             return
         }
 
-        const player = new Player({ model: playerInfo.model, skin: chosenSkin })
+        const player = new Player({ skin: chosenSkin })
         player.id = playerInfo.id
         this.remotePlayers.set(playerInfo.id, player)
         this._remotePlayersDirty = true
-        void ensureModelLoaded(player.model, player.skin)
         if (playerInfo.state) {
             applyPlayerState(player, playerInfo.state, true)
         }
@@ -1066,121 +1049,19 @@ function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value))
 }
 
-function toRtcSignalingUrl(baseUrl) {
-    try {
-        const url = new URL(baseUrl, window.location.href)
-        url.pathname = '/rtc'
-        url.search = ''
-        url.hash = ''
-        return url.toString()
-    } catch {
-        if (baseUrl.endsWith('/ws')) {
-            return `${baseUrl.slice(0, -3)}/rtc`
-        }
-        return `${baseUrl}/rtc`
-    }
-}
-
-function waitForWebSocketOpen(socket) {
-    if (socket.readyState === WebSocket.OPEN) {
-        return Promise.resolve()
-    }
-    return new Promise((resolve, reject) => {
-        const onOpen = () => resolve()
-        const onError = () => reject(new Error('RTC signaling socket error'))
-        socket.addEventListener('open', onOpen, { once: true })
-        socket.addEventListener('error', onError, { once: true })
-    })
-}
-
 function decodeReason(buffer) {
     const bytes = new Uint8Array(buffer)
     return new TextDecoder().decode(bytes.subarray(2, 2 + bytes[1]))
 }
 
-async function exchangeWithServer(url, ticket, offerSdp) {
-    const signalingUrl = toRtcSignalingUrl(url)
-    const wsUrl = ticket ? `${signalingUrl}?ticket=${encodeURIComponent(ticket)}` : signalingUrl
-    const answer = await exchangeOverHttp(toHttpUrl(wsUrl), offerSdp)
-    return answer ?? exchangeOverWebSocket(wsUrl, offerSdp)
-}
-
-async function exchangeOverHttp(httpUrl, offerSdp) {
-    let response
-    try {
-        response = await fetch(httpUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain' },
-            body: JSON.stringify({ type: 'offer', sdp: offerSdp }),
-            signal: AbortSignal.timeout(15000),
-        })
-    } catch {
-        return null
-    }
-    if (response.status === 404 || response.status === 405) return null
+async function exchangeWithServer(serverUrl, offerSdp) {
+    const response = await fetch(`${serverUrl}/rtc`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ type: 'offer', sdp: offerSdp }),
+        signal: AbortSignal.timeout(15000),
+    })
     const msg = await response.json().catch(() => null)
     if (msg?.type === 'answer' && typeof msg.sdp === 'string') return msg.sdp
     throw new Error(msg?.message ?? `RTC signaling failed with HTTP ${response.status}`)
-}
-
-function toHttpUrl(wsUrl) {
-    return wsUrl.replace(/^ws(s?):/, 'http$1:')
-}
-
-async function exchangeOverWebSocket(wsUrl, offerSdp) {
-    const socket = new WebSocket(wsUrl)
-    socket.binaryType = 'arraybuffer'
-    try {
-        await waitForWebSocketOpen(socket)
-        socket.send(JSON.stringify({ type: 'offer', sdp: offerSdp }))
-        return await waitForRtcAnswer(socket, 10000)
-    } finally {
-        try {
-            socket.close()
-        } catch {}
-    }
-}
-
-function waitForRtcAnswer(signalSocket, timeoutMs) {
-    return new Promise((resolve, reject) => {
-        let settled = false
-        const cleanup = () => {
-            signalSocket.removeEventListener('message', onMessage)
-            signalSocket.removeEventListener('close', onClose)
-            signalSocket.removeEventListener('error', onError)
-            clearTimeout(timeout)
-        }
-        const finish = (fn, value) => {
-            if (settled) return
-            settled = true
-            cleanup()
-            fn(value)
-        }
-        const onMessage = (event) => {
-            try {
-                const msg = JSON.parse(String(event.data))
-                if (msg?.type === 'answer' && typeof msg?.sdp === 'string') {
-                    finish(resolve, msg.sdp)
-                    return
-                }
-                if (msg?.type === 'error') {
-                    finish(reject, new Error(msg.message ?? 'RTC signaling error'))
-                }
-            } catch (err) {
-                finish(reject, err)
-            }
-        }
-        const onClose = () =>
-            finish(reject, new Error('RTC signaling socket closed during negotiation'))
-        const onError = () =>
-            finish(reject, new Error('RTC signaling socket error during negotiation'))
-        const timeout = setTimeout(
-            () => finish(reject, new Error('RTC answer timeout after 10s')),
-            timeoutMs,
-        )
-
-        signalSocket.addEventListener('message', onMessage)
-        signalSocket.addEventListener('close', onClose)
-        signalSocket.addEventListener('error', onError)
-    })
 }

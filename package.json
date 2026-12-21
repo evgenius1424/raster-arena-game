@@ -16,11 +16,11 @@
         "test": "turbo run test",
         "lint": "turbo run lint",
         "format": "turbo run format",
-        "format:check": "prettier --check ."
+        "build:wasm": "scripts/build-wasm.sh"
     },
     "repository": {
         "type": "git",
-        "url": "https://github.com/evgenius1424/raster-arena"
+        "url": "https://github.com/evgenius1424/raster-arena-game"
     },
     "keywords": [
         "arena",
@@ -30,7 +30,7 @@
     "author": "evgenius1424",
     "license": "MIT",
     "bugs": {
-        "url": "https://github.com/evgenius1424/raster-arena/issues"
+        "url": "https://github.com/evgenius1424/raster-arena-game/issues"
     },
     "devDependencies": {
         "prettier": "^3.8.0",

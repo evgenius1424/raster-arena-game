@@ -93,10 +93,6 @@ export function particleCount() {
     return particles.length
 }
 
-export function clearFx() {
-    while (particles.length) spare.push(particles.pop())
-}
-
 export function rand(min, max) {
     return min + visualRandom() * (max - min)
 }

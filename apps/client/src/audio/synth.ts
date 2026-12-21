@@ -1,4 +1,4 @@
-import { createRng } from '@game/sprites'
+import { createRandom } from '../core/random'
 import type { SoundPreset, Voice } from '../themes/types'
 
 export const SAMPLE_RATE = 44100
@@ -8,7 +8,7 @@ const FAR_HIGHPASS = 160
 const LOOP_FADE = 0.08
 const COEF_STRIDE = 16
 
-export interface RenderOptions {
+interface RenderOptions {
     rate?: number
     variant?: number
     far?: boolean
@@ -17,7 +17,7 @@ export interface RenderOptions {
 export function renderPreset(preset: SoundPreset, options: RenderOptions = {}): Float32Array {
     const rate = options.rate ?? SAMPLE_RATE
     const variant = options.variant ?? 0
-    const jitter = createRng(variant * 104729 + 17)
+    const jitter = createRandom(variant * 104729 + 17)
     const spread = variant === 0 ? 0 : (preset.spread ?? 0.025)
     const parts = preset.voices.map((v, i) => {
         const detune = 1 + (jitter() * 2 - 1) * spread
@@ -46,14 +46,14 @@ export function renderPreset(preset: SoundPreset, options: RenderOptions = {}): 
     return out
 }
 
-export function renderVoice(v: Voice, rate = SAMPLE_RATE, seed = 1, detune = 1, level = 1) {
+function renderVoice(v: Voice, rate = SAMPLE_RATE, seed = 1, detune = 1, level = 1) {
     const attack = v.attack ?? 0.002
     const hold = v.hold ?? 0
     const release = v.release
     const total = attack + hold + release
     const length = Math.max(1, Math.round(total * rate))
     const out = new Float32Array(length)
-    const rng = createRng(seed * 7919 + Math.round(v.freq))
+    const rng = createRandom(seed * 7919 + Math.round(v.freq))
     const volume = (v.volume ?? 1) * level
     const duty = v.duty ?? 0.5
     const crush = Math.max(1, Math.round(v.crush ?? 1))

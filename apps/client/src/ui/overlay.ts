@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { resetInput } from '../core/helpers'
+import { resetInput } from '../core/input'
 import { Match } from '../game/match'
 import { activeTheme as theme, onThemeChange } from '../themes/active'
 import { TEAM_COLORS, mountMatchHud } from './matchHud'

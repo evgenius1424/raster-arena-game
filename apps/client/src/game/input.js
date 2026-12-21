@@ -42,7 +42,7 @@ export function applyMovementInput(player, frame) {
     if (frame.pitchDelta) setAimPitch(player, aimPitch(player) + frame.pitchDelta)
 }
 
-export function updateFacing(player, lookLeft = false, lookRight = false) {
+function updateFacing(player, lookLeft = false, lookRight = false) {
     const left = facingFromKeys(player, lookLeft, lookRight)
     if (left === null) return
     if (left !== player.facingLeft) {
@@ -68,7 +68,7 @@ export function aimPitch(player) {
         : normalizeAngle(player.aimAngle)
 }
 
-export function setAimPitch(player, pitch) {
+function setAimPitch(player, pitch) {
     const clamped = Math.max(-HALF_PI, Math.min(HALF_PI, pitch))
     player.aimAngle = player.facingLeft ? normalizeAngle(Math.PI - clamped) : clamped
 }

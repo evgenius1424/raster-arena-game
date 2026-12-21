@@ -1,7 +1,7 @@
 import { aimPitch, frameKeyMask } from './input'
 
-export const RECORD_VERSION = 1
-export const RecordFlag = Object.freeze({
+const RECORD_VERSION = 1
+const RecordFlag = Object.freeze({
     FIRE: 16,
     GROUNDED: 32,
     CROUCH: 64,

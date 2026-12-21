@@ -10,7 +10,7 @@ export const FOUNDRY_UI: UiTokens = {
     health: 0x7dff6a,
     armor: 0xffd34d,
     danger: 0xff4d5e,
-    power: 0xb36bff,
+    boost: 0xb36bff,
 }
 
 export const FOUNDRY_WEAPON_NAMES = [
@@ -113,6 +113,6 @@ export const FOUNDRY_FX: FxStyle = {
         health100: 0x45c8ff,
         armor50: 0xffd34d,
         armor100: 0xff4d5e,
-        quad: 0xb36bff,
+        boost: 0xb36bff,
     },
 }

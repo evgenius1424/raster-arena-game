@@ -1,6 +1,5 @@
 import type { SoundId, ThemePack } from '../themes/types'
 import { BUSES, SOUND_META, type Bus } from './catalog'
-import { legacyPreset, renderLegacy } from './legacy'
 import { impulseResponse } from './reverb'
 import { CENTRED, PathField, place, type Placement, type Point, type SoundGrid } from './spatial'
 import { SAMPLE_RATE, biquadStatic, renderPreset } from './synth'
@@ -14,8 +13,7 @@ export interface PlayOptions {
     delay?: number
 }
 
-export interface EngineOptions {
-    legacy?: boolean
+interface EngineOptions {
     flat?: boolean
 }
 
@@ -33,7 +31,6 @@ const STEAL_FADE = 0.02
 const LOOP_FADE_IN = 0.05
 const LOOP_FADE_OUT = 0.12
 const DUCK_HOLD = 0.3
-const UNDERWATER_CUTOFF = 650
 const RECORDINGS_URL = '/sounds/'
 const FAR_CUTOFF = 1500
 const OPEN_CUTOFF = 22000
@@ -96,7 +93,6 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         stopAll,
         update,
         duck,
-        setUnderwater,
         samples: samplesFor,
         placementOf,
         prerender,
@@ -170,7 +166,6 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
     }
 
     function loadRecordings() {
-        if (options.legacy) return
         const paths = new Set(Object.values(theme.sound).flatMap((p) => p.samples ?? []))
         if (!paths.size) return
         if (typeof OfflineAudioContext === 'undefined') return
@@ -205,7 +200,6 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
     function play(id: SoundId, opts: PlayOptions = {}) {
         const { ctx } = state
         if (!ctx || ctx.state !== 'running') return null
-        if (options.legacy && !legacyPreset(theme.id, id)) return null
         const meta = SOUND_META[id]
         const now = ctx.currentTime
         const centred = opts.centred || meta.centred || !opts.at
@@ -254,7 +248,6 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
             return
         }
 
-        if (options.legacy && !legacyPreset(theme.id, id)) return
         const meta = SOUND_META[id]
         const centred = opts.centred || meta.centred || !opts.at
         const placement = centred ? CENTRED : placementOf(resolve(opts.at), meta.reach)
@@ -346,16 +339,6 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         bus.gain.cancelScheduledValues(now)
         bus.gain.setTargetAtTime(base * Math.pow(10, -db / 20), now, 0.01)
         bus.gain.setTargetAtTime(base, now + DUCK_HOLD, 0.25)
-    }
-
-    function setUnderwater(on: boolean) {
-        const f = state.masterFilter
-        if (!f || !state.ctx) return
-        f.frequency.setTargetAtTime(
-            on ? UNDERWATER_CUTOFF : OPEN_CUTOFF,
-            state.ctx.currentTime,
-            0.05,
-        )
     }
 
     function placementOf(at: Point | null, reach: number): Placement | null {
@@ -471,7 +454,7 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
     function recordedBuffer(id: SoundId, variant: number, far: boolean) {
         const preset = theme.sound[id]
         const paths = preset.samples
-        if (!paths?.length || options.legacy || !state.ctx) return null
+        if (!paths?.length || !state.ctx) return null
         const path = paths[variant % paths.length]!
         const recording = state.recordings.get(path)
         if (!recording) return null
@@ -498,8 +481,7 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         const key = `${id}:${variant}:${far ? 1 : 0}`
         let data = state.samples.get(key)
         if (!data) {
-            const legacy = options.legacy ? legacyPreset(theme.id, id) : null
-            data = legacy ? renderLegacy(legacy) : renderPreset(theme.sound[id], { variant, far })
+            data = renderPreset(theme.sound[id], { variant, far })
             state.samples.set(key, data)
         }
         return data

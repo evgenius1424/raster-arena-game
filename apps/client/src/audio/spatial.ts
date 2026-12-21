@@ -1,4 +1,4 @@
-export const UNIT = 32
+const UNIT = 32
 
 export interface SoundGrid {
     cols: number

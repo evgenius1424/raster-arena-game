@@ -43,13 +43,13 @@ export async function preloadNavGraph(mapName) {
     } catch {}
 }
 
-export function buildNavGraph(options = {}) {
+export function buildNavGraph() {
     const rollout = Physics.createRollout(MAX_SCRIPT_TICKS)
     const graph = emptyGraph()
     findNodes(graph, rollout)
     for (const node of graph.nodes) graph.out[node.id] = []
     addWalkEdges(graph, rollout)
-    addAirEdges(graph, rollout, options)
+    addAirEdges(graph, rollout)
     markTraps(graph)
     return graph
 }
@@ -155,7 +155,7 @@ export function lastUpTick(keys) {
     return -1
 }
 
-export function encodeKeys(keys) {
+function encodeKeys(keys) {
     let text = ''
     for (let t = 0; t < keys.length; ) {
         let run = 1
@@ -166,7 +166,7 @@ export function encodeKeys(keys) {
     return text
 }
 
-export function decodeKeys(text) {
+function decodeKeys(text) {
     const values = []
     for (const part of text.split('.')) {
         if (!part) continue
@@ -177,23 +177,23 @@ export function decodeKeys(text) {
     return Uint8Array.from(values)
 }
 
-export function mapKey() {
-    const bricks = Map.getBricksFlat()
+function mapKey() {
+    const tiles = Map.getSolidFlat()
     let hash = 2166136261
-    for (let i = 0; i < bricks.length; i++) {
-        hash ^= bricks[i]
+    for (let i = 0; i < tiles.length; i++) {
+        hash ^= tiles[i]
         hash = Math.imul(hash, 16777619)
     }
     return `${Map.getRows()}x${Map.getCols()}:${hash >>> 0}`
 }
 
-export function addEdge(graph, edge) {
+function addEdge(graph, edge) {
     edge.id = graph.edges.length
     graph.edges.push(edge)
     graph.out[edge.from].push(edge.id)
 }
 
-export function markTraps(graph) {
+function markTraps(graph) {
     const n = graph.nodes.length
     graph.trap = new Uint8Array(n)
     for (const node of graph.nodes) {
@@ -256,10 +256,10 @@ function nodeIndex(graph, col, row) {
 function findNodes(graph, rollout) {
     for (let row = 1; row <= graph.rows; row++) {
         for (let col = 0; col < graph.cols; col++) {
-            if (!Map.isBrick(col, row) || Map.isBrick(col, row - 1) || Map.isBrick(col, row - 2)) {
+            if (!Map.isSolid(col, row) || Map.isSolid(col, row - 1) || Map.isSolid(col, row - 2)) {
                 continue
             }
-            const crouch = Map.isBrick(col, row - 3)
+            const crouch = Map.isSolid(col, row - 3)
             const x = col * TILE_W + TILE_W / 2
             const y = row * TILE_H - HALF_H
             rollout.keys.fill(crouch ? KeyBit.DOWN : 0, 0, 4)
@@ -318,7 +318,7 @@ function walkReach(out, ticks, targetX, targetY, dir) {
     return -1
 }
 
-function addAirEdges(graph, rollout, options) {
+function addAirEdges(graph, rollout) {
     const keys = new Uint8Array(MAX_SCRIPT_TICKS)
     const links = new globalThis.Map()
 
@@ -348,7 +348,6 @@ function addAirEdges(graph, rollout, options) {
             break
         }
     }
-    if (options.keepCandidates) graph.candidates = links
 }
 
 function keepCandidate(links, node, variant, script, landing) {
@@ -393,7 +392,7 @@ function* scriptLibrary(variant) {
     }
 }
 
-export function writeScript(script, keys, ticks) {
+function writeScript(script, keys, ticks) {
     const { runDir, jumpAt, switchAt, afterDir, crouchAfter, chainAt } = script
     const jumpEnd = jumpAt < 0 ? -1 : jumpAt + 1
     for (let t = 0; t < ticks; t++) {

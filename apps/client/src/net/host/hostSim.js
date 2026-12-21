@@ -30,7 +30,6 @@ export async function startHostSim({ mapName, recipe, roomId, maxPlayers = 8, on
             return tick
         },
         connect: (peer) => worker.postMessage({ type: 'connect', peer }),
-        setRecipe: (recipe) => worker.postMessage({ type: 'recipe', ...recipe }),
         receive: (peer, bytes) => {
             const copy = bytes.slice().buffer
             worker.postMessage({ type: 'receive', peer, bytes: copy }, [copy])

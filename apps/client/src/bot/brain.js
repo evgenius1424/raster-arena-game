@@ -106,7 +106,7 @@ export function itemBenefit(player, item) {
         }
         case 'armor':
             return Math.min(PhysicsConstants.MAX_ARMOR - player.armor, def.amount) / 70
-        case 'quad':
+        case 'boost':
             return 2.5
         case 'weapon': {
             const ammo = player.ammo[def.weaponId]

@@ -114,10 +114,6 @@ export class Executor {
         return !!this.script
     }
 
-    get scriptTicksLeft() {
-        return this.script ? this.script.keys.length - this.script.tick : 0
-    }
-
     update(graph) {
         this.event = ExecEvent.NONE
         this.failedEdge = null

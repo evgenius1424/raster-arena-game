@@ -559,12 +559,12 @@
     color: var(--dim);
 }
 
-.pal-lobby {
+.pal-room {
     padding: 14px 20px;
     border-bottom: 1px solid var(--line);
 }
 
-.pal-lobby p {
+.pal-room p {
     margin: 6px 0 0;
     font-size: 13.5px;
     color: var(--dim);
@@ -601,7 +601,7 @@
     color: var(--dim);
 }
 
-.pal-lobby ul {
+.pal-room ul {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
@@ -610,7 +610,7 @@
     list-style: none;
 }
 
-.pal-lobby li {
+.pal-room li {
     display: flex;
     gap: 7px;
     padding: 4px 10px;
@@ -620,14 +620,14 @@
     font-weight: 600;
 }
 
-.pal-lobby li em,
-.pal-lobby li b {
+.pal-room li em,
+.pal-room li b {
     font-style: normal;
     font-weight: 500;
     color: var(--dim);
 }
 
-.pal-lobby li b {
+.pal-room li b {
     color: var(--good);
 }
 

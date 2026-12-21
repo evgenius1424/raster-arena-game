@@ -1,7 +1,7 @@
 use wasm_bindgen::prelude::*;
 
 use physics_core::constants;
-use physics_core::explosion::{apply_knockback, apply_knockback_with_scale};
+use physics_core::explosion::apply_knockback;
 use physics_core::projectile::{calculate_bounds, step_projectile, Projectile, ProjectileKind};
 use physics_core::step::step_player;
 use physics_core::tilemap::FlatTileMap;
@@ -13,7 +13,7 @@ pub use binary_protocol::wasm::{
     wasm_encode_ping,
 };
 
-const HOST_EXPORT_LEN: usize = 12;
+const PLAYER_EXPORT_LEN: usize = 10;
 const ROLLOUT_STRIDE: usize = 5;
 const KEY_UP: u8 = 1;
 const KEY_DOWN: u8 = 2;
@@ -35,9 +35,9 @@ impl WasmMap {
         }
     }
 
-    pub fn upload_bricks(&mut self, bricks: &[u8]) {
-        if bricks.len() == self.inner.bricks().len() {
-            self.inner.bricks_mut().copy_from_slice(bricks);
+    pub fn upload_tiles(&mut self, tiles: &[u8]) {
+        if tiles.len() == self.inner.tiles().len() {
+            self.inner.tiles_mut().copy_from_slice(tiles);
         }
     }
 }
@@ -91,20 +91,8 @@ impl WasmPlayerState {
         self.inner = other.inner.clone();
     }
 
-    pub fn last_was_jump(&self) -> bool {
-        self.inner.last_was_jump
-    }
-
-    pub fn last_key_up(&self) -> bool {
-        self.inner.last_key_up
-    }
-
-    pub fn speed_jump_dir(&self) -> i32 {
-        self.inner.speed_jump_dir
-    }
-
     pub fn export_to_host(&self, out: &mut [f32]) {
-        if out.len() < HOST_EXPORT_LEN {
+        if out.len() < PLAYER_EXPORT_LEN {
             return;
         }
         out[0] = self.inner.x;
@@ -117,16 +105,6 @@ impl WasmPlayerState {
         out[7] = self.inner.doublejump_countdown as f32;
         out[8] = self.inner.speed_jump as f32;
         out[9] = if self.inner.cache_on_ground { 1.0 } else { 0.0 };
-        out[10] = if self.inner.cache_brick_on_head {
-            1.0
-        } else {
-            0.0
-        };
-        out[11] = if self.inner.cache_brick_crouch_on_head {
-            1.0
-        } else {
-            0.0
-        };
     }
 }
 
@@ -370,11 +348,7 @@ impl WasmProjectile {
             explosion_y: 0.0,
         }
     }
-
-    /// Step the projectile forward one tick.
-    /// Returns true if the projectile exploded this tick.
     pub fn step(&mut self, map: &WasmMap, cols: i32, rows: i32) -> bool {
-        // Reset explosion state each tick - did_explode() only returns true for ONE tick
         self.exploded = false;
 
         let bounds = calculate_bounds(cols, rows);
@@ -387,8 +361,6 @@ impl WasmProjectile {
             false
         }
     }
-
-    /// Import state from host (for sync with server).
     pub fn import_host_state(
         &mut self,
         x: f32,
@@ -406,15 +378,8 @@ impl WasmProjectile {
         self.inner.velocity_y = velocity_y;
         self.inner.age = age;
         self.inner.active = active;
-        // Reset explosion state on server sync
         self.exploded = false;
     }
-
-    /// Export state to host array for bulk reads (render data only).
-    /// Format: [kind, x, y, prev_x, prev_y, vx, vy, age, active, exploded, exp_x, exp_y]
-    ///
-    /// IDs are NOT included - use get_id() and get_owner_id() for correct u64/BigInt values.
-    /// This avoids f32 precision loss for IDs > 2^24.
     pub fn export_to_host(&self, out: &mut [f32]) {
         if out.len() < 12 {
             return;
@@ -437,10 +402,6 @@ impl WasmProjectile {
         self.inner.active
     }
 
-    pub fn did_explode(&self) -> bool {
-        self.exploded
-    }
-
     pub fn get_x(&self) -> f32 {
         self.inner.x
     }
@@ -448,50 +409,8 @@ impl WasmProjectile {
     pub fn get_y(&self) -> f32 {
         self.inner.y
     }
-
-    pub fn get_prev_x(&self) -> f32 {
-        self.inner.prev_x
-    }
-
-    pub fn get_prev_y(&self) -> f32 {
-        self.inner.prev_y
-    }
-
-    pub fn get_velocity_x(&self) -> f32 {
-        self.inner.velocity_x
-    }
-
-    pub fn get_velocity_y(&self) -> f32 {
-        self.inner.velocity_y
-    }
-
-    pub fn get_explosion_x(&self) -> f32 {
-        self.explosion_x
-    }
-
-    pub fn get_explosion_y(&self) -> f32 {
-        self.explosion_y
-    }
-
-    pub fn get_id(&self) -> u64 {
-        self.inner.id
-    }
-
-    pub fn get_kind(&self) -> u8 {
-        self.inner.kind.as_u8()
-    }
-
-    pub fn get_owner_id(&self) -> u64 {
-        self.inner.owner_id
-    }
-
-    pub fn get_age(&self) -> i32 {
-        self.inner.age
-    }
 }
 
-/// Apply explosion knockback to a player state.
-/// Returns the damage falloff (0.0-1.0) if player was in radius, -1.0 otherwise.
 #[wasm_bindgen]
 pub fn wasm_apply_knockback(
     player: &mut WasmPlayerState,
@@ -499,6 +418,7 @@ pub fn wasm_apply_knockback(
     explosion_y: f32,
     explosion_kind: u8,
     owner_id: u64,
+    knockback_scale: f32,
 ) -> f32 {
     let kind = ProjectileKind::from_u8(explosion_kind).unwrap_or(ProjectileKind::Rocket);
     let explosion = physics_core::projectile::Explosion {
@@ -507,26 +427,7 @@ pub fn wasm_apply_knockback(
         kind,
         owner_id,
     };
-    apply_knockback(&mut player.inner, &explosion).unwrap_or(-1.0)
-}
-
-#[wasm_bindgen]
-pub fn wasm_apply_knockback_scaled(
-    player: &mut WasmPlayerState,
-    explosion_x: f32,
-    explosion_y: f32,
-    explosion_kind: u8,
-    owner_id: u64,
-    push_scale: f32,
-) -> f32 {
-    let kind = ProjectileKind::from_u8(explosion_kind).unwrap_or(ProjectileKind::Rocket);
-    let explosion = physics_core::projectile::Explosion {
-        x: explosion_x,
-        y: explosion_y,
-        kind,
-        owner_id,
-    };
-    apply_knockback_with_scale(&mut player.inner, &explosion, push_scale).unwrap_or(-1.0)
+    apply_knockback(&mut player.inner, &explosion, knockback_scale).unwrap_or(-1.0)
 }
 
 #[wasm_bindgen]
@@ -534,16 +435,9 @@ pub fn get_explosion_base_damage(explosion_kind: u8) -> f32 {
     let kind = ProjectileKind::from_u8(explosion_kind).unwrap_or(ProjectileKind::Rocket);
     physics_core::explosion::base_damage(kind)
 }
-
-// Constants getters for JS
 #[wasm_bindgen]
 pub fn get_tick_millis() -> u32 {
     constants::TICK_MILLIS as u32
-}
-
-#[wasm_bindgen]
-pub fn get_grenade_fuse() -> i32 {
-    constants::GRENADE_FUSE
 }
 
 #[wasm_bindgen]
@@ -583,11 +477,6 @@ pub fn get_grenade_max_fall_speed() -> f32 {
 }
 
 #[wasm_bindgen]
-pub fn get_bounds_margin() -> f32 {
-    constants::BOUNDS_MARGIN
-}
-
-#[wasm_bindgen]
 pub fn get_self_hit_grace() -> i32 {
     constants::SELF_HIT_GRACE
 }
@@ -598,24 +487,9 @@ pub fn get_grenade_hit_grace() -> i32 {
 }
 
 #[wasm_bindgen]
-pub fn get_explosion_radius() -> f32 {
-    constants::EXPLOSION_RADIUS
-}
-
-#[wasm_bindgen]
-pub fn get_plasma_splash_damage() -> f32 {
-    constants::PLASMA_SPLASH_DMG
-}
-
-#[wasm_bindgen]
 #[inline(never)]
 pub fn get_plasma_splash_radius() -> f32 {
     constants::PLASMA_SPLASH_RADIUS
-}
-
-#[wasm_bindgen]
-pub fn get_plasma_splash_push() -> f32 {
-    constants::PLASMA_SPLASH_PUSH
 }
 
 #[wasm_bindgen]
@@ -631,11 +505,6 @@ pub fn get_shotgun_pellets() -> u32 {
 #[wasm_bindgen]
 pub fn get_shotgun_spread() -> f32 {
     constants::SHOTGUN_SPREAD
-}
-
-#[wasm_bindgen]
-pub fn get_shotgun_range() -> f32 {
-    constants::SHOTGUN_RANGE
 }
 
 #[wasm_bindgen]
@@ -661,11 +530,6 @@ pub fn get_shaft_range() -> f32 {
 #[wasm_bindgen]
 pub fn get_machine_range() -> f32 {
     constants::MACHINE_RANGE
-}
-
-#[wasm_bindgen]
-pub fn get_rail_range() -> f32 {
-    constants::RAIL_RANGE
 }
 
 #[wasm_bindgen]
@@ -748,14 +612,6 @@ pub fn get_pickup_ammo(weapon_id: u8) -> i32 {
 }
 
 #[wasm_bindgen]
-pub fn get_weapon_push(weapon_id: u8) -> f32 {
-    constants::WEAPON_PUSH
-        .get(weapon_id as usize)
-        .copied()
-        .unwrap_or(0.0)
-}
-
-#[wasm_bindgen]
 pub fn get_splash_radius(weapon_id: u8) -> f32 {
     constants::SPLASH_RADIUS
         .get(weapon_id as usize)
@@ -783,8 +639,6 @@ pub fn get_fire_rate(weapon_id: u8) -> i32 {
 pub fn get_weapon_count() -> u32 {
     constants::WEAPON_COUNT as u32
 }
-
-// Tile size constants - JS should assert these match BRICK_WIDTH/BRICK_HEIGHT
 #[wasm_bindgen]
 pub fn get_tile_w() -> f32 {
     constants::TILE_W
@@ -807,33 +661,8 @@ pub fn get_player_half_h() -> f32 {
 }
 
 #[wasm_bindgen]
-pub fn get_player_hitbox_half_w() -> f32 {
-    constants::PLAYER_HITBOX_HALF_W
-}
-
-#[wasm_bindgen]
-pub fn get_player_hitbox_top_stand() -> f32 {
-    constants::PLAYER_HITBOX_TOP_STAND
-}
-
-#[wasm_bindgen]
-pub fn get_player_hitbox_top_crouch() -> f32 {
-    constants::PLAYER_HITBOX_TOP_CROUCH
-}
-
-#[wasm_bindgen]
-pub fn get_player_hitbox_bottom() -> f32 {
-    constants::PLAYER_HITBOX_BOTTOM
-}
-
-#[wasm_bindgen]
 pub fn get_hitscan_aabb_padding() -> f32 {
     constants::HITSCAN_AABB_PADDING
-}
-
-#[wasm_bindgen]
-pub fn get_hitscan_player_radius() -> f32 {
-    constants::HITSCAN_PLAYER_RADIUS
 }
 
 #[wasm_bindgen]
@@ -875,13 +704,13 @@ pub fn get_self_damage_reduction() -> f32 {
 }
 
 #[wasm_bindgen]
-pub fn get_quad_multiplier() -> f32 {
-    constants::QUAD_MULTIPLIER
+pub fn get_boost_multiplier() -> f32 {
+    constants::BOOST_MULTIPLIER
 }
 
 #[wasm_bindgen]
-pub fn get_quad_duration() -> i32 {
-    constants::QUAD_DURATION
+pub fn get_boost_duration() -> i32 {
+    constants::BOOST_DURATION
 }
 
 #[wasm_bindgen]
@@ -893,8 +722,6 @@ pub fn get_respawn_time() -> i32 {
 pub fn get_spawn_protection() -> i32 {
     constants::SPAWN_PROTECTION
 }
-
-/// Returns [min_x, max_x, min_y, max_y] of the player hitbox with optional padding.
 #[wasm_bindgen]
 pub fn wasm_player_hitbox(x: f32, y: f32, crouch: bool, padding: f32, out: &mut [f32]) {
     let aabb = physics_core::player_hitbox(x, y, crouch, padding);
@@ -905,8 +732,6 @@ pub fn wasm_player_hitbox(x: f32, y: f32, crouch: bool, padding: f32, out: &mut 
         out[3] = aabb.max_y;
     }
 }
-
-/// Segment vs AABB intersection. Returns t in [0,1] or -1.0 if no hit.
 #[wasm_bindgen]
 pub fn wasm_segment_aabb_t(
     x0: f32,

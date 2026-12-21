@@ -1,9 +1,10 @@
-import { Sound, WeaponId } from '../core/helpers'
+import { Sound } from '../audio/sound'
+import { WeaponId } from '../core/weaponId'
 import { Render } from '../render'
 import { Match } from './match'
 import { Map } from './map'
 import { Physics, PhysicsConstants } from './physics'
-import { Projectiles } from './projectiles'
+import { PROJECTILE_KINDS, Projectiles } from './projectiles'
 import { getPlayerHitbox, segmentAabbT } from './collision'
 import { applyMovementInput, applyWeaponInput } from './input'
 
@@ -14,7 +15,7 @@ export const ITEM_DEFS = {
     health100: { kind: 'health', amount: 100, max: PhysicsConstants.MEGA_HEALTH, respawn: 900 },
     armor50: { kind: 'armor', amount: 50, respawn: 600 },
     armor100: { kind: 'armor', amount: 100, respawn: 900 },
-    quad: { kind: 'quad', respawn: 1200 },
+    boost: { kind: 'boost', respawn: 1200 },
     weapon_machine: weaponItem(WeaponId.MACHINE),
     weapon_shotgun: weaponItem(WeaponId.SHOTGUN),
     weapon_grenade: weaponItem(WeaponId.GRENADE),
@@ -25,7 +26,6 @@ export const ITEM_DEFS = {
     weapon_bfg: weaponItem(WeaponId.BFG),
 }
 
-const PROJECTILE_KIND = Object.freeze({ rocket: 0, grenade: 1, plasma: 2, bfg: 3 })
 const WEAPON_OF_PROJECTILE = {
     rocket: WeaponId.ROCKET,
     grenade: WeaponId.GRENADE,
@@ -126,13 +126,13 @@ function otherPlayers(player) {
 }
 
 function handleExplosion(x, y, type, proj) {
-    const projectileKind = PROJECTILE_KIND[type]
-    if (projectileKind == null) return
+    const projectileKind = PROJECTILE_KINDS.indexOf(type)
+    if (projectileKind < 0) return
 
     const players = hooks.getPlayers()
     const ownerId = proj?.ownerId ?? -1
     const attacker = players.find((player) => player.id === ownerId) ?? null
-    const pushScale = attacker?.quadDamage ? PhysicsConstants.QUAD_MULTIPLIER : 1
+    const knockbackScale = attacker?.boosted ? PhysicsConstants.BOOST_MULTIPLIER : 1
     const baseDamage = Physics.getExplosionBaseDamage(projectileKind)
 
     for (const player of players) {
@@ -143,7 +143,7 @@ function handleExplosion(x, y, type, proj) {
             y,
             projectileKind,
             ownerId,
-            pushScale,
+            knockbackScale,
         )
         if (falloff < 0) continue
         const damage = baseDamage * falloff
@@ -186,7 +186,7 @@ function processProjectileHits(player) {
 
         if (proj.type === 'plasma') {
             const attacker = hooks.getPlayers().find((entry) => entry.id === proj.ownerId) ?? null
-            const multiplier = attacker?.quadDamage ? PhysicsConstants.QUAD_MULTIPLIER : 1
+            const multiplier = attacker?.boosted ? PhysicsConstants.BOOST_MULTIPLIER : 1
             const baseDamage = PhysicsConstants.getDamage(WEAPON_OF_PROJECTILE[proj.type])
             if (baseDamage > 0) applyDamage(player, baseDamage * multiplier, attacker)
         }
@@ -211,9 +211,9 @@ function applyItemEffect(player, item) {
         case 'armor':
             player.giveArmor(def.amount)
             break
-        case 'quad':
-            player.quadDamage = true
-            player.quadTimer = PhysicsConstants.QUAD_DURATION
+        case 'boost':
+            player.boosted = true
+            player.boostTimer = PhysicsConstants.BOOST_DURATION
             break
         case 'weapon':
             player.giveWeapon(def.weaponId, PhysicsConstants.PICKUP_AMMO[def.weaponId] ?? 0)
@@ -241,7 +241,7 @@ function applyHitscanShot(attacker, shot, targets, effect, radius = 2.5) {
     }
 
     if (!impact.target) return
-    const multiplier = attacker.quadDamage ? PhysicsConstants.QUAD_MULTIPLIER : 1
+    const multiplier = attacker.boosted ? PhysicsConstants.BOOST_MULTIPLIER : 1
     applyDamage(impact.target, computeShotDamage(shot, impact) * multiplier, attacker)
 }
 
@@ -258,7 +258,7 @@ function computeShotDamage(shot, impact) {
 function applyMeleeDamage(attacker, hit, targets) {
     const target = findMeleeTarget(attacker, hit, targets)
     if (!target) return
-    const multiplier = attacker.quadDamage ? PhysicsConstants.QUAD_MULTIPLIER : 1
+    const multiplier = attacker.boosted ? PhysicsConstants.BOOST_MULTIPLIER : 1
     applyDamage(target, hit.damage * multiplier, attacker)
     Sound.meleeHit(attacker)
 }

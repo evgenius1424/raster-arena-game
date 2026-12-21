@@ -21,12 +21,4 @@ export default defineConfig({
     },
     plugins: [tsconfigPaths({ projects: ['./tsconfig.json'] }), viteReact()],
     publicDir: 'public',
-    server: {
-        proxy: {
-            '/api': {
-                target: `http://localhost:${process.env['API_PORT'] ?? 3002}`,
-                changeOrigin: true,
-            },
-        },
-    },
 })

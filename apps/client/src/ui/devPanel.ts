@@ -23,7 +23,7 @@ type Slider = {
 }
 type Control = Toggle | Choice | Slider
 type Row = { control: Control; node: HTMLElement; sync: () => void }
-export type DevSection = { title: string; visible?: () => boolean; controls: Control[] }
+type DevSection = { title: string; visible?: () => boolean; controls: Control[] }
 
 const REFRESH_MS = 400
 const OPEN_CODES = new Set(['Backquote', 'IntlBackslash'])

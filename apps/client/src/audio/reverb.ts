@@ -1,4 +1,4 @@
-import { createRng } from '@game/sprites'
+import { createRandom } from '../core/random'
 import type { RoomStyle } from '../themes/types'
 
 const EARLY_TAPS = 9
@@ -7,7 +7,7 @@ const EARLY_SPAN = 0.06
 export function impulseResponse(room: RoomStyle, rate: number, seed = 7): Float32Array[] {
     const length = Math.round(room.seconds * rate)
     const channels = [0, 1].map((ch) => {
-        const rng = createRng(seed + ch * 7717)
+        const rng = createRandom(seed + ch * 7717)
         const out = new Float32Array(length)
         let lp = 0
         for (let i = 0; i < length; i++) {

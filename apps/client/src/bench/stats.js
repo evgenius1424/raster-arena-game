@@ -1,4 +1,4 @@
-export function percentile(sorted, p) {
+function percentile(sorted, p) {
     if (!sorted.length) return 0
     return sorted[
         Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))

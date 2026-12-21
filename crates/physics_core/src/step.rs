@@ -65,11 +65,11 @@ fn apply_physics<M: TileMap + ?Sized>(player: &mut PlayerState, map: &M) {
     player.set_xy(new_x, new_y, map);
 
     if player.crouch {
-        if player.is_on_ground() && (player.is_brick_crouch_on_head() || player.velocity_y > 0.0) {
+        if player.is_on_ground() && (player.is_crouch_head_blocked() || player.velocity_y > 0.0) {
             player.velocity_y = 0.0;
             let snap = trunc_i32(player.y.round() / TILE_H) as f32 * TILE_H + TILE_H / 2.0;
             player.set_xy(player.x, snap, map);
-        } else if player.is_brick_crouch_on_head() && player.velocity_y < 0.0 {
+        } else if player.is_crouch_head_blocked() && player.velocity_y < 0.0 {
             player.velocity_y = 0.0;
             player.doublejump_countdown = 3;
             let snap = trunc_i32(player.y.round() / TILE_H) as f32 * TILE_H + TILE_H / 2.0;
@@ -111,11 +111,11 @@ fn apply_physics<M: TileMap + ?Sized>(player: &mut PlayerState, map: &M) {
         }
     }
 
-    if player.is_on_ground() && (player.is_brick_on_head() || player.velocity_y > 0.0) {
+    if player.is_on_ground() && (player.is_head_blocked() || player.velocity_y > 0.0) {
         player.velocity_y = 0.0;
         let snap = trunc_i32(player.y.round() / TILE_H) as f32 * TILE_H + TILE_H / 2.0;
         player.set_xy(player.x, snap, map);
-    } else if player.is_brick_on_head() && player.velocity_y < 0.0 {
+    } else if player.is_head_blocked() && player.velocity_y < 0.0 {
         player.velocity_y = 0.0;
         player.doublejump_countdown = 3;
     }
@@ -144,7 +144,7 @@ fn handle_jump(player: &mut PlayerState) {
     player.last_key_up = player.key_up;
     let mut jumped = false;
 
-    if player.key_up && player.is_on_ground() && !player.is_brick_on_head() && !player.last_was_jump
+    if player.key_up && player.is_on_ground() && !player.is_head_blocked() && !player.last_was_jump
     {
         let is_double_jump = player.doublejump_countdown > 4 && player.doublejump_countdown < 11;
 
@@ -185,9 +185,9 @@ fn handle_jump(player: &mut PlayerState) {
 
 fn handle_crouch(player: &mut PlayerState) {
     if !player.key_up && player.key_down {
-        player.crouch = player.is_on_ground() || player.is_brick_crouch_on_head();
+        player.crouch = player.is_on_ground() || player.is_crouch_head_blocked();
     } else {
-        player.crouch = player.is_on_ground() && player.is_brick_crouch_on_head();
+        player.crouch = player.is_on_ground() && player.is_crouch_head_blocked();
     }
 }
 

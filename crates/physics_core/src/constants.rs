@@ -44,8 +44,8 @@ pub const MAX_ARMOR: i32 = 200;
 pub const MEGA_HEALTH: i32 = 200;
 pub const ARMOR_ABSORPTION: f32 = 0.67;
 pub const SELF_DAMAGE_REDUCTION: f32 = 0.5;
-pub const QUAD_MULTIPLIER: f32 = 3.0;
-pub const QUAD_DURATION: i32 = 900;
+pub const BOOST_MULTIPLIER: f32 = 3.0;
+pub const BOOST_DURATION: i32 = 900;
 pub const RESPAWN_TIME: i32 = 180;
 pub const SPAWN_PROTECTION: i32 = 120;
 
@@ -78,7 +78,7 @@ pub const GRENADE_MAX_FALL_SPEED: f32 = 7.0;
 
 pub const PLASMA_SPLASH_DMG: f32 = 10.0;
 pub const PLASMA_SPLASH_RADIUS: f32 = 10.0;
-pub const PLASMA_SPLASH_PUSH: f32 = 1.5;
+pub const PLASMA_SPLASH_KNOCKBACK: f32 = 1.5;
 
 // Weapon constants
 pub const SHOTGUN_PELLETS: usize = 11;
@@ -108,8 +108,8 @@ pub const DAMAGE: [f32; WEAPON_COUNT] = [50.0, 7.0, 7.0, 100.0, 100.0, 90.0, 20.
 // Splash radius per weapon (Gauntlet, Machine, Shotgun, Grenade, Rocket, Rail, Plasma, Shaft, Bfg)
 pub const SPLASH_RADIUS: [f32; WEAPON_COUNT] = [0.0, 0.0, 0.0, 60.0, 60.0, 0.0, 0.0, 0.0, 65.0];
 
-// Per-weapon push (Gauntlet, Machine, Shotgun, Grenade, Rocket, Rail, Plasma, Shaft, Bfg)
-pub const WEAPON_PUSH: [f32; WEAPON_COUNT] = [0.0, 0.3, 0.05, 3.0, 3.0, 1.04, 0.45, 0.54, 3.0];
+// Per-weapon knockback (Gauntlet, Machine, Shotgun, Grenade, Rocket, Rail, Plasma, Shaft, Bfg)
+pub const WEAPON_KNOCKBACK: [f32; WEAPON_COUNT] = [0.0, 0.3, 0.05, 3.0, 3.0, 1.04, 0.45, 0.54, 3.0];
 
 // Projectile speeds (only for projectile weapons, others are 0)
 pub const PROJECTILE_SPEED: [f32; WEAPON_COUNT] = [0.0, 0.0, 0.0, 5.5, 7.0, 0.0, 8.0, 0.0, 8.0];

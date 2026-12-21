@@ -204,9 +204,9 @@ fn arena(players: u64, rounds: u32) -> Match {
 }
 
 #[test]
-fn lance_rules_are_one_hit_lance_only_without_pickups() {
-    let rules = Mode::Lance.rules();
-    assert_eq!(rules.loadout, Loadout::Lance);
+fn rail_rules_are_one_hit_rail_only_without_pickups() {
+    let rules = Mode::Rail.rules();
+    assert_eq!(rules.loadout, Loadout::Rail);
     assert!(rules.instakill && !rules.pickups && !rules.rounds);
     assert!(Mode::Ffa.rules().pickups);
 }

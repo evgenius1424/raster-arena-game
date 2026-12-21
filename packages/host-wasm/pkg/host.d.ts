@@ -8,7 +8,6 @@ export class WasmHost {
     disconnect(peer: number): void;
     drain(): Uint8Array;
     constructor(map_text: string, map_name: string, room_id: string, max_players: number);
-    player_count(): number;
     receive(peer: number, bytes: Uint8Array, now_ms: number): void;
     set_recipe(mode: string, time_limit_s: number, frag_limit: number): void;
     step(now_ms: number): void;
@@ -27,7 +26,6 @@ export interface InitOutput {
     readonly wasmhost_disconnect: (a: number, b: number) => void;
     readonly wasmhost_drain: (a: number) => [number, number];
     readonly wasmhost_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
-    readonly wasmhost_player_count: (a: number) => number;
     readonly wasmhost_receive: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasmhost_set_recipe: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasmhost_step: (a: number, b: number) => void;

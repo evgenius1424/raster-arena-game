@@ -1,13 +1,13 @@
 pub trait TileMap {
     fn rows(&self) -> i32;
     fn cols(&self) -> i32;
-    fn is_brick_at(&self, col: i32, row: i32) -> bool;
+    fn is_solid_in_bounds(&self, col: i32, row: i32) -> bool;
 
     fn is_solid(&self, col: i32, row: i32) -> bool {
         if row < 0 || col < 0 || row >= self.rows() || col >= self.cols() {
             return true;
         }
-        self.is_brick_at(col, row)
+        self.is_solid_in_bounds(col, row)
     }
 }
 
@@ -15,12 +15,12 @@ pub trait TileMap {
 pub struct FlatTileMap {
     rows: i32,
     cols: i32,
-    bricks: Vec<u8>,
+    tiles: Vec<u8>,
 }
 
 impl FlatTileMap {
-    pub fn new(rows: i32, cols: i32, bricks: Vec<u8>) -> Self {
-        Self { rows, cols, bricks }
+    pub fn new(rows: i32, cols: i32, tiles: Vec<u8>) -> Self {
+        Self { rows, cols, tiles }
     }
 
     #[inline]
@@ -28,12 +28,12 @@ impl FlatTileMap {
         row as usize * self.cols as usize + col as usize
     }
 
-    pub fn bricks(&self) -> &[u8] {
-        &self.bricks
+    pub fn tiles(&self) -> &[u8] {
+        &self.tiles
     }
 
-    pub fn bricks_mut(&mut self) -> &mut [u8] {
-        &mut self.bricks
+    pub fn tiles_mut(&mut self) -> &mut [u8] {
+        &mut self.tiles
     }
 }
 
@@ -46,7 +46,7 @@ impl TileMap for FlatTileMap {
         self.cols
     }
 
-    fn is_brick_at(&self, col: i32, row: i32) -> bool {
-        self.bricks[self.idx(col, row)] != 0
+    fn is_solid_in_bounds(&self, col: i32, row: i32) -> bool {
+        self.tiles[self.idx(col, row)] != 0
     }
 }

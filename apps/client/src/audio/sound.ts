@@ -3,19 +3,17 @@ import type { SoundId } from '../themes/types'
 import { createEngine, type PlayOptions } from './engine'
 import type { Point, SoundGrid } from './spatial'
 
-export type { SoundGrid }
-
-export interface SoundPlayer {
+interface SoundPlayer {
     id: number | string
     x: number
     y: number
     dead: boolean
     currentWeapon?: number
-    quadDamage?: boolean
-    quadTimer?: number
+    boosted?: boolean
+    boostTimer?: number
 }
 
-export interface SoundProjectile {
+interface SoundProjectile {
     id: number | string
     type: string
     x: number
@@ -25,12 +23,7 @@ export interface SoundProjectile {
     active?: boolean
 }
 
-export type Emitter =
-    | { kind: 'point'; id: SoundId; x: number; y: number; gain?: number }
-    | { kind: 'line'; id: SoundId; x1: number; y1: number; x2: number; y2: number; gain?: number }
-    | { kind: 'zone'; id: SoundId; x: number; y: number; w: number; h: number; gain?: number }
-
-export interface FrameInput {
+interface FrameInput {
     players: SoundPlayer[]
     projectiles: SoundProjectile[]
     tickMs: number
@@ -68,9 +61,9 @@ const PICKUP: Record<string, SoundId> = {
     health100: 'pickupMega',
     armor50: 'pickupArmor',
     armor100: 'pickupArmorHeavy',
-    quad: 'pickupPower',
+    boost: 'pickupBoost',
 }
-const BIG_ITEMS = new Set(['health100', 'armor100', 'quad'])
+const BIG_ITEMS = new Set(['health100', 'armor100', 'boost'])
 
 const STRIDE = 30
 const WALK_SPEED = 40
@@ -82,7 +75,7 @@ const FEET_SPREAD = 7
 const SHAFT_HOLD = 0.12
 const RACK_DELAY = 0.32
 const RAIL_HUM_DELAY = 1.05
-const POWER_WARN_SECONDS = 3
+const BOOST_WARN_SECONDS = 3
 const BOUNCE_SPEED = 60
 const GIB_DAMAGE = 60
 
@@ -93,13 +86,12 @@ interface Track {
     grounded: boolean
     stride: number
     dead: boolean
-    quad: boolean
+    boosted: boolean
     warned: boolean
     weapon: number
 }
 
 const engine = createEngine(activeTheme, {
-    legacy: params.get('sound') === 'legacy',
     flat: params.get('mix') === 'flat',
 })
 
@@ -111,7 +103,6 @@ const state = {
     tracks: new Map<number | string, Track>(),
     bounces: new Map<number | string, { vx: number; vy: number }>(),
     shafts: new Map<number | string, { until: number; player: SoundPlayer }>(),
-    emitters: [] as Emitter[],
     lastFrame: 0,
     ambience: params.get('ambience') !== '0',
 }
@@ -140,15 +131,6 @@ export const Sound = {
     lead,
     matchStart: () => engine.play('matchStart'),
     matchEnd: () => engine.play('matchEnd'),
-    teleport,
-    jumpPad: (at: Point) => engine.play('jumpPad', { at }),
-    splash: (at: Point, entering: boolean) =>
-        engine.play(entering ? 'splashIn' : 'splashOut', { at }),
-    lavaTouch: (at: Point) => engine.play('lavaSizzle', { at }),
-    setUnderwater: (on: boolean) => engine.setUnderwater(on),
-    setEmitters: (list: Emitter[]) => {
-        state.emitters = list
-    },
     frame,
     engine,
 }
@@ -185,7 +167,7 @@ function fire(player: SoundPlayer | null | undefined, weaponId: number) {
     }
     if (weaponId === SHOTGUN) engine.play('shotgunRack', { ...opts, delay: RACK_DELAY })
     if (weaponId === RAIL) engine.play('railHum', { ...opts, delay: RAIL_HUM_DELAY })
-    if (player.quadDamage) engine.play('powerFire', opts)
+    if (player.boosted) engine.play('boostFire', opts)
 }
 
 function dryFire(player: SoundPlayer) {
@@ -242,11 +224,6 @@ function lead(taken: boolean) {
     engine.play(taken ? 'leadTaken' : 'leadLost')
 }
 
-function teleport(from: Point, to: Point) {
-    engine.play('teleportIn', { at: from })
-    engine.play('teleportOut', { at: to, delay: 0.03 })
-}
-
 function frame(input: FrameInput) {
     if (!engine.running) return
     const local = state.local
@@ -270,7 +247,6 @@ function frame(input: FrameInput) {
         else state.shafts.delete(id)
     }
 
-    state.emitters.forEach((e, i) => emit(e, i))
     if (state.ambience) engine.loop('ambience', 'ambience', { centred: true })
 
     for (const key of engine.sweep()) {
@@ -317,7 +293,7 @@ function trackPlayer(player: SoundPlayer, dt: number, tickMs: number) {
             })
         }
     }
-    trackPower(player, prev, tickMs)
+    trackBoost(player, prev, tickMs)
     if (local && prev.weapon !== player.currentWeapon && !player.dead)
         engine.play('weaponSwitch', { centred: true })
 
@@ -329,20 +305,20 @@ function trackPlayer(player: SoundPlayer, dt: number, tickMs: number) {
     prev.weapon = player.currentWeapon ?? -1
 }
 
-function trackPower(player: SoundPlayer, prev: Track, tickMs: number) {
-    const quad = !!player.quadDamage && !player.dead
-    if (quad) {
-        engine.loop(`quad:${player.id}`, 'powerHum', from(player))
-        const left = ((player.quadTimer ?? Infinity) * tickMs) / 1000
-        if (!prev.warned && left <= POWER_WARN_SECONDS) {
+function trackBoost(player: SoundPlayer, prev: Track, tickMs: number) {
+    const boosted = !!player.boosted && !player.dead
+    if (boosted) {
+        engine.loop(`boost:${player.id}`, 'boostHum', from(player))
+        const left = ((player.boostTimer ?? Infinity) * tickMs) / 1000
+        if (!prev.warned && left <= BOOST_WARN_SECONDS) {
             prev.warned = true
-            engine.play('powerWarn', from(player))
+            engine.play('boostWarn', from(player))
         }
-    } else if (prev.quad && !player.dead) {
-        engine.play('powerEnd', from(player))
+    } else if (prev.boosted && !player.dead) {
+        engine.play('boostEnd', from(player))
     }
-    if (!quad) prev.warned = false
-    prev.quad = quad
+    if (!boosted) prev.warned = false
+    prev.boosted = boosted
 }
 
 function trackProjectile(proj: SoundProjectile) {
@@ -363,26 +339,6 @@ function trackProjectile(proj: SoundProjectile) {
         engine.play('grenadeBounce', { at, owner: proj.id, gain: Math.min(1, speed / 500) })
 }
 
-function emit(e: Emitter, i: number) {
-    const listener = state.local ?? { x: 0, y: 0 }
-    const key = `emit:${i}`
-    if (e.kind === 'point') {
-        engine.loop(key, e.id, { at: { x: e.x, y: e.y }, gain: e.gain })
-    } else if (e.kind === 'line') {
-        engine.loop(key, e.id, { at: nearestOnLine(e, listener), gain: e.gain })
-    } else {
-        const inside =
-            listener.x >= e.x &&
-            listener.x <= e.x + e.w &&
-            listener.y >= e.y &&
-            listener.y <= e.y + e.h
-        engine.loop(key, e.id, {
-            at: inside ? listener : clampToRect(e, listener),
-            gain: e.gain,
-        })
-    }
-}
-
 function from(player: SoundPlayer): PlayOptions {
     if (player === state.local) return { centred: true, owner: player.id }
     return { at: () => ({ x: player.x, y: player.y }), owner: player.id }
@@ -396,7 +352,7 @@ function fresh(player: SoundPlayer, grounded: boolean): Track {
         grounded,
         stride: 0,
         dead: player.dead,
-        quad: !!player.quadDamage,
+        boosted: !!player.boosted,
         warned: false,
         weapon: player.currentWeapon ?? -1,
     }
@@ -410,21 +366,6 @@ function isGrounded(player: SoundPlayer) {
         if (grid.solid(Math.floor((player.x + ox) / grid.tileW), row)) return true
     }
     return false
-}
-
-function nearestOnLine(e: Extract<Emitter, { kind: 'line' }>, p: Point): Point {
-    const sx = e.x2 - e.x1
-    const sy = e.y2 - e.y1
-    const len = sx * sx + sy * sy || 1
-    const t = Math.max(0, Math.min(1, ((p.x - e.x1) * sx + (p.y - e.y1) * sy) / len))
-    return { x: e.x1 + sx * t, y: e.y1 + sy * t }
-}
-
-function clampToRect(e: Extract<Emitter, { kind: 'zone' }>, p: Point): Point {
-    return {
-        x: Math.max(e.x, Math.min(e.x + e.w, p.x)),
-        y: Math.max(e.y, Math.min(e.y + e.h, p.y)),
-    }
 }
 
 function setVolume(value: number) {

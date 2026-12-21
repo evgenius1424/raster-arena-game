@@ -2,7 +2,7 @@
 members = [
   "packages/game-wasm",
   "packages/host-wasm",
-  "packages/server",
+  "apps/server",
   "crates/binary_protocol",
   "crates/game_sim",
   "crates/match_rules",

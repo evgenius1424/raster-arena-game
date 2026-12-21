@@ -1,7 +1,8 @@
-import { Sound, WeaponId } from '../core/helpers'
+import { Sound } from '../audio/sound'
+import { WeaponId } from '../core/weaponId'
 import { PhysicsConstants } from './physics'
 import { Map } from './map'
-import { DEFAULT_MODEL, DEFAULT_SKIN } from '../core/models'
+import { DEFAULT_SKIN } from '../core/skins'
 import { Weapons } from './weapons'
 import { createInputFrame } from './input'
 import { Match } from './match'
@@ -13,7 +14,6 @@ let nextPlayerId = 0
 
 export class Player {
     id = nextPlayerId++
-    model = DEFAULT_MODEL
     skin = DEFAULT_SKIN
 
     x = 0
@@ -35,8 +35,6 @@ export class Player {
     speedJump = 0
 
     cacheOnGround = false
-    cacheBrickOnHead = false
-    cacheBrickCrouchOnHead = false
 
     health = PhysicsConstants.MAX_HEALTH
     armor = 0
@@ -53,20 +51,11 @@ export class Player {
     fireCooldown = 0
     input = createInputFrame()
 
-    quadDamage = false
-    quadTimer = 0
+    boosted = false
+    boostTimer = 0
 
     constructor(options = {}) {
-        if (options.model) this.model = options.model
         if (options.skin) this.skin = options.skin
-    }
-
-    setX(newX) {
-        this.x = newX
-    }
-
-    setY(newY) {
-        this.y = newY
     }
 
     setXY(newX, newY) {
@@ -77,13 +66,6 @@ export class Player {
     isOnGround() {
         return this.cacheOnGround
     }
-    isBrickOnHead() {
-        return this.cacheBrickOnHead
-    }
-    isBrickCrouchOnHead() {
-        return this.cacheBrickCrouchOnHead
-    }
-
     update() {
         if (this.fireCooldown > 0) this.fireCooldown--
         if (this.spawnProtection > 0) this.spawnProtection--
@@ -92,8 +74,8 @@ export class Player {
             this.respawnTimer--
         }
 
-        if (this.quadDamage && --this.quadTimer <= 0) {
-            this.quadDamage = false
+        if (this.boosted && --this.boostTimer <= 0) {
+            this.boosted = false
         }
     }
 
@@ -203,7 +185,7 @@ export class Player {
     }
 
     respawn() {
-        const spawn = Map.getRandomRespawn()
+        const spawn = Map.getRandomSpawn()
         if (spawn) {
             this.setXY(
                 spawn.col * PhysicsConstants.TILE_W + PhysicsConstants.SPAWN_OFFSET_X,
@@ -219,8 +201,8 @@ export class Player {
         this.dead = false
         this.velocityX = 0
         this.velocityY = 0
-        this.quadDamage = false
-        this.quadTimer = 0
+        this.boosted = false
+        this.boostTimer = 0
         this.spawnProtection = PhysicsConstants.SPAWN_PROTECTION
         this.fireCooldown = 0
         this.applyLoadout(Match.rules.loadout)
@@ -231,7 +213,7 @@ export class Player {
         this.ammo = createAmmoArray()
         this.weapons = this.ammo.map((ammo) => ammo !== 0)
         this.currentWeapon = WeaponId.MACHINE
-        if (loadout === 'lance') {
+        if (loadout === 'rail') {
             this.weapons = Array(PhysicsConstants.WEAPON_COUNT).fill(false)
             this.weapons[WeaponId.RAIL] = true
             this.ammo = Array(PhysicsConstants.WEAPON_COUNT).fill(0)
@@ -242,15 +224,6 @@ export class Player {
             this.weapons = this.ammo.map((ammo) => ammo !== 0)
             this.currentWeapon = WeaponId.ROCKET
             this.armor = 100
-        }
-    }
-
-    updateAimAngle(delta, facingLeft) {
-        if (facingLeft) {
-            const offset = clamp(normalizeAngle(this.aimAngle - Math.PI) + delta, -HALF_PI, HALF_PI)
-            this.aimAngle = normalizeAngle(Math.PI + offset)
-        } else {
-            this.aimAngle = normalizeAngle(clamp(this.aimAngle + delta, -HALF_PI, HALF_PI))
         }
     }
 }

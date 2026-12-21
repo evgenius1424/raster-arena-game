@@ -1,6 +1,7 @@
 import { getWasmModuleSync, initWasm } from '../wasm/client'
 
 const MAX_TICKS_PER_FRAME = 5
+const PLAYER_EXPORT_LEN = 10
 export const ROLLOUT_STRIDE = 5
 
 const runtime = {
@@ -14,7 +15,7 @@ const runtime = {
     scratchInput: null,
     scratchOutput: null,
     playerStates: new Map(),
-    frameMs: 16,
+    tickMs: 16,
 }
 
 // Constants loaded from WASM - single source of truth from Rust
@@ -27,7 +28,7 @@ async function initKernel() {
     runtime.kernel = new module.WasmPhysicsKernel()
     runtime.map = null
     runtime.scratchInput = new module.WasmPlayerInput()
-    runtime.scratchOutput = new Float32Array(12)
+    runtime.scratchOutput = new Float32Array(PLAYER_EXPORT_LEN)
     runtime.WasmMap = module.WasmMap
     runtime.WasmPlayerState = module.WasmPlayerState
     runtime.WasmProjectile = module.WasmProjectile
@@ -43,24 +44,18 @@ async function initKernel() {
 
     // Load all constants from WASM - Rust physics_core/src/constants.rs is the source of truth
     const weaponCount = module.get_weapon_count()
-    runtime.frameMs = module.get_tick_millis()
+    runtime.tickMs = module.get_tick_millis()
     PhysicsConstants = {
         WEAPON_COUNT: weaponCount,
         // Projectile physics
         GRENADE_GRAVITY: module.get_grenade_gravity(),
-        GRENADE_FUSE: module.get_grenade_fuse(),
         GRENADE_MAX_FALL_SPEED: module.get_grenade_max_fall_speed(),
-        BOUNDS_MARGIN: module.get_bounds_margin(),
         SELF_HIT_GRACE: module.get_self_hit_grace(),
         GRENADE_HIT_GRACE: module.get_grenade_hit_grace(),
-        EXPLOSION_RADIUS: module.get_explosion_radius(),
-        PLASMA_SPLASH_DMG: module.get_plasma_splash_damage(),
         PLASMA_SPLASH_RADIUS: module.get_plasma_splash_radius(),
-        PLASMA_SPLASH_PUSH: module.get_plasma_splash_push(),
 
         // Weapon ranges
         SHAFT_RANGE: module.get_shaft_range(),
-        SHOTGUN_RANGE: module.get_shotgun_range(),
         SHOTGUN_PELLETS: module.get_shotgun_pellets(),
         SHOTGUN_SPREAD: module.get_shotgun_spread(),
         SHOTGUN_BONUS_BASE: module.get_shotgun_bonus_base(),
@@ -68,7 +63,6 @@ async function initKernel() {
         GAUNTLET_RANGE: module.get_gauntlet_range(),
         GRENADE_LOFT: module.get_grenade_loft(),
         MACHINE_RANGE: module.get_machine_range(),
-        RAIL_RANGE: module.get_rail_range(),
 
         // Hit radii
         HIT_RADIUS: {
@@ -77,21 +71,18 @@ async function initKernel() {
             grenade: module.get_hit_radius_grenade(),
             plasma: module.get_hit_radius_plasma(),
         },
-        PROJECTILE_AABB_RADIUS_SCALE: module.get_projectile_aabb_radius_scale?.() ?? 0.70710677,
+        PROJECTILE_AABB_RADIUS_SCALE: module.get_projectile_aabb_radius_scale(),
 
         // Weapon stats (indexed by WeaponId)
         getDamage: module.get_damage,
         getFireRate: module.get_fire_rate,
         getProjectileSpeed: module.get_projectile_speed,
-        getWeaponPush: module.get_weapon_push,
         getBarrelLength: module.get_barrel_length,
         WEAPON_PIVOT: {
             stand: { x: module.get_weapon_pivot_x(false), y: module.get_weapon_pivot_y(false) },
             crouch: { x: module.get_weapon_pivot_x(true), y: module.get_weapon_pivot_y(true) },
         },
         getSplashRadius: module.get_splash_radius,
-        getDefaultAmmo: module.get_default_ammo,
-        getPickupAmmo: module.get_pickup_ammo,
         DEFAULT_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_default_ammo(i)),
         FULL_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_full_ammo(i)),
         MAX_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_max_ammo(i)),
@@ -105,20 +96,15 @@ async function initKernel() {
         MEGA_HEALTH: module.get_mega_health(),
         ARMOR_ABSORPTION: module.get_armor_absorption(),
         SELF_DAMAGE_REDUCTION: module.get_self_damage_reduction(),
-        QUAD_MULTIPLIER: module.get_quad_multiplier(),
-        QUAD_DURATION: module.get_quad_duration(),
+        BOOST_MULTIPLIER: module.get_boost_multiplier(),
+        BOOST_DURATION: module.get_boost_duration(),
         GIB_THRESHOLD: -40,
         RESPAWN_TIME: module.get_respawn_time(),
         SPAWN_PROTECTION: module.get_spawn_protection(),
         PLAYER_HALF_H: module.get_player_half_h(),
         SPAWN_OFFSET_X: module.get_spawn_offset_x(),
         PICKUP_RADIUS: module.get_pickup_radius(),
-        HITSCAN_PLAYER_RADIUS: module.get_hitscan_player_radius(),
         GAUNTLET_PLAYER_RADIUS: module.get_gauntlet_player_radius(),
-        PLAYER_HITBOX_HALF_W: module.get_player_hitbox_half_w(),
-        PLAYER_HITBOX_TOP_STAND: module.get_player_hitbox_top_stand(),
-        PLAYER_HITBOX_TOP_CROUCH: module.get_player_hitbox_top_crouch(),
-        PLAYER_HITBOX_BOTTOM: module.get_player_hitbox_bottom(),
         HITSCAN_AABB_PADDING: module.get_hitscan_aabb_padding(),
 
         // Tile sizes (for validation)
@@ -130,10 +116,10 @@ async function initKernel() {
 await initKernel()
 
 export const Physics = {
-    setMap(rows, cols, bricksFlat) {
+    setMap(rows, cols, solidFlat) {
         runtime.map?.free()
         const map = new runtime.WasmMap(rows, cols)
-        map.upload_bricks(bricksFlat)
+        map.upload_tiles(solidFlat)
         runtime.map = map
         runtime.mapRows = rows
         runtime.mapCols = cols
@@ -142,38 +128,38 @@ export const Physics = {
 
     consumeTicks(timestamp) {
         if (!runtime.map) return 0
-        if (runtime.time === 0) runtime.time = timestamp - runtime.frameMs
+        if (runtime.time === 0) runtime.time = timestamp - runtime.tickMs
 
         const delta = timestamp - runtime.time
-        let frames = Math.trunc(delta / runtime.frameMs)
-        if (frames === 0) {
-            runtime.alpha = delta / runtime.frameMs
+        let ticks = Math.trunc(delta / runtime.tickMs)
+        if (ticks === 0) {
+            runtime.alpha = delta / runtime.tickMs
             return 0
         }
 
-        if (frames > MAX_TICKS_PER_FRAME) {
-            frames = MAX_TICKS_PER_FRAME
-            runtime.time = timestamp - frames * runtime.frameMs
+        if (ticks > MAX_TICKS_PER_FRAME) {
+            ticks = MAX_TICKS_PER_FRAME
+            runtime.time = timestamp - ticks * runtime.tickMs
         }
 
-        runtime.time += frames * runtime.frameMs
-        runtime.alpha = (timestamp - runtime.time) / runtime.frameMs
-        return frames
+        runtime.time += ticks * runtime.tickMs
+        runtime.alpha = (timestamp - runtime.time) / runtime.tickMs
+        return ticks
     },
 
     setTickRateHz(tickRateHz) {
         const hz = Number(tickRateHz)
         if (!Number.isFinite(hz) || hz <= 0) return
-        runtime.frameMs = 1000 / hz
+        runtime.tickMs = 1000 / hz
     },
 
-    getFrameMs() {
-        return runtime.frameMs
+    getTickMs() {
+        return runtime.tickMs
     },
 
-    stepPlayers(players, frames = 1) {
+    stepPlayers(players, ticks = 1) {
         if (!runtime.map) return
-        let remaining = Math.max(0, frames | 0)
+        let remaining = Math.max(0, ticks | 0)
         while (remaining-- > 0) {
             for (const player of players) {
                 stepPlayer(player)
@@ -216,11 +202,6 @@ export const Physics = {
             runtime.map,
         )
         return runRollout(rollout, ticks)
-    },
-
-    jumpLatch(player) {
-        const state = syncedEntry(player).state
-        return { lastWasJump: state.last_was_jump(), lastKeyUp: state.last_key_up() }
     },
 
     hasMap() {
@@ -304,39 +285,17 @@ export const Physics = {
         explosionY,
         projectileKind,
         ownerId,
-        pushScale = 1,
+        knockbackScale = 1,
     ) {
-        let entry = runtime.playerStates.get(player.id)
-        if (!entry) {
-            entry = createEntry(player)
-            runtime.playerStates.set(player.id, entry)
-        }
-
-        if (hasHostDiverged(player, entry.mirror)) {
-            entry.state.import_host_state(
-                player.x,
-                player.y,
-                player.prevX,
-                player.prevY,
-                player.velocityX,
-                player.velocityY,
-                player.crouch,
-                player.doublejumpCountdown,
-                player.speedJump,
-                player.dead,
-                runtime.map,
-            )
-            entry.mirror.dead = player.dead
-        }
-
+        const entry = syncedEntry(player)
         const owner = toWasmPlayerId(ownerId)
-        const falloff = runtime.module.wasm_apply_knockback_scaled(
+        const falloff = runtime.module.wasm_apply_knockback(
             entry.state,
             explosionX,
             explosionY,
             projectileKind,
             owner,
-            pushScale,
+            knockbackScale,
         )
         entry.state.export_to_host(runtime.scratchOutput)
         applyOutput(player, entry.mirror, runtime.scratchOutput)
@@ -381,30 +340,7 @@ function syncedEntry(player) {
 }
 
 function stepPlayer(player) {
-    let entry = runtime.playerStates.get(player.id)
-    if (!entry) {
-        entry = createEntry(player)
-        runtime.playerStates.set(player.id, entry)
-    }
-
-    if (hasHostDiverged(player, entry.mirror)) {
-        entry.state.import_host_state(
-            player.x,
-            player.y,
-            player.prevX,
-            player.prevY,
-            player.velocityX,
-            player.velocityY,
-            player.crouch,
-            player.doublejumpCountdown,
-            player.speedJump,
-            player.dead,
-            runtime.map,
-        )
-        // dead is host-owned; sync mirror immediately to avoid stale divergence
-        entry.mirror.dead = player.dead
-    }
-
+    const entry = syncedEntry(player)
     runtime.scratchInput.set(player.keyUp, player.keyDown, player.keyLeft, player.keyRight)
     runtime.kernel.step_player(entry.state, runtime.scratchInput, runtime.map)
 
@@ -477,8 +413,6 @@ function applyOutput(player, mirror, out) {
     player.doublejumpCountdown = out[7] | 0
     player.speedJump = out[8] | 0
     player.cacheOnGround = out[9] !== 0
-    player.cacheBrickOnHead = out[10] !== 0
-    player.cacheBrickCrouchOnHead = out[11] !== 0
 
     mirror.x = player.x
     mirror.y = player.y

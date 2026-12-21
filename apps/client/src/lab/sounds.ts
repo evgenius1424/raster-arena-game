@@ -1,6 +1,5 @@
 import { BUSES, SOUND_META, type Bus } from '../audio/catalog'
 import { createEngine, type Engine } from '../audio/engine'
-import { legacyPreset } from '../audio/legacy'
 import { countWalls, type Point, type SoundGrid } from '../audio/spatial'
 import { SAMPLE_RATE } from '../audio/synth'
 import { SOUND_IDS, type MapGrid, type SoundId, type ThemePack } from '../themes'
@@ -13,8 +12,7 @@ const PAD_SCALE = 1.5
 type Rating = 'keep' | 'redo'
 
 export function soundBoard(theme: ThemePack): HTMLElement[] {
-    const fresh = createEngine(theme)
-    const legacy = createEngine(theme, { legacy: true, flat: true })
+    const engine = createEngine(theme)
     const ratings = readRatings(theme.id)
     const groups = (Object.keys(BUSES) as Bus[]).map((bus) => {
         const ids = SOUND_IDS.filter((id) => SOUND_META[id].bus === bus)
@@ -24,7 +22,7 @@ export function soundBoard(theme: ThemePack): HTMLElement[] {
         title.textContent = bus
         const row = document.createElement('div')
         row.className = 'row'
-        row.append(...ids.map((id) => card(id, theme, fresh, legacy, ratings)))
+        row.append(...ids.map((id) => card(id, theme, engine, ratings)))
         el.append(title, row)
         return el
     })
@@ -105,13 +103,7 @@ export function spatialPad(theme: ThemePack, grid: MapGrid): HTMLElement {
     return wrap
 }
 
-function card(
-    id: SoundId,
-    theme: ThemePack,
-    fresh: Engine,
-    legacy: Engine,
-    ratings: Record<string, Rating>,
-) {
+function card(id: SoundId, theme: ThemePack, engine: Engine, ratings: Record<string, Rating>) {
     const el = document.createElement('div')
     el.className = 'sound'
     el.dataset['rating'] = ratings[id] ?? ''
@@ -123,28 +115,20 @@ function card(
     const meta = SOUND_META[id]
     const looped = !!theme.sound[id].loop
     let variant = 0
-    const playNew = button(looped ? '▶ loop' : '▶ new', () => {
-        fresh.unlock()
+    const playButton = button(looped ? '▶ loop' : '▶ play', () => {
+        engine.unlock()
         if (looped) {
-            fresh.stopLoop('lab')
-            fresh.loop('lab', id, { centred: true })
-            window.setTimeout(() => fresh.stopLoop('lab'), 2500)
+            engine.stopLoop('lab')
+            engine.loop('lab', id, { centred: true })
+            window.setTimeout(() => engine.stopLoop('lab'), 2500)
             return
         }
         variant = (variant + 1) % meta.variants
-        fresh.play(id, { centred: true, owner: `lab${variant}` })
+        engine.play(id, { centred: true, owner: `lab${variant}` })
     })
     const controls = document.createElement('div')
     controls.className = 'controls'
-    controls.append(playNew)
-    if (legacyPreset(theme.id, id)) {
-        controls.append(
-            button('▶ old', () => {
-                legacy.unlock()
-                legacy.play(id, { centred: true })
-            }),
-        )
-    }
+    controls.append(playButton)
     for (const value of ['keep', 'redo'] as Rating[]) {
         const b = button(value, () => {
             if (ratings[id] === value) delete ratings[id]
@@ -157,7 +141,7 @@ function card(
     }
     el.append(canvas, name, controls)
     whenIdle(() => {
-        const data = fresh.samples(id)
+        const data = engine.samples(id)
         drawWave(canvas, data)
         canvas.title = `${(data.length / SAMPLE_RATE).toFixed(2)} s · reach ${meta.reach} · ${meta.variants} variants`
     })
@@ -169,8 +153,7 @@ function toolbar(theme: ThemePack, ratings: Record<string, Rating>) {
     el.className = 'toolbar'
     const note = document.createElement('span')
     note.className = 'meta'
-    note.textContent =
-        '▶ new plays the redesigned sound (each press cycles its variants); ▶ old plays the previous synth. Mark keep or redo, then export.'
+    note.textContent = 'Each press cycles the variants. Mark keep or redo, then export.'
     el.append(
         button('export ratings', () => {
             const keep = SOUND_IDS.filter((id) => ratings[id] === 'keep')

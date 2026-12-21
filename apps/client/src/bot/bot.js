@@ -4,7 +4,7 @@ import { Physics, PhysicsConstants, ROLLOUT_STRIDE } from '../game/physics'
 import { Projectiles } from '../game/projectiles'
 import { aimPitch, clearInputFrame, KeyBit } from '../game/input'
 import { createRandom } from '../core/random'
-import { SkinId } from '../core/models'
+import { SkinId } from '../core/skins'
 import { resolveParams } from './params'
 import { Perception } from './perception'
 import { AimMotor, gaussian } from './aim'
@@ -16,7 +16,7 @@ import {
     CONTINUOUS_WEAPONS,
     WEAPON_PROFILE,
     aimPoint,
-    bestWeapon,
+    mostValuableWeapon,
     grenadePitch,
     lineClear,
     predictProjectile,
@@ -92,10 +92,6 @@ export class Bot {
     onDamaged(attacker) {
         if (attacker && attacker !== this.player) this.targetId = attacker.id
     }
-
-    onFrag() {}
-
-    onKilledBy() {}
 
     clearInputs() {
         clearInputFrame(this.player.input)
@@ -375,7 +371,7 @@ export class Bot {
         }
         if (!target) return
         const distance = Math.hypot(target.x - player.x, target.y - player.y)
-        const { weapon, value } = bestWeapon(player, distance, target)
+        const { weapon, value } = mostValuableWeapon(player, distance, target)
         if (weapon === player.currentWeapon) return
         const current = weaponValue(player, player.currentWeapon, distance, target)
         if (value <= current * (1 + this.params.weaponSwitchMargin) && current > 0) return
@@ -578,7 +574,8 @@ export class Bot {
 
 function respawnTicks(item) {
     return (
-        { health100: 900, armor100: 900, quad: 1200, health5: 300, health25: 300 }[item.type] ?? 600
+        { health100: 900, armor100: 900, boost: 1200, health5: 300, health25: 300 }[item.type] ??
+        600
     )
 }
 

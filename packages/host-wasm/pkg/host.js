@@ -51,13 +51,6 @@ export class WasmHost {
         return this;
     }
     /**
-     * @returns {number}
-     */
-    player_count() {
-        const ret = wasm.wasmhost_player_count(this.__wbg_ptr);
-        return ret >>> 0;
-    }
-    /**
      * @param {number} peer
      * @param {Uint8Array} bytes
      * @param {number} now_ms

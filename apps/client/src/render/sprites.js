@@ -1,4 +1,4 @@
-import { DEFAULT_SKIN } from '../core/models'
+import { DEFAULT_SKIN } from '../core/skins'
 import { getRenderPosition } from './camera'
 import { entities } from './app'
 import { createRig, destroyRig, updateRig } from './rig'
@@ -19,10 +19,6 @@ export function refreshRigs() {
     for (const rig of [local.rig, ...remoteRigs.values()]) if (rig) rig.density = 0
 }
 
-export function setPlayerColor(color) {
-    if (local.rig) local.rig.baseTint = color
-}
-
 export function updatePlayerSprite(player) {
     if (!local.rig) return
     if (local.rig.skinId !== player.skin) {
@@ -32,8 +28,6 @@ export function updatePlayerSprite(player) {
     updateRig(local.rig, player, getRenderPosition(player))
     updateShadow(local.rig)
 }
-
-export function updateWeaponSprite() {}
 
 export function updateBotSprites(bots) {
     frame++

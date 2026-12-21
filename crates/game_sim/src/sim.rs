@@ -287,7 +287,7 @@ impl Sim {
 
     fn spawn_state(&mut self, player_id: PlayerId) -> PlayerState {
         let mut state = PlayerState::new(player_id.0);
-        if let Some((row, col)) = self.map.random_respawn_with_rng(&mut self.rng) {
+        if let Some((row, col)) = self.map.random_spawn(&mut self.rng) {
             let x = col as f32 * TILE_W + SPAWN_OFFSET_X;
             let y = row as f32 * TILE_H - PLAYER_HALF_H;
             state.set_xy(x, y, &self.map);
@@ -571,7 +571,7 @@ fn apply_loadout(state: &mut PlayerState, loadout: Loadout) {
             state.weapons = state.ammo.map(|ammo| ammo != 0);
             state.current_weapon = WeaponId::Machine as i32;
         }
-        Loadout::Lance => {
+        Loadout::Rail => {
             let rail = WeaponId::Rail as usize;
             state.weapons = [false; crate::constants::WEAPON_COUNT];
             state.weapons[rail] = true;
@@ -702,7 +702,7 @@ mod tests {
         assert!(state.weapons.iter().all(|&owned| owned));
         assert_eq!(state.ammo[8], 2);
         assert_eq!(state.armor, 100);
-        apply_loadout(state, Loadout::Lance);
+        apply_loadout(state, Loadout::Rail);
         assert_eq!(state.current_weapon, WeaponId::Rail as i32);
         assert_eq!(state.ammo[5], -1);
         assert_eq!(state.weapons.iter().filter(|&&owned| owned).count(), 1);

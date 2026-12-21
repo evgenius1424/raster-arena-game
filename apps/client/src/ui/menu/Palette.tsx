@@ -1,7 +1,7 @@
 import { Command } from 'cmdk'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Match } from '../../game/match'
-import { probeServer } from '../../net/lobby'
+import { probeServer } from '../../net/transport'
 import { savedThemeId } from '../../themes/active'
 import { TEAM_COLORS } from '../matchHud'
 import { modeOf, scoreMatch } from './catalog'
@@ -146,7 +146,7 @@ export function Palette({ actions, close, play }: Props) {
                 vimBindings={false}
                 shouldFilter={page !== 'name'}
                 filter={(id, search, keywords) =>
-                    id === 'recipe' || id === 'join'
+                    id === 'quick-start' || id === 'join'
                         ? 1
                         : scoreMatch(search, keywords?.[0] ?? id, keywords?.slice(1))
                 }
@@ -171,7 +171,7 @@ export function Palette({ actions, close, play }: Props) {
                         onBlur={() => requestAnimationFrame(() => input.current?.focus())}
                     />
                 </div>
-                {page === 'root' && room && !searching && <Lobby room={room} />}
+                {page === 'root' && room && !searching && <RoomPanel room={room} />}
                 {page === 'controls' && <Controls />}
                 {page === 'name' && (
                     <p className="pal-note">Friends see this name above the scores.</p>
@@ -245,11 +245,11 @@ function Value({ row }: { row: Row }) {
     )
 }
 
-function Lobby({ room }: { room: RoomInfo }) {
+function RoomPanel({ room }: { room: RoomInfo }) {
     const live = room.status === 'hosting' || room.status === 'joined'
     const players = live ? (Match.standings() as Player[]) : []
     return (
-        <div className={`pal-lobby pal-${room.status}`}>
+        <div className={`pal-room pal-${room.status}`}>
             <div className="pal-status">
                 <i />
                 {roomStatus(room)}
