@@ -120,6 +120,7 @@ engine.setVolume(state.volume)
 
 export const Sound = {
     unlock,
+    applyTheme: () => engine.setTheme(activeTheme),
     getVolume: () => state.volume,
     setVolume,
     play: (id: SoundId, opts?: PlayOptions) => engine.play(id, opts),

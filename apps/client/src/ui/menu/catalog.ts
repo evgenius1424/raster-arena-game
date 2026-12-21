@@ -1,0 +1,166 @@
+export type Recipe = {
+    mode?: string
+    map?: string
+    theme?: string
+    bots?: number
+    online?: boolean
+}
+
+export const MAX_BOTS = 7
+
+export const MODES = [
+    {
+        id: 'practice',
+        name: 'Practice',
+        blurb: 'No clock, no pressure',
+        length: 'Endless',
+        words: ['warmup', 'training', 'solo'],
+    },
+    {
+        id: 'ffa',
+        name: 'Free-for-all',
+        blurb: 'Everyone for themselves',
+        length: '8 min · 25 frags',
+        words: ['ffa', 'free', 'deathmatch', 'dm'],
+    },
+    {
+        id: 'duel',
+        name: 'Duel',
+        blurb: 'One on one',
+        length: '10 min',
+        words: ['1v1', '1on1'],
+    },
+    {
+        id: 'team',
+        name: 'Team Deathmatch',
+        blurb: 'Red against blue',
+        length: '10 min · 50 frags',
+        words: ['tdm', 'teams', 'red', 'blue'],
+    },
+    {
+        id: 'lance',
+        name: 'Lance Arena',
+        blurb: 'Lance only, one hit kills',
+        length: '5 min · 30 frags',
+        words: ['rail', 'railgun', 'instagib', 'sniper'],
+    },
+    {
+        id: 'arena',
+        name: 'Arena',
+        blurb: 'Every weapon, one life a round',
+        length: 'First to 5 rounds',
+        words: ['rounds', 'clan'],
+    },
+]
+
+export const MAPS = [
+    { id: 'crucible', name: 'Crucible', blurb: 'Tight and vertical', size: '2–6 players' },
+    { id: 'spire', name: 'Spire', blurb: 'Tall, with long drops', size: '2–8 players' },
+]
+
+export const THEME_NOTES: Record<string, string> = {
+    foundry: 'Soldiers, steel and rockets',
+    wizard: 'Robes, stone and fireballs',
+}
+
+const ONLINE_WORDS = ['friends', 'friend', 'online', 'invite', 'host', 'multiplayer']
+const FILLER = [
+    'play',
+    'start',
+    'on',
+    'in',
+    'with',
+    'vs',
+    'versus',
+    'against',
+    'and',
+    'map',
+    'mode',
+]
+const MIN_PREFIX = 3
+
+export function modeOf(id: string) {
+    return MODES.find((mode) => mode.id === id) ?? MODES[0]!
+}
+
+export function mapName(id: string) {
+    return MAPS.find((map) => map.id === id)?.name ?? id
+}
+
+export function onlineMode(id: string) {
+    return id === 'practice' ? 'ffa' : id
+}
+
+export function cycle<T>(list: T[], current: T, direction: number) {
+    return list[(list.indexOf(current) + direction + list.length) % list.length]!
+}
+
+export function parseRecipe(query: string, themes: { id: string; name: string }[]): Recipe | null {
+    const recipe: Recipe = {}
+    const words = query
+        .toLowerCase()
+        .replace(/(\d+)\s*bots?\b/g, '$1bots')
+        .replace(/\bno bots?\b/g, '0bots')
+        .split(/[\s,+]+/)
+        .filter((word) => word && !FILLER.includes(word))
+    for (const word of words) {
+        const bots = /^(\d+)bots$/.exec(word)
+        if (bots) recipe.bots = Math.min(MAX_BOTS, Number(bots[1]))
+        else if (ONLINE_WORDS.includes(word)) recipe.online = true
+        else if (!assign(recipe, word, themes)) return null
+    }
+    const parts = Object.keys(recipe).length
+    return parts > 1 || recipe.bots !== undefined ? recipe : null
+}
+
+export function parseInvite(query: string) {
+    if (!/[?&]join=/.test(query)) return null
+    const params = new URLSearchParams(query.slice(query.indexOf('?') + 1).trim())
+    const code = params.get('join')
+    if (!code || !/^[a-z0-9]{4,12}$/i.test(code)) return null
+    return params.get('via') === 'server' ? `join=${code}&via=server` : `join=${code}`
+}
+
+export function scoreMatch(query: string, label: string, keywords: string[] = []) {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+    if (!words.length) return 1
+    const name = label.toLowerCase()
+    const names = split(name)
+    const extra = keywords.flatMap((keyword) => split(keyword.toLowerCase()))
+    let score = name === query.toLowerCase().trim() ? 1 : 0.9
+    for (const word of words) {
+        if (name.startsWith(word)) continue
+        if (names.some((part) => part.startsWith(word))) score *= 0.8
+        else if (extra.some((part) => part.startsWith(word))) score *= 0.5
+        else return 0
+    }
+    return score
+}
+
+function assign(recipe: Recipe, word: string, themes: { id: string; name: string }[]) {
+    const mode =
+        MODES.find((m) => m.id === word || m.words.includes(word)) ??
+        MODES.find((m) => hits(word, [...split(m.name.toLowerCase()), ...m.words]))
+    if (mode && (!recipe.mode || recipe.mode === mode.id)) {
+        recipe.mode = mode.id
+        return true
+    }
+    if (recipe.mode && hits(word, split(modeOf(recipe.mode).name.toLowerCase()))) return true
+    const map = MAPS.find((m) => hits(word, [m.id]))
+    if (map) recipe.map = map.id
+    const theme = map
+        ? null
+        : themes.find((t) => hits(word, [t.id, ...split(t.name.toLowerCase())]))
+    if (theme) recipe.theme = theme.id
+    return !!map || !!theme
+}
+
+function hits(word: string, names: string[]) {
+    return names.some(
+        (name) => name === word || (word.length >= MIN_PREFIX && name.startsWith(word)),
+    )
+}
+
+function split(text: string) {
+    return text.split(/[\s-]+/).filter(Boolean)
+}

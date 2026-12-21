@@ -18,7 +18,7 @@
         "bots:pursuit": "node botlab/pursuit.mjs",
         "bots:duel": "node botlab/duel.mjs",
         "bots:tune": "node botlab/tune.mjs",
-        "test": "node --import tsx --test src/audio/audio.test.ts src/net/host/hostSim.test.ts src/net/p2p/signaling.test.ts src/net/lobby.test.ts src/net/tickStream.test.js src/render/quality.test.js src/render/surface.test.js src/themes/grid.test.js src/render/motion.test.js src/render/lighting.test.js src/render/combat.test.js src/bench/stats.test.js src/game/weaponChoice.test.js src/game/keyboard.test.js",
+        "test": "node --import tsx --test src/audio/audio.test.ts src/net/host/hostSim.test.ts src/net/p2p/signaling.test.ts src/net/lobby.test.ts src/net/tickStream.test.js src/render/quality.test.js src/render/surface.test.js src/themes/grid.test.js src/render/motion.test.js src/render/lighting.test.js src/render/combat.test.js src/bench/stats.test.js src/game/weaponChoice.test.js src/game/keyboard.test.js src/ui/menu/catalog.test.ts",
         "sound:report": "tsx scripts/sound-report.ts"
     },
     "dependencies": {
@@ -26,6 +26,7 @@
         "@game/sprites": "*",
         "@game/wasm": "*",
         "@supabase/realtime-js": "^2.120.1",
+        "cmdk": "^1.1.1",
         "pixi.js": "^8.17.1",
         "react": "^19.2.0",
         "react-dom": "^19.2.0"

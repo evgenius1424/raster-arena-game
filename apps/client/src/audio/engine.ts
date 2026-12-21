@@ -55,13 +55,15 @@ interface Live {
     ended: boolean
 }
 
-export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
+export function createEngine(initialTheme: ThemePack, options: EngineOptions = {}) {
+    let theme = initialTheme
     const state = {
         ctx: null as AudioContext | null,
         master: null as GainNode | null,
         masterFilter: null as BiquadFilterNode | null,
         buses: new Map<Bus, GainNode>(),
         reverb: null as ConvolverNode | null,
+        wet: null as GainNode | null,
         listener: { x: 0, y: 0 } as Point,
         grid: null as SoundGrid | null,
         field: null as PathField | null,
@@ -77,6 +79,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
 
     return {
         unlock,
+        setTheme,
         get context() {
             return state.ctx
         },
@@ -133,18 +136,37 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         }
         const reverb = ctx.createConvolver()
         reverb.normalize = false
-        const ir = impulseResponse(theme.room, ctx.sampleRate)
-        const buffer = ctx.createBuffer(2, ir[0]!.length, ctx.sampleRate)
-        ir.forEach((ch, i) => buffer.copyToChannel(ch as Float32Array<ArrayBuffer>, i))
-        reverb.buffer = buffer
         const wet = ctx.createGain()
-        wet.gain.value = options.flat ? 0 : theme.room.level
         reverb.connect(wet).connect(master)
         state.ctx = ctx
         state.master = master
         state.masterFilter = masterFilter
         state.reverb = reverb
+        state.wet = wet
+        tuneRoom()
         loadRecordings()
+    }
+
+    function setTheme(next: ThemePack) {
+        if (next === theme) return
+        theme = next
+        stopAll()
+        state.samples.clear()
+        state.buffers.clear()
+        prerender()
+        if (!state.ctx) return
+        tuneRoom()
+        loadRecordings()
+    }
+
+    function tuneRoom() {
+        const { ctx, reverb, wet } = state
+        if (!ctx || !reverb || !wet) return
+        const ir = impulseResponse(theme.room, ctx.sampleRate)
+        const buffer = ctx.createBuffer(2, ir[0]!.length, ctx.sampleRate)
+        ir.forEach((ch, i) => buffer.copyToChannel(ch as Float32Array<ArrayBuffer>, i))
+        reverb.buffer = buffer
+        wet.gain.value = options.flat ? 0 : theme.room.level
     }
 
     function loadRecordings() {
@@ -154,6 +176,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         if (typeof OfflineAudioContext === 'undefined') return
         const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE)
         for (const path of paths) {
+            if (state.recordings.has(path)) continue
             fetch(`${RECORDINGS_URL}${path}`)
                 .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
                 .then((bytes) => decoder.decodeAudioData(bytes))
@@ -483,6 +506,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
     }
 
     function prerender() {
+        const target = theme
         const pending: [SoundId, number, boolean][] = []
         for (const id of Object.keys(theme.sound) as SoundId[]) {
             const meta = SOUND_META[id]
@@ -492,7 +516,7 @@ export function createEngine(theme: ThemePack, options: EngineOptions = {}) {
         const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 16))
         const next = () => {
             const job = pending.shift()
-            if (!job) return
+            if (!job || theme !== target) return
             samplesFor(...job)
             idle(next)
         }

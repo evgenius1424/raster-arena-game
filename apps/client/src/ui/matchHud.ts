@@ -1,6 +1,7 @@
 import { Sound } from '../core/helpers'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
+import { themedStyle } from './themedStyle'
 
 const MIN_SHOTS = 10
 
@@ -67,7 +68,7 @@ const track = {
 }
 
 export function mountMatchHud(root: HTMLElement) {
-    injectStyle()
+    themedStyle(hudStyle)
     ui.top = el('div', 'mh-top mh-hidden')
     ui.banner = el('div', 'mh-banner mh-hidden')
     ui.event = el('div', 'mh-event mh-hidden')
@@ -389,10 +390,9 @@ function rgba(color: number, alpha: number) {
     return `rgba(${(color >> 16) & 255},${(color >> 8) & 255},${color & 255},${alpha})`
 }
 
-function injectStyle() {
+function hudStyle() {
     const t = theme.ui
-    const style = document.createElement('style')
-    style.textContent = `
+    return `
 .mh-hidden { display: none !important; }
 .mh-top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); min-width: 220px; padding: 8px 18px 10px; text-align: center; border-radius: 10px; background: ${rgba(t.panel, 0.72)}; border: 1px solid ${rgba(t.panelEdge, 0.18)}; }
 .mh-title { font-size: 13px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: ${hex(t.accent)}; }
@@ -441,5 +441,4 @@ function injectStyle() {
 @keyframes mh-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .mh-banner, .mh-event, .mh-end { animation: none; } .mh-clock.mh-danger { animation: none; } }
 `
-    document.head.append(style)
 }

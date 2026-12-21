@@ -5,14 +5,19 @@ import { now as clockNow } from './clock'
 import { visualRandom } from './random'
 import { canvasTexture } from './textures'
 import { layoutHUD } from './hud'
+import { activeTheme as theme } from '../themes/active'
 
 const MARGIN = 8
 const MAX_DENSITY = 4
+const FOLLOW_MS = 550
+const FOLLOW_HEIGHT = 0.26
+const FOLLOW_OVERSCROLL = 0.45
 
 const SHAKE_DECAY = 0.86
 const SHAKE_KEY = 'dev.shake'
 
 const view = { scale: 1, density: 1, offsetX: 0, offsetY: 0 }
+const follow = { on: false, x: null, y: null, last: 0 }
 const tremor = { amount: 0, last: 0 }
 const listeners = new Set()
 let shakeEnabled = readShake()
@@ -21,15 +26,23 @@ let rendererRef = null
 let worldRef = null
 let hudRef = null
 let backdropRef = null
-let themeRef = null
 let backdropSprite = null
 
-export function initCamera({ renderer, world, hud, backdrop, theme }) {
+export function initCamera({ renderer, world, hud, backdrop }) {
     rendererRef = renderer
     worldRef = world
     hudRef = hud
     backdropRef = backdrop
-    themeRef = theme
+}
+
+export function setCameraHud(hud) {
+    hudRef = hud
+}
+
+export function setCameraFollow(on) {
+    follow.on = on
+    follow.x = null
+    recalcCamera()
 }
 
 export function onDensityChange(fn) {
@@ -48,7 +61,9 @@ export function recalcCamera() {
     const mapH = Map.getRows() * PhysicsConstants.TILE_H
     if (!mapW || !mapH) return
 
-    view.scale = Math.min((innerWidth - MARGIN * 2) / mapW, (innerHeight - MARGIN * 2) / mapH)
+    view.scale = follow.on
+        ? Math.max(innerWidth / mapW, innerHeight / mapH)
+        : Math.min((innerWidth - MARGIN * 2) / mapW, (innerHeight - MARGIN * 2) / mapH)
     view.offsetX = Math.round((innerWidth - mapW * view.scale) / 2)
     view.offsetY = Math.round((innerHeight - mapH * view.scale) / 2)
     worldRef.scale.set(view.scale)
@@ -80,9 +95,10 @@ export function shake(amount) {
     if (shakeEnabled) tremor.amount = Math.min(6, Math.max(tremor.amount, amount))
 }
 
-export function updateCamera() {
+export function updateCamera(player) {
     if (!worldRef) return
     const now = clockNow()
+    if (follow.on && player) followPlayer(player, now)
     const dt = tremor.last ? Math.min(50, now - tremor.last) / 16.67 : 1
     tremor.last = now
     tremor.amount = tremor.amount < 0.05 ? 0 : tremor.amount * Math.pow(SHAKE_DECAY, dt)
@@ -107,10 +123,35 @@ export function getRenderPosition(player) {
     }
 }
 
+function followPlayer(player, now) {
+    const target = getRenderPosition(player)
+    const dt = Math.min(50, now - follow.last)
+    follow.last = now
+    if (follow.x === null) {
+        follow.x = target.x
+        follow.y = target.y
+    } else if (!player.dead) {
+        const k = 1 - Math.exp(-dt / FOLLOW_MS)
+        follow.x += (target.x - follow.x) * k
+        follow.y += (target.y - follow.y) * k
+    }
+    const mapW = Map.getCols() * PhysicsConstants.TILE_W * view.scale
+    const mapH = Map.getRows() * PhysicsConstants.TILE_H * view.scale
+    view.offsetX = pan(innerWidth / 2 - follow.x * view.scale, innerWidth - mapW)
+    view.offsetY = pan(
+        innerHeight * FOLLOW_HEIGHT - follow.y * view.scale,
+        innerHeight * (1 - FOLLOW_OVERSCROLL) - mapH,
+    )
+}
+
+function pan(offset, lowest) {
+    return Math.min(0, Math.max(lowest, offset))
+}
+
 function rebuildBackdrop() {
-    if (!backdropRef || !themeRef) return
+    if (!backdropRef) return
     backdropSprite?.destroy(true)
-    const canvas = themeRef.background(innerWidth, innerHeight, rendererRef.resolution)
+    const canvas = theme.background(innerWidth, innerHeight, rendererRef.resolution)
     backdropSprite = new PIXI.Sprite(canvasTexture(canvas))
     backdropSprite.width = innerWidth
     backdropSprite.height = innerHeight

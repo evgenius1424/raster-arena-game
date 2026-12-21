@@ -15,6 +15,10 @@ export function initPlayerSprites(player) {
     entities.addChild(local.rig.root)
 }
 
+export function refreshRigs() {
+    for (const rig of [local.rig, ...remoteRigs.values()]) if (rig) rig.density = 0
+}
+
 export function setPlayerColor(color) {
     if (local.rig) local.rig.baseTint = color
 }

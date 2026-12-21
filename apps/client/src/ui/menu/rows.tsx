@@ -1,0 +1,516 @@
+import { Settings, Sound } from '../../core/helpers'
+import { Match } from '../../game/match'
+import { PickupSwitch } from '../../game/weaponChoice'
+import {
+    TRANSPORTS,
+    chooseTransport,
+    lastProbe,
+    saveTransportPreference,
+    transportPreference,
+} from '../../net/lobby'
+import { listThemes } from '../../themes'
+import { activeTheme, savedThemeId } from '../../themes/active'
+import { copyText } from '../clipboard'
+import { isFullscreen, toggleFullscreen } from '../fullscreen'
+import {
+    MAPS,
+    MAX_BOTS,
+    MODES,
+    THEME_NOTES,
+    cycle,
+    mapName,
+    modeOf,
+    onlineMode,
+    parseInvite,
+    parseRecipe,
+    type Recipe,
+} from './catalog'
+import { Icon } from './icons'
+import { refresh, toast } from './store'
+import { mapThumb, themeThumb } from './thumbs'
+import type { MenuActions, Page, RoomInfo, Row, Section } from './types'
+
+export type RowContext = {
+    actions: MenuActions
+    go(page: Page): void
+    close(): void
+    play(): void
+}
+
+const PICKUP_NAMES: Record<string, string> = {
+    [PickupSwitch.BETTER]: 'If better',
+    [PickupSwitch.ALWAYS]: 'Always',
+    [PickupSwitch.NEVER]: 'Never',
+}
+const MAX_FILL = 8
+
+export function pageSections(page: Page, ctx: RowContext): Section[] {
+    if (page === 'theme') return [{ id: 'themes', rows: themeRows(ctx) }]
+    if (page === 'map') return [{ id: 'maps', rows: mapRows(ctx) }]
+    if (page === 'mode') return [{ id: 'modes', rows: modeRows(ctx) }]
+    if (page === 'settings') return [{ id: 'settings', rows: settingRows(ctx) }]
+    return rootSections(ctx)
+}
+
+export function searchRows(query: string, ctx: RowContext): Row[] {
+    const { actions: a } = ctx
+    const invite = parseInvite(query)
+    if (invite) {
+        return [
+            {
+                id: 'join',
+                label: 'Join this match',
+                hint: 'Opens the invite link you pasted',
+                icon: <Icon name="friends" />,
+                run: () => (location.search = invite),
+            },
+        ]
+    }
+    const recipe = a.room() ? null : parseRecipe(query, listThemes())
+    if (recipe) return [recipeRow(recipe, ctx)]
+    return [
+        ...rootSections(ctx).flatMap((section) => section.rows),
+        ...themeRows(ctx),
+        ...(a.room() ? [] : mapRows(ctx)),
+        ...(canChangeMode(a) ? modeRows(ctx) : []),
+        ...settingRows(ctx),
+        ...(a.room() ? [] : [restartRow(ctx)]),
+    ]
+}
+
+export function currentRow(page: Page, a: MenuActions) {
+    if (page === 'theme') return `theme:${activeTheme.id}`
+    if (page === 'map') return `map:${a.currentMap()}`
+    if (page === 'mode') return `mode:${Match.state.mode}`
+    if (page === 'settings') return 'volume'
+    return a.room()?.created ? 'invite' : 'play'
+}
+
+export function matchLine(a: MenuActions) {
+    const map = mapName(a.currentMap())
+    const mode = modeOf(Match.state.mode).name
+    if (a.room()) return `${mode} on ${map}`
+    return `${mode} on ${map} ${botPhrase(a.botCount())}`
+}
+
+export function stepTheme(a: MenuActions, direction: number) {
+    const ids = listThemes().map((theme) => theme.id)
+    a.setTheme(cycle(ids, activeTheme.id, direction))
+    a.saveTheme()
+    Sound.play('uiTick')
+    refresh()
+}
+
+export function stepMap(a: MenuActions, direction: number) {
+    const ids = MAPS.map((map) => map.id)
+    Sound.play('uiTick')
+    void a.loadMap(cycle(ids, a.currentMap(), direction)).then(refresh)
+}
+
+export function inviteFriends(a: MenuActions) {
+    toast('Creating the match and copying your link')
+    void a.hostGame({ mode: onlineMode(Match.state.mode), map: a.currentMap() })
+}
+
+export function roomStatus(room: RoomInfo) {
+    switch (room.status) {
+        case 'connecting':
+            return room.role === 'host' ? 'Starting your match' : 'Joining the match'
+        case 'hosting':
+            return 'You are hosting. Keep this tab open.'
+        case 'joined':
+            return ['Connected', room.route, room.pingMs === null ? null : `${room.pingMs} ms`]
+                .filter(Boolean)
+                .join(' · ')
+        case 'failed':
+            return `Could not connect${room.error ? `: ${room.error}` : ''}`
+        case 'closed':
+            return room.role === 'guest' ? 'The host left the match' : 'The match has ended'
+    }
+}
+
+function rootSections(ctx: RowContext): Section[] {
+    const { actions: a, go } = ctx
+    const room = a.room()
+    const arena: Row[] = [
+        {
+            id: 'theme',
+            label: 'Theme',
+            value: activeTheme.name,
+            thumb: themeThumb(activeTheme.id),
+            keywords: ['skin', 'look', 'style'],
+            opens: true,
+            step: (direction) => stepTheme(a, direction),
+            run: () => go('theme'),
+        },
+    ]
+    if (!room) {
+        arena.push({
+            id: 'map',
+            label: 'Map',
+            value: mapName(a.currentMap()),
+            thumb: mapThumb(a.currentMap(), activeTheme.id),
+            keywords: ['level', 'arena'],
+            opens: true,
+            step: (direction) => stepMap(a, direction),
+            run: () => go('map'),
+        })
+    }
+    if (canChangeMode(a)) {
+        arena.push({
+            id: 'mode',
+            label: 'Mode',
+            value: modeOf(Match.state.mode).name,
+            icon: <Icon name="mode" />,
+            keywords: ['rules', 'game'],
+            opens: true,
+            step: (direction) => {
+                const ids = modesFor(a).map((mode) => mode.id)
+                changeMode(a, cycle(ids, Match.state.mode, direction))
+            },
+            run: () => go('mode'),
+        })
+    }
+    if (!room) arena.push(botsRow(a))
+    else if (Match.canChangeRecipe) arena.push(fillRow(a))
+    return [
+        { id: 'play', rows: room ? roomRows(room, ctx) : localRows(ctx) },
+        { id: 'arena', heading: 'Arena', rows: arena },
+        {
+            id: 'more',
+            heading: 'More',
+            rows: [
+                {
+                    id: 'settings',
+                    label: 'Settings',
+                    hint: 'Name, sound, aim',
+                    icon: <Icon name="settings" />,
+                    keywords: ['options', 'preferences'],
+                    opens: true,
+                    run: () => go('settings'),
+                },
+                {
+                    id: 'controls',
+                    label: 'Controls',
+                    hint: 'Every key in the game',
+                    icon: <Icon name="keys" />,
+                    keywords: ['keyboard', 'keys', 'shortcuts', 'help', 'bindings'],
+                    opens: true,
+                    run: () => go('controls'),
+                },
+                ...(room ? [leaveRow(room, a)] : []),
+            ],
+        },
+    ]
+}
+
+function localRows({ actions: a, play }: RowContext): Row[] {
+    return [
+        {
+            id: 'play',
+            label: a.isDemo() ? 'Play' : 'Resume',
+            hint: matchLine(a),
+            icon: <Icon name="play" />,
+            keywords: ['start', 'continue', 'go', 'practice', 'bots'],
+            run: play,
+        },
+        {
+            id: 'invite',
+            label: 'Invite friends',
+            hint: `${modeOf(onlineMode(Match.state.mode)).name} online, link copied for you`,
+            icon: <Icon name="friends" />,
+            keywords: ['online', 'multiplayer', 'host', 'create', 'link', 'share', 'play', 'with'],
+            run: () => inviteFriends(a),
+        },
+    ]
+}
+
+function roomRows(room: RoomInfo, { play }: RowContext): Row[] {
+    if (room.status === 'failed' || room.status === 'closed') return []
+    return [
+        {
+            id: 'play',
+            label: 'Back to the match',
+            icon: <Icon name="play" />,
+            keywords: ['resume', 'continue', 'play'],
+            run: play,
+        },
+        {
+            id: 'invite',
+            label: 'Copy invite link',
+            hint: room.link.replace(/^https?:\/\//, ''),
+            icon: <Icon name="link" />,
+            keywords: ['share', 'friends', 'url'],
+            run: () => {
+                void copyText(room.link).then((ok) =>
+                    toast(ok ? 'Link copied' : 'Copying is blocked by the browser'),
+                )
+            },
+        },
+    ]
+}
+
+function leaveRow(room: RoomInfo, a: MenuActions): Row {
+    const over = room.status === 'failed' || room.status === 'closed'
+    return {
+        id: 'leave',
+        label: over ? 'Play against bots' : room.role === 'host' ? 'End match' : 'Leave match',
+        hint: !over && room.role === 'host' ? 'Everyone is disconnected' : undefined,
+        icon: <Icon name="leave" />,
+        keywords: ['leave', 'end', 'quit', 'exit', 'disconnect'],
+        run: () => a.leaveGame(),
+    }
+}
+
+function restartRow({ actions: a, play }: RowContext): Row {
+    return {
+        id: 'restart',
+        label: 'Restart match',
+        icon: <Icon name="restart" />,
+        keywords: ['reset', 'again'],
+        run: () => {
+            a.restartMatch()
+            play()
+        },
+    }
+}
+
+function botsRow(a: MenuActions): Row {
+    const bots = a.botCount()
+    const step = (direction: number) => {
+        a.setBots((bots + direction + MAX_BOTS + 1) % (MAX_BOTS + 1))
+        Sound.play('uiTick')
+        refresh()
+    }
+    return {
+        id: 'bots',
+        label: 'Bots',
+        value: String(bots),
+        icon: <Icon name="bots" />,
+        keywords: ['opponents', 'enemies', 'ai'],
+        step,
+        run: () => step(1),
+    }
+}
+
+function fillRow(a: MenuActions): Row {
+    const fill = a.botFill()
+    const step = (direction: number) => {
+        a.setBotFill((fill + direction + MAX_FILL + 1) % (MAX_FILL + 1))
+        Sound.play('uiTick')
+    }
+    return {
+        id: 'fill',
+        label: 'Fill with bots',
+        value: fill ? `Up to ${fill} players` : 'Off',
+        icon: <Icon name="bots" />,
+        keywords: ['bots', 'ai', 'slots'],
+        step,
+        run: () => step(1),
+    }
+}
+
+function themeRows({ actions: a, close }: RowContext): Row[] {
+    return listThemes().map((theme) => ({
+        id: `theme:${theme.id}`,
+        label: theme.name,
+        hint: THEME_NOTES[theme.id],
+        thumb: themeThumb(theme.id),
+        keywords: ['theme', 'skin'],
+        current: theme.id === savedThemeId(),
+        action: 'use this theme',
+        run: () => {
+            a.setTheme(theme.id)
+            a.saveTheme()
+            close()
+        },
+    }))
+}
+
+function mapRows({ actions: a, play }: RowContext): Row[] {
+    return MAPS.map((map) => ({
+        id: `map:${map.id}`,
+        label: map.name,
+        hint: `${map.blurb} · ${map.size}`,
+        thumb: mapThumb(map.id, activeTheme.id),
+        keywords: ['map', 'level'],
+        current: map.id === a.currentMap(),
+        action: 'play',
+        run: () => void applyRecipe(a, { map: map.id }).then(play),
+    }))
+}
+
+function modeRows({ actions: a, play }: RowContext): Row[] {
+    return modesFor(a).map((mode) => ({
+        id: `mode:${mode.id}`,
+        label: mode.name,
+        hint: mode.blurb,
+        value: mode.length,
+        icon: <Icon name="mode" />,
+        keywords: ['mode', ...mode.words],
+        current: mode.id === Match.state.mode,
+        action: 'play',
+        run: () => void applyRecipe(a, { mode: mode.id }).then(play),
+    }))
+}
+
+function settingRows({ actions: a, go }: RowContext): Row[] {
+    const volume = Sound.getVolume()
+    const stepVolume = (direction: number) => {
+        Sound.setVolume(Sound.getVolume() + direction / 10)
+        Sound.play('uiTick')
+        refresh()
+    }
+    const stepAim = (direction: number) => {
+        Settings.setKeyboardSensitivity(Settings.keyboardSensitivity + direction * 10)
+        Sound.play('uiTick')
+        refresh()
+    }
+    const stepPickup = (direction: number) => {
+        Settings.setPickupSwitch(cycle(Object.keys(PICKUP_NAMES), Settings.pickupSwitch, direction))
+        Sound.play('uiTick')
+        refresh()
+    }
+    const stepTransport = (direction: number) => {
+        saveTransportPreference(cycle(TRANSPORTS, transportPreference(), direction))
+        Sound.play('uiTick')
+        refresh()
+    }
+    return [
+        {
+            id: 'volume',
+            label: 'Volume',
+            value: volume ? `${Math.round(volume * 100)}%` : 'Muted',
+            meter: volume,
+            action: volume ? 'mute' : 'unmute',
+            icon: <Icon name="sound" />,
+            keywords: ['sound', 'audio', 'mute', 'music'],
+            step: stepVolume,
+            run: () => {
+                Sound.setVolume(volume ? 0 : 0.7)
+                refresh()
+            },
+        },
+        {
+            id: 'fullscreen',
+            label: 'Fullscreen',
+            value: isFullscreen() ? 'On' : 'Off',
+            action: 'toggle',
+            icon: <Icon name="screen" />,
+            keywords: ['display', 'window', 'screen'],
+            run: () => void toggleFullscreen(),
+        },
+        {
+            id: 'name',
+            label: 'Player name',
+            value: a.playerName(),
+            icon: <Icon name="name" />,
+            keywords: ['nickname', 'rename'],
+            opens: true,
+            action: 'rename',
+            run: () => go('name'),
+        },
+        {
+            id: 'aim',
+            label: 'Keyboard aim speed',
+            value: `${Settings.keyboardSensitivity}%`,
+            meter: (Settings.keyboardSensitivity - 50) / 150,
+            icon: <Icon name="aim" />,
+            keywords: ['sensitivity', 'arrows'],
+            step: stepAim,
+            run: () => stepAim(1),
+        },
+        {
+            id: 'pickup',
+            label: 'Switch weapon on pickup',
+            value: PICKUP_NAMES[Settings.pickupSwitch ?? PickupSwitch.BETTER],
+            icon: <Icon name="swap" />,
+            keywords: ['auto', 'gun'],
+            step: stepPickup,
+            run: () => stepPickup(1),
+        },
+        {
+            id: 'connection',
+            label: 'Online matches run on',
+            value: transportLabel(),
+            icon: <Icon name="signal" />,
+            keywords: ['server', 'connection', 'p2p', 'network', 'host', 'ping'],
+            step: stepTransport,
+            run: () => stepTransport(1),
+        },
+    ]
+}
+
+function recipeRow(recipe: Recipe, { actions: a, play, close }: RowContext): Row {
+    const mode = recipe.mode ?? (recipe.online ? onlineMode(Match.state.mode) : Match.state.mode)
+    const map = recipe.map ?? a.currentMap()
+    const bots = recipe.bots ?? (mode === 'duel' ? 1 : a.botCount())
+    const theme = listThemes().find((t) => t.id === recipe.theme)
+    return {
+        id: 'recipe',
+        label: `${modeOf(recipe.online ? onlineMode(mode) : mode).name} on ${mapName(map)}`,
+        hint: [
+            recipe.online ? 'Online, link copied for you' : capitalize(botPhrase(bots)),
+            theme && `${theme.name} theme`,
+        ]
+            .filter(Boolean)
+            .join(' · '),
+        thumb: mapThumb(map, theme?.id ?? activeTheme.id),
+        action: recipe.online ? 'invite' : 'play',
+        run: () => {
+            if (recipe.online) {
+                close()
+                toast('Creating the match and copying your link')
+                if (recipe.theme) applyTheme(a, recipe.theme)
+                void a.hostGame({ mode: onlineMode(mode), map })
+            } else void applyRecipe(a, recipe).then(play)
+        },
+    }
+}
+
+async function applyRecipe(a: MenuActions, recipe: Recipe) {
+    if (recipe.theme) applyTheme(a, recipe.theme)
+    if (recipe.map && recipe.map !== a.currentMap()) await a.loadMap(recipe.map)
+    if (recipe.mode && recipe.mode !== Match.state.mode) changeMode(a, recipe.mode)
+    if (recipe.bots !== undefined) a.setBots(recipe.bots)
+    if (!a.room()) a.restartMatch()
+}
+
+function applyTheme(a: MenuActions, id: string) {
+    a.setTheme(id)
+    a.saveTheme()
+}
+
+function changeMode(a: MenuActions, id: string) {
+    a.setMode(id)
+    if (!a.room() && id === 'duel') a.setBots(1)
+    Sound.play('uiTick')
+    refresh()
+}
+
+function canChangeMode(a: MenuActions) {
+    const room = a.room()
+    return !room || (a.isOnline() && Match.canChangeRecipe)
+}
+
+function modesFor(a: MenuActions) {
+    return a.room() ? MODES.filter((mode) => mode.id !== 'practice') : MODES
+}
+
+function transportLabel() {
+    const probe = lastProbe()
+    const preference = transportPreference()
+    if (preference === 'p2p') return 'Your browser'
+    const server = probe?.reachable && probe.open ? `Server · ${probe.pingMs} ms` : null
+    if (preference === 'server') return server ?? 'Server · offline'
+    if (!probe) return 'Auto'
+    return chooseTransport(probe, 'auto') === 'server' ? `Auto · ${server}` : 'Auto · your browser'
+}
+
+function botPhrase(bots: number) {
+    return bots === 0 ? 'with no bots' : `against ${bots} bot${bots === 1 ? '' : 's'}`
+}
+
+function capitalize(text: string) {
+    return text.charAt(0).toUpperCase() + text.slice(1)
+}

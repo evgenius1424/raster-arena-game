@@ -1,9 +1,10 @@
 import { startLights } from './lights'
-import { backdrop, renderer, stage, theme, world } from './app'
+import { aimLine, backdrop, renderer, stage, theme, world } from './app'
 import { createHUD, updateHUD } from './hud'
 import {
     cleanupBotSprite,
     initPlayerSprites,
+    refreshRigs,
     setPlayerColor,
     updateBotSprites,
     updatePlayerSprite,
@@ -18,24 +19,28 @@ import {
     addShaftShot,
     renderEffects as renderFx,
 } from './effects'
-import { initCamera, recalcCamera, updateCamera } from './camera'
+import { initCamera, recalcCamera, setCameraFollow, setCameraHud, updateCamera } from './camera'
 import { createFpsMeter } from './hud'
 
 export const frameTimings = { players: 0, effects: 0, camera: 0, hud: 0, draw: 0 }
 
-const hud = createHUD()
+let hud = createHUD()
 const FPS_KEY = 'dev.fps'
 const fpsMeter = createFpsMeter()
 
 stage.addChild(hud.container)
 fpsMeter.text.visible = readFpsFlag()
 stage.addChild(fpsMeter.text)
-initCamera({ renderer, world, hud, backdrop, theme })
+initCamera({ renderer, world, hud, backdrop })
 addEventListener('resize', recalcCamera)
 
 export const Render = {
     initSprites,
     setSceneReady,
+    setHudVisible,
+    setCameraFollow,
+    applyTheme,
+    snapshot,
     renderGame,
     setNetDebugOverlay,
     isFpsMeterVisible,
@@ -57,6 +62,33 @@ function initSprites(player) {
 function setSceneReady(visible) {
     stage.visible = visible
     hud.container.visible = visible
+}
+
+function setHudVisible(visible) {
+    hud.container.visible = visible
+    aimLine.visible = visible
+}
+
+function applyTheme() {
+    const visible = hud.container.visible
+    const index = stage.getChildIndex(hud.container)
+    hud.container.destroy({ children: true })
+    hud = createHUD()
+    hud.container.visible = visible
+    stage.addChildAt(hud.container, index)
+    setCameraHud(hud)
+    renderer.background.color = theme.clearColor
+    refreshRigs()
+    renderMap()
+}
+
+function snapshot() {
+    renderer.render(stage)
+    const copy = document.createElement('canvas')
+    copy.width = renderer.canvas.width
+    copy.height = renderer.canvas.height
+    copy.getContext('2d').drawImage(renderer.canvas, 0, 0)
+    return copy
 }
 
 function renderGame(player, bots = []) {

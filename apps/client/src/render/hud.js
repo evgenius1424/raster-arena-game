@@ -3,7 +3,7 @@ import { renderer, theme } from './app'
 import { particleCount } from './fx'
 import { canvasTexture } from './textures'
 
-const ui = theme.ui
+let ui = theme.ui
 const MARGIN = 20
 const PANEL_W = 236
 const PANEL_H = 100
@@ -12,6 +12,7 @@ const ART_DENSITY = 4
 const LOW_HEALTH = 25
 
 export function createHUD() {
+    ui = theme.ui
     const container = new PIXI.Container()
     const left = panelGroup()
     const right = panelGroup()
@@ -246,8 +247,9 @@ function text(value, size, color, { weight = '600', spacing = 0, family = ui.fon
 
 function weaponTexture(id) {
     const cache = (weaponTexture.cache ??= new Map())
-    if (!cache.has(id)) cache.set(id, canvasTexture(theme.weapon(id, ART_DENSITY).canvas))
-    return cache.get(id)
+    const key = `${theme.id}:${id}`
+    if (!cache.has(key)) cache.set(key, canvasTexture(theme.weapon(id, ART_DENSITY).canvas))
+    return cache.get(key)
 }
 
 function fitSprite(sprite, w, h) {

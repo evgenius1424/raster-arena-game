@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { cycle, parseInvite, parseRecipe, scoreMatch } from './catalog'
+
+const THEMES = [
+    { id: 'foundry', name: 'Neon Foundry' },
+    { id: 'wizard', name: 'Wizard Duel' },
+]
+const parse = (query: string) => parseRecipe(query, THEMES)
+
+test('reads mode, map, theme and bots in any order', () => {
+    const wanted = { mode: 'lance', map: 'spire', theme: 'wizard', bots: 3 }
+    assert.deepEqual(parse('lance on spire wizard with 3 bots'), wanted)
+    assert.deepEqual(parse('3bots wizard spire railgun'), wanted)
+})
+
+test('keeps two-word mode names whole', () => {
+    assert.deepEqual(parse('lance arena spire'), { mode: 'lance', map: 'spire' })
+    assert.deepEqual(parse('team deathmatch crucible'), { mode: 'team', map: 'crucible' })
+    assert.deepEqual(parse('arena spire'), { mode: 'arena', map: 'spire' })
+})
+
+test('duel is the mode, even though a theme name contains it', () => {
+    assert.deepEqual(parse('duel wizard'), { mode: 'duel', theme: 'wizard' })
+})
+
+test('one plain word is a search, a bot count is a match', () => {
+    assert.equal(parse('spire'), null)
+    assert.equal(parse('volume spire'), null)
+    assert.deepEqual(parse('4 bots'), { bots: 4 })
+    assert.deepEqual(parse('99 bots'), { bots: 7 })
+    assert.deepEqual(parse('no bots'), { bots: 0 })
+})
+
+test('friends makes it online', () => {
+    assert.deepEqual(parse('duel friends'), { mode: 'duel', online: true })
+})
+
+test('accepts only well-formed invite links', () => {
+    assert.equal(parseInvite('https://x.dev/?join=abc234'), 'join=abc234')
+    assert.equal(parseInvite('https://x.dev/?join=abc234&via=server'), 'join=abc234&via=server')
+    assert.equal(parseInvite('https://x.dev/?join=a%26host%3Db'), null)
+    assert.equal(parseInvite('join us'), null)
+})
+
+test('search ranks names over keywords and needs every word', () => {
+    assert.ok(scoreMatch('spi', 'Spire', ['map']) > scoreMatch('map', 'Spire', ['map']))
+    assert.ok(scoreMatch('map', 'Spire', ['map']) > 0)
+    assert.equal(scoreMatch('spire duel', 'Spire', ['map']), 0)
+})
+
+test('cycle wraps both ways', () => {
+    assert.equal(cycle(['a', 'b', 'c'], 'c', 1), 'a')
+    assert.equal(cycle(['a', 'b', 'c'], 'a', -1), 'c')
+})

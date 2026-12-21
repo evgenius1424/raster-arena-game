@@ -39,6 +39,8 @@ Gate: FFA ends at the frag limit locally, in a browser-hosted match and on the s
 
 ## 10.4 — Front end
 
+> Replaced by the command palette in `ui/menu/` (cmdk). The opening screen is a live demo fight, and theme and map swap without a reload.
+
 - Opening the game drops you straight into a Practice FFA match with 2 bots. A title strip at the bottom shows Play, Play with friends and the key hints; it goes away on Play, any movement key or Esc.
 - Esc opens the Play hub over the live match: brand, the current recipe, Resume, and tiles for Play with friends, Practice and Settings. Esc goes back one screen, then closes.
 - Practice: mode cards with one-line blurbs, map cards with thumbnails drawn from `/maps/<id>.txt` and recommended player counts, bots +/-, Start (restarts the local match and syncs `?mode=`, `?mapfile=`, `?bots=`).

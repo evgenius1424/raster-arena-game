@@ -396,7 +396,7 @@ function cropWeapon(rig, art, cut) {
     if (rig.weaponCut === step && rig.weaponCutArt === art) return
     rig.weaponCut = step
     rig.weaponCutArt = art
-    const key = `${rig.weaponId}:${art.density}:${step}`
+    const key = `${theme.id}:${rig.weaponId}:${art.density}:${step}`
     let tex = weaponCache.get(key)
     if (!tex) {
         const base = weaponTexture(rig.weaponId, art)
@@ -436,7 +436,7 @@ function setWeapon(rig, weaponId) {
 }
 
 function weaponTexture(weaponId, art) {
-    const key = `${weaponId}:${art.density}`
+    const key = `${theme.id}:${weaponId}:${art.density}`
     let tex = weaponCache.get(key)
     if (!tex) {
         tex = canvasTexture(art.canvas)
@@ -465,7 +465,7 @@ function applyParts(rig) {
 }
 
 function getParts(skinId, density, shade) {
-    const key = `${skinId}:${density}:${shade}`
+    const key = `${theme.id}:${skinId}:${density}:${shade}`
     let parts = partCache.get(key)
     if (parts) return parts
     const art = theme.character(theme.skinColor(skinId), shade, density)
