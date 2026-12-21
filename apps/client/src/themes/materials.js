@@ -9,8 +9,9 @@ const cache = new WeakMap()
 
 // Walls keep the theme's base material. Each thin platform is built from one material end to end.
 export function materialAt(map, theme, col, row) {
-    let tiles = cache.get(map)
-    if (!tiles) cache.set(map, (tiles = assign(map, theme)))
+    let byTheme = cache.get(map)
+    if (!byTheme) cache.set(map, (byTheme = {}))
+    const tiles = (byTheme[theme] ??= assign(map, theme))
     return tiles.get(row * map.cols + col) ?? materials[theme][0]
 }
 
@@ -22,6 +23,8 @@ export function paintPlatforms(ctx, map, theme) {
         ctx.save()
         ctx.translate(run.from * w, run.row * h)
         paint[kind](ctx, (run.to - run.from + 1) * w, h)
+        const width = (run.to - run.from + 1) * w
+        fill(ctx, 'rgba(8,10,19,.32)', 1, h - 3, width - 2, 2)
         ctx.restore()
     }
 }
@@ -31,15 +34,18 @@ const paint = {
         fill(ctx, '#78503b', 1, 2, w - 2, h - 3)
         for (let y = 6; y < h - 1; y += 5) fill(ctx, '#4a3027', 1, y, w - 2, 1)
         for (let x = 21; x < w - 8; x += 27) fill(ctx, '#4a3027', x, 2 + ((x * 5) % 2) * 5, 1, 5)
+        for (let x = 8; x < w - 13; x += 19) fill(ctx, '#97674a', x, 4 + (x % 8), 6, 1)
         bands(ctx, w, h, '#363746', '#92909a')
     },
     iron(ctx, w, h) {
         fill(ctx, '#363746', 1, 2, w - 2, h - 3)
-        fill(ctx, '#6d6c78', 1, 2, w - 2, 1)
+        fill(ctx, '#232331', 1, 5, w - 2, 2)
+        fill(ctx, '#858492', 1, 2, w - 2, 1)
         for (let x = 5; x < w - 4; x += 11) fill(ctx, '#92909a', x, h - 6, 2, 2)
     },
     concrete(ctx, w, h) {
         fill(ctx, '#5c5f69', 1, 2, w - 2, h - 3)
+        fill(ctx, '#86878e', 1, 2, w - 2, 1)
         for (let i = 0; i < w / 3; i++)
             fill(ctx, '#474a54', 2 + ((i * 17) % (w - 4)), 3 + ((i * i + i) % (h - 5)), 1, 1)
         for (let x = 32; x < w; x += 32) fill(ctx, '#474a54', x, 2, 1, h - 3)
@@ -47,12 +53,20 @@ const paint = {
     glass(ctx, w, h) {
         fill(ctx, '#2b5068', 1, 2, w - 2, h - 3)
         fill(ctx, '#6297a8', 1, 2, w - 2, 1)
-        fill(ctx, '#3f6f85', 4, 5, w - 8, 2)
+        fill(ctx, '#43768a', 4, h - 5, w - 8, 2)
+        for (let x = 6; x < w - 15; x += 37) {
+            for (let y = 3; y < h - 5; y++) {
+                fill(ctx, '#46778e', x + h - y - 5, y, 4, 1)
+                fill(ctx, '#6594a5', x + h - y + 1, y, 1, 1)
+            }
+        }
         bands(ctx, w, h, '#2b3242', '#59657c')
     },
     rubber(ctx, w, h) {
-        fill(ctx, '#21242c', 1, 2, w - 2, h - 3)
-        for (let x = 4; x < w - 3; x += 4) fill(ctx, '#393d47', x, 3, 1, h - 6)
+        fill(ctx, '#292c35', 1, 2, w - 2, h - 3)
+        for (let x = 4; x < w - 3; x += 4) fill(ctx, '#444954', x, 4, 1, h - 7)
+        fill(ctx, '#727683', 1, 2, w - 2, 1)
+        bands(ctx, w, h, '#4e5360', '#a0a4ad')
     },
 }
 

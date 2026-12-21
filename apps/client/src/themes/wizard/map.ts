@@ -191,7 +191,7 @@ function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, seed: numbe
         const offset = brickRow % 2 ? BRICK_W / 2 : 0
         for (let bx = x - offset - (x % BRICK_W); bx < x + tw; bx += BRICK_W) {
             const h = hash2(Math.floor(bx / BRICK_W), brickRow, seed)
-            const base = deep ? W.stoneDeep : shade(W.stoneMid, (h - 0.5) * 0.25)
+            const base = deep ? W.stoneDeep : shade(W.stoneMid, (h - 0.5) * 0.34)
             const top0 = by === 0 && top
             ctx.fillStyle = vGradient(ctx, y + by, y + by + BRICK_H, [
                 [0, top0 ? W.stoneTop : shade(base, 0.12)],
@@ -213,6 +213,7 @@ function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, seed: numbe
         ])
         ctx.fillRect(x, y, tw, 3)
     }
+    if (top && hash2(col, row, seed ^ 0x172) < 0.2) crack(ctx, x + tw / 2, y + 2, 0.65)
     if (bottom) {
         ctx.fillStyle = vGradient(ctx, y + th - 4, y + th, [
             [0, rgba(W.ink, 0)],

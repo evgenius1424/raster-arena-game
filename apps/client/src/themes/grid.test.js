@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { materials, materialAt } from './materials'
 import { surfaces } from './grid'
 
 test('length and end support are independent', () => {
@@ -32,3 +33,12 @@ function grid(...rows) {
         solid: (c, r) => rows[r]?.[c] === '#',
     }
 }
+
+test('the same grid can be baked for both themes without leaking platform materials', () => {
+    const map = grid('......', '..###.', '......')
+    for (const theme of ['foundry', 'wizard', 'foundry']) {
+        const kind = materialAt(map, theme, 2, 1)
+        assert.ok(materials[theme].includes(kind))
+        assert.equal(materialAt(map, theme, 4, 1), kind)
+    }
+})

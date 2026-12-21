@@ -179,6 +179,16 @@ function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, strip: bool
         ctx.fillStyle = rgba(C.edgeDark, 0.9)
         ctx.fillRect(x + tw - 1.2, y, 1.2, th)
     }
+    if (top && (left || right) && materialAt(map, 'foundry', col, row) === 'steel') {
+        const joint = left ? x + 2 : x + tw - 9
+        ctx.fillStyle = '#353344'
+        ctx.fillRect(joint, y + 10, 7, 4)
+        ctx.fillStyle = '#97704a'
+        ctx.fillRect(joint + 1, y + 10, 2, 3)
+        ctx.fillRect(joint + 5, y + 10, 1, 2)
+        ctx.fillStyle = '#99a4b9'
+        ctx.fillRect(joint + 1, y + 1, 4, 1)
+    }
     if (strip) {
         ctx.fillStyle = C.edgeDark
         ctx.fillRect(x, y + 6.5, tw, 3)
