@@ -27,6 +27,8 @@ import {
 const EDGE_PENALTY_TICKS = 150
 const EDGE_PENALTY_COST = 400
 const PROGRESS_WINDOW = 90
+const GOAL_PAUSE_TICKS = 18
+const REVISIT_DELAY = 60
 const EVADE_CANDIDATES = 6
 const DANGER_DIRECT = 26
 const DANGER_SPLASH = 58
@@ -59,6 +61,9 @@ export class Bot {
         this.nextThink = 0
         this.targetId = null
         this.goal = -1
+        this.idleTicks = 0
+        this.departedGoal = -1
+        this.revisitAt = 0
         this.mode = Mode.ROAM
         this.edgePenalty = new Map()
         this.progress = { best: Infinity, since: 0 }
@@ -117,6 +122,14 @@ export class Bot {
         const target = this.pickTarget(enemies)
 
         this.updateFight(target)
+        if (this.fighting) {
+            this.idleTicks = 0
+            this.departedGoal = -1
+        } else if (this.evasion || this.executor.edge || !player.isOnGround()) {
+            this.idleTicks = 0
+        } else {
+            this.idleTicks++
+        }
         if (this.tick >= this.nextThink) this.think(graph, target)
 
         const keys = this.move(graph, target)
@@ -140,13 +153,22 @@ export class Bot {
         const source = this.currentNode(graph)
         if (source < 0) return
         const paths = shortestPaths(graph, source, (edge) => this.penalty(edge))
-        const goal = this.goalOverride
-            ? this.goalOverride(graph, this)
-            : bestGoal(
-                  scoreGoals(this, graph, paths, target, this.mode),
-                  this.goal,
-                  p.goalStickiness,
-              )
+        let goal
+        if (this.goalOverride) {
+            goal = this.goalOverride(graph, this)
+        } else {
+            const scores = scoreGoals(this, graph, paths, target, this.mode)
+            // A completed route has zero distance, so trackProgress cannot detect this stall.
+            if (source === this.goal && this.idleTicks >= GOAL_PAUSE_TICKS) {
+                this.departedGoal = source
+                this.revisitAt = this.tick + REVISIT_DELAY
+            }
+            // Keep the old spot from winning again before the bot can leave it.
+            if (this.departedGoal >= 0 && this.tick < this.revisitAt) {
+                scores[this.departedGoal] = -Infinity
+            }
+            goal = bestGoal(scores, this.goal, p.goalStickiness)
+        }
         if (goal < 0) return
 
         if (goal !== this.goal) {
