@@ -37,17 +37,18 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number): HTML
     const torches = placeTorches(map, ceilings, rng)
 
     paintBackWall(ctx, width, height, seed)
+    masonry(ctx, map, windows, createRng(seed ^ 0x2def))
     paintWindows(ctx, windows, rng)
     grain(ctx, 0, 0, width, height, 0.3, density)
     paintTorchLight(ctx, torches)
+    paintVines(ctx, map, ceilings, createRng(seed ^ 0x481))
+    paintBanners(ctx, map, ceilings, createRng(seed ^ 0x482))
     paintContacts(ctx, map)
     forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, seed))
     paintPlatforms(ctx, map, 'wizard')
     paintLips(ctx, map, shade(W.stoneTop, 0.55))
     grain(ctx, 0, 0, width, height, 0.14, density)
     paintMoss(ctx, map, floors, rng)
-    paintVines(ctx, map, ceilings, rng)
-    paintBanners(ctx, map, ceilings, rng)
     paintCandles(ctx, map, floors, rng, density)
     paintTorches(ctx, torches, density)
     return canvas
@@ -335,6 +336,8 @@ function banner(ctx: Ctx, x: number, y: number, w: number, h: number, color: str
     ctx.moveTo(x, y + 1)
     ctx.lineTo(x + w, y + 1)
     ctx.lineTo(x + w, y + h)
+    ctx.lineTo(x + w - 2, y + h - 4)
+    ctx.lineTo(x + w - 3, y + h - 2)
     ctx.lineTo(x + w / 2, y + h - 4)
     ctx.lineTo(x, y + h)
     ctx.closePath()
@@ -343,7 +346,7 @@ function banner(ctx: Ctx, x: number, y: number, w: number, h: number, color: str
         [1, shade(color, -0.4)],
     ])
     ctx.fill()
-    ctx.strokeStyle = W.gold
+    ctx.strokeStyle = W.goldDark
     ctx.lineWidth = 0.7
     ctx.stroke()
     ctx.fillStyle = W.gold
@@ -354,6 +357,8 @@ function banner(ctx: Ctx, x: number, y: number, w: number, h: number, color: str
     ctx.lineTo(x + w / 2 - 2.6, y + h * 0.45)
     ctx.closePath()
     ctx.fill()
+    ctx.fillStyle = '#513329'
+    for (const dx of [1, w - 3]) ctx.fillRect(x + dx, y, 2, 4)
     ctx.fillStyle = rgba('#000000', 0.25)
     ctx.fillRect(x + w - 2.4, y + 1, 2.4, h - 2)
 }
@@ -435,4 +440,64 @@ function candle(ctx: Ctx, x: number, y: number, h: number, d: number) {
     ])
     ctx.fillRect(x - 0.9, y - h, 1.8, h)
     flame(ctx, d, x, y - h - 0.2, 3)
+}
+
+function masonry(ctx: Ctx, map: MapGrid, windows: Window[], rng: Rng) {
+    const { bays, ceilings, inner, corridors } = surfaces(map)
+    ctx.save()
+    for (const { from, to, row } of bays) {
+        const x = ((from + to + 1) * map.tileW) / 2
+        const y = row * map.tileH
+        if (
+            windows.some(
+                (win) =>
+                    win.x < x + 24 && win.x + win.w > x - 24 && win.y < y && win.y + win.h > y - 60,
+            )
+        )
+            continue
+        ctx.beginPath()
+        ctx.moveTo(x - 17, y)
+        ctx.arc(x, y - 34, 17, Math.PI, 2 * Math.PI)
+        ctx.lineTo(x + 17, y)
+        ctx.fillStyle = vGradient(ctx, y - 52, y, [
+            [0, '#110e21'],
+            [1, '#211d36'],
+        ])
+        ctx.fill()
+        ctx.lineWidth = 5
+        ctx.strokeStyle = '#393253'
+        ctx.stroke()
+        ctx.fillStyle = '#27223c'
+        for (const dx of [-21, 13]) ctx.fillRect(x + dx, y - 10, 8, 10)
+        if (rng() < 0.5) rune(ctx, x, y - 29, '#494264')
+    }
+    for (const { row, from, to } of ceilings) {
+        if (
+            !row ||
+            to - from < 2 ||
+            corridors.some((c) => c.row - row <= 4 && c.row > row && c.from <= to && c.to >= from)
+        )
+            continue
+        const x = from * map.tileW,
+            y = (row + 1) * map.tileH,
+            w = (to - from + 1) * map.tileW
+        ctx.beginPath()
+        ctx.moveTo(x, y)
+        ctx.lineTo(x, y + 21)
+        ctx.quadraticCurveTo(x + w / 2, y - 13, x + w, y + 21)
+        ctx.lineTo(x + w, y)
+        ctx.fillStyle = '#1c192e'
+        ctx.fill()
+        ctx.strokeStyle = '#39314c'
+        ctx.lineWidth = 4
+        ctx.stroke()
+    }
+    ctx.fillStyle = 'rgba(18,34,36,.46)'
+    for (const { x, y, dx, dy } of inner) {
+        if (dy > 0) continue
+        ctx.beginPath()
+        ctx.ellipse(x + dx * 4, y, 13, 6, 0, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    ctx.restore()
 }
