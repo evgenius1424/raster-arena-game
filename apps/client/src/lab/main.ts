@@ -2,7 +2,9 @@ import './lab.css'
 import { hashString } from '@game/sprites'
 import { getTheme, listThemes, type ItemId, type MapGrid, type ProjectileKind } from '../themes'
 import { mountCharacters } from './characters'
+import { SCENES, sceneFrame } from './scenes'
 import { soundBoard, spatialPad } from './sounds'
+import { timeControls } from './time'
 
 const TILE_W = 32
 const TILE_H = 16
@@ -29,6 +31,7 @@ const state = {
     map: params.get('map') ?? 'crucible',
     seed: params.get('seed') ?? '',
     zoom: Number(params.get('zoom') ?? 3),
+    scene: params.get('scene') ?? '',
 }
 
 const root = document.getElementById('lab') as HTMLElement
@@ -42,6 +45,8 @@ async function render() {
     const mapText = await fetch(`/maps/${state.map}.txt`).then((r) => r.text())
     const grid = parseMap(mapText)
     const seed = state.seed ? hashString(state.seed) : hashString(`${state.map}`)
+
+    if (state.scene) root.append(sceneFrame(state))
 
     const chars = section('Characters and weapons', [])
     root.append(chars)
@@ -98,6 +103,8 @@ function header() {
             (v) => (state.zoom = Number(v)),
         ),
         seedInput(),
+        select('scene', SCENES, state.scene, (v) => (state.scene = v)),
+        timeControls(),
     )
     return el
 }
@@ -193,5 +200,6 @@ function parseMap(text: string): MapGrid {
 function syncUrl() {
     const p = new URLSearchParams({ theme: state.theme, map: state.map, zoom: String(state.zoom) })
     if (state.seed) p.set('seed', state.seed)
+    if (state.scene) p.set('scene', state.scene)
     history.replaceState(null, '', `?${p}`)
 }
