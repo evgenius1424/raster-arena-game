@@ -11,7 +11,8 @@ Pick up weapons, hunt other players, dominate the scoreboard. Matches are instan
 - **Move** — `A` / `D`, jump `W`, crouch `S`
 - **Aim** — mouse or `↑` / `↓`, face left or right with `←` / `→`
 - **Shoot** — left click or `Space`
-- **Switch weapon** — scroll wheel or `1`–`9`
+- **Switch weapon** — `Q` / `E` for previous / next, or with the right hand the key left of right `Shift` (`/`, `-` on German keyboards) / right `Shift`; `PgUp` / `PgDn` and the scroll wheel work too. `1`–`9` jumps straight to a weapon. Cycling skips weapons that are out of ammo.
+- **Auto-switch** — picking up a stronger weapon takes it out right away, and an empty weapon switches to your best one with ammo. Change it under `Esc` → Settings → _Switch on pickup_ (If better · Always · Never). Strength order: Nova/BFG › Lance/Rail › Hornet/Rocket › Arc/Shaft › Ion/Plasma › Scatter/Shotgun › Lobber/Grenade › Stinger/MG › Breaker/Gauntlet.
 - **Scores** — `Tab`, **menu** — `Esc`
 - **Dev panel** — `~` (FPS meter, net stats, autopilot and other tweaks)
 

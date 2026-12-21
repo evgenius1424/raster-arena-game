@@ -1,4 +1,5 @@
 import { Sound } from '../audio/sound'
+import { PickupSwitch } from '../game/weaponChoice'
 
 export const WeaponId = {
     GAUNTLET: 0,
@@ -11,6 +12,15 @@ export const WeaponId = {
     SHAFT: 7,
     BFG: 8,
 }
+
+export const WEAPON_STEP_KEYS = Object.freeze({
+    KeyQ: -1,
+    KeyE: 1,
+    Slash: -1,
+    ShiftRight: 1,
+    PageUp: -1,
+    PageDown: 1,
+})
 
 export const Utils = { trunc: Math.trunc }
 
@@ -73,8 +83,18 @@ function createSettings() {
         return val === '1' || val === 'true'
     }
 
+    const storedPickup = localStorage.getItem('weaponPickupSwitch')
+    const pickupModes = Object.values(PickupSwitch)
+
     return {
         aimSensitivity: initial,
+        pickupSwitch: pickupModes.includes(storedPickup) ? storedPickup : PickupSwitch.BETTER,
+        setPickupSwitch(value) {
+            if (!pickupModes.includes(value)) return this.pickupSwitch
+            this.pickupSwitch = value
+            localStorage.setItem('weaponPickupSwitch', value)
+            return this.pickupSwitch
+        },
         setAimSensitivity(value) {
             this.aimSensitivity = clamp(value)
             localStorage.setItem(KEY, String(this.aimSensitivity))
@@ -134,6 +154,13 @@ function initInputHandlers() {
         if (prop) {
             e.preventDefault()
             Input[prop] = pressed
+            return
+        }
+
+        const step = WEAPON_STEP_KEYS[e.code]
+        if (step) {
+            e.preventDefault()
+            if (pressed && !e.repeat) Input.weaponScroll += step
             return
         }
 
