@@ -1,9 +1,8 @@
-import { Sound } from '../core/helpers'
+import { Sound } from '../audio/sound'
 import { Physics, PhysicsConstants } from './physics'
 import { getPlayerHitbox } from './collision'
 
-const PROJECTILE_KIND = Object.freeze({ rocket: 0, grenade: 1, plasma: 2, bfg: 3 })
-const KIND_TO_TYPE = Object.freeze(['rocket', 'grenade', 'plasma', 'bfg'])
+export const PROJECTILE_KINDS = Object.freeze(['rocket', 'grenade', 'plasma', 'bfg'])
 
 const state = {
     projectiles: [],
@@ -88,52 +87,6 @@ export const Projectiles = {
     },
 
     getAll: () => state.projectiles,
-
-    replaceAll(projectiles) {
-        const prev = new Map()
-        for (const p of state.projectiles) {
-            prev.set(p.id, p)
-        }
-        const nextProjectiles = []
-        if (!Array.isArray(projectiles)) {
-            for (const stale of prev.values()) {
-                stale.wasm?.free()
-            }
-            state.projectiles = []
-            return
-        }
-        for (const proj of projectiles) {
-            if (!proj) continue
-            const id = normalizeHostId(proj.id)
-            const resolvedId = id ?? state.nextId++
-            const old = prev.get(resolvedId)
-            const next = {
-                id: resolvedId,
-                type: proj.type ?? proj.kind ?? old?.type ?? 'rocket',
-                x: proj.x,
-                y: proj.y,
-                prevX: old?.x ?? proj.prevX ?? proj.x,
-                prevY: old?.y ?? proj.prevY ?? proj.y,
-                velocityX: proj.velocityX ?? proj.velocity_x ?? 0,
-                velocityY: proj.velocityY ?? proj.velocity_y ?? 0,
-                ownerId: proj.ownerId ?? proj.owner_id ?? -1,
-                age: proj.age ?? 0,
-                active: proj.active ?? true,
-            }
-            if (old) {
-                prev.delete(resolvedId)
-                hydrateProjectile(old, next)
-                nextProjectiles.push(old)
-            } else {
-                nextProjectiles.push(createProjectile(next))
-            }
-            state.nextId = Math.max(state.nextId, resolvedId + 1)
-        }
-        for (const stale of prev.values()) {
-            stale.wasm?.free()
-        }
-        state.projectiles = nextProjectiles
-    },
 
     spawnFromServer(event) {
         if (!event) return
@@ -277,7 +230,7 @@ function hydrateProjectile(target, source) {
 
 function syncProjectileFromWasm(proj) {
     proj.wasm.export_to_host(state.scratch)
-    proj.type = KIND_TO_TYPE[(state.scratch[0] | 0) & 0xff] ?? proj.type
+    proj.type = PROJECTILE_KINDS[(state.scratch[0] | 0) & 0xff] ?? proj.type
     proj.x = state.scratch[1]
     proj.y = state.scratch[2]
     proj.prevX = state.scratch[3]
@@ -289,7 +242,7 @@ function syncProjectileFromWasm(proj) {
 }
 
 function kindFromType(type) {
-    return PROJECTILE_KIND[type] ?? PROJECTILE_KIND.rocket
+    return Math.max(0, PROJECTILE_KINDS.indexOf(type))
 }
 
 function normalizeHostId(value) {

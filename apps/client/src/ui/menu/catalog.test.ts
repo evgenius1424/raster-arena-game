@@ -1,21 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cycle, parseInvite, parseRecipe, scoreMatch } from './catalog'
+import { cycle, parseInvite, parseQuickStart, scoreMatch } from './catalog'
 
 const THEMES = [
     { id: 'foundry', name: 'Neon Foundry' },
     { id: 'wizard', name: 'Wizard Duel' },
 ]
-const parse = (query: string) => parseRecipe(query, THEMES)
+const parse = (query: string) => parseQuickStart(query, THEMES)
 
 test('reads mode, map, theme and bots in any order', () => {
-    const wanted = { mode: 'lance', map: 'spire', theme: 'wizard', bots: 3 }
+    const wanted = { mode: 'rail', map: 'spire', theme: 'wizard', bots: 3 }
     assert.deepEqual(parse('lance on spire wizard with 3 bots'), wanted)
     assert.deepEqual(parse('3bots wizard spire railgun'), wanted)
 })
 
 test('keeps two-word mode names whole', () => {
-    assert.deepEqual(parse('lance arena spire'), { mode: 'lance', map: 'spire' })
+    assert.deepEqual(parse('lance arena spire'), { mode: 'rail', map: 'spire' })
     assert.deepEqual(parse('team deathmatch crucible'), { mode: 'team', map: 'crucible' })
     assert.deepEqual(parse('arena spire'), { mode: 'arena', map: 'spire' })
 })

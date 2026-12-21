@@ -1,10 +1,7 @@
+import { encodeReady, encodeRecipe } from '../net/protocol'
 import { getWasmModuleSync } from '../wasm/client'
 
-const MSG_MATCH_CMD = 0x05
-const CMD_READY = 0x01
-const CMD_RECIPE = 0x02
-
-export const MODES = ['practice', 'ffa', 'duel', 'team', 'lance', 'arena']
+const MODES = ['practice', 'ffa', 'duel', 'team', 'rail', 'arena']
 
 const BOT_NAMES = ['Vex', 'Rook', 'Nyx', 'Kade', 'Juno', 'Orin', 'Sable', 'Wren', 'Pike', 'Lux']
 const EMPTY_STATE = Object.freeze({
@@ -145,7 +142,7 @@ export const Match = {
     setReady(ready) {
         if (state.localId === null) return
         if (state.remote) {
-            state.send?.(new Uint8Array([MSG_MATCH_CMD, CMD_READY, ready ? 1 : 0]))
+            state.send?.(encodeReady(ready))
             return
         }
         state.engine?.set_ready(state.localId, ready)
@@ -280,17 +277,6 @@ function emitKill(victimId, attackerId, weapon) {
 
 function emitChange() {
     for (const fn of changeListeners) fn()
-}
-
-function encodeRecipe(mode, timeLimitS, fragLimit) {
-    const name = new TextEncoder().encode(mode)
-    const out = new Uint8Array(3 + name.length + 8)
-    const view = new DataView(out.buffer)
-    out.set([MSG_MATCH_CMD, CMD_RECIPE, name.length])
-    out.set(name, 3)
-    view.setUint32(3 + name.length, timeLimitS, true)
-    view.setUint32(7 + name.length, fragLimit, true)
-    return out
 }
 
 function normalizeMode(mode) {

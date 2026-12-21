@@ -92,10 +92,6 @@ export function chimes(notes: number[], gap: number, release: number, volume: nu
     return notes.map((freq, i) => bell(freq, release, volume, { delay: i * gap }))
 }
 
-export function note(semitones: number, base = 440) {
-    return base * Math.pow(2, semitones / 12)
-}
-
 export function grunt(f0: number, formant: number, release: number, volume = 1, extra: Extra = {}) {
     return [
         {
@@ -144,24 +140,6 @@ export function blast(base: number, decay: number, volume = 1): Voice[] {
     ]
 }
 
-export function zap(
-    from: number,
-    to: number,
-    release: number,
-    volume = 1,
-    extra: Extra = {},
-): Voice {
-    return {
-        wave: 'sine',
-        freq: from,
-        to,
-        fm: [0.5, 0.7, release * 0.5],
-        release,
-        volume,
-        ...extra,
-    }
-}
-
-export function tick(release: number, volume = 1, extra: Extra = {}): Voice {
+function tick(release: number, volume = 1, extra: Extra = {}): Voice {
     return hiss(1500, 400, release, volume, { attack: 0.002, ...extra })
 }

@@ -1,4 +1,4 @@
-import { WeaponId } from '../core/helpers'
+import { WeaponId } from '../core/weaponId'
 
 export const WEAPON_ITEM_MAP = {
     weapon_machine: WeaponId.MACHINE,

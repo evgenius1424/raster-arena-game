@@ -6,14 +6,14 @@ pub enum Mode {
     Ffa,
     Duel,
     Team,
-    Lance,
+    Rail,
     Arena,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Loadout {
     Default,
-    Lance,
+    Rail,
     Full,
 }
 
@@ -44,7 +44,7 @@ impl Mode {
         Mode::Ffa,
         Mode::Duel,
         Mode::Team,
-        Mode::Lance,
+        Mode::Rail,
         Mode::Arena,
     ];
 
@@ -54,7 +54,7 @@ impl Mode {
             Mode::Ffa => "ffa",
             Mode::Duel => "duel",
             Mode::Team => "team",
-            Mode::Lance => "lance",
+            Mode::Rail => "rail",
             Mode::Arena => "arena",
         }
     }
@@ -70,12 +70,12 @@ impl Mode {
     pub fn rules(self) -> Rules {
         Rules {
             loadout: match self {
-                Mode::Lance => Loadout::Lance,
+                Mode::Rail => Loadout::Rail,
                 Mode::Arena => Loadout::Full,
                 _ => Loadout::Default,
             },
-            instakill: self == Mode::Lance,
-            pickups: !matches!(self, Mode::Lance | Mode::Arena),
+            instakill: self == Mode::Rail,
+            pickups: !matches!(self, Mode::Rail | Mode::Arena),
             friendly_fire: false,
             rounds: self == Mode::Arena,
         }
@@ -93,7 +93,7 @@ impl Loadout {
     pub fn id(self) -> &'static str {
         match self {
             Loadout::Default => "default",
-            Loadout::Lance => "lance",
+            Loadout::Rail => "rail",
             Loadout::Full => "full",
         }
     }
@@ -109,7 +109,7 @@ impl Recipe {
             Mode::Ffa => (8 * MINUTE_MS, 25),
             Mode::Duel => (10 * MINUTE_MS, 0),
             Mode::Team => (10 * MINUTE_MS, 50),
-            Mode::Lance => (5 * MINUTE_MS, 30),
+            Mode::Rail => (5 * MINUTE_MS, 30),
             Mode::Arena => (0, 5),
         };
         Self {

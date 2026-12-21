@@ -1,14 +1,14 @@
 import { Graphics } from 'pixi.js'
 import { theme, world } from '../render/app'
 import { materials, materialAt } from '../themes/materials'
-import { WeaponId } from '../core/helpers'
+import { WeaponId } from '../core/weaponId'
 import { createRandom } from '../core/random'
 import { Map } from '../game/map'
 import { PhysicsConstants } from '../game/physics'
 import { Projectiles } from '../game/projectiles'
 import { Render } from '../render'
 
-const PROJECTILE_KINDS = ['rocket', 'plasma', 'grenade', 'bfg']
+const FILL_KINDS = ['rocket', 'plasma', 'grenade', 'bfg']
 const LAUNCHERS = [WeaponId.ROCKET, WeaponId.PLASMA, WeaponId.GRENADE, WeaponId.BFG]
 const LIVE_PROJECTILES = 48
 const SPAWNS_PER_TICK = 6
@@ -133,7 +133,7 @@ function fillWithProjectiles(ctx) {
     for (let n = live, made = 0; n < LIVE_PROJECTILES && made < SPAWNS_PER_TICK; n++, made++) {
         const at = openPoint(random)
         const angle = random() * Math.PI * 2
-        const kind = PROJECTILE_KINDS[Math.floor(random() * PROJECTILE_KINDS.length)]
+        const kind = FILL_KINDS[Math.floor(random() * FILL_KINDS.length)]
         Projectiles.create(kind, at.x, at.y, Math.cos(angle) * 4, Math.sin(angle) * 4, -1)
     }
 }
@@ -144,7 +144,7 @@ function explode({ seed, memo }) {
     if (memo.tick % EXPLOSION_TICKS) return
     for (let i = 0; i < EXPLOSIONS_AT_ONCE; i++) {
         const at = openPoint(memo.random)
-        Render.addExplosion(at.x, at.y, PROJECTILE_KINDS[i % PROJECTILE_KINDS.length])
+        Render.addExplosion(at.x, at.y, FILL_KINDS[i % FILL_KINDS.length])
     }
 }
 
@@ -177,7 +177,7 @@ function openPoint(random) {
     for (let tries = 0; tries < 200; tries++) {
         const col = 1 + Math.floor(random() * (Map.getCols() - 2))
         const row = 1 + Math.floor(random() * (Map.getRows() - 2))
-        if (Map.isBrick(col, row)) continue
+        if (Map.isSolid(col, row)) continue
         return {
             x: (col + 0.5) * PhysicsConstants.TILE_W,
             y: (row + 0.5) * PhysicsConstants.TILE_H,
@@ -302,7 +302,7 @@ function combatScene(ctx, frame) {
     p.cacheOnGround = true
     p.aimAngle = p.prevAimAngle = 0
     p.currentWeapon = scenario === SCENARIOS.impacts ? cycle % 9 : LAUNCHERS[cycle % 4]
-    const kind = PROJECTILE_KINDS[cycle % 4]
+    const kind = FILL_KINDS[cycle % 4]
     if (scenario === SCENARIOS.impacts) {
         memo.targets ??= targets(w, h)
         if (t === 15) for (const point of memo.targets) strike(point, p.currentWeapon)
@@ -320,7 +320,7 @@ function combatScene(ctx, frame) {
         }
         if (t === 15) Render.addExplosion(x, y, kind)
     } else {
-        memo.shots ??= PROJECTILE_KINDS.map((k) => Projectiles.create(k, p.x, p.y, 4, 0, p.id))
+        memo.shots ??= FILL_KINDS.map((k) => Projectiles.create(k, p.x, p.y, 4, 0, p.id))
         for (let i = 0; i < 4; i++) {
             const shot = memo.shots[i]
             shot.active = t >= 5 && t < 40
@@ -338,7 +338,7 @@ function targets(w, h) {
         rows: Map.getRows(),
         tileW: w,
         tileH: h,
-        solid: Map.isBrick,
+        solid: Map.isSolid,
     }
     for (const kind of materials[theme.id]) {
         let best,
@@ -347,9 +347,9 @@ function targets(w, h) {
             for (let c = 1; c < Map.getCols() - 1; c++) {
                 if (
                     materialAt(grid, theme.id, c, r) !== kind ||
-                    !Map.isBrick(c, r) ||
-                    Map.isBrick(c, r - 1) ||
-                    Map.isBrick(c, r - 2)
+                    !Map.isSolid(c, r) ||
+                    Map.isSolid(c, r - 1) ||
+                    Map.isSolid(c, r - 2)
                 )
                     continue
                 const x = (c + 0.5) * w,
@@ -376,5 +376,5 @@ function strike(point, id) {
     else if (id === WeaponId.SHAFT) Render.addShaftShot(shot)
     else if (id === WeaponId.MACHINE || id === WeaponId.SHOTGUN)
         Render.addBulletImpact(x, y, { radius: id === WeaponId.MACHINE ? 2.5 : 1 })
-    else Render.addExplosion(x, y, PROJECTILE_KINDS[LAUNCHERS.indexOf(id)])
+    else Render.addExplosion(x, y, FILL_KINDS[LAUNCHERS.indexOf(id)])
 }

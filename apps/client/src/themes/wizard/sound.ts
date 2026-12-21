@@ -342,7 +342,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
     pickupWeapon: {
         voices: [hiss(800, 3000, 0.15, 0.24), bell(587, 0.3, 0.17, { delay: 0.05 })],
     },
-    pickupPower: {
+    pickupBoost: {
         voices: [
             {
                 wave: 'noise',
@@ -360,7 +360,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         ],
         echo: [0.15, 0.3],
     },
-    powerHum: {
+    boostHum: {
         voices: [
             loopVoice(tone(220, 0, 0.12, { tremolo: [4, 0.3] }), 1.5),
             loopVoice(tone(330, 0, 0.08, { tremolo: [4, 0.3] }), 1.5),
@@ -369,15 +369,15 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         loop: true,
         gain: 0.7,
     },
-    powerFire: {
+    boostFire: {
         voices: [bell(880, 0.2, 0.14), tone(1760, 0.1, 0.11, { to: 880 })],
         limit: 3,
     },
-    powerWarn: {
+    boostWarn: {
         voices: chimes([1760, 1760, 1760], 0.15, 0.08, 0.18),
         limit: 1,
     },
-    powerEnd: {
+    boostEnd: {
         voices: chimes([880, 659, 523, 440], 0.07, 0.3, 0.12),
         limit: 1,
     },

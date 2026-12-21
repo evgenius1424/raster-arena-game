@@ -259,15 +259,15 @@ mod tests {
         let mut host = host();
         join(&mut host, 1, "a");
         join(&mut host, 2, "b");
-        let lance = MatchCmd::Recipe {
-            mode: "lance".into(),
+        let rail = MatchCmd::Recipe {
+            mode: "rail".into(),
             time_limit_s: 60,
             frag_limit: 5,
         };
-        host.receive(PlayerId(2), &encode_match_cmd(&lance), 0);
+        host.receive(PlayerId(2), &encode_match_cmd(&rail), 0);
         assert_eq!(host.sim().game().recipe().mode, match_rules::Mode::Ffa);
-        host.receive(PlayerId(1), &encode_match_cmd(&lance), 0);
-        assert_eq!(host.sim().game().recipe().mode, match_rules::Mode::Lance);
+        host.receive(PlayerId(1), &encode_match_cmd(&rail), 0);
+        assert_eq!(host.sim().game().recipe().mode, match_rules::Mode::Rail);
         for peer in [1, 2] {
             host.receive(PlayerId(peer), &encode_match_cmd(&MatchCmd::Ready(true)), 0);
         }

@@ -1,4 +1,5 @@
-import { Settings, Sound } from '../../core/helpers'
+import { Settings } from '../../core/settings'
+import { Sound } from '../../audio/sound'
 import { Match } from '../../game/match'
 import { PickupSwitch } from '../../game/weaponChoice'
 import {
@@ -7,7 +8,7 @@ import {
     lastProbe,
     saveTransportPreference,
     transportPreference,
-} from '../../net/lobby'
+} from '../../net/transport'
 import { listThemes } from '../../themes'
 import { activeTheme, savedThemeId } from '../../themes/active'
 import { copyText } from '../clipboard'
@@ -22,8 +23,8 @@ import {
     modeOf,
     onlineMode,
     parseInvite,
-    parseRecipe,
-    type Recipe,
+    parseQuickStart,
+    type QuickStart,
 } from './catalog'
 import { Icon } from './icons'
 import { refresh, toast } from './store'
@@ -66,8 +67,8 @@ export function searchRows(query: string, ctx: RowContext): Row[] {
             },
         ]
     }
-    const recipe = a.room() ? null : parseRecipe(query, listThemes())
-    if (recipe) return [recipeRow(recipe, ctx)]
+    const quickStart = a.room() ? null : parseQuickStart(query, listThemes())
+    if (quickStart) return [quickStartRow(quickStart, ctx)]
     return [
         ...rootSections(ctx).flatMap((section) => section.rows),
         ...themeRows(ctx),
@@ -86,7 +87,7 @@ export function currentRow(page: Page, a: MenuActions) {
     return a.room()?.created ? 'invite' : 'play'
 }
 
-export function matchLine(a: MenuActions) {
+function matchLine(a: MenuActions) {
     const map = mapName(a.currentMap())
     const mode = modeOf(Match.state.mode).name
     if (a.room()) return `${mode} on ${map}`
@@ -336,7 +337,7 @@ function mapRows({ actions: a, play }: RowContext): Row[] {
         keywords: ['map', 'level'],
         current: map.id === a.currentMap(),
         action: 'play',
-        run: () => void applyRecipe(a, { map: map.id }).then(play),
+        run: () => void applyQuickStart(a, { map: map.id }).then(play),
     }))
 }
 
@@ -350,7 +351,7 @@ function modeRows({ actions: a, play }: RowContext): Row[] {
         keywords: ['mode', ...mode.words],
         current: mode.id === Match.state.mode,
         action: 'play',
-        run: () => void applyRecipe(a, { mode: mode.id }).then(play),
+        run: () => void applyQuickStart(a, { mode: mode.id }).then(play),
     }))
 }
 
@@ -441,38 +442,39 @@ function settingRows({ actions: a, go }: RowContext): Row[] {
     ]
 }
 
-function recipeRow(recipe: Recipe, { actions: a, play, close }: RowContext): Row {
-    const mode = recipe.mode ?? (recipe.online ? onlineMode(Match.state.mode) : Match.state.mode)
-    const map = recipe.map ?? a.currentMap()
-    const bots = recipe.bots ?? (mode === 'duel' ? 1 : a.botCount())
-    const theme = listThemes().find((t) => t.id === recipe.theme)
+function quickStartRow(quickStart: QuickStart, { actions: a, play, close }: RowContext): Row {
+    const mode =
+        quickStart.mode ?? (quickStart.online ? onlineMode(Match.state.mode) : Match.state.mode)
+    const map = quickStart.map ?? a.currentMap()
+    const bots = quickStart.bots ?? (mode === 'duel' ? 1 : a.botCount())
+    const theme = listThemes().find((t) => t.id === quickStart.theme)
     return {
-        id: 'recipe',
-        label: `${modeOf(recipe.online ? onlineMode(mode) : mode).name} on ${mapName(map)}`,
+        id: 'quick-start',
+        label: `${modeOf(quickStart.online ? onlineMode(mode) : mode).name} on ${mapName(map)}`,
         hint: [
-            recipe.online ? 'Online, link copied for you' : capitalize(botPhrase(bots)),
+            quickStart.online ? 'Online, link copied for you' : capitalize(botPhrase(bots)),
             theme && `${theme.name} theme`,
         ]
             .filter(Boolean)
             .join(' · '),
         thumb: mapThumb(map, theme?.id ?? activeTheme.id),
-        action: recipe.online ? 'invite' : 'play',
+        action: quickStart.online ? 'invite' : 'play',
         run: () => {
-            if (recipe.online) {
+            if (quickStart.online) {
                 close()
                 toast('Creating the match and copying your link')
-                if (recipe.theme) applyTheme(a, recipe.theme)
+                if (quickStart.theme) applyTheme(a, quickStart.theme)
                 void a.hostGame({ mode: onlineMode(mode), map })
-            } else void applyRecipe(a, recipe).then(play)
+            } else void applyQuickStart(a, quickStart).then(play)
         },
     }
 }
 
-async function applyRecipe(a: MenuActions, recipe: Recipe) {
-    if (recipe.theme) applyTheme(a, recipe.theme)
-    if (recipe.map && recipe.map !== a.currentMap()) await a.loadMap(recipe.map)
-    if (recipe.mode && recipe.mode !== Match.state.mode) changeMode(a, recipe.mode)
-    if (recipe.bots !== undefined) a.setBots(recipe.bots)
+async function applyQuickStart(a: MenuActions, quickStart: QuickStart) {
+    if (quickStart.theme) applyTheme(a, quickStart.theme)
+    if (quickStart.map && quickStart.map !== a.currentMap()) await a.loadMap(quickStart.map)
+    if (quickStart.mode && quickStart.mode !== Match.state.mode) changeMode(a, quickStart.mode)
+    if (quickStart.bots !== undefined) a.setBots(quickStart.bots)
     if (!a.room()) a.restartMatch()
 }
 
@@ -501,7 +503,7 @@ function transportLabel() {
     const probe = lastProbe()
     const preference = transportPreference()
     if (preference === 'p2p') return 'Your browser'
-    const server = probe?.reachable && probe.open ? `Server · ${probe.pingMs} ms` : null
+    const server = probe?.reachable ? `Server · ${probe.pingMs} ms` : null
     if (preference === 'server') return server ?? 'Server · offline'
     if (!probe) return 'Auto'
     return chooseTransport(probe, 'auto') === 'server' ? `Auto · ${server}` : 'Auto · your browser'

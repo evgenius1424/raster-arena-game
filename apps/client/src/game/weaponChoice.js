@@ -1,6 +1,6 @@
 export const PickupSwitch = Object.freeze({ BETTER: 'better', ALWAYS: 'always', NEVER: 'never' })
 
-export const WEAPON_RANK = Object.freeze([0, 1, 3, 2, 6, 7, 4, 5, 8])
+const WEAPON_STRENGTH = Object.freeze([0, 1, 3, 2, 6, 7, 4, 5, 8])
 
 export function hasAmmo(player, weaponId) {
     return player.weapons[weaponId] && player.ammo[weaponId] !== 0
@@ -15,10 +15,11 @@ export function cycleWeapon(player, direction) {
     return -1
 }
 
-export function bestWeapon(player) {
+function strongestWeapon(player) {
     let best = -1
     for (let id = 0; id < player.weapons.length; id++) {
-        if (hasAmmo(player, id) && (best < 0 || WEAPON_RANK[id] > WEAPON_RANK[best])) best = id
+        if (hasAmmo(player, id) && (best < 0 || WEAPON_STRENGTH[id] > WEAPON_STRENGTH[best]))
+            best = id
     }
     return best
 }
@@ -44,7 +45,7 @@ export function chooseAutoSwitch(tracker, player, input, mode) {
         return
     }
     if (ranDry || (input.fire && !hasAmmo(player, player.currentWeapon))) {
-        const best = bestWeapon(player)
+        const best = strongestWeapon(player)
         if (best >= 0 && best !== player.currentWeapon) input.weaponSwitch = best
     }
 }
@@ -54,7 +55,7 @@ function shouldTakePickup(player, weaponId, mode) {
     if (mode === PickupSwitch.ALWAYS) return true
     return (
         !hasAmmo(player, player.currentWeapon) ||
-        WEAPON_RANK[weaponId] > WEAPON_RANK[player.currentWeapon]
+        WEAPON_STRENGTH[weaponId] > WEAPON_STRENGTH[player.currentWeapon]
     )
 }
 
@@ -62,7 +63,7 @@ function newlyUsableWeapon(usable, player) {
     let picked = -1
     for (let id = 0; id < player.weapons.length; id++) {
         if (usable[id] || !hasAmmo(player, id)) continue
-        if (picked < 0 || WEAPON_RANK[id] > WEAPON_RANK[picked]) picked = id
+        if (picked < 0 || WEAPON_STRENGTH[id] > WEAPON_STRENGTH[picked]) picked = id
     }
     return picked
 }

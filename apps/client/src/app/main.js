@@ -1,11 +1,14 @@
-import { Input, Settings, Sound, WeaponId } from '../core/helpers'
-import { SkinId } from '../core/models'
+import { Input } from '../core/input'
+import { Settings } from '../core/settings'
+import { Sound } from '../audio/sound'
+import { WeaponId } from '../core/weaponId'
+import { SkinId } from '../core/skins'
 import { Map } from '../game/map'
 import { Player } from '../game/player'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { Render } from '../render'
 import { Projectiles } from '../game/projectiles'
-import { loadAssets, ensureModelLoaded } from '../render/assets'
+import { initFxTextures } from '../render/fx'
 import { Bot } from '../bot/bot'
 import { noteHit } from '../render/motion'
 import { BotManager } from '../bot/manager'
@@ -20,10 +23,9 @@ import {
     readRoomParams,
     savePlayerName,
 } from '../net/p2p/room'
-import { getBackendWsUrl } from '../net/wsEndpoint'
-import { chooseTransport, lastProbe, probeServer, transportPreference } from '../net/lobby'
+import { getServerUrl } from '../net/serverUrl'
+import { chooseTransport, lastProbe, probeServer, transportPreference } from '../net/transport'
 import { MAX_ONLINE_BOTS, createBotPeers, isBotName } from '../net/botPeers'
-import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
 import { World } from '../game/world'
 import { applyWeaponInput, clearInputFrame } from '../game/input'
@@ -42,17 +44,19 @@ const MAX_AIM_DELTA = 12
 const GAUNTLET_SPARK_OFFSET = PhysicsConstants.GAUNTLET_RANGE
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
-const AUTOBOT_MAX_CATCHUP = 3
+const AUTOPILOT_MAX_CATCHUP = 3
 const DRAIN_HP_PER_S = 10
+const DEFAULT_BOTS = 2
+const MAX_LOCAL_BOTS = 7
 const BOT_FILL_CHECK_MS = 1000
 const SLOW_MO_MS = 1800
 const SLOW_MO_EASE_MS = 600
 const SLOW_MO_SCALE = 0.25
 
-await loadAssets()
+initFxTextures()
 await Map.loadFromQuery()
 await preloadNavGraph(new URLSearchParams(location.search).get('mapfile') ?? 'crucible')
-Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
 Sound.setGrid(soundGrid())
 if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)
 
@@ -77,19 +81,14 @@ const p2p = { room: null, session: null, moved: false, mapName: null }
 let pendingRecipe = null
 let remoteBotWrappers = []
 let remoteBotWrapperSource = null
-const autoBot = {
+const autopilot = {
     enabled: false,
     difficulty: 'medium',
     controller: new Bot({ difficulty: 'medium', player: localPlayer }),
 }
 
-await ensureModelLoaded(localPlayer.model, localPlayer.skin)
-
 Render.initSprites(localPlayer)
 Render.renderMap()
-// In multiplayer, delay scene reveal until room_state arrives so the player
-// doesn't flash at a random local spawn before the server position is known.
-if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 
 const state = { lastMouseY: Input.mouseY, drainMs: 0 }
 const weaponTracker = createWeaponTracker()
@@ -101,8 +100,7 @@ watchFinalFrag()
 Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
 Match.register(localPlayer, { name: playerName() || 'You', local: true })
-const _autoBotsCount = window.__GAME_BOTS ?? 0
-for (let i = 0; i < _autoBotsCount; i++) BotManager.spawnBot('medium')
+for (let i = readBotCount(); i > 0; i--) BotManager.spawnBot('medium')
 localPlayer.applyLoadout(Match.rules.loadout)
 spawnPlayer(localPlayer)
 setupPointerLock()
@@ -117,9 +115,9 @@ World.configure({
 mountDevPanel(
     devSections({
         network,
-        autopilot: () => (autoBot.enabled ? autoBot.difficulty : 'off'),
+        autopilot: () => (autopilot.enabled ? autopilot.difficulty : 'off'),
         setAutopilot: (level) =>
-            level === 'off' ? setAutoBotEnabled(false) : setAutoBotEnabled(true, level),
+            level === 'off' ? setAutopilotEnabled(false) : setAutopilotEnabled(true, level),
         netStats: () => netDebugEnabled,
         setNetStats: (enabled) => {
             netDebugEnabled = enabled
@@ -128,7 +126,6 @@ mountDevPanel(
     }),
 )
 initNetwork()
-autoConnectFromLobby()
 autoConnectRoom()
 Match.setActions({
     setBots,
@@ -155,7 +152,7 @@ onThemeChange(() => {
     Sound.applyTheme()
 })
 listenForMatchSounds()
-if (!readRoomParams() && !window.__GAME_ROOM_ID) startDemo()
+if (!readRoomParams()) startDemo()
 mountOverlay()
 if (p2p.room?.created) showMenu()
 if (import.meta.env.DEV) {
@@ -174,8 +171,16 @@ function readMatchParams() {
     ]
 }
 
+function readBotCount() {
+    const raw = new URLSearchParams(location.search).get('bots')
+    const value = raw === null ? DEFAULT_BOTS : Number(raw)
+    return Number.isFinite(value) && value >= 0
+        ? Math.min(Math.floor(value), MAX_LOCAL_BOTS)
+        : DEFAULT_BOTS
+}
+
 function spawnPlayer(player) {
-    const { col, row } = Map.getRandomRespawn()
+    const { col, row } = Map.getRandomSpawn()
     player.setXY(
         col * PhysicsConstants.TILE_W + PhysicsConstants.SPAWN_OFFSET_X,
         row * PhysicsConstants.TILE_H - PhysicsConstants.PLAYER_HALF_H,
@@ -189,7 +194,7 @@ function spawnPlayer(player) {
 }
 
 function setBots(count) {
-    const target = Math.max(0, Math.min(7, Math.floor(count)))
+    const target = Math.max(0, Math.min(MAX_LOCAL_BOTS, Math.floor(count)))
     while (BotManager.getBots().length < target) BotManager.spawnBot('medium')
     while (BotManager.getBots().length > target) BotManager.removeBot(BotManager.getBots().at(-1))
     syncUrl({ bots: String(target) })
@@ -200,7 +205,7 @@ async function loadMap(name) {
     return wipe(Render.snapshot(), async () => {
         const loaded = await Map.loadFromName(name)
         if (!loaded) return false
-        Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+        Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
         Sound.setGrid(soundGrid())
         Render.renderMap()
         restartMatch()
@@ -215,7 +220,7 @@ function setTheme(id) {
 
 function startDemo() {
     demo.active = true
-    setAutoBotEnabled(true, 'medium')
+    setAutopilotEnabled(true, 'medium')
     Render.setHudVisible(false)
     Render.setCameraFollow(isTouch)
 }
@@ -223,7 +228,7 @@ function startDemo() {
 function endDemo() {
     if (!demo.active) return
     demo.active = false
-    setAutoBotEnabled(false)
+    setAutopilotEnabled(false)
     Render.setHudVisible(true)
     Render.setCameraFollow(false)
     restartMatch()
@@ -246,7 +251,7 @@ function respawnEveryone() {
     for (const bot of BotManager.getBots()) BotManager.respawnBot(bot)
     localPlayer.respawn()
     spawnPlayer(localPlayer)
-    if (autoBot.enabled) autoBot.controller.onRespawn()
+    if (autopilot.enabled) autopilot.controller.onRespawn()
 }
 
 function soundGrid() {
@@ -255,7 +260,7 @@ function soundGrid() {
         rows: Map.getRows(),
         tileW: PhysicsConstants.TILE_W,
         tileH: PhysicsConstants.TILE_H,
-        solid: (col, row) => Map.isBrick(col, row),
+        solid: (col, row) => Map.isSolid(col, row),
     }
 }
 
@@ -269,7 +274,7 @@ function playFrameSounds(players) {
     Sound.frame({
         players,
         projectiles: Projectiles.getAll(),
-        tickMs: Physics.getFrameMs(),
+        tickMs: Physics.getTickMs(),
     })
 }
 
@@ -289,12 +294,12 @@ function announceItemChanges(before) {
     })
 }
 
-function stepAutoBot(timestamp, players) {
-    const tick = Math.floor(timestamp / Physics.getFrameMs())
+function stepAutopilot(timestamp, players) {
+    const tick = Math.floor(timestamp / Physics.getTickMs())
     const due =
-        autoBot.lastTick == null ? 1 : Math.min(AUTOBOT_MAX_CATCHUP, tick - autoBot.lastTick)
-    autoBot.lastTick = tick
-    for (let i = 0; i < due; i++) autoBot.controller.update(players)
+        autopilot.lastTick == null ? 1 : Math.min(AUTOPILOT_MAX_CATCHUP, tick - autopilot.lastTick)
+    autopilot.lastTick = tick
+    for (let i = 0; i < due; i++) autopilot.controller.update(players)
 }
 
 function setupRecorder() {
@@ -302,7 +307,7 @@ function setupRecorder() {
     if (params.get('record') !== '1') return null
     const recorder = createRecorder({
         map: params.get('mapfile') ?? 'crucible',
-        tickMillis: Physics.getFrameMs(),
+        tickMillis: Physics.getTickMs(),
     })
     window.__recorder = recorder
     window.addEventListener('keydown', (event) => {
@@ -354,7 +359,7 @@ function gameLoop(timestamp, player) {
         p.prevAimAngle = p.aimAngle
     }
 
-    if (!autoBot.enabled) readHumanInput(player)
+    if (!autopilot.enabled) readHumanInput(player)
     if (Match.frozen) clearInputFrame(player.input)
     World.applyInput(player)
     const steps = Physics.consumeTicks(slowMotionTime(timestamp))
@@ -406,7 +411,7 @@ function applyTeamSkins(players) {
 function stepLocalTick(player) {
     BotManager.update()
     const players = BotManager.getAllPlayers()
-    if (autoBot.enabled) autoBot.controller.update(players)
+    if (autopilot.enabled) autopilot.controller.update(players)
     if (Match.frozen) for (const p of players) clearInputFrame(p.input)
     for (const p of players) {
         World.applyInput(p)
@@ -417,7 +422,7 @@ function stepLocalTick(player) {
     Physics.stepPlayers(players, 1)
     World.stepProjectiles()
     World.stepItems()
-    Match.advance(Physics.getFrameMs())
+    Match.advance(Physics.getTickMs())
     drainPlayers(players)
     recorder?.capture(players, (p) => p !== localPlayer)
 }
@@ -427,7 +432,7 @@ function drainPlayers(players) {
         state.drainMs = 0
         return
     }
-    state.drainMs += Physics.getFrameMs()
+    state.drainMs += Physics.getTickMs()
     if (state.drainMs < 1000) return
     state.drainMs -= 1000
     for (const p of players) p.drain(DRAIN_HP_PER_S)
@@ -442,7 +447,7 @@ function stepNetworkFrame(timestamp, player) {
         remote.prevAimAngle = remote.aimAngle
     }
 
-    if (autoBot.enabled) stepAutoBot(timestamp, [player, ...remotePlayers])
+    if (autopilot.enabled) stepAutopilot(timestamp, [player, ...remotePlayers])
     else readHumanInput(player)
 
     const input = player.input
@@ -566,12 +571,11 @@ function initNetwork() {
                 const loaded = await Map.loadFromName(room.map)
                 if (loaded) {
                     await preloadNavGraph(room.map)
-                    Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+                    Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
                     Sound.setGrid(soundGrid())
                     Render.renderMap()
                 }
             }
-            Render.setSceneReady(true)
         },
         onSnapshot: (snapshot) => {
             const tick = Number(snapshot?.tick ?? -1)
@@ -603,7 +607,7 @@ function predictNetworkInput(player, input) {
 
 async function openBotLink() {
     if (p2p.session) return { link: p2p.session.addLocalPeer(), roomId: p2p.room.code }
-    return { url: getBackendWsUrl(), roomId: `friends-${p2p.room.code}`, map: currentMap() }
+    return { url: getServerUrl(), roomId: `friends-${p2p.room.code}`, map: currentMap() }
 }
 
 function syncBotFill() {
@@ -631,30 +635,6 @@ function setBotFill(target) {
     syncUrl({ fill: botFill.target })
     syncBotFill()
     refreshMenu()
-}
-
-async function autoConnectFromLobby() {
-    const roomId = window.__GAME_ROOM_ID
-    const sessionId = window.__GAME_SESSION_ID
-    if (!roomId || !sessionId) return
-
-    const username = window.__GAME_NICKNAME || sessionId.slice(0, 8)
-    const url = getBackendWsUrl()
-
-    let ticket = null
-    try {
-        ticket = await getGameTicket(roomId)
-    } catch (err) {
-        console.warn(`[mp] Auto-connect failed: could not get ticket — ${err.message}`)
-        return
-    }
-
-    try {
-        await network.connect({ url, username, roomId, ticket })
-        console.info(`[mp] Connected as ${username}`)
-    } catch (err) {
-        console.warn(`[mp] Auto-connect failed: ${err.message}`)
-    }
 }
 
 async function autoConnectRoom() {
@@ -715,7 +695,7 @@ async function joinPeerRoom(room) {
 async function joinServerRoom(room) {
     pendingRecipe = { mode: room.mode, timeLimitS: room.timeLimitS, fragLimit: room.fragLimit }
     await network.connect({
-        url: getBackendWsUrl(),
+        url: getServerUrl(),
         username: playerName(),
         roomId: `friends-${room.code}`,
         map: room.mapName,
@@ -966,11 +946,11 @@ function applyPredictedInput(player, input) {
     applyWeaponInput(player, input.weapon_switch, input.weapon_scroll)
 }
 
-function setAutoBotEnabled(enabled, difficulty = autoBot.difficulty) {
-    autoBot.enabled = enabled
-    autoBot.difficulty = difficulty
-    autoBot.controller = new Bot({ difficulty, player: localPlayer })
-    if (!enabled) autoBot.controller.clearInputs()
+function setAutopilotEnabled(enabled, difficulty = autopilot.difficulty) {
+    autopilot.enabled = enabled
+    autopilot.difficulty = difficulty
+    autopilot.controller = new Bot({ difficulty, player: localPlayer })
+    if (!enabled) autopilot.controller.clearInputs()
 }
 
 function updateNetDebugOverlay(now) {
@@ -985,7 +965,7 @@ function updateNetDebugOverlay(now) {
             `Off ${round(stats.clockOffsetMs, 1)}\n` +
             `Interp ${round(stats.interpDelayMs, 1)}ms  Buf ${stats.snapshotBufferDepth}  ` +
             `Tick ${stats.latestSnapshotTick}\n` +
-            `Render ${round(stats.renderServerTimeMs / Physics.getFrameMs(), 1)}t  ` +
+            `Render ${round(stats.renderServerTimeMs / Physics.getTickMs(), 1)}t  ` +
             `Ext ${round(stats.extrapolationMs, 1)}ms  U+${round(stats.underrunBoostMs, 1)}  ` +
             `Corr ${round(stats.correctionErrorUnits, 2)}u b${round(stats.correctionBlend, 2)}  ` +
             `Inp ${stats.pendingInputCount}/${stats.unackedInputs} ` +

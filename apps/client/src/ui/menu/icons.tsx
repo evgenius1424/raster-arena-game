@@ -18,7 +18,7 @@ const PATHS = {
     check: 'M5 12.500 10 17.500 19 7',
 }
 
-export type IconName = keyof typeof PATHS
+type IconName = keyof typeof PATHS
 
 export function Icon({ name }: { name: IconName }) {
     return (

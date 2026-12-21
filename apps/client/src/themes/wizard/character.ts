@@ -1,4 +1,4 @@
-import { hashString } from '@game/sprites'
+import { hashString } from '../../core/random'
 import { createArt, radial, rgba, shade, vGradient } from '../canvas'
 import type { Art, CharacterArt, CharacterSizes } from '../types'
 import { cloth, outlined } from './draw'

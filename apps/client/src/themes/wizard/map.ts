@@ -1,5 +1,5 @@
 import { paintPlatforms } from '../materials'
-import { createRng, hash2, type Rng } from '@game/sprites'
+import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import { surfaces, paintContacts, paintLips, forEachSolid, reachBelow, type Run } from '../grid'
 import type { MapGrid } from '../types'
@@ -37,7 +37,7 @@ export function bakeWizardMap(
     const width = map.cols * map.tileW
     const height = map.rows * map.tileH
     const { canvas, ctx } = createArt(width, height, density)
-    const rng = createRng(seed)
+    const rng = createRandom(seed)
 
     const { ceilings, floors } = surfaces(map)
     const windows = placeWindows(map, rng)
@@ -48,15 +48,15 @@ export function bakeWizardMap(
     paintWindows(ctx, windows, rng)
     grain(ctx, 0, 0, width, height, 0.21, density)
     paintTorchLight(ctx, torches)
-    paintVines(ctx, map, ceilings, createRng(seed ^ 0x481))
-    paintBanners(ctx, map, ceilings, torches, createRng(seed ^ 0x482))
+    paintVines(ctx, map, ceilings, createRandom(seed ^ 0x481))
+    paintBanners(ctx, map, ceilings, torches, createRandom(seed ^ 0x482))
     paintContacts(ctx, map)
     forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, seed))
     paintPlatforms(ctx, map, 'wizard')
     paintLips(ctx, map, shade(W.stoneTop, 0.55))
     grain(ctx, 0, 0, width, height, 0.14, density)
     paintMoss(ctx, map, floors, rng)
-    paintCandles(ctx, map, floors, createRng(seed ^ 0x483), density)
+    paintCandles(ctx, map, floors, createRandom(seed ^ 0x483), density)
     paintTorches(ctx, torches, density)
     if (onTorch) for (const t of torches) onTorch(t.x, t.y - 5)
     return canvas
@@ -453,7 +453,7 @@ function candle(ctx: Ctx, x: number, y: number, h: number, d: number) {
 }
 
 function masonry(ctx: Ctx, map: MapGrid, windows: Window[], seed: number) {
-    const rng = createRng(seed ^ 0x2def)
+    const rng = createRandom(seed ^ 0x2def)
     const { bays, supports, inner } = surfaces(map)
     ctx.save()
     for (const { from, to, row } of bays) {

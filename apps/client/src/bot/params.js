@@ -39,7 +39,7 @@ export const DEFAULT_PARAMS = Object.freeze({
     hopChance: 0.5,
 })
 
-export const DIFFICULTY = Object.freeze({
+const DIFFICULTY = Object.freeze({
     easy: {
         reactionTicks: 15,
         reactionJitter: 5,

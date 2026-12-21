@@ -13,8 +13,6 @@ pub struct ProjectileSpawn {
     pub velocity_x: f32,
     pub velocity_y: f32,
 }
-
-/// Muzzle position of the held weapon, pulled back to stay out of walls.
 pub fn fire_origin(
     map: &impl TileMap,
     x: f32,
@@ -38,9 +36,6 @@ pub fn fire_origin(
     let back = (trace.distance - MUZZLE_WALL_GAP).max(0.0);
     (x + angle.cos() * back, y + angle.sin() * back)
 }
-
-/// Compute projectile spawn state at the muzzle for projectile weapons.
-/// Returns None for non-projectile weapon ids.
 pub fn compute_projectile_spawn(
     weapon_id: i32,
     muzzle_x: f32,
@@ -222,9 +217,9 @@ mod tests {
 
     #[test]
     fn ray_trace_hits_wall() {
-        let mut bricks = vec![0_u8; 64];
-        bricks[2 * 8 + 3] = 1;
-        let map = FlatTileMap::new(8, 8, bricks);
+        let mut tiles = vec![0_u8; 64];
+        tiles[2 * 8 + 3] = 1;
+        let map = FlatTileMap::new(8, 8, tiles);
 
         let hit = ray_trace(&map, 64.0, 40.0, 0.0, 200.0);
 
@@ -298,11 +293,11 @@ mod tests {
 
     #[test]
     fn fire_origin_stays_out_of_walls() {
-        let mut bricks = vec![0_u8; 256];
+        let mut tiles = vec![0_u8; 256];
         for row in 0..16 {
-            bricks[row * 16 + 7] = 1;
+            tiles[row * 16 + 7] = 1;
         }
-        let map = FlatTileMap::new(16, 16, bricks);
+        let map = FlatTileMap::new(16, 16, tiles);
         let (x, _) = fire_origin(&map, 7.0 * TILE_W - 10.0, 100.0, false, 0.0, 5);
         assert!(x < 7.0 * TILE_W);
     }

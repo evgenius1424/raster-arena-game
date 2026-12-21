@@ -1,5 +1,5 @@
 import './lab.css'
-import { hashString } from '@game/sprites'
+import { hashString } from '../core/random'
 import { getTheme, listThemes, type ItemId, type MapGrid, type ProjectileKind } from '../themes'
 import { mountCharacters } from './characters'
 import { SCENES, sceneFrame } from './scenes'
@@ -16,7 +16,7 @@ const ITEMS: ItemId[] = [
     'health100',
     'armor50',
     'armor100',
-    'quad',
+    'boost',
 ]
 const PROJECTILES: ProjectileKind[] = ['rocket', 'plasma', 'grenade', 'bfg']
 const SOLID: Record<string, 'neutral' | 'red' | 'blue'> = {

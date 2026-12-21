@@ -51,7 +51,7 @@ export function routeTo(graph, paths, target) {
     return route.reverse()
 }
 
-export function edgeCost(edge) {
+function edgeCost(edge) {
     if (edge.kind === 0) return edge.cost
     return edge.cost + (edge.start === Start.STILL ? STILL_START_COST : RUN_START_COST)
 }

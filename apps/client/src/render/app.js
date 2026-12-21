@@ -3,13 +3,12 @@ import { Assets } from 'pixi.js'
 import { activeTheme } from '../themes/active'
 
 export { activeTheme as theme }
-export const app = await initApp()
+const app = await initApp()
 export const { renderer, stage } = app
 
 export const backdrop = new PIXI.Container()
 export const world = new PIXI.Container()
 stage.addChild(backdrop, world)
-stage.visible = false
 
 export const shadows = new PIXI.Container()
 export const tiles = new PIXI.Container()

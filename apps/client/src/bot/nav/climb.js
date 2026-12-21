@@ -27,7 +27,7 @@ export function climbEdges(graph, { budget = 300, sideways = 8, onEdge } = {}) {
     return stats
 }
 
-export function climbEdge(graph, rollout, edge, budget, sideways) {
+function climbEdge(graph, rollout, edge, budget, sideways) {
     const node = graph.nodes[edge.from]
     const variant = {
         start: edge.start,
@@ -66,7 +66,7 @@ export function climbEdge(graph, rollout, edge, budget, sideways) {
     return { before, best, improved: compare(best, before) < 0 && best.ok, evaluations }
 }
 
-export function evaluateKeys(graph, rollout, node, variant, keys, to) {
+function evaluateKeys(graph, rollout, node, variant, keys, to) {
     let ok = true
     let margin = Infinity
     let nominal = null

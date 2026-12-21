@@ -3,7 +3,7 @@ export const PROFILES = {
     high: { maxLights: 16, maxParticles: 1500, fx: { lights: true, smoke: true, shadows: true } },
     ultra: { maxLights: 24, maxParticles: 1500, fx: { lights: true, smoke: true, shadows: true } },
 }
-export const DEFAULT_PROFILE = 'high'
+const DEFAULT_PROFILE = 'high'
 
 const STORAGE_KEY = 'dev.quality'
 const search = globalThis.location?.search ?? ''

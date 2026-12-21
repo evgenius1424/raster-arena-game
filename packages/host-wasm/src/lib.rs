@@ -50,10 +50,6 @@ impl WasmHost {
         self.host.sim().current_tick() as f64
     }
 
-    pub fn player_count(&self) -> u32 {
-        self.host.sim().player_count() as u32
-    }
-
     pub fn drain(&mut self) -> Vec<u8> {
         let mut frames = Vec::new();
         for out in self.host.drain() {

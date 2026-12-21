@@ -1,12 +1,12 @@
 use rand::Rng;
 
 use crate::constants::{
-    ARMOR_ABSORPTION, DAMAGE, DEFAULT_AMMO, FIRE_RATE, GAUNTLET_PLAYER_RADIUS, GAUNTLET_RANGE,
-    GRENADE_HIT_GRACE, HITSCAN_AABB_PADDING, MACHINE_RANGE, MAX_ARMOR, MAX_HEALTH, MEGA_HEALTH,
-    PICKUP_AMMO, PICKUP_RADIUS, PLAYER_HALF_H, PROJECTILE_AABB_RADIUS_SCALE, QUAD_DURATION,
-    QUAD_MULTIPLIER, RESPAWN_TIME, SELF_DAMAGE_REDUCTION, SELF_HIT_GRACE, SHOTGUN_BONUS_BASE,
-    SHOTGUN_BONUS_MAX, SHOTGUN_PELLETS, SHOTGUN_RANGE, SHOTGUN_SPREAD, SPAWN_OFFSET_X,
-    SPAWN_PROTECTION, TILE_H, TILE_W, WEAPON_PUSH,
+    ARMOR_ABSORPTION, BOOST_DURATION, BOOST_MULTIPLIER, DAMAGE, DEFAULT_AMMO, FIRE_RATE,
+    GAUNTLET_PLAYER_RADIUS, GAUNTLET_RANGE, GRENADE_HIT_GRACE, HITSCAN_AABB_PADDING, MACHINE_RANGE,
+    MAX_ARMOR, MAX_HEALTH, MEGA_HEALTH, PICKUP_AMMO, PICKUP_RADIUS, PLAYER_HALF_H,
+    PROJECTILE_AABB_RADIUS_SCALE, RESPAWN_TIME, SELF_DAMAGE_REDUCTION, SELF_HIT_GRACE,
+    SHOTGUN_BONUS_BASE, SHOTGUN_BONUS_MAX, SHOTGUN_PELLETS, SHOTGUN_RANGE, SHOTGUN_SPREAD,
+    SPAWN_OFFSET_X, SPAWN_PROTECTION, TILE_H, TILE_W, WEAPON_KNOCKBACK,
 };
 use crate::map::GameMap;
 use crate::physics::PlayerState;
@@ -258,7 +258,7 @@ pub fn apply_hit_actions(
                     }
                     apply_damage(attacker_id, target_id, final_damage, players, events);
                     if let Some((sx, sy)) = get_player_pos(attacker_id, players) {
-                        apply_push_on_hit(attacker_id, target_id, weapon_id, sx, sy, players);
+                        apply_hit_knockback(attacker_id, target_id, weapon_id, sx, sy, players);
                     }
                 }
             }
@@ -272,7 +272,7 @@ pub fn apply_hit_actions(
                 if let Some(target_id) = find_melee_target(attacker_id, hit_x, hit_y, players) {
                     apply_damage(attacker_id, target_id, damage, players, events);
                     if let Some((sx, sy)) = get_player_pos(attacker_id, players) {
-                        apply_push_on_hit(attacker_id, target_id, weapon_id, sx, sy, players);
+                        apply_hit_knockback(attacker_id, target_id, weapon_id, sx, sy, players);
                     }
                 }
             }
@@ -343,7 +343,7 @@ pub fn apply_projectile_hits(
             };
             if damage > 0.0 {
                 apply_damage(proj.owner_id, target_id, damage, players, events);
-                apply_push_on_hit(
+                apply_hit_knockback(
                     proj.owner_id,
                     target_id,
                     WeaponId::Plasma,
@@ -374,15 +374,19 @@ pub fn apply_explosions(
     for explosion in explosions {
         let base_damage = physics_core::explosion::base_damage(explosion.kind);
 
-        let attacker_quad = has_quad_damage(players, explosion.owner_id);
-        let knockback_scale = if attacker_quad { QUAD_MULTIPLIER } else { 1.0 };
+        let attacker_boosted = is_boosted(players, explosion.owner_id);
+        let knockback_scale = if attacker_boosted {
+            BOOST_MULTIPLIER
+        } else {
+            1.0
+        };
 
         for player in players.iter_mut() {
             if player.dead {
                 continue;
             }
 
-            let damage = match physics_core::explosion::apply_knockback_with_scale(
+            let damage = match physics_core::explosion::apply_knockback(
                 player,
                 explosion,
                 knockback_scale,
@@ -440,7 +444,7 @@ pub fn respawn_if_ready_with_rng(player: &mut PlayerState, map: &GameMap, rng: &
     if !player.dead || player.respawn_timer > 0 {
         return;
     }
-    let Some((row, col)) = map.random_respawn_with_rng(rng) else {
+    let Some((row, col)) = map.random_spawn(rng) else {
         return;
     };
     let x = col as f32 * TILE_W + SPAWN_OFFSET_X;
@@ -457,8 +461,8 @@ pub fn respawn_if_ready_with_rng(player: &mut PlayerState, map: &GameMap, rng: &
     player.ammo = DEFAULT_AMMO;
     player.current_weapon = WeaponId::Machine as i32;
     player.fire_cooldown = 0;
-    player.quad_damage = false;
-    player.quad_timer = 0;
+    player.boosted = false;
+    player.boost_timer = 0;
     player.spawn_protection = SPAWN_PROTECTION;
 }
 
@@ -473,8 +477,12 @@ fn apply_damage(
         .iter()
         .find(|p| p.id == attacker_id)
         .map_or(0, |p| p.team);
-    let attacker_quad = has_quad_damage(players, attacker_id);
-    let multiplier = if attacker_quad { QUAD_MULTIPLIER } else { 1.0 };
+    let attacker_boosted = is_boosted(players, attacker_id);
+    let multiplier = if attacker_boosted {
+        BOOST_MULTIPLIER
+    } else {
+        1.0
+    };
     let mut actual = damage * multiplier;
 
     let Some(player) = players.iter_mut().find(|p| p.id == target_id) else {
@@ -525,7 +533,7 @@ fn get_player_pos(player_id: u64, players: &[PlayerState]) -> Option<(f32, f32)>
         .map(|player| (player.x, player.y))
 }
 
-fn apply_push_on_hit(
+fn apply_hit_knockback(
     attacker_id: u64,
     target_id: u64,
     weapon_id: WeaponId,
@@ -533,23 +541,23 @@ fn apply_push_on_hit(
     source_y: f32,
     players: &mut [PlayerState],
 ) {
-    let mut strength = WEAPON_PUSH[weapon_id as usize];
+    let mut strength = WEAPON_KNOCKBACK[weapon_id as usize];
     if strength <= 0.0 {
         return;
     }
-    let attacker_quad = has_quad_damage(players, attacker_id);
-    if attacker_quad {
-        strength *= QUAD_MULTIPLIER;
+    let attacker_boosted = is_boosted(players, attacker_id);
+    if attacker_boosted {
+        strength *= BOOST_MULTIPLIER;
     }
     if let Some(target) = players
         .iter_mut()
         .find(|player| player.id == target_id && !player.dead)
     {
-        apply_push_impulse(target, source_x, source_y, strength);
+        apply_knockback_impulse(target, source_x, source_y, strength);
     }
 }
 
-fn apply_push_impulse(player: &mut PlayerState, source_x: f32, source_y: f32, strength: f32) {
+fn apply_knockback_impulse(player: &mut PlayerState, source_x: f32, source_y: f32, strength: f32) {
     let dx = source_x - player.x;
     let dy = source_y - player.y;
     if dx < -0.01 {
@@ -592,9 +600,9 @@ fn apply_item_effect(player: &mut PlayerState, item: &crate::map::MapItem) {
         ItemKind::Armor100 => {
             player.armor = (player.armor + 100).min(MAX_ARMOR);
         }
-        ItemKind::Quad => {
-            player.quad_damage = true;
-            player.quad_timer = QUAD_DURATION;
+        ItemKind::Boost => {
+            player.boosted = true;
+            player.boost_timer = BOOST_DURATION;
         }
         kind => {
             let weapon = kind.weapon_id().expect("weapon item");
@@ -630,11 +638,11 @@ fn fire_origin(map: &GameMap, player: &PlayerState) -> (f32, f32) {
     )
 }
 
-fn has_quad_damage(players: &[PlayerState], player_id: u64) -> bool {
+fn is_boosted(players: &[PlayerState], player_id: u64) -> bool {
     players
         .iter()
         .find(|player| player.id == player_id)
-        .map(|player| player.quad_damage)
+        .map(|player| player.boosted)
         .unwrap_or(false)
 }
 

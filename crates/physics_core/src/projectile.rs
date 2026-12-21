@@ -88,9 +88,6 @@ pub struct Explosion {
     pub kind: ProjectileKind,
     pub owner_id: u64,
 }
-
-/// Step a single projectile forward one tick.
-/// Returns Some(Explosion) if the projectile exploded, None otherwise.
 pub fn step_projectile(
     proj: &mut Projectile,
     map: &impl TileMap,
@@ -135,8 +132,6 @@ pub fn step_projectile(
 
     None
 }
-
-/// Gravity, drag and axis-separated bounces that settle on floors.
 pub fn step_grenade(proj: &mut Projectile, map: &impl TileMap) {
     proj.velocity_y = (proj.velocity_y + GRENADE_GRAVITY).min(GRENADE_MAX_FALL_SPEED);
     proj.velocity_x *= GRENADE_AIR_DRAG;
@@ -168,8 +163,6 @@ pub fn step_grenade(proj: &mut Projectile, map: &impl TileMap) {
         proj.y = new_y;
     }
 }
-
-/// Mark projectile as inactive and return explosion data.
 fn explode(proj: &mut Projectile) -> Explosion {
     proj.active = false;
     Explosion {
@@ -192,8 +185,6 @@ fn surface(blocked: f32, velocity: f32, tile: f32) -> f32 {
         (cell + 1.0) * tile + 0.01
     }
 }
-
-/// Calculate bounds for projectile out-of-bounds check.
 pub fn calculate_bounds(cols: i32, rows: i32) -> (f32, f32) {
     let max_x = cols as f32 * TILE_W + BOUNDS_MARGIN;
     let max_y = rows as f32 * TILE_H + BOUNDS_MARGIN;
@@ -207,11 +198,11 @@ mod tests {
     use crate::tilemap::FlatTileMap;
 
     fn floor_map() -> FlatTileMap {
-        let mut bricks = vec![0_u8; 32 * 32];
+        let mut tiles = vec![0_u8; 32 * 32];
         for col in 0..32 {
-            bricks[20 * 32 + col] = 1;
+            tiles[20 * 32 + col] = 1;
         }
-        FlatTileMap::new(32, 32, bricks)
+        FlatTileMap::new(32, 32, tiles)
     }
 
     #[test]

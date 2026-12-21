@@ -5,10 +5,8 @@ import {
     cleanupBotSprite,
     initPlayerSprites,
     refreshRigs,
-    setPlayerColor,
     updateBotSprites,
     updatePlayerSprite,
-    updateWeaponSprite,
 } from './sprites'
 import { renderMap, updateItemSprites } from './map'
 import {
@@ -36,7 +34,6 @@ addEventListener('resize', recalcCamera)
 
 export const Render = {
     initSprites,
-    setSceneReady,
     setHudVisible,
     setCameraFollow,
     applyTheme,
@@ -46,7 +43,6 @@ export const Render = {
     isFpsMeterVisible,
     setFpsMeterVisible,
     renderMap,
-    setPlayerColor,
     cleanupBotSprite,
     addRailShot,
     addShaftShot,
@@ -57,11 +53,6 @@ export const Render = {
 
 function initSprites(player) {
     initPlayerSprites(player)
-}
-
-function setSceneReady(visible) {
-    stage.visible = visible
-    hud.container.visible = visible
 }
 
 function setHudVisible(visible) {
@@ -129,7 +120,6 @@ function setNetDebugOverlay(text, visible) {
 
 function renderPlayers(player, bots) {
     updatePlayerSprite(player)
-    updateWeaponSprite(player)
     updateBotSprites(bots)
 }
 

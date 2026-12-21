@@ -1,6 +1,5 @@
-import { hashString } from '@game/sprites'
-import { MULTIPLAYER_SKINS } from '../core/models'
-import { seedRandom } from '../core/random'
+import { MULTIPLAYER_SKINS } from '../core/skins'
+import { hashString, seedRandom } from '../core/random'
 import { Bot } from '../bot/bot'
 import { noteHit } from '../render/motion'
 import { BotManager } from '../bot/manager'
@@ -13,12 +12,11 @@ import { Projectiles } from '../game/projectiles'
 import { World } from '../game/world'
 import { Render, frameTimings } from '../render'
 import { renderer, stage, theme } from '../render/app'
-import { loadAssets } from '../render/assets'
 import { createMapGrid } from '../render/map'
 import { listThemes } from '../themes'
 import { getView } from '../render/camera'
 import { setClock } from '../render/clock'
-import { fxStats, particleCount } from '../render/fx'
+import { fxStats, initFxTextures, particleCount } from '../render/fx'
 import { quality } from '../render/quality'
 import { seedVisualRandom } from '../render/random'
 import { SCENARIOS } from './scenarios'
@@ -69,11 +67,11 @@ async function createScene(scenario) {
     const seed = hashString(seedText)
     seedRandom(seed)
     seedVisualRandom(seed ^ 0x5f3759df)
-    await loadAssets()
+    initFxTextures()
     await Map.loadFromQuery()
     await preloadNavGraph(params.get('mapfile') ?? 'crucible')
     await document.fonts?.ready
-    Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+    Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
     Match.init('practice')
 
     const ctx = {
@@ -101,7 +99,6 @@ async function createScene(scenario) {
     })
     Render.initSprites(ctx.players[0])
     renderMap(ctx)
-    Render.setSceneReady(true)
     return ctx
 }
 
@@ -139,7 +136,7 @@ function spreadOut(players) {
 async function loadMap(ctx, name) {
     await Map.loadFromName(name)
     await preloadNavGraph(name)
-    Physics.setMap(Map.getRows(), Map.getCols(), Map.getBricksFlat())
+    Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
     Projectiles.clear()
     renderMap(ctx)
     for (const player of ctx.players) player.respawn()
@@ -178,7 +175,7 @@ function tick(ctx) {
     Physics.stepPlayers(ctx.players, 1)
     World.stepProjectiles()
     World.stepItems()
-    Match.advance(Physics.getFrameMs())
+    Match.advance(Physics.getTickMs())
 }
 
 async function measure(ctx, scenario, probe) {

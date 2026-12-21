@@ -3,9 +3,6 @@
     "version": "0.0.1",
     "private": true,
     "main": "pkg/host.js",
-    "scripts": {
-        "build:wasm": "cargo build -p host_wasm --release --target wasm32-unknown-unknown && wasm-bindgen --target web --out-dir pkg --out-name host ../../target/wasm32-unknown-unknown/release/host_wasm.wasm && wasm-opt -O3 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue pkg/host_bg.wasm -o pkg/host_bg.wasm"
-    },
     "files": [
         "pkg"
     ]

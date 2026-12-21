@@ -1,4 +1,7 @@
 node_modules
 dist
 package-lock.json
+target
 public/maps
+pkg
+.cache

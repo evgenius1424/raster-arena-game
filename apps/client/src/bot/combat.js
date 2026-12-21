@@ -1,5 +1,6 @@
-import { WeaponId } from '../core/helpers'
+import { WeaponId } from '../core/weaponId'
 import { Physics, PhysicsConstants } from '../game/physics'
+import { hasAmmo } from '../game/weaponChoice'
 
 const HIT_HALF = 14
 const SELF_SPLASH_SAFE = 72
@@ -26,11 +27,6 @@ export const WEAPON_PROFILE = {
     [WeaponId.BFG]: { ideal: 160, near: 80, far: 420, accuracy: 0.6 },
 }
 
-export function hasAmmo(player, weaponId) {
-    const ammo = player.ammo[weaponId]
-    return player.weapons[weaponId] && (ammo === -1 || ammo > 0)
-}
-
 export function weaponValue(player, weaponId, distance, target) {
     if (!hasAmmo(player, weaponId)) return 0
     const profile = WEAPON_PROFILE[weaponId]
@@ -51,7 +47,7 @@ export function weaponValue(player, weaponId, distance, target) {
     return (damage / rate) * accuracy * (0.6 + 0.4 * scarcity)
 }
 
-export function bestWeapon(player, distance, target) {
+export function mostValuableWeapon(player, distance, target) {
     let best = player.currentWeapon
     let bestValue = weaponValue(player, best, distance, target)
     for (let w = 0; w < PhysicsConstants.WEAPON_COUNT; w++) {
@@ -155,7 +151,7 @@ export function predictProjectile(projectile, ticks, out) {
     return n
 }
 
-export function weaponOfType(type) {
+function weaponOfType(type) {
     if (type === 'grenade') return WeaponId.GRENADE
     if (type === 'plasma') return WeaponId.PLASMA
     if (type === 'bfg') return WeaponId.BFG

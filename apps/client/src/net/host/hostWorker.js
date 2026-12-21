@@ -26,10 +26,6 @@ self.onmessage = async (event) => {
             host?.disconnect(msg.peer)
             flush()
             break
-        case 'recipe':
-            host?.set_recipe(msg.mode, msg.timeLimitS ?? 0, msg.fragLimit ?? 0)
-            flush()
-            break
         case 'stop':
             stop()
             break
