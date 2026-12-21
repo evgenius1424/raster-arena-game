@@ -18,6 +18,7 @@ const HEAP_MARKS = { 0: 'afterFirstMapChange', 2: 'afterBothMaps', 20: 'after20M
 const CHURN_MAPS = ['spire', 'crucible']
 
 export const SCENARIOS = {
+    reactions: { label: 'Hit and fall', frames: 540, actors: 1, pose: motion },
     idle: { label: 'Idle breathing', frames: 540, actors: 1, pose: motion },
     walk: { label: 'Walk', frames: 540, actors: 1, pose: motion },
     run: { label: 'Run and fire', frames: 540, actors: 1, pose: motion },
@@ -193,8 +194,13 @@ function motion({ players, scenario, memo }, frame) {
         (memo.spire ? 11 : jumping ? 23 : 13) * PhysicsConstants.TILE_H -
         PhysicsConstants.PLAYER_HALF_H -
         rise
-    p.velocityX = speed * (offset < duration ? 1 : -1)
+    p.velocityX = speed * (frame === 0 || (offset > 0 && offset <= duration) ? 1 : -1)
     p.velocityY = jump ? (t - 44) * 0.25 : 0
+    if (scenario === SCENARIOS.reactions) {
+        p.health = t < 15 ? 100 : t < 38 ? 90 : t < 62 ? 50 : 0
+        p.velocityX = t === 15 ? 1 : t === 38 || t === 62 ? -1 : 0
+        p.dead = t >= 62
+    }
     p.cacheOnGround = !jump
     p.aimAngle = p.prevAimAngle = scenario === SCENARIOS.backpedal ? Math.PI : 0
     p.crouch = crouch && t >= 15 && t < 95

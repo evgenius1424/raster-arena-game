@@ -11,6 +11,22 @@ export const RECOIL = [
     profile(5.2, 0.15, 1.8, 1.4, 0.55, 11), // BFG
 ]
 
+const hits = new WeakMap()
+
+export function noteHit(victim, attacker) {
+    if (attacker && victim !== attacker) hits.set(victim, Math.sign(victim.x - attacker.x))
+}
+
+export function hitDirection(player, lastVx) {
+    const fromSource = hits.get(player)
+    if (fromSource !== undefined) hits.delete(player)
+    return fromSource || Math.sign((player.velocityX ?? 0) - lastVx)
+}
+
+export function flinch(damage, direction, age) {
+    return direction * (damage >= 25 ? 0.19 : 0.085) * Math.exp(-age / 70)
+}
+
 export function createMotion() {
     return {
         hips: spring(),
@@ -51,12 +67,12 @@ export function updateMotion(m, p, pos, s, facing, grounded, distance, dt, now, 
         reset ||
         !Number.isFinite(dx) ||
         Math.abs(dx) > Math.max(5, Math.abs(vx) * dt + 3) ||
-        dx * Math.sign(vx) < -2 ||
+        (m.direction === Math.sign(vx) && dx * m.direction < -2) ||
         Math.abs(pos.y - m.y) > Math.abs(vy) * dt + 6
     const moving = grounded && Math.abs(vx) > 0.05
     const turn = m.facing !== facing
     if (snap) {
-        m.direction = m.phase = m.cooldown = 0
+        m.direction = m.phase = 0
         m.impact = m.kick = m.elapsed = 0
         m.weapon = -1
         for (const v of channels) m[v].x = m[v].v = 0
@@ -73,7 +89,8 @@ export function updateMotion(m, p, pos, s, facing, grounded, distance, dt, now, 
     else m.impact *= Math.exp(-0.24 * dt)
     if (!moving && m.direction && grounded) m.stop.v = 0.95
     const weight = Math.max(-1, Math.min(1, vx / 3.5))
-    const stance = (m.stance = step(m.crouch, +!!p.crouch, 0.55, dt))
+    m.crouched = !!p.crouch
+    const stance = (m.stance = step(m.crouch, Number(m.crouched), 0.55, dt))
     m.walk = step(m.gait, moving ? 1 : 0, 0.52, dt)
     const hip = step(m.hips, weight, 0.72, dt) * facing
     const torso = step(m.torso, weight, 0.45, dt) * facing
@@ -173,6 +190,7 @@ function spring() {
 }
 
 function step(s, target, w, dt) {
+    if (s.x === target && s.v === 0) return target
     const delta = s.x - target
     const j = (s.v + w * delta) * dt
     const decay = Math.exp(-w * dt)
@@ -187,7 +205,7 @@ function beginStep(m, x, s, facing) {
     m.anchor = x + foot.x * facing
     m.from = free.x
     m.height = free.y
-    m.stride = s.stride * (1 - 0.45 * m.stance)
+    m.stride = s.stride * (m.crouched ? 0.55 : 1)
     m.length = Math.max(3, m.stride + foot.x * facing * m.direction)
 }
 

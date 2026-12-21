@@ -8,6 +8,7 @@ export const SCENES = [
     ['', 'none'],
     ['empty', 'Empty arena'],
     ['shadows', 'Contact shadows'],
+    ['reactions', 'Hit and fall'],
     ['idle', 'Idle breathing'],
     ['walk', 'Walk'],
     ['run', 'Run and fire'],

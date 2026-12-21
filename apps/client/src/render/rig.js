@@ -1,4 +1,4 @@
-import { createMotion, updateMotion, updateWeapon, muzzle } from './motion'
+import { flinch, hitDirection, createMotion, updateMotion, updateWeapon, muzzle } from './motion'
 import { findSurface } from './surface'
 import * as PIXI from 'pixi.js'
 import { activeTheme as theme } from '../themes/active'
@@ -63,6 +63,9 @@ export function createRig(skinId) {
         lastTime: 0,
         baseTint: 0xffffff,
         hitUntil: 0,
+        hitAt: -Infinity,
+        hitDirection: 0,
+        damage: 0,
         last: null,
         dustPhase: 0,
     }
@@ -147,7 +150,10 @@ export function updateRig(rig, player, pos) {
     if (m.landing) contactListener?.('landing', player.id, pos.x, feetY, m.impact)
     if (m.plant) contactListener?.('plant', player.id, m.anchor, feetY, speed)
     const hip = { x: m.hipX, y: m.hipY }
-    const lean = m.lean
+    if (reset) rig.hitAt = -Infinity
+    const response =
+        now - rig.hitAt < 330 ? flinch(rig.damage, rig.hitDirection * facing, now - rig.hitAt) : 0
+    const lean = m.lean + response
     rig.gear.position.set(hip.x - 4, hip.y - 3)
     rig.gear.rotation = m.sway
     const half = sizes.hipSpread / 2
@@ -179,7 +185,8 @@ export function updateRig(rig, player, pos) {
         y: shoulder.y - Math.cos(lean) * sizes.neck,
     }
     rig.head.position.set(neck.x + m.headX, neck.y)
-    rig.head.rotation = m.headTurn + clamp(localAim * HEAD_TURN, -HEAD_TURN_MAX, HEAD_TURN_MAX)
+    rig.head.rotation =
+        response * 0.75 + m.headTurn + clamp(localAim * HEAD_TURN, -HEAD_TURN_MAX, HEAD_TURN_MAX)
 
     const art = setWeapon(rig, player.currentWeapon)
     const grip = player.crouch
@@ -238,6 +245,7 @@ function react(rig, player, pos, grounded, vy, speed, now) {
     const feet = pos.y + theme.sizes.hipY + theme.sizes.thigh + theme.sizes.shin
     const state = {
         health: player.health ?? 0,
+        vx: player.velocityX ?? 0,
         dead: !!player.dead,
         grounded,
         vy,
@@ -246,6 +254,12 @@ function react(rig, player, pos, grounded, vy, speed, now) {
     const last = rig.last
     rig.last = state
     if (!last) return
+    const direction = hitDirection(player, last.vx)
+    if (!last.dead && (state.dead || state.health < last.health)) {
+        rig.hitAt = now
+        rig.hitDirection = direction
+        rig.damage = last.health - state.health
+    }
     if (state.dead && !last.dead) playerDeath(pos.x, pos.y, skinTint(rig))
     if (state.dead) return
     if (state.spawn > last.spawn + 1 || (last.dead && !state.dead))
@@ -282,12 +296,32 @@ function hand(out, target, blend, give) {
 }
 
 function updateDead(rig, now) {
-    if (!rig.deadSince) rig.deadSince = now
+    const m = rig.motion
+    const { hipY, thigh, shin } = theme.sizes
+    const feet = hipY + thigh + shin
+    if (!rig.deadSince) {
+        rig.deadSince = now
+        rig.fall = rig.hitDirection || -m.facing
+        const run = grid && findSurface(grid, rig.root.x, rig.root.y + feet)
+        rig.floor = run ? run.row * grid.tileH : Infinity
+    }
     const t = now - rig.deadSince
     const k = Math.min(1, t / DEATH_FALL_MS)
-    const ease = 1 - (1 - k) * (1 - k)
-    rig.body.rotation = -ease * 1.45
-    rig.body.y = ease * 14
+    const settle = Math.max(0, t - DEATH_FALL_MS)
+    const rebound = Math.sin(settle * 0.032) * Math.exp(-settle / 85)
+    rig.body.scale.x = m.facing
+    const angle = (rig.body.rotation = rig.fall * (1.51 * k * k * (2 - k) - 0.14 * rebound))
+    const c = Math.cos(angle),
+        s = Math.sin(angle) * m.facing
+    const support = Math.max(
+        (feet - SOLE) * c + Math.max(m.front.x * s, m.back.x * s) + SOLE,
+        (rig.head.y - 5) * c + rig.head.x * s + 5,
+        rig.front.y * c + rig.front.x * s + 2,
+        rig.rear.y * c + rig.rear.x * s + 2,
+        5,
+    )
+    const drop = Number.isFinite(rig.floor) ? Math.max(0, rig.floor - rig.root.y - feet) * k * k : 0
+    rig.body.y = feet + drop - support - 2 * Math.abs(rebound)
     rig.weapon.visible = false
     rig.root.alpha = t > DEATH_FADE_MS ? Math.max(0, 1 - (t - DEATH_FADE_MS) / 600) : 1
 }

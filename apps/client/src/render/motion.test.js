@@ -1,6 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createMotion, updateMotion, updateWeapon, muzzle, RECOIL } from './motion.js'
+import {
+    noteHit,
+    hitDirection,
+    flinch,
+    createMotion,
+    updateMotion,
+    updateWeapon,
+    muzzle,
+    RECOIL,
+} from './motion.js'
 import { FOUNDRY_SIZES } from '../themes/foundry/character.ts'
 import { WIZARD_SIZES } from '../themes/wizard/character.ts'
 
@@ -118,6 +127,28 @@ test('main muzzle and rotation through kick, recovery and wall crop', () => {
                     }
                 }
 })
+test('incoming direction, knockback fallback and heavy flinch recovery', () => {
+    const p = { x: 100, velocityX: -2 }
+    noteHit(p, { x: 40 })
+    assert.equal(hitDirection(p, 0), 1)
+    assert.equal(hitDirection(p, 0), -1)
+    assert.ok(flinch(25, 1, 0) > flinch(24, 1, 0))
+    assert.ok(Math.abs(flinch(40, -1, 300)) < 0.005)
+})
+
+test('reversing at the same position keeps both feet continuous and a snap cannot retrigger fire', () => {
+    const m = createMotion()
+    for (let x = 0; x <= 8; x += 2)
+        updateMotion(m, { velocityX: 3 }, { x, y: 0 }, FOUNDRY_SIZES, 1, true, Infinity, 1, 100)
+    const before = [m.front.x, m.front.y, m.back.x, m.back.y]
+    updateWeapon(m, 2, 12, 1)
+    updateMotion(m, { velocityX: -3 }, { x: 8, y: 0 }, FOUNDRY_SIZES, 1, true, Infinity, 1, 110)
+    assert.deepEqual([m.front.x, m.front.y, m.back.x, m.back.y], before)
+    updateMotion(m, { velocityX: -3 }, { x: 54, y: 0 }, FOUNDRY_SIZES, 1, true, Infinity, 1, 120)
+    updateWeapon(m, 2, 11, 1)
+    assert.ok(!m.fired)
+})
+
 function sample(hz, s) {
     const m = createMotion(),
         out = []
@@ -126,7 +157,7 @@ function sample(hz, s) {
             x = 132 * Math.min(t, Math.max(0, 2 - t))
         updateMotion(
             m,
-            { velocityX: t <= 1 ? 3 : t <= 2 ? -3 : 0 },
+            { crouch: t > 0.5 && t <= 1.5, velocityX: t <= 1 ? 3 : t <= 2 ? -3 : 0 },
             { x, y: 0 },
             s,
             1,

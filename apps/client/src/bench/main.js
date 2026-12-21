@@ -2,6 +2,7 @@ import { hashString } from '@game/sprites'
 import { MULTIPLAYER_SKINS } from '../core/models'
 import { seedRandom } from '../core/random'
 import { Bot } from '../bot/bot'
+import { noteHit } from '../render/motion'
 import { BotManager } from '../bot/manager'
 import { getNavGraph, preloadNavGraph } from '../bot/nav/graph'
 import { Map } from '../game/map'
@@ -88,7 +89,10 @@ async function createScene(scenario) {
     else addActors(ctx, scenario.actors)
     World.configure({
         getPlayers: () => ctx.players,
-        onDamage: (victim, attacker) => BotManager.notifyDamage(victim, attacker),
+        onDamage: (victim, attacker) => {
+            noteHit(victim, attacker)
+            BotManager.notifyDamage(victim, attacker)
+        },
         localPlayer: ctx.players[0],
     })
     Render.initSprites(ctx.players[0])

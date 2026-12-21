@@ -7,6 +7,7 @@ import { Render } from '../render'
 import { Projectiles } from '../game/projectiles'
 import { loadAssets, ensureModelLoaded } from '../render/assets'
 import { Bot } from '../bot/bot'
+import { noteHit } from '../render/motion'
 import { BotManager } from '../bot/manager'
 import { preloadNavGraph } from '../bot/nav/graph'
 import { NetworkClient } from '../net/client'
@@ -103,7 +104,10 @@ spawnPlayer(localPlayer)
 setupPointerLock()
 World.configure({
     getPlayers: () => BotManager.getAllPlayers(),
-    onDamage: (victim, attacker) => BotManager.notifyDamage(victim, attacker),
+    onDamage: (victim, attacker) => {
+        noteHit(victim, attacker)
+        BotManager.notifyDamage(victim, attacker)
+    },
     localPlayer,
 })
 mountDevPanel(
