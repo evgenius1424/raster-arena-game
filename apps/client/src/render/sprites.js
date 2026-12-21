@@ -6,6 +6,7 @@ import { attachShadow, removeShadow, hideShadow, updateShadow } from './shadows'
 
 const local = { rig: null }
 const remoteRigs = new Map()
+let frame = 0
 
 export function initPlayerSprites(player) {
     if (local.rig) release(local.rig)
@@ -31,11 +32,10 @@ export function updatePlayerSprite(player) {
 export function updateWeaponSprite() {}
 
 export function updateBotSprites(bots) {
-    const seen = new Set()
+    frame++
     for (const bot of bots) {
         if (!bot) continue
         const player = bot.player
-        seen.add(player.id)
         let rig = remoteRigs.get(player.id)
         if (!rig || rig.skinId !== player.skin) {
             if (rig) release(rig)
@@ -44,12 +44,13 @@ export function updateBotSprites(bots) {
             attachShadow(rig)
             entities.addChild(rig.root)
         }
+        rig.seen = frame
         rig.root.visible = true
         updateRig(rig, player, getRenderPosition(player))
         updateShadow(rig)
     }
-    for (const [id, rig] of remoteRigs) {
-        if (!seen.has(id)) {
+    for (const rig of remoteRigs.values()) {
+        if (rig.seen !== frame) {
             rig.root.visible = false
             hideShadow(rig)
         }

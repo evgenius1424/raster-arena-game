@@ -106,6 +106,11 @@ export function updateRig(rig, player, pos) {
     const gap = now - rig.lastTime
     rig.lastTime = now
 
+    rig.root.position.set(pos.x, pos.y)
+    if (player.dead && rig.last?.dead) {
+        rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
+        return updateDead(rig, now)
+    }
     const sizes = theme.sizes
     const facing = facingOf(pos.aimAngle, player.facingLeft)
     const localAim = clampAngle(facing === 1 ? pos.aimAngle : Math.PI - pos.aimAngle)
@@ -113,8 +118,6 @@ export function updateRig(rig, player, pos) {
     const speed = Math.abs(player.velocityX ?? 0)
     const grounded = player.isOnGround?.() ?? Math.abs(vy) < 0.05
 
-    rig.root.x = pos.x
-    rig.root.y = pos.y
     rig.body.scale.x = facing
 
     const reset = rig.last?.dead || (player.spawnProtection ?? 0) > rig.last?.spawn + 1 || gap > 150
@@ -298,11 +301,16 @@ function updateDead(rig, now) {
     const feet = hipY + thigh + shin
     if (!rig.deadSince) {
         rig.deadSince = now
+        rig.settled = false
         rig.fall = rig.hitDirection || -m.facing
         const run = grid && findSurface(grid, rig.root.x, rig.root.y + feet)
         rig.floor = run ? run.row * grid.tileH : Infinity
     }
     const t = now - rig.deadSince
+    rig.root.alpha = t > DEATH_FADE_MS ? Math.max(0, 1 - (t - DEATH_FADE_MS) / 600) : 1
+    if (rig.settled && rig.settledY === rig.root.y) return
+    rig.settled = t > DEATH_FALL_MS + 650
+    rig.settledY = rig.root.y
     const k = Math.min(1, t / DEATH_FALL_MS)
     const settle = Math.max(0, t - DEATH_FALL_MS)
     const rebound = Math.sin(settle * 0.032) * Math.exp(-settle / 85)
@@ -320,14 +328,22 @@ function updateDead(rig, now) {
     const drop = Number.isFinite(rig.floor) ? Math.max(0, rig.floor - rig.root.y - feet) * k * k : 0
     rig.body.y = feet + drop - support - 2 * Math.abs(rebound)
     rig.weapon.visible = false
-    rig.root.alpha = t > DEATH_FADE_MS ? Math.max(0, 1 - (t - DEATH_FADE_MS) / 600) : 1
 }
 
 function placeLimb(limb, origin, target, a, b, bendSign) {
     const dx = target.x - origin.x
     const dy = target.y - origin.y
     const d = Math.sqrt(dx * dx + dy * dy)
-    const reach = clamp(d, Math.abs(a - b) + 0.01, a + b - 0.01)
+    if (d >= a + b) {
+        const scale = d / (a + b)
+        const angle = Math.atan2(-dx, dy)
+        limb.upper.position.set(origin.x, origin.y)
+        limb.lower.position.set(origin.x + (dx * a) / (a + b), origin.y + (dy * a) / (a + b))
+        limb.upper.rotation = limb.lower.rotation = angle
+        stretch(limb, scale)
+        return
+    }
+    const reach = Math.max(d, Math.abs(a - b) + 0.01)
     const along = (a * a + reach * reach - b * b) / (2 * reach)
     const side = bendSign * Math.sqrt(Math.max(0, a * a - along * along))
     const ux = d ? dx / d : 1,
@@ -336,16 +352,17 @@ function placeLimb(limb, origin, target, a, b, bendSign) {
         ey = uy * along - ux * side
     const upperAngle = Math.atan2(ey, ex)
     const lowerAngle = Math.atan2(uy * reach - ey, ux * reach - ex)
-    const scale = d > reach ? d / reach : 1
-    if (limb.stretch !== scale) {
-        limb.stretch = scale
-        limb.upper.scale.y = limb.upper.scale.x * scale
-        limb.lower.scale.y = limb.lower.scale.x * scale
-    }
+    if (limb.stretch !== 1) stretch(limb, 1)
     limb.upper.position.set(origin.x, origin.y)
     limb.upper.rotation = upperAngle - Math.PI / 2
-    limb.lower.position.set(origin.x + ex * scale, origin.y + ey * scale)
+    limb.lower.position.set(origin.x + ex, origin.y + ey)
     limb.lower.rotation = lowerAngle - Math.PI / 2
+}
+
+function stretch(limb, scale) {
+    limb.stretch = scale
+    limb.upper.scale.y = limb.upper.scale.x * scale
+    limb.lower.scale.y = limb.lower.scale.x * scale
 }
 
 function facingOf(aim, facingLeft) {
