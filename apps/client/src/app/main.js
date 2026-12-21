@@ -27,6 +27,7 @@ import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
 import { World } from '../game/world'
 import { applyWeaponInput, clearInputFrame } from '../game/input'
+import { chooseAutoSwitch, createWeaponTracker } from '../game/weaponChoice'
 import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
 import { copyText } from '../ui/clipboard'
 import { mountTitle } from '../ui/title'
@@ -89,6 +90,7 @@ Render.renderMap()
 if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 
 const state = { lastMouseY: Input.mouseY, lastAimAt: 0, drainMs: 0 }
+const weaponTracker = createWeaponTracker()
 const netPending = { weaponSwitch: -1, weaponScroll: 0 }
 
 Match.init(...readMatchParams())
@@ -482,6 +484,7 @@ function readHumanInput(player) {
         input.weaponScroll = Input.weaponScroll < 0 ? -1 : 1
         Input.weaponScroll = 0
     }
+    chooseAutoSwitch(weaponTracker, player, input, Settings.pickupSwitch)
 }
 
 function readAimDelta() {

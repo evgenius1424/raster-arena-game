@@ -1,4 +1,5 @@
-import { Sound } from '../core/helpers'
+import { Settings, Sound } from '../core/helpers'
+import { PickupSwitch } from '../game/weaponChoice'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
 import { listThemes } from '../themes'
@@ -81,11 +82,18 @@ const CONTROLS: [string, string][] = [
     ['Mouse or ↑ ↓', 'aim'],
     ['← →', 'look left or right'],
     ['Click or Space', 'fire'],
-    ['1 – 9 or wheel', 'switch weapon'],
+    ['Q  E', 'previous, next weapon'],
+    ['- or /   right ⇧', 'same, by the arrows'],
+    ['1 – 9 or wheel', 'pick weapon'],
     ['R', 'ready or rematch'],
     ['Tab', 'scores'],
     ['Esc', 'menu'],
     ['F', 'fullscreen'],
+]
+const PICKUP_CHOICES: [string, string][] = [
+    [PickupSwitch.BETTER, 'If better'],
+    [PickupSwitch.ALWAYS, 'Always'],
+    [PickupSwitch.NEVER, 'Never'],
 ]
 const thumbs = new Map<string, string>()
 const mapSources: Record<string, string> = { crucible: crucibleMap, spire: spireMap }
@@ -321,13 +329,27 @@ function settingsScreen(ctx: MenuContext) {
             'ra-chip',
         ),
     )
+    const pickupRow = row('Switch on pickup')
+    for (const [id, label] of PICKUP_CHOICES) {
+        pickupRow.append(
+            button(
+                label,
+                () => {
+                    Settings.setPickupSwitch(id)
+                    Sound.play('uiTick')
+                    ctx.rerender()
+                },
+                id === Settings.pickupSwitch ? 'ra-chip ra-on' : 'ra-chip',
+            ),
+        )
+    }
     const controls = el('div', 'ra-controls')
     for (const [keys, what] of CONTROLS) {
         const line = el('div', 'ra-control')
         line.append(span(keys, 'ra-keys'), span(what, 'ra-what'))
         controls.append(line)
     }
-    panel.append(themeRow, volumeRow, screenRow, heading('Controls', 'h3'), controls)
+    panel.append(themeRow, volumeRow, screenRow, pickupRow, heading('Controls', 'h3'), controls)
     return panel
 }
 
