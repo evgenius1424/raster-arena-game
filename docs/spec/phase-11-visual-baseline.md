@@ -56,3 +56,30 @@ It builds the client and serves the production build. Other options: `--scenario
 - Speed slider (0.1x–1x), pause (`p`) and frame step (`.`, 1/60 s) drive the character strip and the scene together.
 - The scene picker plays any benchmark scenario under the header with a fixed seed. `?scene=firing&seed=7` links to one.
 - In slow motion a scene shows the same frames for longer. Trails and beams are emitted per frame, so rendering extra in-between frames would change how they look.
+
+## Baseline, 2026-12-21
+
+Measured on an Apple M6 MacBook (12 GPU cores, 32 GB) in Chrome 159, first of two runs. GPU numbers are a 1440x900 window at pixel ratio 2, on battery; software numbers are SwiftShader at 1280x720, pixel ratio 1, on the same Mac. Times are ms of `frameMs`. Full data: `apps/client/bench/`.
+
+| Scenario      | GPU p50 / p95 / p99 | GPU frames over 8.3 / 16.7 ms | Draws per frame | Particle peak | Alloc per frame | Software p50 / p95 / p99 |
+| ------------- | ------------------- | ----------------------------- | --------------- | ------------- | --------------- | ------------------------ |
+| `empty`       | 4.5 / 4.7 / 4.8     | 0 / 0 of 600                  | 29              | 2             | 64 KB           | 16.3 / 20.5 / 23.0       |
+| `moving`      | 4.6 / 4.8 / 4.9     | 0 / 0 of 900                  | 21              | 37            | 83 KB           | 15.1 / 18.1 / 19.6       |
+| `firing`      | 6.1 / 8.2 / 8.6     | 34 / 0 of 900                 | 42              | 494           | 196 KB          | 21.9 / 25.6 / 30.5       |
+| `projectiles` | 6.5 / 8.6 / 10.1    | 69 / 0 of 900                 | 122             | 1767          | 555 KB          | 68.3 / 81.5 / 84.9       |
+| `explosions`  | 6.4 / 6.8 / 7.1     | 0 / 0 of 900                  | 36              | 328           | 138 KB          | 23.8 / 26.2 / 27.1       |
+| `combat`      | 4.8 / 5.7 / 7.8     | 26 / 0 of 3600                | 16              | 348           | 113 KB          | 15.9 / 18.4 / 19.5       |
+| `churn`       | 4.2 / 5.7 / 16.5    | 21 / 5 of 630                 | 33              | 187           | 130 KB          | 16.9 / 18.8 / 128.5      |
+
+Measured:
+
+- All counters matched between the two runs of every scenario, in both modes.
+- On the GPU, most of `frameMs` is `gpuWait`: 4.0 of 4.3 ms on average in the empty arena, 5.3 of 6.6 ms in `projectiles`. Rigs, effects, camera, HUD and draw together stay under 1.4 ms on average.
+- 8 rigs cost about 0.1 ms per frame.
+- `projectiles` hits the particle cap and drops 35202 low-priority particles over 15 s.
+- A map change takes 31 ms (median) to 278 ms (slowest) to reach the screen on the GPU.
+- Heap 20 map changes after the first: +3.6% on the GPU. In software mode +49% to +56%, because it starts with fewer buffers; both modes end at 23.0 MB. In a separate headless GPU check the heap was 23.3 MB after 21 loads and 23.5 MB after 63. GPU textures go from 93 to 95.
+
+Not measured: the iMac, the cloud container, the wizard theme's frame times, `low` against `high`, and Safari or Firefox.
+
+Seen in the code, not changed here: rail, shaft and melee effects age once per rendered frame, and projectile trails and lights emit once per rendered frame, so they last a shorter time and get denser at higher refresh rates.
