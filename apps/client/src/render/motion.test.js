@@ -153,6 +153,29 @@ test('reversing at the same position keeps both feet continuous and a snap canno
     assert.ok(!m.fired)
 })
 
+test('a hard landing or a wall stop at 30 fps is not mistaken for a teleport', () => {
+    const m = createMotion()
+    const frame = (x, y, vx, vy, grounded) =>
+        updateMotion(
+            m,
+            { velocityX: vx, velocityY: vy },
+            { x, y },
+            FOUNDRY_SIZES,
+            1,
+            grounded,
+            Infinity,
+            2,
+            100,
+        )
+    frame(0, 0, 3, 5, false)
+    frame(6, 10, 3, 5, false)
+    frame(12, 20, 3, 0, true)
+    assert.ok(m.landing && m.impact > 2)
+    const walk = m.walk
+    frame(18, 20, 0, 0, true)
+    assert.ok(m.walk > 0 && m.walk < 1 && walk > 0)
+})
+
 function sample(hz, s) {
     const m = createMotion(),
         out = []

@@ -45,6 +45,7 @@ export function createMotion() {
         direction: 0,
         facing: 1,
         grounded: false,
+        vx: 0,
         vy: 0,
         phase: 0,
         walk: 0,
@@ -63,12 +64,15 @@ export function updateMotion(m, p, pos, s, facing, grounded, distance, dt, now, 
     const vx = p.velocityX ?? 0,
         vy = p.velocityY ?? 0
     const dx = pos.x - m.x
+    // Landing or hitting a wall zeroes the velocity before this frame's travel is drawn.
+    const maxVx = Math.max(Math.abs(vx), Math.abs(m.vx))
+    const maxVy = Math.max(Math.abs(vy), Math.abs(m.vy))
     const snap =
         reset ||
         !Number.isFinite(dx) ||
-        Math.abs(dx) > Math.max(5, Math.abs(vx) * dt + 3) ||
+        Math.abs(dx) > Math.max(5, maxVx * dt + 3) ||
         (m.direction === Math.sign(vx) && dx * m.direction < -2) ||
-        Math.abs(pos.y - m.y) > Math.abs(vy) * dt + 6
+        Math.abs(pos.y - m.y) > maxVy * dt + 6
     const moving = grounded && Math.abs(vx) > 0.05
     const turn = m.facing !== facing
     if (snap) {
@@ -145,6 +149,7 @@ export function updateMotion(m, p, pos, s, facing, grounded, distance, dt, now, 
     }
     m.x = pos.x
     m.y = pos.y
+    m.vx = vx
     m.vy = vy
     m.grounded = grounded
     m.facing = facing
