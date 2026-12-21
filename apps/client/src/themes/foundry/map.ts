@@ -1,4 +1,3 @@
-import { skylight } from '../skylight'
 import { createRng, hash2, type Rng } from '@game/sprites'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import type { MapGrid } from '../types'
@@ -37,7 +36,6 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     paintPipes(ctx, map, width, height, rng)
     grain(ctx, 0, 0, width, height, 0.35, density)
     paintLampLight(ctx, lamps)
-    skylight(ctx, map, seed, '#78cbff')
     paintShadows(ctx, map)
     paintTiles(ctx, map, strips)
     grain(ctx, 0, 0, width, height, 0.12, density)
