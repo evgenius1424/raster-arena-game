@@ -232,7 +232,7 @@ function actions(): MenuActions {
 
 function weaponColor(weapon: number | null) {
     if (weapon === null) return undefined
-    return hex(theme.fx.muzzle[weapon] ?? theme.ui.text)
+    return hex(theme.fx.muzzle[weapon]?.color ?? theme.ui.text)
 }
 
 function isTyping(e: KeyboardEvent) {

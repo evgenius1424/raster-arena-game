@@ -1,3 +1,5 @@
+import { cycleWeapon } from './weaponChoice'
+
 const HALF_PI = Math.PI / 2
 
 export const KeyBit = Object.freeze({ UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8 })
@@ -56,15 +58,8 @@ export function applyWeaponInput(player, weaponSwitch, weaponScroll) {
         return
     }
     if (!weaponScroll) return
-    const direction = weaponScroll < 0 ? -1 : 1
-    const total = player.weapons.length
-    for (let step = 1; step <= total; step++) {
-        const next = (player.currentWeapon + direction * step + total) % total
-        if (player.weapons[next]) {
-            player.switchWeapon(next)
-            return
-        }
-    }
+    const next = cycleWeapon(player, weaponScroll < 0 ? -1 : 1)
+    if (next >= 0) player.switchWeapon(next)
 }
 
 export function aimPitch(player) {

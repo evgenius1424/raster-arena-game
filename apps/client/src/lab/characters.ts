@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js'
 import { getView } from '../render/camera'
 import { createRig, updateRig } from '../render/rig'
+import { advanceLabTime } from './time'
 
 const W = 360
 const H = 96
@@ -78,11 +79,11 @@ export async function mountCharacters(host: HTMLElement) {
         return { pose, rig, x: 22 + i * SPACING, cooldown: 0 }
     })
 
-    const start = performance.now()
+    const start = advanceLabTime(performance.now())
     let last = start
     const tick = () => {
         if (current !== app) return
-        const now = performance.now()
+        const now = advanceLabTime(performance.now())
         const t = (now - start) / 1000
         const ticks = (now - last) / 16
         last = now
@@ -105,7 +106,12 @@ export async function mountCharacters(host: HTMLElement) {
                 skin: p.skin ?? 'b',
                 isOnGround: () => !p.air,
             }
-            updateRig(a.rig, player, { x: a.x, y: GROUND + (p.air ? -6 : 0), aimAngle: aim })
+            updateRig(a.rig, player, {
+                x: a.x + player.velocityX * t * 50,
+                y: GROUND + (p.air ? -6 : 0),
+                aimAngle: aim,
+            })
+            a.rig.root.x = a.x
         }
         app.renderer.render(app.stage)
         requestAnimationFrame(tick)

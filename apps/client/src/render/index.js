@@ -1,3 +1,4 @@
+import { startLights } from './lights'
 import { backdrop, renderer, stage, theme, world } from './app'
 import { createHUD, updateHUD } from './hud'
 import {
@@ -19,6 +20,8 @@ import {
 } from './effects'
 import { initCamera, recalcCamera, updateCamera } from './camera'
 import { createFpsMeter } from './hud'
+
+export const frameTimings = { players: 0, effects: 0, camera: 0, hud: 0, draw: 0 }
 
 const hud = createHUD()
 const FPS_KEY = 'dev.fps'
@@ -58,13 +61,23 @@ function setSceneReady(visible) {
 
 function renderGame(player, bots = []) {
     const started = performance.now()
+    startLights(player)
     renderPlayers(player, bots)
+    const players = performance.now()
     renderEffects(player)
+    const effects = performance.now()
     updateCamera(player)
+    const camera = performance.now()
     updateHUD(player, hud)
-    const cpu = performance.now() - started
+    const prepared = performance.now()
     renderer.render(stage)
-    if (fpsMeter.text.visible) fpsMeter.tick(cpu, performance.now() - started - cpu)
+    const drawn = performance.now()
+    frameTimings.players = players - started
+    frameTimings.effects = effects - players
+    frameTimings.camera = camera - effects
+    frameTimings.hud = prepared - camera
+    frameTimings.draw = drawn - prepared
+    if (fpsMeter.text.visible) fpsMeter.tick(prepared - started, frameTimings.draw)
 }
 
 function isFpsMeterVisible() {
@@ -94,7 +107,9 @@ function renderEffects(player) {
 }
 
 function readFpsFlag() {
-    const param = new URLSearchParams(location.search).get('fps')
+    const params = new URLSearchParams(location.search)
+    if (params.has('bench')) return false
+    const param = params.get('fps')
     if (param !== null) return param === '1'
     return localStorage.getItem(FPS_KEY) === '1'
 }

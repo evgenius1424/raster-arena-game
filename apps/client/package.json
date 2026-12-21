@@ -13,11 +13,12 @@
         "format": "prettier --write .",
         "lint": "prettier --check .",
         "lab:shots": "node scripts/lab-shots.mjs",
+        "bench": "node scripts/bench.mjs",
         "bots:bake": "node botlab/bake.mjs",
         "bots:pursuit": "node botlab/pursuit.mjs",
         "bots:duel": "node botlab/duel.mjs",
         "bots:tune": "node botlab/tune.mjs",
-        "test": "tsx --test src/game/keyboard.test.js src/audio/audio.test.ts src/net/host/hostSim.test.ts src/net/p2p/signaling.test.ts src/net/lobby.test.ts src/net/tickStream.test.js",
+        "test": "node --import tsx --test src/audio/audio.test.ts src/net/host/hostSim.test.ts src/net/p2p/signaling.test.ts src/net/lobby.test.ts src/net/tickStream.test.js src/render/quality.test.js src/render/surface.test.js src/render/motion.test.js src/render/lighting.test.js src/bench/stats.test.js src/game/weaponChoice.test.js src/game/keyboard.test.js",
         "sound:report": "tsx scripts/sound-report.ts"
     },
     "dependencies": {

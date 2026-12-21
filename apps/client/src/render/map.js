@@ -5,9 +5,12 @@ import { items, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
 import { getView, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
+import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
 import { FX, emit } from './fx'
-import { weaponSprite } from './rig'
+import { setLightGrid } from './lights'
+import { setShadowGrid } from './shadows'
+import { setRigGrid, weaponSprite } from './rig'
 
 const TEAM_BY_COLOR = { 0xff4444: 'red', 0x4444ff: 'blue' }
 
@@ -33,7 +36,11 @@ export function renderMap() {
     const density = getView().density
     bakedTexture?.destroy(true)
     const started = performance.now()
-    const canvas = theme.bakeMap(createMapGrid(), mapSeed(), density)
+    const grid = createMapGrid()
+    setLightGrid(grid)
+    setShadowGrid(grid)
+    setRigGrid(grid)
+    const canvas = theme.bakeMap(grid, mapSeed(), density)
     bakedTexture = canvasTexture(canvas)
     const sprite = new PIXI.Sprite(bakedTexture)
     sprite.scale.set(1 / density)
@@ -48,7 +55,7 @@ export function renderMap() {
             ? weaponSprite(WEAPON_ITEM_MAP[item.type])
             : artSprite(theme.item(item.type, density))
         const color = isWeapon
-            ? (theme.fx.muzzle[WEAPON_ITEM_MAP[item.type]] ?? 0xffffff)
+            ? (theme.fx.muzzle[WEAPON_ITEM_MAP[item.type]]?.color ?? 0xffffff)
             : (theme.fx.item[item.type] ?? 0xffffff)
         const glow = new PIXI.Sprite(FX.glow)
         glow.anchor.set(0.5)
@@ -75,7 +82,7 @@ export function renderMap() {
 }
 
 export function updateItemSprites() {
-    const t = performance.now() / 1000
+    const t = clockNow() / 1000
     for (const entry of itemSprites) {
         if (entry.item.active !== entry.active) {
             entry.active = entry.item.active

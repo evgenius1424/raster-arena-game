@@ -27,13 +27,32 @@ export const FOUNDRY_WEAPON_NAMES = [
 
 export const FOUNDRY_FX: FxStyle = {
     projectile: {
-        rocket: { glow: 0xff8a2e, glowSize: 16, trail: 'smoke', trailColor: 0xff9a3d },
-        plasma: { glow: 0x45f3ff, glowSize: 9, trail: 'sparks', trailColor: 0x45f3ff },
+        rocket: {
+            light: { radius: 90, attack: 14, decay: 75, power: 0.32 },
+            glow: 0xff8a2e,
+            glowSize: 16,
+            trail: 'smoke',
+            trailColor: 0xff9a3d,
+        },
+        plasma: {
+            light: { radius: 69, attack: 14, decay: 75, power: 0.25 },
+            glow: 0x45f3ff,
+            glowSize: 9,
+            trail: 'sparks',
+            trailColor: 0x45f3ff,
+        },
         grenade: { glow: 0x7dff6a, glowSize: 6, trail: 'smoke', trailColor: 0x7dff6a },
-        bfg: { glow: 0x7dff6a, glowSize: 22, trail: 'sparks', trailColor: 0x7dff6a },
+        bfg: {
+            light: { radius: 112, attack: 14, decay: 75, power: 0.37 },
+            glow: 0x7dff6a,
+            glowSize: 22,
+            trail: 'sparks',
+            trailColor: 0x7dff6a,
+        },
     },
     explosion: {
         rocket: {
+            light: { radius: 133, attack: 0, decay: 390, power: 0.56 },
             core: 0xfff2d1,
             fire: 0xff8a2e,
             edge: 0xff3d1f,
@@ -42,6 +61,7 @@ export const FOUNDRY_FX: FxStyle = {
             sparks: 18,
         },
         grenade: {
+            light: { radius: 122, attack: 0, decay: 350, power: 0.56 },
             core: 0xfff2d1,
             fire: 0xffa340,
             edge: 0xff5a1f,
@@ -50,6 +70,7 @@ export const FOUNDRY_FX: FxStyle = {
             sparks: 16,
         },
         plasma: {
+            light: { radius: 70, attack: 0, decay: 175, power: 0.56 },
             core: 0xe2feff,
             fire: 0x45f3ff,
             edge: 0x1f6fd6,
@@ -58,6 +79,7 @@ export const FOUNDRY_FX: FxStyle = {
             sparks: 6,
         },
         bfg: {
+            light: { radius: 158, attack: 0, decay: 460, power: 0.56 },
             core: 0xeaffdf,
             fire: 0x7dff6a,
             edge: 0x1f9e3a,
@@ -67,15 +89,15 @@ export const FOUNDRY_FX: FxStyle = {
         },
     },
     muzzle: {
-        0: 0xffb347,
-        1: 0xffd27a,
-        2: 0xffb347,
-        3: 0x7dff6a,
-        4: 0xff8a2e,
-        5: 0x45f3ff,
-        6: 0x45f3ff,
-        7: 0xb36bff,
-        8: 0x7dff6a,
+        0: { color: 0xffb347, radius: 55, attack: 6, decay: 85, power: 0.23 },
+        1: { color: 0xffd27a, radius: 72, attack: 8, decay: 93, power: 0.19 },
+        2: { color: 0xffb347, radius: 105, attack: 5, decay: 158, power: 0.43 },
+        3: { color: 0x7dff6a, radius: 82, attack: 8, decay: 130, power: 0.3 },
+        4: { color: 0xff8a2e, radius: 98, attack: 6, decay: 165, power: 0.36 },
+        5: { color: 0x45f3ff, radius: 88, attack: 3, decay: 118, power: 0.34 },
+        6: { color: 0x45f3ff, radius: 70, attack: 8, decay: 108, power: 0.24 },
+        7: { color: 0xb36bff, radius: 70, attack: 5, decay: 90, power: 0.18 },
+        8: { color: 0x7dff6a, radius: 118, attack: 9, decay: 180, power: 0.42 },
     },
     rail: { core: 0xe2feff, glow: 0x45f3ff },
     shaft: { core: 0xf3e6ff, glow: 0xb36bff },

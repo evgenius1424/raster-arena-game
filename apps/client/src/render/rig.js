@@ -1,29 +1,35 @@
+import { registerRim } from './lights'
+import { flinch, hitDirection, createMotion, updateMotion, updateWeapon, muzzle } from './motion'
+import { findSurface } from './surface'
 import * as PIXI from 'pixi.js'
 import { activeTheme as theme } from '../themes/active'
 import { getView } from './camera'
+import { now as clockNow } from './clock'
 import { canvasTexture } from './textures'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { dustPuff, muzzleFlash, playerDeath, playerHit, playerSpawn, setMuzzle } from './effects'
 
 const BACK_SHADE = 0.38
 const WALL_GAP = 1
-const MIN_VISIBLE = 8
 const GRIP_MARGIN = 2
-const RECOIL_KICK = 3
-const RECOIL_DECAY = 0.75
 const DEATH_FALL_MS = 420
 const DEATH_FADE_MS = 1400
 const HEAD_TURN = 0.45
 const HEAD_TURN_MAX = 0.4
-const STRIDE_SINK = 1
 const SOLE = 1.2
 const HIT_TINT = 0xff9a8a
 const HIT_FLASH_MS = 90
 const LAND_MIN_SPEED = 2
 const RUN_DUST_SPEED = 2.5
-const CROUCH_HIP = 12.5
-const CROUCH_LEAN = 0.5
-const WALK_BLEND_RATE = 0.18
+let grid
+let contactListener
+
+export function setRigGrid(map) {
+    grid = map
+}
+export function onRigContact(listener) {
+    contactListener = listener
+}
 
 const partCache = new Map()
 const weaponCache = new Map()
@@ -42,18 +48,26 @@ export function createRig(skinId) {
         frontArm: { upper: s(), lower: s() },
         backLeg: { upper: s(), lower: s() },
         frontLeg: { upper: s(), lower: s() },
+        rim: s(),
         torso: s(),
         head: s(),
         weapon: s(),
         weaponId: -1,
         phase: 0,
+        stance: 0,
+        impact: 0,
         walk: 0,
-        recoil: 0,
-        lastCooldown: 0,
+        motion: createMotion(),
+        gear: s(),
+        rear: { x: 0, y: 0 },
+        front: { x: 0, y: 0 },
         deadSince: 0,
         lastTime: 0,
         baseTint: 0xffffff,
         hitUntil: 0,
+        hitAt: -Infinity,
+        hitDirection: 0,
+        damage: 0,
         last: null,
         dustPhase: 0,
     }
@@ -62,10 +76,12 @@ export function createRig(skinId) {
         rig.backArm.lower,
         rig.backLeg.upper,
         rig.backLeg.lower,
+        rig.gear,
         rig.torso,
         rig.frontLeg.upper,
         rig.frontLeg.lower,
         rig.head,
+        rig.rim,
         rig.weapon,
         rig.frontArm.upper,
         rig.frontArm.lower,
@@ -88,22 +104,27 @@ export function weaponSprite(weaponId) {
 
 export function updateRig(rig, player, pos) {
     if (rig.density !== getView().density) applyParts(rig)
-    const now = performance.now()
+    const now = clockNow()
     const dt = rig.lastTime ? Math.min(50, now - rig.lastTime) / 16.67 : 1
+    const gap = now - rig.lastTime
     rig.lastTime = now
 
+    rig.rim.visible = false
+    rig.root.position.set(pos.x, pos.y)
+    if (player.dead && rig.last?.dead) {
+        rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
+        return updateDead(rig, now)
+    }
     const sizes = theme.sizes
     const facing = facingOf(pos.aimAngle, player.facingLeft)
     const localAim = clampAngle(facing === 1 ? pos.aimAngle : Math.PI - pos.aimAngle)
-    const vx = (player.velocityX ?? 0) * facing
     const vy = player.velocityY ?? 0
     const speed = Math.abs(player.velocityX ?? 0)
     const grounded = player.isOnGround?.() ?? Math.abs(vy) < 0.05
 
-    rig.root.x = pos.x
-    rig.root.y = pos.y
     rig.body.scale.x = facing
 
+    const reset = rig.last?.dead || (player.spawnProtection ?? 0) > rig.last?.spawn + 1 || gap > 150
     react(rig, player, pos, grounded, vy, speed, now)
     rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
     if (player.dead) return updateDead(rig, now)
@@ -112,81 +133,113 @@ export function updateRig(rig, player, pos) {
     rig.body.y = 0
     rig.root.alpha = 1
 
-    const crouch = !!player.crouch
-    const stride = sizes.stride * (crouch ? 0.55 : 1)
-    const lift = sizes.stepLift * (crouch ? 0.5 : 1)
-    const targetWalk = grounded ? Math.min(1, speed / 1.2) : 0
-    rig.walk += (targetWalk - rig.walk) * Math.min(1, WALK_BLEND_RATE * dt)
-    if (grounded && speed > 0.05) rig.phase = (rig.phase + (speed * dt) / (4 * stride)) % 1
-
-    const ground = sizes.hipY + sizes.thigh + sizes.shin - SOLE
-    const sink = crouch ? 0 : rig.walk * STRIDE_SINK
-    const hip = { x: 0, y: (crouch ? CROUCH_HIP : sizes.hipY) + sink }
-    const lean = crouch
-        ? CROUCH_LEAN
-        : clamp(vx * 0.06, -0.18, 0.22) * rig.walk + (grounded ? 0 : -0.06)
-
-    const feet = legTargets(rig, grounded, crouch, vy, ground, stride, lift)
+    const m = rig.motion
+    const floor = sizes.hipY + sizes.thigh + sizes.shin
+    const feetY = pos.y + floor
+    const run = (rig.surface =
+        !grounded && vy > 0 && grid ? findSurface(grid, pos.x, feetY) : undefined)
+    updateMotion(
+        m,
+        player,
+        pos,
+        sizes,
+        facing,
+        grounded,
+        run ? run.row * grid.tileH - feetY : Infinity,
+        dt,
+        now,
+        reset,
+    )
+    updateWeapon(m, player.currentWeapon, player.fireCooldown ?? 0, dt)
+    rig.phase = m.phase
+    rig.walk = m.walk
+    rig.stance = m.stance
+    rig.impact = m.impact
+    if (m.landing) contactListener?.('landing', player.id, pos.x, feetY, m.impact)
+    if (m.plant) contactListener?.('plant', player.id, m.anchor, feetY, speed)
+    const hip = { x: m.hipX, y: m.hipY }
+    if (reset) rig.hitAt = -Infinity
+    const response =
+        now - rig.hitAt < 330 ? flinch(rig.damage, rig.hitDirection * facing, now - rig.hitAt) : 0
+    const lean = m.lean + response
+    rig.gear.position.set(hip.x - 4, hip.y - 3)
+    rig.gear.rotation = m.sway
     const half = sizes.hipSpread / 2
-    placeLimb(rig.backLeg, { x: hip.x - half, y: hip.y }, feet.back, sizes.thigh, sizes.shin, 1)
-    placeLimb(rig.frontLeg, { x: hip.x + half, y: hip.y }, feet.front, sizes.thigh, sizes.shin, 1)
+    placeLimb(
+        rig.backLeg,
+        { x: hip.x - half, y: hip.y },
+        { x: m.back.x, y: floor - SOLE - m.back.y },
+        sizes.thigh,
+        sizes.shin,
+        1,
+    )
+    placeLimb(
+        rig.frontLeg,
+        { x: hip.x + half, y: hip.y },
+        { x: m.front.x, y: floor - SOLE - m.front.y },
+        sizes.thigh,
+        sizes.shin,
+        1,
+    )
 
-    const shoulder = {
-        x: hip.x + Math.sin(lean) * sizes.torso,
-        y: hip.y - Math.cos(lean) * sizes.torso,
-    }
+    const sin = Math.sin(lean),
+        cos = Math.cos(lean)
+    const shoulderX = hip.x + sin * sizes.torso
+    const shoulderY = hip.y - cos * sizes.torso
     rig.torso.position.set(hip.x, hip.y)
     rig.torso.rotation = lean
-    const neck = {
-        x: shoulder.x + Math.sin(lean) * sizes.neck,
-        y: shoulder.y - Math.cos(lean) * sizes.neck,
-    }
-    rig.head.position.set(neck.x, neck.y)
-    rig.head.rotation = lean * 0.4 + clamp(localAim * HEAD_TURN, -HEAD_TURN_MAX, HEAD_TURN_MAX)
-
-    const cooldown = player.fireCooldown ?? 0
-    const fired = cooldown > rig.lastCooldown + 1
-    if (fired) rig.recoil = RECOIL_KICK
-    rig.lastCooldown = cooldown
-    rig.recoil *= Math.pow(RECOIL_DECAY, dt)
+    rig.head.position.set(shoulderX + sin * sizes.neck + m.headX, shoulderY - cos * sizes.neck)
+    rig.head.rotation =
+        response * 0.75 + m.headTurn + clamp(localAim * HEAD_TURN, -HEAD_TURN_MAX, HEAD_TURN_MAX)
 
     const art = setWeapon(rig, player.currentWeapon)
-    const grip = crouch ? PhysicsConstants.WEAPON_PIVOT.crouch : PhysicsConstants.WEAPON_PIVOT.stand
-    const barrel = PhysicsConstants.getBarrelLength(player.currentWeapon)
+    const grip = player.crouch
+        ? PhysicsConstants.WEAPON_PIVOT.crouch
+        : PhysicsConstants.WEAPON_PIVOT.stand
+    const barrel = rig.barrel
     const room = wallRoom(pos, facing, grip, localAim, barrel)
-    const reach = barrel - rig.recoil
-    const cut = clamp(reach - room, 0, Math.max(0, reach - MIN_VISIBLE))
-    const dir = { x: Math.cos(localAim), y: Math.sin(localAim) }
-    const tip = { x: grip.x + dir.x * reach, y: grip.y + dir.y * reach }
+    muzzle(m, pos, grip, localAim, barrel, room)
+    const cut = m.cut
+    const dir = { x: m.cos, y: m.sin }
+    const tip = { x: m.tipX, y: m.tipY }
     cropWeapon(rig, art, cut)
     rig.weapon.position.set(tip.x, tip.y)
-    rig.weapon.rotation = localAim
+    rig.weapon.rotation = m.rotation
     rig.weapon.visible = true
     const end = { x: tip.x - dir.x * cut, y: tip.y - dir.y * cut }
     const tipX = pos.x + end.x * facing
     const tipY = pos.y + end.y
-    const aimX = pos.x + (grip.x + dir.x * barrel) * facing
-    const aimY = pos.y + grip.y + dir.y * barrel
-    setMuzzle(player.id, tipX, tipY, aimX, aimY)
-    if (fired) muzzleFlash(tipX, tipY, pos.aimAngle, player.currentWeapon)
+    setMuzzle(player.id, tipX, tipY, m.aimX, m.aimY)
+    if (now >= rig.hitUntil && !(player.spawnProtection > 0)) registerRim(rig)
+    if (m.fired) muzzleFlash(tipX, tipY, pos.aimAngle, player.currentWeapon)
 
-    const rear = socket(tip, localAim, art.rearGrip, art.muzzle)
+    const rear = socket(tip, dir, art.rearGrip, art.muzzle)
     const front = art.frontGrip
-        ? keepVisible(socket(tip, localAim, art.frontGrip, art.muzzle), rear, end, dir)
+        ? keepVisible(socket(tip, dir, art.frontGrip, art.muzzle), rear, end, dir)
         : rear
+    if (m.grip.x === 1) {
+        rig.rear.dx = rig.rear.x - rear.x
+        rig.rear.dy = rig.rear.y - rear.y
+        rig.front.dx = rig.front.x - front.x
+        rig.front.dy = rig.front.y - front.y
+    }
+    hand(rig.rear, rear, m.grip.x, m.wrist)
+    hand(rig.front, front, m.grip.x, -m.wrist)
+    const armX = shoulderX + m.armX,
+        armY = shoulderY + m.elbow + 1
     const spread = sizes.shoulderSpread / 2
     placeLimb(
         rig.backArm,
-        { x: shoulder.x - spread, y: shoulder.y + 1 },
-        front,
+        { x: armX - spread, y: armY },
+        rig.front,
         sizes.upperArm,
         sizes.foreArm,
         -1,
     )
     placeLimb(
         rig.frontArm,
-        { x: shoulder.x + spread, y: shoulder.y + 1 },
-        rear,
+        { x: armX + spread, y: armY },
+        rig.rear,
         sizes.upperArm,
         sizes.foreArm,
         -1,
@@ -197,6 +250,7 @@ function react(rig, player, pos, grounded, vy, speed, now) {
     const feet = pos.y + theme.sizes.hipY + theme.sizes.thigh + theme.sizes.shin
     const state = {
         health: player.health ?? 0,
+        vx: player.velocityX ?? 0,
         dead: !!player.dead,
         grounded,
         vy,
@@ -205,6 +259,12 @@ function react(rig, player, pos, grounded, vy, speed, now) {
     const last = rig.last
     rig.last = state
     if (!last) return
+    const direction = hitDirection(player, last.vx)
+    if (!last.dead && (state.dead || state.health < last.health)) {
+        rig.hitAt = now
+        rig.hitDirection = direction
+        rig.damage = last.health - state.health
+    }
     if (state.dead && !last.dead) playerDeath(pos.x, pos.y, skinTint(rig))
     if (state.dead) return
     if (state.spawn > last.spawn + 1 || (last.dead && !state.dead))
@@ -213,8 +273,9 @@ function react(rig, player, pos, grounded, vy, speed, now) {
         rig.hitUntil = now + HIT_FLASH_MS
         playerHit(pos.x, pos.y)
     }
-    if (grounded && !last.grounded && last.vy > LAND_MIN_SPEED)
+    if (grounded && !last.grounded && last.vy > LAND_MIN_SPEED && !last.dead) {
         dustPuff(pos.x, feet, Math.min(1.5, last.vy / 5), 0)
+    }
     if (!grounded && last.grounded && vy < 0) dustPuff(pos.x, feet, 0.5, 0)
     if (grounded && speed > RUN_DUST_SPEED) {
         const step = Math.floor(rig.phase * 2)
@@ -234,56 +295,79 @@ function skinTint(rig) {
     return parseInt(theme.skinColor(rig.skinId).slice(1), 16)
 }
 
-function legTargets(rig, grounded, crouch, vy, ground, stride, lift) {
-    if (!grounded) {
-        if (vy < 0) return { front: { x: 5, y: ground - 8 }, back: { x: -4, y: ground - 3 } }
-        return { front: { x: 4, y: ground - 3 }, back: { x: -4, y: ground - 1 } }
-    }
-    const idle = crouch
-        ? { front: { x: 7, y: ground }, back: { x: -6, y: ground } }
-        : { front: { x: 3.5, y: ground }, back: { x: -3.5, y: ground } }
-    const gait = {
-        front: gaitFoot(rig.phase, stride, lift, ground),
-        back: gaitFoot((rig.phase + 0.5) % 1, stride, lift, ground),
-    }
-    const w = rig.walk
-    return {
-        front: { x: lerp(idle.front.x, gait.front.x, w), y: lerp(idle.front.y, gait.front.y, w) },
-        back: { x: lerp(idle.back.x, gait.back.x, w), y: lerp(idle.back.y, gait.back.y, w) },
-    }
-}
-
-function gaitFoot(p, stride, lift, ground) {
-    if (p < 0.5) return { x: stride * (1 - 4 * p), y: ground }
-    const t = (p - 0.5) * 2
-    const ease = t * t * (3 - 2 * t)
-    return { x: -stride + 2 * stride * ease, y: ground - lift * Math.sin(Math.PI * t) }
+function hand(out, target, blend, give) {
+    out.x = target.x + (out.dx ?? 0) * blend
+    out.y = target.y + (out.dy ?? 0) * blend + give
 }
 
 function updateDead(rig, now) {
-    if (!rig.deadSince) rig.deadSince = now
+    const m = rig.motion
+    const { hipY, thigh, shin } = theme.sizes
+    const feet = hipY + thigh + shin
+    if (!rig.deadSince) {
+        rig.deadSince = now
+        rig.settled = false
+        rig.fall = rig.hitDirection || -m.facing
+        const run = grid && findSurface(grid, rig.root.x, rig.root.y + feet)
+        rig.floor = run ? run.row * grid.tileH : Infinity
+    }
     const t = now - rig.deadSince
-    const k = Math.min(1, t / DEATH_FALL_MS)
-    const ease = 1 - (1 - k) * (1 - k)
-    rig.body.rotation = -ease * 1.45
-    rig.body.y = ease * 14
-    rig.weapon.visible = false
     rig.root.alpha = t > DEATH_FADE_MS ? Math.max(0, 1 - (t - DEATH_FADE_MS) / 600) : 1
+    if (rig.settled && rig.settledY === rig.root.y) return
+    rig.settled = t > DEATH_FALL_MS + 650
+    rig.settledY = rig.root.y
+    const k = Math.min(1, t / DEATH_FALL_MS)
+    const settle = Math.max(0, t - DEATH_FALL_MS)
+    const rebound = Math.sin(settle * 0.032) * Math.exp(-settle / 85)
+    rig.body.scale.x = m.facing
+    const angle = (rig.body.rotation = rig.fall * (1.51 * k * k * (2 - k) - 0.14 * rebound))
+    const c = Math.cos(angle),
+        s = Math.sin(angle) * m.facing
+    const support = Math.max(
+        (feet - SOLE) * c + Math.max(m.front.x * s, m.back.x * s) + SOLE,
+        (rig.head.y - 5) * c + rig.head.x * s + 5,
+        rig.front.y * c + rig.front.x * s + 2,
+        rig.rear.y * c + rig.rear.x * s + 2,
+        5,
+    )
+    const drop = Number.isFinite(rig.floor) ? Math.max(0, rig.floor - rig.root.y - feet) * k * k : 0
+    rig.body.y = feet + drop - support - 2 * Math.abs(rebound)
+    rig.weapon.visible = false
 }
 
 function placeLimb(limb, origin, target, a, b, bendSign) {
     const dx = target.x - origin.x
     const dy = target.y - origin.y
-    const d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 0.01, a + b - 0.01)
-    const base = Math.atan2(dy, dx)
-    const offset = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1))
-    const upperAngle = base - bendSign * offset
-    const elbow = { x: origin.x + Math.cos(upperAngle) * a, y: origin.y + Math.sin(upperAngle) * a }
-    const lowerAngle = Math.atan2(target.y - elbow.y, target.x - elbow.x)
+    const d = Math.sqrt(dx * dx + dy * dy)
+    if (d >= a + b) {
+        const scale = d / (a + b)
+        const angle = Math.atan2(-dx, dy)
+        limb.upper.position.set(origin.x, origin.y)
+        limb.lower.position.set(origin.x + (dx * a) / (a + b), origin.y + (dy * a) / (a + b))
+        limb.upper.rotation = limb.lower.rotation = angle
+        stretch(limb, scale)
+        return
+    }
+    const reach = Math.max(d, Math.abs(a - b) + 0.01)
+    const along = (a * a + reach * reach - b * b) / (2 * reach)
+    const side = bendSign * Math.sqrt(Math.max(0, a * a - along * along))
+    const ux = d ? dx / d : 1,
+        uy = d ? dy / d : 0
+    const ex = ux * along + uy * side,
+        ey = uy * along - ux * side
+    const upperAngle = Math.atan2(ey, ex)
+    const lowerAngle = Math.atan2(uy * reach - ey, ux * reach - ex)
+    if (limb.stretch !== 1) stretch(limb, 1)
     limb.upper.position.set(origin.x, origin.y)
     limb.upper.rotation = upperAngle - Math.PI / 2
-    limb.lower.position.set(elbow.x, elbow.y)
+    limb.lower.position.set(origin.x + ex, origin.y + ey)
     limb.lower.rotation = lowerAngle - Math.PI / 2
+}
+
+function stretch(limb, scale) {
+    limb.stretch = scale
+    limb.upper.scale.y = limb.upper.scale.x * scale
+    limb.lower.scale.y = limb.lower.scale.x * scale
 }
 
 function facingOf(aim, facingLeft) {
@@ -309,10 +393,9 @@ function keepVisible(point, rear, end, dir) {
 
 function cropWeapon(rig, art, cut) {
     const step = Math.round(cut * 2) / 2
-    const id = `${rig.weaponId}:${art.density}`
-    if (rig.weaponCut === step && rig.weaponCutId === id) return
+    if (rig.weaponCut === step && rig.weaponCutArt === art) return
     rig.weaponCut = step
-    rig.weaponCutId = id
+    rig.weaponCutArt = art
     const key = `${rig.weaponId}:${art.density}:${step}`
     let tex = weaponCache.get(key)
     if (!tex) {
@@ -334,21 +417,21 @@ function cropWeapon(rig, art, cut) {
     )
 }
 
-function socket(pivot, angle, point, origin) {
+function socket(pivot, dir, point, origin) {
     const lx = point.x - origin.x
     const ly = point.y - origin.y
-    const c = Math.cos(angle)
-    const s = Math.sin(angle)
+    const c = dir.x,
+        s = dir.y
     return { x: pivot.x + lx * c - ly * s, y: pivot.y + lx * s + ly * c }
 }
 
 function setWeapon(rig, weaponId) {
-    const art = theme.weapon(weaponId, rig.density)
-    if (rig.weaponId !== weaponId) {
-        rig.weaponId = weaponId
-        rig.weapon.texture = weaponTexture(weaponId, art)
-        anchor(rig.weapon, { ...art, pivot: art.muzzle })
-    }
+    if (rig.weaponId === weaponId) return rig.art
+    const art = (rig.art = theme.weapon(weaponId, rig.density))
+    rig.barrel = PhysicsConstants.getBarrelLength(weaponId)
+    rig.weaponId = weaponId
+    rig.weapon.texture = weaponTexture(weaponId, art)
+    anchor(rig.weapon, { ...art, pivot: art.muzzle })
     return art
 }
 
@@ -363,9 +446,11 @@ function weaponTexture(weaponId, art) {
 }
 
 function applyParts(rig) {
+    rig.backLeg.stretch = rig.frontLeg.stretch = rig.backArm.stretch = rig.frontArm.stretch = 1
     rig.density = getView().density
     const front = getParts(rig.skinId, rig.density, 0)
     const back = getParts(rig.skinId, rig.density, BACK_SHADE)
+    setPart(rig.gear, front.gear)
     setPart(rig.torso, front.torso)
     setPart(rig.head, front.head)
     setPart(rig.frontArm.upper, front.upperArm)
@@ -402,10 +487,6 @@ function anchor(sprite, art) {
         (art.pivot.y * art.density) / art.canvas.height,
     )
     sprite.scale.set(1 / art.density)
-}
-
-function lerp(a, b, t) {
-    return a + (b - a) * t
 }
 
 function clamp(v, lo, hi) {

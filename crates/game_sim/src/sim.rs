@@ -608,7 +608,7 @@ fn apply_input_to_state(input: &PlayerInput, state: &mut PlayerState) {
 
         for step in 1..=total {
             let next = (state.current_weapon + dir * step).rem_euclid(total);
-            if state.weapons[next as usize] {
+            if state.weapons[next as usize] && state.ammo[next as usize] != 0 {
                 state.current_weapon = next;
                 break;
             }
@@ -689,7 +689,7 @@ mod tests {
         let state = &mut sim.players.states[0];
         assert_eq!(state.current_weapon, WeaponId::Machine as i32);
         assert_eq!(state.ammo, physics_core::constants::DEFAULT_AMMO);
-        assert_eq!(state.weapons.iter().filter(|&&owned| owned).count(), 2);
+        assert_eq!(state.weapons.iter().filter(|&&owned| owned).count(), 4);
         apply_input_to_state(
             &PlayerInput {
                 weapon_switch: Some(WeaponId::Bfg),
@@ -839,6 +839,7 @@ mod tests {
         sim.join(PlayerId(1), "a".to_string()).ok().unwrap();
         sim.step(0);
         sim.players.states[0].weapons = [true; crate::constants::WEAPON_COUNT];
+        sim.players.states[0].ammo = physics_core::constants::FULL_AMMO;
         let before = sim.players.states[0].current_weapon;
         let scroll = PlayerInput {
             weapon_scroll: 1,
@@ -851,6 +852,28 @@ mod tests {
         }
         let total = crate::constants::WEAPON_COUNT as i32;
         assert_eq!(sim.players.states[0].current_weapon, (before + 1) % total);
+    }
+
+    #[test]
+    fn weapon_scroll_skips_weapons_without_ammo() {
+        let mut state = PlayerState::new(1);
+        state.weapons = [true; crate::constants::WEAPON_COUNT];
+        state.ammo = physics_core::constants::FULL_AMMO;
+        state.ammo[2] = 0;
+        state.ammo[3] = 0;
+        state.current_weapon = 1;
+        let next = PlayerInput {
+            weapon_scroll: 1,
+            ..Default::default()
+        };
+        apply_input_to_state(&next, &mut state);
+        assert_eq!(state.current_weapon, 4);
+        let prev = PlayerInput {
+            weapon_scroll: -1,
+            ..Default::default()
+        };
+        apply_input_to_state(&prev, &mut state);
+        assert_eq!(state.current_weapon, 1);
     }
 
     #[test]

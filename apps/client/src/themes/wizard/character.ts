@@ -35,7 +35,7 @@ export function wizardSkinColor(skinId: string): string {
 
 export function wizardCharacter(skin: string, darken: number, density: number): CharacterArt {
     const robe = toHex(skin)
-    const parts = { head, torso, upperArm, foreArm, thigh, shin }
+    const parts = { gear, head, torso, upperArm, foreArm, thigh, shin }
     const out = {} as Record<keyof CharacterArt, Art>
     for (const [name, draw] of Object.entries(parts)) {
         out[name as keyof CharacterArt] = draw(robe, density)
@@ -330,4 +330,28 @@ function dim(art: Art, amount: number) {
     ctx.fillStyle = rgba('#05040a', amount)
     ctx.fillRect(0, 0, art.canvas.width, art.canvas.height)
     ctx.restore()
+}
+
+function gear(robe: string, d: number): Art {
+    const { canvas, ctx } = createArt(15, 15, d)
+    ctx.fillStyle = shade(robe, -0.32)
+    ctx.strokeStyle = W.ink
+    ctx.lineWidth = 0.8
+    ctx.beginPath()
+    ctx.moveTo(7, 1)
+    ctx.quadraticCurveTo(6, 9, 1, 12)
+    ctx.lineTo(7, 11)
+    ctx.lineTo(9, 13)
+    ctx.lineTo(14, 11)
+    ctx.lineTo(12, 1)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.strokeStyle = shade(robe, 0.32)
+    ctx.beginPath()
+    ctx.moveTo(5, 10)
+    ctx.lineTo(8, 9)
+    ctx.lineTo(10, 11)
+    ctx.stroke()
+    return { canvas, density: d, pivot: { x: 8, y: 2 } }
 }

@@ -1,4 +1,5 @@
 import { initWasm } from '../wasm/client'
 
 await initWasm()
-await import('./main')
+if (new URLSearchParams(location.search).has('bench')) await import('../bench/main')
+else await import('./main')

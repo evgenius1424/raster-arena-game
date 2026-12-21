@@ -158,3 +158,11 @@ canvas.px {
     margin: 0;
     color: #c9d3e6;
 }
+
+.scene {
+    display: block;
+    width: 100%;
+    height: 80vh;
+    border: 0;
+    border-bottom: 1px solid #161c29;
+}

@@ -1,7 +1,7 @@
 import { createRng, hash2, type Rng } from '@game/sprites'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import type { MapGrid } from '../types'
-import { findRuns, forEachSolid, isCeiling, lowestSolidRow, reachBelow, type Run } from '../grid'
+import { surfaces, paintContacts, paintLips, forEachSolid, reachBelow, type Run } from '../grid'
 import { C } from './palette'
 
 const PANEL_W = 64
@@ -23,12 +23,7 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     const { canvas, ctx } = createArt(width, height, density)
     const rng = createRng(seed)
 
-    const floorRow = lowestSolidRow(map)
-    const ceilings = findRuns(map, (c, r) => isCeiling(map, c, r, floorRow))
-    const platforms = findRuns(
-        map,
-        (c, r) => map.solid(c, r) && !map.solid(c, r - 1) && !map.solid(c, r + 1),
-    )
+    const { ceilings, platforms } = surfaces(map)
     const lamps = placeLamps(map, ceilings, rng)
     const strips = platforms.filter(() => rng() < 0.45)
 
@@ -36,8 +31,9 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     paintPipes(ctx, map, width, height, rng)
     grain(ctx, 0, 0, width, height, 0.35, density)
     paintLampLight(ctx, lamps)
-    paintShadows(ctx, map)
+    paintContacts(ctx, map)
     paintTiles(ctx, map, strips)
+    paintLips(ctx, map, C.edgeLight)
     grain(ctx, 0, 0, width, height, 0.12, density)
     paintStripGlow(ctx, map, strips)
     paintCables(ctx, map, ceilings, rng)
@@ -105,19 +101,6 @@ function paintPipes(ctx: Ctx, map: MapGrid, width: number, height: number, rng: 
             ctx.fill()
         }
     }
-}
-
-function paintShadows(ctx: Ctx, map: MapGrid) {
-    ctx.save()
-    ctx.shadowColor = 'rgba(0,0,0,0.75)'
-    ctx.shadowBlur = 10
-    ctx.shadowOffsetX = 3
-    ctx.shadowOffsetY = 6
-    ctx.fillStyle = '#000'
-    forEachSolid(map, (col, row) =>
-        ctx.fillRect(col * map.tileW, row * map.tileH, map.tileW, map.tileH),
-    )
-    ctx.restore()
 }
 
 function paintTiles(ctx: Ctx, map: MapGrid, strips: Run[]) {

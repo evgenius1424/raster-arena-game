@@ -1,4 +1,3 @@
-import { selectWeapon } from '../game/keyboard'
 import { Input, Settings, Sound, WeaponId } from '../core/helpers'
 import { SkinId } from '../core/models'
 import { Map } from '../game/map'
@@ -8,6 +7,7 @@ import { Render } from '../render'
 import { Projectiles } from '../game/projectiles'
 import { loadAssets, ensureModelLoaded } from '../render/assets'
 import { Bot } from '../bot/bot'
+import { noteHit } from '../render/motion'
 import { BotManager } from '../bot/manager'
 import { preloadNavGraph } from '../bot/nav/graph'
 import { NetworkClient } from '../net/client'
@@ -27,6 +27,7 @@ import { getGameTicket } from '../lib/api'
 import { Match } from '../game/match'
 import { World } from '../game/world'
 import { applyWeaponInput, clearInputFrame } from '../game/input'
+import { chooseAutoSwitch, createWeaponTracker } from '../game/weaponChoice'
 import { mountOverlay, refreshMenu, showMenu } from '../ui/overlay'
 import { copyText } from '../ui/clipboard'
 import { mountTitle } from '../ui/title'
@@ -88,6 +89,7 @@ Render.renderMap()
 if (!window.__GAME_ROOM_ID) Render.setSceneReady(true)
 
 const state = { lastMouseY: Input.mouseY, drainMs: 0 }
+const weaponTracker = createWeaponTracker()
 const netPending = { weaponSwitch: -1, weaponScroll: 0 }
 
 Match.init(...readMatchParams())
@@ -103,7 +105,10 @@ spawnPlayer(localPlayer)
 setupPointerLock()
 World.configure({
     getPlayers: () => BotManager.getAllPlayers(),
-    onDamage: (victim, attacker) => BotManager.notifyDamage(victim, attacker),
+    onDamage: (victim, attacker) => {
+        noteHit(victim, attacker)
+        BotManager.notifyDamage(victim, attacker)
+    },
     localPlayer,
 })
 mountDevPanel(
@@ -470,14 +475,15 @@ function readHumanInput(player) {
     input.lookRight = Input.lookRight
     input.fire = Input.isFiring && !player.dead
     input.pitchDelta += readAimDelta()
-    if (Input.weaponKeys.length) {
-        input.weaponSwitch = selectWeapon(player, Input.weaponKeys)
-        Input.weaponKeys.length = 0
+    if (Input.weaponSwitch >= 0) {
+        input.weaponSwitch = Input.weaponSwitch
+        Input.weaponSwitch = -1
     }
     if (Input.weaponScroll) {
         input.weaponScroll = Input.weaponScroll < 0 ? -1 : 1
         Input.weaponScroll = 0
     }
+    chooseAutoSwitch(weaponTracker, player, input, Settings.pickupSwitch)
 }
 
 function readAimDelta() {

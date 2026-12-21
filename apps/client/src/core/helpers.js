@@ -1,5 +1,6 @@
-import { createKeyboardAim } from '../game/keyboard'
 import { Sound } from '../audio/sound'
+import { createKeyboardAim } from '../game/keyboard'
+import { PickupSwitch } from '../game/weaponChoice'
 
 export const WeaponId = {
     GAUNTLET: 0,
@@ -12,6 +13,28 @@ export const WeaponId = {
     SHAFT: 7,
     BFG: 8,
 }
+
+export const WEAPON_STEP_KEYS = Object.freeze({
+    KeyQ: -1,
+    KeyE: 1,
+    Slash: -1,
+    ShiftRight: 1,
+    PageUp: -1,
+    PageDown: 1,
+})
+
+const HELD_INPUTS = [
+    'keyUp',
+    'keyDown',
+    'keyLeft',
+    'keyRight',
+    'aimUp',
+    'aimDown',
+    'lookLeft',
+    'lookRight',
+    'mouseDown',
+    'fireKeyDown',
+]
 
 export const Utils = { trunc: Math.trunc }
 
@@ -32,7 +55,7 @@ export const Input = {
     mouseDown: false,
     fireKeyDown: false,
     pointerLocked: false,
-    weaponKeys: [],
+    weaponSwitch: -1,
     weaponScroll: 0,
     get isFiring() {
         return this.mouseDown || this.fireKeyDown
@@ -46,6 +69,15 @@ export const MapEditor = { show() {}, setContent() {} }
 export { Sound }
 
 initInputHandlers()
+
+export function resetInput() {
+    for (const key of HELD_INPUTS) Input[key] = false
+    Input.keyboardAim.reset()
+    Input.weaponSwitch = -1
+    Input.weaponScroll = 0
+    Input.mouseDeltaX = 0
+    Input.mouseDeltaY = 0
+}
 
 function createSettings() {
     const KEY = 'aimSensitivity'
@@ -75,13 +107,24 @@ function createSettings() {
         return val === '1' || val === 'true'
     }
 
+    const storedPickup = localStorage.getItem('weaponPickupSwitch')
+    const pickupModes = Object.values(PickupSwitch)
+
     return {
         keyboardSensitivity: Math.max(50, Math.min(200, readInt('keyboardSensitivity', 100))),
         setKeyboardSensitivity(percent) {
             this.keyboardSensitivity = Math.max(50, Math.min(200, percent))
             localStorage.setItem('keyboardSensitivity', String(this.keyboardSensitivity))
+            return this.keyboardSensitivity
         },
         aimSensitivity: initial,
+        pickupSwitch: pickupModes.includes(storedPickup) ? storedPickup : PickupSwitch.BETTER,
+        setPickupSwitch(value) {
+            if (!pickupModes.includes(value)) return this.pickupSwitch
+            this.pickupSwitch = value
+            localStorage.setItem('weaponPickupSwitch', value)
+            return this.pickupSwitch
+        },
         setAimSensitivity(value) {
             this.aimSensitivity = clamp(value)
             localStorage.setItem(KEY, String(this.aimSensitivity))
@@ -125,8 +168,7 @@ function initInputHandlers() {
     }
 
     const handleKey = (e, pressed) => {
-        if (pressed && (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented))
-            return
+        if (pressed && (e.repeat || e.metaKey || e.ctrlKey || e.altKey)) return
         if (
             pressed &&
             (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
@@ -143,8 +185,18 @@ function initInputHandlers() {
                     performance.now(),
                 )
             }
-        } else if (pressed && /^(Digit[1-9]|KeyQ|KeyE|Comma|Period)$/.test(e.code)) {
-            Input.weaponKeys.push(e.code)
+            return
+        }
+
+        const step = WEAPON_STEP_KEYS[e.code]
+        if (step) {
+            e.preventDefault()
+            if (pressed) Input.weaponScroll += step
+            return
+        }
+
+        if (pressed && e.keyCode >= 49 && e.keyCode <= 57) {
+            Input.weaponSwitch = e.keyCode - 49
             e.preventDefault()
         }
     }
@@ -187,25 +239,4 @@ function initInputHandlers() {
         Input.mouseDeltaX = 0
         Input.mouseDeltaY = 0
     })
-}
-
-export function resetInput() {
-    for (const key of [
-        'keyUp',
-        'keyDown',
-        'keyLeft',
-        'keyRight',
-        'aimUp',
-        'aimDown',
-        'lookLeft',
-        'lookRight',
-        'mouseDown',
-        'fireKeyDown',
-    ]) {
-        Input[key] = false
-    }
-    Input.keyboardAim.reset()
-    Input.weaponKeys.length = 0
-    Input.weaponScroll = 0
-    Input.mouseDeltaX = Input.mouseDeltaY = 0
 }

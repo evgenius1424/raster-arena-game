@@ -1,4 +1,5 @@
 import { Settings, Sound } from '../core/helpers'
+import { PickupSwitch } from '../game/weaponChoice'
 import { Match } from '../game/match'
 import { activeTheme as theme } from '../themes/active'
 import { listThemes } from '../themes'
@@ -77,18 +78,22 @@ const LENGTHS: Record<string, string> = {
     arena: 'First to 5 rounds',
 }
 const CONTROLS: [string, string][] = [
-    ['A D', 'run and face direction'],
-    ['W S', 'jump or crouch'],
+    ['W A S D', 'move, jump, crouch'],
     ['Mouse or ↑ ↓', 'aim · tap or hold'],
-    ['← →', 'turn while stopped'],
+    ['← →', 'look left or right'],
     ['Click or Space', 'fire'],
-    ['Q / E or , / .', 'previous / next'],
-    ['1 – 9', 'weapon slot'],
-    ['Wheel', 'cycle weapons'],
+    ['Q  E', 'previous, next weapon'],
+    ['- or /   right ⇧', 'same, by the arrows'],
+    ['1 – 9 or wheel', 'pick weapon'],
     ['R', 'ready or rematch'],
     ['Tab', 'scores'],
     ['Esc', 'menu'],
     ['F', 'fullscreen'],
+]
+const PICKUP_CHOICES: [string, string][] = [
+    [PickupSwitch.BETTER, 'If better'],
+    [PickupSwitch.ALWAYS, 'Always'],
+    [PickupSwitch.NEVER, 'Never'],
 ]
 const thumbs = new Map<string, string>()
 const mapSources: Record<string, string> = { crucible: crucibleMap, spire: spireMap }
@@ -310,14 +315,10 @@ function settingsScreen(ctx: MenuContext) {
         )
     }
     const aimRow = row('Keyboard aim')
-    const adjustAim = (delta: number) => {
-        Settings.setKeyboardSensitivity(Settings.keyboardSensitivity + delta)
-        ctx.rerender()
-    }
     aimRow.append(
-        button('−', () => adjustAim(-10), 'ra-small'),
+        button('−', () => setKeyboardAim(-10, ctx), 'ra-small'),
         span(`${Settings.keyboardSensitivity}%`, 'ra-value'),
-        button('+', () => adjustAim(10), 'ra-small'),
+        button('+', () => setKeyboardAim(10, ctx), 'ra-small'),
     )
     const volume = Math.round(Sound.getVolume() * 100)
     const volumeRow = row('Volume')
@@ -334,13 +335,35 @@ function settingsScreen(ctx: MenuContext) {
             'ra-chip',
         ),
     )
+    const pickupRow = row('Switch on pickup')
+    for (const [id, label] of PICKUP_CHOICES) {
+        pickupRow.append(
+            button(
+                label,
+                () => {
+                    Settings.setPickupSwitch(id)
+                    Sound.play('uiTick')
+                    ctx.rerender()
+                },
+                id === Settings.pickupSwitch ? 'ra-chip ra-on' : 'ra-chip',
+            ),
+        )
+    }
     const controls = el('div', 'ra-controls')
     for (const [keys, what] of CONTROLS) {
         const line = el('div', 'ra-control')
         line.append(span(keys, 'ra-keys'), span(what, 'ra-what'))
         controls.append(line)
     }
-    panel.append(themeRow, volumeRow, aimRow, screenRow, heading('Controls', 'h3'), controls)
+    panel.append(
+        themeRow,
+        volumeRow,
+        aimRow,
+        screenRow,
+        pickupRow,
+        heading('Controls', 'h3'),
+        controls,
+    )
     return panel
 }
 
@@ -528,6 +551,12 @@ function switchTheme(id: string) {
     const params = new URLSearchParams(location.search)
     params.set('theme', id)
     location.search = params.toString()
+}
+
+function setKeyboardAim(delta: number, ctx: MenuContext) {
+    Settings.setKeyboardSensitivity(Settings.keyboardSensitivity + delta)
+    Sound.play('uiTick')
+    ctx.rerender()
 }
 
 function setVolume(delta: number, ctx: MenuContext) {
