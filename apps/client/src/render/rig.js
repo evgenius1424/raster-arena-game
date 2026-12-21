@@ -15,7 +15,7 @@ const DEATH_FALL_MS = 420
 const DEATH_FADE_MS = 1400
 const HEAD_TURN = 0.45
 const HEAD_TURN_MAX = 0.4
-const STRIDE_SINK = 1.15
+const STRIDE_SINK = 1
 const SOLE = 1.2
 const HIT_TINT = 0xff9a8a
 const HIT_FLASH_MS = 90
@@ -116,7 +116,6 @@ export function updateRig(rig, player, pos) {
     rig.body.y = 0
     rig.root.alpha = 1
 
-    // Keep the gun and world transform on gameplay time. Only the skeleton eases.
     const blend = 1 - Math.exp(-0.34 * dt)
     const stance = (rig.stance += (Number(!!player.crouch) - rig.stance) * blend)
     const air = (rig.air += (Number(!grounded) - rig.air) * blend)
@@ -124,14 +123,11 @@ export function updateRig(rig, player, pos) {
     const lift = sizes.stepLift * (1 - 0.5 * stance)
     const targetWalk = grounded ? Math.min(1, speed / 1.2) : 0
     rig.walk += (targetWalk - rig.walk) * (1 - Math.pow(1 - WALK_BLEND_RATE, dt))
-    // Reverse the planted foot when backing away while firing.
     if (grounded && speed > 0.05) rig.phase = (rig.phase + (vx * dt) / (4 * stride) + 1) % 1
 
     const ground = sizes.hipY + sizes.thigh + sizes.shin - SOLE
-    const cycle = rig.phase * 4 * Math.PI
-    const sink = rig.walk * (STRIDE_SINK + 0.8 * Math.sin(cycle))
-    const breath =
-        (1 - rig.walk) * (1 - air) * 0.34 * Math.sin(now * 0.0034 + String(rig.skinId).length)
+    const sink = rig.walk * STRIDE_SINK
+    const breath = (1 - rig.walk) * (1 - air) * 0.34 * Math.sin(now * 0.0034)
     const hip = { x: 0, y: lerp(sizes.hipY + sink + breath + rig.impact, CROUCH_HIP, stance) }
     rig.impact *= Math.exp(-0.24 * dt)
     const targetLean = lerp(
@@ -254,7 +250,6 @@ function skinTint(rig) {
 }
 
 function legTargets(rig, stance, vy, ground, stride, lift) {
-    // The leading knee opens gradually through the apex.
     const fall = clamp(0.5 + vy / 6, 0, 1)
     function foot(phase, restX, airX, height) {
         const target = gaitFoot(phase, stride, lift, ground)

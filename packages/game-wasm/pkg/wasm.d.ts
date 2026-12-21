@@ -397,9 +397,7 @@ export interface InitOutput {
     readonly wasmweaponkernel_spawn_velocity_x: (a: number) => number;
     readonly wasmweaponkernel_spawn_velocity_y: (a: number) => number;
     readonly wasmweaponkernel_spawn_y: (a: number) => number;
-    readonly wasmweaponkernel_origin_x: (a: number) => number;
-    readonly wasmweaponkernel_origin_y: (a: number) => number;
-    readonly wasmweaponkernel_spawn_x: (a: number) => number;
+    readonly wasmphysicskernel_new: () => number;
     readonly get_hit_radius_rocket: () => number;
     readonly get_max_health: () => number;
     readonly get_mega_health: () => number;
@@ -413,7 +411,9 @@ export interface InitOutput {
     readonly get_shotgun_bonus_max: () => number;
     readonly get_spawn_offset_x: () => number;
     readonly get_tile_h: () => number;
-    readonly wasmphysicskernel_new: () => number;
+    readonly wasmweaponkernel_origin_x: (a: number) => number;
+    readonly wasmweaponkernel_origin_y: (a: number) => number;
+    readonly wasmweaponkernel_spawn_x: (a: number) => number;
     readonly wasm_decode_server_message: (a: number, b: number) => any;
     readonly wasm_encode_hello: (a: number, b: number) => [number, number];
     readonly wasm_encode_input: (a: bigint, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number];
