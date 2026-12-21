@@ -18,6 +18,12 @@ const HEAP_MARKS = { 0: 'afterFirstMapChange', 2: 'afterBothMaps', 20: 'after20M
 const CHURN_MAPS = ['spire', 'crucible']
 
 export const SCENARIOS = {
+    shotgun: { label: 'Shotgun beside wall', frames: 540, actors: 1, pose: lighting },
+    machine: { label: 'Machine gun burst', frames: 540, actors: 1, pose: lighting },
+    plasma: { label: 'Plasma corridor', frames: 540, actors: 1, pose: lighting },
+    rocket: { label: 'Rocket flight', frames: 540, actors: 1, pose: lighting },
+    ceiling: { label: 'Blast under ceiling', frames: 540, actors: 1, pose: lighting },
+    wall: { label: 'Blast beside thin wall', frames: 540, actors: 1, pose: lighting },
     reactions: { label: 'Hit and fall', frames: 540, actors: 1, pose: motion },
     idle: { label: 'Idle breathing', frames: 540, actors: 1, pose: motion },
     walk: { label: 'Walk', frames: 540, actors: 1, pose: motion },
@@ -212,4 +218,50 @@ function motion({ players, scenario, memo }, frame) {
               : WeaponId.SHOTGUN
     p.fireCooldown =
         (scenario === SCENARIOS.recoil || scenario === SCENARIOS.run) && cycle === 15 ? 12 : 0
+}
+
+function lighting({ players, scenario, memo }, frame) {
+    const p = players[0]
+    const { TILE_W: w, TILE_H: h, PLAYER_HALF_H } = PhysicsConstants
+    const t = frame % 90
+    memo.spire ??= new URLSearchParams(location.search).get('mapfile') === 'spire'
+    const spire = memo.spire
+    const wall = spire ? 16 : 13
+    const floor = spire ? 11 : 9
+    const lane =
+        scenario === SCENARIOS.plasma ||
+        scenario === SCENARIOS.rocket ||
+        scenario === SCENARIOS.ceiling
+    const row = lane ? (spire ? 11 : 13) : floor
+    const col = lane ? (spire ? 16 : 12.6) : wall + 1.42
+    p.x = p.prevX = col * w
+    p.y = p.prevY = row * h - PLAYER_HALF_H
+    p.velocityX = p.velocityY = p.spawnProtection = 0
+    p.aimAngle = p.prevAimAngle = lane ? 0 : Math.PI
+    p.cacheOnGround = true
+    const plasma = scenario === SCENARIOS.plasma
+    const machine = scenario === SCENARIOS.machine
+    const blast = scenario === SCENARIOS.ceiling || scenario === SCENARIOS.wall
+    p.currentWeapon = machine
+        ? WeaponId.MACHINE
+        : plasma
+          ? WeaponId.PLASMA
+          : scenario === SCENARIOS.shotgun
+            ? WeaponId.SHOTGUN
+            : WeaponId.ROCKET
+    p.fireCooldown =
+        !blast && (t === 15 || (machine && t > 15 && t < 46 && (t - 15) % 6 === 0)) ? 12 : 0
+    if (blast && t === 15) {
+        if (lane) Render.addExplosion((spire ? 16.6 : 13.6) * w, (spire ? 1.9 : 10.7) * h, 'rocket')
+        else Render.addExplosion(wall * w + 10, (floor - 1.8) * h, 'rocket')
+    }
+    if (!lane || blast) return
+    const x = p.x + 31,
+        y = p.y - 7
+    memo.shot ??= Projectiles.create(plasma ? 'plasma' : 'rocket', x, y, 3, 0, p.id)
+    const shot = memo.shot
+    shot.active = t >= 15 && t < ((spire ? 18.9 : 17.9) * w - x) / (plasma ? 4 : 2.5) + 15
+    shot.x = shot.prevX = x + (t - 15) * (plasma ? 4 : 2.5)
+    shot.y = shot.prevY = y
+    shot.age = t - 15
 }
