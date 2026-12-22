@@ -3,6 +3,7 @@ export const PROFILES = {
         maxLights: 6,
         maxParticles: 750,
         fx: {
+            ragdoll: false,
             props: false,
             decals: false,
             lights: false,
@@ -14,12 +15,28 @@ export const PROFILES = {
     high: {
         maxLights: 16,
         maxParticles: 1500,
-        fx: { props: true, decals: true, lights: true, smoke: true, rain: true, shadows: true },
+        fx: {
+            ragdoll: true,
+            props: true,
+            decals: true,
+            lights: true,
+            smoke: true,
+            rain: true,
+            shadows: true,
+        },
     },
     ultra: {
         maxLights: 24,
         maxParticles: 1500,
-        fx: { props: true, decals: true, lights: true, smoke: true, rain: true, shadows: true },
+        fx: {
+            ragdoll: true,
+            props: true,
+            decals: true,
+            lights: true,
+            smoke: true,
+            rain: true,
+            shadows: true,
+        },
     },
 }
 const DEFAULT_PROFILE = 'high'

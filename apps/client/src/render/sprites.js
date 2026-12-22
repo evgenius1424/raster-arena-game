@@ -1,5 +1,5 @@
 import { getRenderPosition } from './camera'
-import { entities } from './app'
+import { entities, ragdolls } from './app'
 import { createRig, destroyRig, updateRig } from './rig'
 import { attachShadow, removeShadow, hideShadow, updateShadow } from './shadows'
 
@@ -25,7 +25,7 @@ export function updatePlayerSprite(player) {
     }
     local.rig.root.visible = true
     updateRig(local.rig, player, getRenderPosition(player))
-    updateShadow(local.rig)
+    layer(local.rig, player)
 }
 
 export function updateBotSprites(bots) {
@@ -44,7 +44,7 @@ export function updateBotSprites(bots) {
         rig.seen = frame
         rig.root.visible = true
         updateRig(rig, player, getRenderPosition(player))
-        updateShadow(rig)
+        layer(rig, player)
     }
     for (const rig of remoteRigs.values()) {
         if (rig.seen !== frame) {
@@ -68,4 +68,10 @@ function wears(rig, player) {
 function release(rig) {
     removeShadow(rig)
     destroyRig(rig)
+}
+
+function layer(rig, player) {
+    const target = player.dead ? ragdolls : entities
+    if (rig.root.parent !== target) target.addChild(rig.root)
+    updateShadow(rig)
 }

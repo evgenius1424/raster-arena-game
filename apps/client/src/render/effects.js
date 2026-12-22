@@ -1,3 +1,5 @@
+import { ragdolls } from './app'
+import { blastRagdoll } from './ragdoll'
 import { blastProps, nudgeProps } from './props'
 import { advance, acquire, releaseMissing, profiles } from './trails'
 import { quality } from './quality'
@@ -92,6 +94,7 @@ export function addExplosion(x, y, type, proj) {
               grenade ? WeaponId.GRENADE : bfg ? WeaponId.BFG : WeaponId.ROCKET,
           )
     blastProps(x, y, r)
+    for (const root of ragdolls.children) blastRagdoll(root.ragdoll, x, y, r)
     const face = hitFace(grid, theme.id, x, y, proj?.velocityX, proj?.velocityY, plasma ? 4 : 8)
     if (face) {
         if (quality.fx.decals) mark(marks, face, grid, clockNow(), true)
