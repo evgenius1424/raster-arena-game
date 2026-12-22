@@ -4,6 +4,7 @@ import { openFloors, surfaces, forEachSolid, paintLips, paintContacts } from '..
 import { paintPlatforms } from '../materials'
 import type { MapGrid } from '../types'
 
+type Building = { x: number; y: number; width: number; color: string }
 type Source = { x: number; y: number; color: string }
 type Ctx = CanvasRenderingContext2D
 const brick = ['#232630', '#292c34', '#2d3039', '#222630', '#33353b']
@@ -19,14 +20,13 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number) {
         [1, '#949da8'],
     ])
     ctx.fillRect(0, 0, w, h)
-    skyline(ctx, w, h, seed)
+    const city = skyline(ctx, w, h, seed)
     ctx.fillStyle = vGradient(ctx, 0, h, [
         [0, '#1c253e61'],
         [0.47, '#27314a05'],
         [1, '#111a3238'],
     ])
     ctx.fillRect(0, 0, w, h)
-    const water = streetReflection(canvas, w, h, map.tileH, density, createRandom(seed ^ 0x745))
     const sources: Source[] = []
     ironwork(ctx, map, createRandom(seed ^ 0x741))
     lamps(ctx, map, createRandom(seed ^ 0x742), sources)
@@ -34,7 +34,8 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number) {
     paintContacts(ctx, map)
     masonry(ctx, map, seed ^ 0x744)
     paintPlatforms(ctx, map, 'noir')
-    wetFaces(ctx, map, water, sources, density, createRandom(seed ^ 0x746))
+    streetReflection(ctx, map, city, createRandom(seed ^ 0x745))
+    wetFaces(ctx, map, sources, createRandom(seed ^ 0x746))
     forEachSolid(map, (col, row) => {
         const team = map.team(col, row)
         if (team !== 'red' && team !== 'blue') return
@@ -62,6 +63,7 @@ export function noirBackground(w: number, h: number, density: number) {
 }
 
 function skyline(c: Ctx, w: number, h: number, seed: number) {
+    const city: Building[] = []
     const layers = ['#96a2af', '#82909e', '#687583', '#505967']
     layers.forEach((color, i) => {
         const rng = createRandom(seed ^ (0x750 + i)),
@@ -70,6 +72,7 @@ function skyline(c: Ctx, w: number, h: number, seed: number) {
         for (let x = -15; x < w; ) {
             const width = (4 + Math.floor(rng() * 5)) * pitch
             const y = Math.round(h * (0.11 + i * 0.15 + rng() * 0.29))
+            city.push({ x, y, width, color })
             rect(c, color, x, y, width, h - y)
             const crown = x + Math.floor(width * 0.22)
             rect(c, color, crown, y - 7, width * 0.48, 8)
@@ -110,6 +113,7 @@ function skyline(c: Ctx, w: number, h: number, seed: number) {
         ])
         c.fillRect(0, 0, w, h)
     })
+    return city
 }
 
 function masonry(c: Ctx, map: MapGrid, seed: number) {
@@ -222,69 +226,47 @@ function rect(c: Ctx, color: string, x: number, y: number, w: number, h: number)
     c.fillRect(x, y, w, h)
 }
 
-function streetReflection(
-    city: HTMLCanvasElement,
-    w: number,
-    h: number,
-    depth: number,
-    density: number,
-    rng: Rng,
-) {
-    const { canvas, ctx } = createArt(w, depth, density)
-    ctx.fillStyle = '#192332'
-    ctx.fillRect(0, 0, w, depth)
-    ctx.globalAlpha = 0.54
-    for (let y = 0; y < depth; y++) {
-        const sy = ((depth - y - 1) * h) / depth
-        const dx = Math.round((rng() - 0.5) * 7)
-        ctx.drawImage(city, 0, sy * density, w * density, (h * density) / depth, dx, y, w, 1)
+function streetReflection(c: Ctx, map: MapGrid, city: Building[], rng: Rng) {
+    const { tileW: w, tileH: h, cols, rows } = map
+    const y = (rows - 1) * h
+    c.save()
+    c.beginPath()
+    for (const run of surfaces(map).floors) {
+        if (run.row === rows - 1) c.rect(run.from * w, y, (run.to - run.from + 1) * w, h)
     }
-    ctx.globalAlpha = 1
-    ctx.fillStyle = vGradient(ctx, 0, depth, [
-        [0, '#0d162acc'],
-        [0.65, '#1117283a'],
-        [1, '#0a111f9c'],
+    c.clip()
+    rect(c, '#909eaa', 0, y, cols * w, h)
+    for (let j = 0; j < h; j++) {
+        const shift = Math.round((rng() - 0.5) * 8)
+        for (const building of city) {
+            if (building.y < (h - j) * rows)
+                rect(c, building.color, building.x + shift, y + j, building.width, 1)
+        }
+    }
+    c.fillStyle = vGradient(c, y, y + h, [
+        [0, '#101d33a8'],
+        [0.65, '#11172880'],
+        [1, '#0a111fce'],
     ])
-    ctx.fillRect(0, 0, w, depth)
-    for (let i = 0; i < w / 6; i++)
+    c.fillRect(0, y, cols * w, h)
+    for (let i = 0; i < (cols * w) / 6; i++)
         rect(
-            ctx,
+            c,
             rng() < 0.13 ? '#ffde9380' : '#b8def33b',
-            rng() * w,
-            3 + rng() * (depth - 4),
+            rng() * cols * w,
+            y + 3 + rng() * (h - 4),
             2 + rng() * 10,
             0.7,
         )
-    return canvas
+    c.restore()
 }
 
-function wetFaces(
-    c: Ctx,
-    map: MapGrid,
-    water: HTMLCanvasElement,
-    sources: Source[],
-    density: number,
-    rng: Rng,
-) {
+function wetFaces(c: Ctx, map: MapGrid, sources: Source[], rng: Rng) {
     const floors = openFloors(map)
     const { tileW: w, tileH: h } = map
     for (const { from, to, row } of surfaces(map).floors) {
         const street = row === map.rows - 1
         const y = row * h
-        if (street) {
-            const width = (to - from + 1) * w
-            c.drawImage(
-                water,
-                from * w * density,
-                0,
-                width * density,
-                h * density,
-                from * w,
-                y,
-                width,
-                h,
-            )
-        }
         for (let col = from; col <= to; col++) {
             if (!street && floors[col] !== row) continue
             const x = col * w
