@@ -1,9 +1,11 @@
 import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, vGradient } from '../canvas'
-import { surfaces, forEachSolid, paintLips, paintContacts } from '../grid'
+import { openFloors, surfaces, forEachSolid, paintLips, paintContacts } from '../grid'
 import { paintPlatforms } from '../materials'
 import type { MapGrid } from '../types'
 
+type Building = { x: number; y: number; width: number; color: string }
+type Source = { x: number; y: number; color: string }
 type Ctx = CanvasRenderingContext2D
 const brick = ['#232630', '#292c34', '#2d3039', '#222630', '#33353b']
 const iron = '#383d46'
@@ -18,19 +20,22 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number) {
         [1, '#949da8'],
     ])
     ctx.fillRect(0, 0, w, h)
-    skyline(ctx, w, h, seed)
+    const city = skyline(ctx, w, h, seed)
     ctx.fillStyle = vGradient(ctx, 0, h, [
         [0, '#1c253e61'],
         [0.47, '#27314a05'],
         [1, '#111a3238'],
     ])
     ctx.fillRect(0, 0, w, h)
+    const sources: Source[] = []
     ironwork(ctx, map, createRandom(seed ^ 0x741))
-    lamps(ctx, map, createRandom(seed ^ 0x742))
-    signs(ctx, map, createRandom(seed ^ 0x743))
+    lamps(ctx, map, createRandom(seed ^ 0x742), sources)
+    signs(ctx, map, createRandom(seed ^ 0x743), sources)
     paintContacts(ctx, map)
     masonry(ctx, map, seed ^ 0x744)
     paintPlatforms(ctx, map, 'noir')
+    streetReflection(ctx, map, city, createRandom(seed ^ 0x745))
+    wetFaces(ctx, map, sources, createRandom(seed ^ 0x746))
     forEachSolid(map, (col, row) => {
         const team = map.team(col, row)
         if (team !== 'red' && team !== 'blue') return
@@ -58,6 +63,7 @@ export function noirBackground(w: number, h: number, density: number) {
 }
 
 function skyline(c: Ctx, w: number, h: number, seed: number) {
+    const city: Building[] = []
     const layers = ['#96a2af', '#82909e', '#687583', '#505967']
     layers.forEach((color, i) => {
         const rng = createRandom(seed ^ (0x750 + i)),
@@ -66,6 +72,7 @@ function skyline(c: Ctx, w: number, h: number, seed: number) {
         for (let x = -15; x < w; ) {
             const width = (4 + Math.floor(rng() * 5)) * pitch
             const y = Math.round(h * (0.11 + i * 0.15 + rng() * 0.29))
+            city.push({ x, y, width, color })
             rect(c, color, x, y, width, h - y)
             const crown = x + Math.floor(width * 0.22)
             rect(c, color, crown, y - 7, width * 0.48, 8)
@@ -106,6 +113,7 @@ function skyline(c: Ctx, w: number, h: number, seed: number) {
         ])
         c.fillRect(0, 0, w, h)
     })
+    return city
 }
 
 function masonry(c: Ctx, map: MapGrid, seed: number) {
@@ -167,7 +175,7 @@ function ironwork(c: Ctx, map: MapGrid, rng: Rng) {
     }
 }
 
-function lamps(c: Ctx, map: MapGrid, rng: Rng) {
+function lamps(c: Ctx, map: MapGrid, rng: Rng, sources: Source[]) {
     for (const { from, to, row } of surfaces(map).ceilings) {
         if (to <= from || rng() > 0.56) continue
         const x = ((from + to + 1) * map.tileW) / 2,
@@ -178,12 +186,13 @@ function lamps(c: Ctx, map: MapGrid, rng: Rng) {
             [1, '#ffdeaa00'],
         ])
         c.fillRect(x - 30, y - 24, 60, 60)
+        sources.push({ x, y: y + 5, color: '#ffca79' })
         rect(c, iron, x - 4, y, 8, 5)
         rect(c, '#ffe7ba', x - 3, y + 3, 6, 2)
     }
 }
 
-function signs(c: Ctx, map: MapGrid, rng: Rng) {
+function signs(c: Ctx, map: MapGrid, rng: Rng, sources: Source[]) {
     const candidates = surfaces(map).walls.filter(({ x, y, dx }) => {
         if (y < map.tileH * 3 || y > map.rows * map.tileH * 0.47) return false
         const col = Math.floor((x + dx) / map.tileW)
@@ -199,6 +208,7 @@ function signs(c: Ctx, map: MapGrid, rng: Rng) {
     c.fillStyle = '#a59585'
     c.font = 'bold 10px monospace'
     c.textAlign = 'center'
+    sources.push({ x, y: y + 14, color: '#efae92' })
     c.fillText('HOTEL', x, y + 10.5)
 }
 
@@ -214,4 +224,74 @@ function strut(c: Ctx, x: number, y: number, a: number, b: number, width: number
 function rect(c: Ctx, color: string, x: number, y: number, w: number, h: number) {
     c.fillStyle = color
     c.fillRect(x, y, w, h)
+}
+
+function streetReflection(c: Ctx, map: MapGrid, city: Building[], rng: Rng) {
+    const { tileW: w, tileH: h, cols, rows } = map
+    const y = (rows - 1) * h
+    c.save()
+    c.beginPath()
+    for (const run of surfaces(map).floors) {
+        if (run.row === rows - 1) c.rect(run.from * w, y, (run.to - run.from + 1) * w, h)
+    }
+    c.clip()
+    rect(c, '#909eaa', 0, y, cols * w, h)
+    for (let j = 0; j < h; j++) {
+        const shift = Math.round((rng() - 0.5) * 8)
+        for (const building of city) {
+            if (building.y < (h - j) * rows)
+                rect(c, building.color, building.x + shift, y + j, building.width, 1)
+        }
+    }
+    c.fillStyle = vGradient(c, y, y + h, [
+        [0, '#101d33a8'],
+        [0.65, '#11172880'],
+        [1, '#0a111fce'],
+    ])
+    c.fillRect(0, y, cols * w, h)
+    for (let i = 0; i < (cols * w) / 6; i++)
+        rect(
+            c,
+            rng() < 0.13 ? '#ffde9380' : '#b8def33b',
+            rng() * cols * w,
+            y + 3 + rng() * (h - 4),
+            2 + rng() * 10,
+            0.7,
+        )
+    c.restore()
+}
+
+function wetFaces(c: Ctx, map: MapGrid, sources: Source[], rng: Rng) {
+    const floors = openFloors(map)
+    const { tileW: w, tileH: h } = map
+    for (const { from, to, row } of surfaces(map).floors) {
+        const street = row === map.rows - 1
+        const y = row * h
+        for (let col = from; col <= to; col++) {
+            if (!street && floors[col] !== row) continue
+            const x = col * w
+            c.fillStyle = vGradient(c, y + 3, y + h, [
+                [0, '#c7e4ff63'],
+                [0.35, '#93bbdd26'],
+                [1, '#6d8bc000'],
+            ])
+            c.fillRect(x, y + 3, w, h - 3)
+            for (let j = 0; j < 4; j++)
+                rect(c, '#d7efff85', x + rng() * (w - 9), y + 3 + rng() * 2, 2 + rng() * 7, 0.65)
+            for (const source of sources) {
+                const distance = y - source.y
+                if (distance < 0 || distance > 185 || source.x < x - 10 || source.x > x + w + 10)
+                    continue
+                if (map.solid(col, row - 1)) continue
+                for (let k = 0; k < 6; k++) {
+                    const mid = source.x + rng() * 5 - 2.5
+                    const a = Math.max(x, mid - 6 + k * 0.55),
+                        b = Math.min(x + w, mid + 6 - k * 0.55)
+                    c.globalAlpha = (0.57 - 0.07 * k) * (1 - distance / 240)
+                    if (b > a) rect(c, source.color, a, y + 3 + k * 2, b - a, 1.5)
+                }
+                c.globalAlpha = 1
+            }
+        }
+    }
 }
