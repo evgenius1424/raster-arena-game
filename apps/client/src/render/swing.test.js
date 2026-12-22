@@ -28,7 +28,7 @@ test('a tile between the blast and the prop blocks the impulse', () => {
     push(p, { ...grid, solid: (c) => c === 2 }, 55, 35, 110, 1)
     assert.equal(p.speed, 0)
 })
-for (const name of ['spire', 'crucible'])
+for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook'])
     test(name + ' prop anchors are repeatable and clear', () => {
         const rows = readFileSync(
             new URL('../../public/maps/' + name + '.txt', import.meta.url),

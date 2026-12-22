@@ -18,6 +18,8 @@ test('keeps two-word mode names whole', () => {
     assert.deepEqual(parse('lance arena spire'), { mode: 'rail', map: 'spire' })
     assert.deepEqual(parse('team deathmatch crucible'), { mode: 'team', map: 'crucible' })
     assert.deepEqual(parse('arena spire'), { mode: 'arena', map: 'spire' })
+    assert.deepEqual(parse('rail overlook'), { mode: 'rail', map: 'overlook' })
+    assert.deepEqual(parse('duel born 2 bots'), { mode: 'duel', map: 'bornagain', bots: 2 })
 })
 
 test('duel is the mode, even though a theme name contains it', () => {

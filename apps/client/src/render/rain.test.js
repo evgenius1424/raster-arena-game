@@ -25,7 +25,7 @@ test('reject a slanted path entering the side of a roof or the dry space below i
     assert.equal(traceDrop(map, 60, 0.5).end, 32)
 })
 
-for (const name of ['crucible', 'spire']) {
+for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook']) {
     const rows = readFileSync(
         new URL('../../public/maps/' + name + '.txt', import.meta.url),
         'utf8',
