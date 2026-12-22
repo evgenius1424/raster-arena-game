@@ -20,6 +20,7 @@ import { applyInput, applyMovementInput, applyWeaponInput, clearInputFrame } fro
 import { mountOverlay, showMenu } from '../ui/overlay'
 import { wipe } from '../ui/wipe'
 import { isTouch } from '../ui/device'
+import { hideLoader } from '../loader'
 import { activeTheme, onThemeChange, saveActiveTheme, setActiveTheme } from '../themes/active'
 import { createRecorder } from '../game/recorder'
 import { mountDevPanel } from '../ui/devPanel'
@@ -126,7 +127,10 @@ if (import.meta.env.DEV) {
     void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
 }
 
-requestAnimationFrame((ts) => gameLoop(ts, localPlayer))
+requestAnimationFrame((ts) => {
+    gameLoop(ts, localPlayer)
+    requestAnimationFrame(hideLoader)
+})
 
 function setBots(count) {
     const target = Math.max(0, Math.min(MAX_BOTS, Math.floor(count)))

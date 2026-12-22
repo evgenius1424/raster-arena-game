@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { failLoader } from './loader'
 
 export function Game() {
     const booted = useRef(false)
@@ -6,7 +7,10 @@ export function Game() {
     useEffect(() => {
         if (booted.current) return
         booted.current = true
-        loadApp().catch(console.error)
+        loadApp().catch((error) => {
+            console.error(error)
+            failLoader()
+        })
     }, [])
 
     return <div id="game" />

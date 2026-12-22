@@ -2,7 +2,7 @@ import './env.mjs'
 import { build } from 'esbuild'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, renameSync } from 'node:fs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const stubs = join(here, 'stubs')
@@ -16,16 +16,18 @@ export async function loadBundle(entry) {
     const outDir = join(here, '.cache')
     mkdirSync(outDir, { recursive: true })
     const outfile = join(outDir, `${entry.replace(/\W/g, '_')}.mjs`)
+    const partial = `${outfile}.${process.pid}`
     await build({
         entryPoints: [resolve(here, entry)],
         bundle: true,
         format: 'esm',
         platform: 'node',
         target: 'node22',
-        outfile,
+        outfile: partial,
         logLevel: 'error',
         plugins: [stubPlugin()],
     })
+    renameSync(partial, outfile)
     return import(`${pathToFileURL(outfile).href}?t=${Date.now()}`)
 }
 

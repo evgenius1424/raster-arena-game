@@ -67,6 +67,10 @@
     animation: title-in 0.7s var(--out);
 }
 
+.after-loader .title {
+    animation: title-fade 0.2s;
+}
+
 .title-hidden {
     opacity: 0;
     transform: translateY(18px);
@@ -718,6 +722,12 @@
     from {
         opacity: 0;
         transform: translateY(24px);
+    }
+}
+
+@keyframes title-fade {
+    from {
+        opacity: 0;
     }
 }
 

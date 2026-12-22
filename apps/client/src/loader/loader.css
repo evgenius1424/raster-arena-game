@@ -1,0 +1,177 @@
+#loader {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    overflow: hidden;
+    color: #fff;
+    font-family:
+        Inter,
+        ui-sans-serif,
+        system-ui,
+        -apple-system,
+        'Segoe UI',
+        Roboto,
+        sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+}
+.loader-scene {
+    position: absolute;
+    inset: 0;
+    animation: loader-in 0.5s ease 0.4s backwards;
+}
+.loader-stage {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100vw, 177.78vh);
+    aspect-ratio: 16 / 9;
+    transform: translate(-50%, -50%);
+}
+.loader-stage svg {
+    position: absolute;
+    left: calc(var(--x, 0) / 12.8 * 1%);
+    top: calc(var(--y, 0) / 7.2 * 1%);
+    width: calc(var(--w, 1280) / 12.8 * 1%);
+    height: calc(var(--h, 720) / 7.2 * 1%);
+    overflow: visible;
+}
+.loader-raised {
+    position: absolute;
+    inset: 0;
+}
+.loader-title {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 140px;
+    display: grid;
+    justify-items: center;
+    font-size: clamp(32px, 4.6vw, 68px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    text-shadow: 0 4px 40px rgba(0, 0, 0, 0.45);
+}
+.loader-title div {
+    margin-right: -0.2em;
+}
+@media (hover: none) and (pointer: coarse) {
+    .loader-title {
+        left: max(18px, env(safe-area-inset-left));
+        right: max(18px, env(safe-area-inset-right));
+        bottom: calc(max(20px, env(safe-area-inset-bottom)) + 249px);
+        font-size: min(22.5vw, 104px);
+        line-height: 0.86;
+        letter-spacing: -0.035em;
+    }
+    .loader-title div {
+        width: 100%;
+        max-width: 480px;
+        margin: 0;
+    }
+    .loader-title span {
+        display: block;
+    }
+}
+@media (hover: none) and (pointer: coarse) and (orientation: portrait) {
+    .loader-raised {
+        transform: translateY(-26%) scale(0.6);
+    }
+}
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+    .loader-title {
+        bottom: max(20px, env(safe-area-inset-bottom));
+        justify-items: start;
+        font-size: min(11vw, 20vh, 104px);
+    }
+}
+#loader p {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 60px;
+    margin: 0;
+    text-align: center;
+    font-size: 16px;
+}
+.loader-sway {
+    transform-origin: 50% 0;
+    animation: loader-sway 4s ease-in-out infinite alternate;
+}
+.loader-fall {
+    animation: loader-fall var(--t) linear infinite;
+}
+.loader-rise {
+    animation: loader-fall 26s linear infinite reverse;
+}
+.loader-breathe {
+    animation: loader-breathe 8s ease-in-out infinite;
+}
+.loader-flame {
+    transform-origin: 50% 100%;
+    animation: loader-flame 3.4s ease-in-out infinite alternate;
+}
+.loader-ripple {
+    animation: loader-ripple 5s ease-out var(--d, 0s) infinite;
+}
+.loader-bulbs {
+    animation: loader-bulbs 4s ease-in-out var(--d, 0s) infinite;
+}
+@keyframes loader-in {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes loader-sway {
+    from {
+        transform: rotate(-3deg);
+    }
+    to {
+        transform: rotate(3deg);
+    }
+}
+@keyframes loader-fall {
+    from {
+        transform: translateY(-100%);
+    }
+    to {
+        transform: translateY(0);
+    }
+}
+@keyframes loader-breathe {
+    50% {
+        transform: scale(1.18);
+        opacity: 0.6;
+    }
+}
+@keyframes loader-flame {
+    from {
+        transform: scale(0.96, 0.94) rotate(-1.5deg);
+    }
+    to {
+        transform: scale(1.03, 1.06) rotate(1.5deg);
+    }
+}
+@keyframes loader-ripple {
+    from {
+        transform: scale(0.15);
+        opacity: 0.9;
+    }
+    to {
+        transform: scale(1);
+        opacity: 0;
+    }
+}
+@keyframes loader-bulbs {
+    50% {
+        opacity: 0.28;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .loader-stage svg {
+        animation: none;
+    }
+}
