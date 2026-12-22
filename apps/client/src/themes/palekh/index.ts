@@ -17,7 +17,7 @@ export const palekh: ThemePack = {
         color: 0xffd36a,
         shade: 0xd9702c,
         slant: -0.12,
-        amount: 40,
+        amount: 14,
         splashColor: 0xe0a040,
         splashMs: 1600,
         snow: { sway: 9, minSpeed: 0.011, maxSpeed: 0.02, petals: true },

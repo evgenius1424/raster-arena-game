@@ -6,6 +6,7 @@ type Ctx = CanvasRenderingContext2D
 
 const FIREBIRD = { width: 108, height: 66 }
 const YAGA = { width: 62, height: 66 }
+const SCALE = 0.55
 const CROSS_MS = 30000
 const EVERY_MS = 120000
 
@@ -23,12 +24,13 @@ function flight(
     density: number,
     draw: (ctx: Ctx) => void,
 ): Flyover {
-    const { canvas, ctx } = createArt(width, height, density)
+    const { canvas, ctx } = createArt(width * SCALE, height * SCALE, density)
+    ctx.scale(SCALE, SCALE)
     draw(ctx)
     return {
-        art: { canvas, density, pivot: { x: width / 2, y: height / 2 } },
+        art: { canvas, density, pivot: { x: (width * SCALE) / 2, y: (height * SCALE) / 2 } },
         y,
-        bob: 8,
+        bob: 5,
         crossMs: CROSS_MS,
         everyMs: EVERY_MS,
         firstMs,

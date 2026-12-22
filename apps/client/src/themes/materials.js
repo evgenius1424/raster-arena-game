@@ -6,7 +6,7 @@ export const materials = {
     noir: ['brick', 'concrete', 'iron'],
     christmas: ['brick', 'gingerbread', 'ice'],
     sakura: ['stone', 'lacquer', 'bamboo'],
-    palekh: ['log', 'painted', 'glazed'],
+    palekh: ['inlay', 'painted', 'glazed'],
 }
 
 const cache = new WeakMap()
@@ -94,38 +94,24 @@ const paint = {
         }
     },
     painted(ctx, w, h) {
-        fill(ctx, '#1b1016', 1, 2, w - 2, h - 3)
-        for (let x = 1; x < w - 1; x++) {
-            const y = h / 2 + 0.5 + Math.sin((x * Math.PI) / 16) * 2.6
-            fill(ctx, '#d99a34', x, y, 1, 1.2)
+        fill(ctx, '#4a1f27', 1, 1, w - 2, h - 2)
+        for (let x = 6; x < w - 6; x += 0.5)
+            fill(ctx, '#c4934a', x, h / 2 + Math.sin((x * Math.PI) / 16) * 1.8, 0.6, 0.7)
+        for (let x = 16; x < w - 6; x += 32) {
+            fill(ctx, '#e0a85a', x - 1.2, h / 2 - 1, 2.4, 2.4)
+            fill(ctx, '#7f9a5c', x + 6, h / 2 - 2.6, 2.6, 1.2)
+            fill(ctx, '#7f9a5c', x - 9, h / 2 + 2, 2.6, 1.2)
         }
-        for (let x = 8; x < w - 4; x += 16) {
-            const side = (x >> 4) % 2 ? -1 : 1
-            const y = h / 2 + 1 - side * 1.6
-            fill(ctx, '#c8372a', x - 2, y - 1.6, 4, 3.2)
-            fill(ctx, '#c8372a', x - 1.3, y - 2.2, 2.6, 4.4)
-            fill(ctx, '#ff8a5e', x - 1.2, y - 1.4, 1, 1)
-            fill(ctx, '#e8b44a', x + 4.4, y + side * 0.6 - 0.8, 3.6, 1.6)
-            fill(ctx, '#4f9458', x - 7, y + side * 0.6 - 0.8, 3, 1.6)
-        }
-        fill(ctx, '#b5382a', 1, h - 4, w - 2, 1.4)
-        bands(ctx, w, h, '#c08a2e', '#ffe19a')
     },
     glazed(ctx, w, h) {
-        fill(ctx, '#17595e', 1, 2, w - 2, h - 3)
-        for (let x = 0; x < w; x += 16) {
-            fill(ctx, '#23828a', x + 1, 3, 14, h - 5)
-            fill(ctx, '#5fc0bd', x + 1, 3, 14, 0.9)
-            fill(ctx, '#e8dcbc', x + 6.8, 5, 2.4, h - 9)
-            fill(ctx, '#e8dcbc', x + 4.6, h / 2 - 0.8, 6.8, 2.4)
-            fill(ctx, '#d9963a', x + 6.8, h / 2 - 0.8, 2.4, 2.4)
-            for (const [dx, dy] of [
-                [2, 4.6],
-                [12.4, 4.6],
-                [2, h - 5],
-                [12.4, h - 5],
-            ])
-                fill(ctx, '#d9963a', x + dx, dy, 1.6, 1.6)
+        fill(ctx, '#1f4650', 1, 1, w - 2, h - 2)
+        fill(ctx, '#2f606a', 1, 2, w - 2, 1)
+        for (let x = 8; x < w - 4; x += 16) {
+            const reach = x % 32 === 8 ? 2.4 : 1.2
+            for (let i = -reach; i <= reach; i += 0.4) {
+                const half = reach - Math.abs(i)
+                fill(ctx, '#d8c79a', x - half, h / 2 + 0.6 + i, half * 2, 0.4)
+            }
         }
     },
     iron(ctx, w, h) {

@@ -1,27 +1,25 @@
 import { createRandom, type Rng } from '../../core/random'
-import { createArt, disc, fill, grain, radial, rect, rgba, shade, vGradient } from '../canvas'
+import { createArt, disc, fill, grain, radial, rect, rgba, vGradient } from '../canvas'
 import { forEachSolid, paintContacts, solidRuns, surfaces } from '../grid'
 import { materialAt, materials, paintPlatforms } from '../materials'
-import { addProps, furnishBays, lampPool, placeProps } from '../props'
+import { addProps, furnishBays, lampPool } from '../props'
 import { sceneryLayer } from '../scenery'
-import type { Bulb, LiveMap, MapGrid, Point } from '../types'
-import { HANGING, birch, leshy, stove, toadstools, waystone } from './decorations'
+import type { LiveMap, MapGrid, Point } from '../types'
+import { HANGING, birch, leafFan, leshy, toadstools } from './decorations'
 import { paintFlights } from './flights'
 import { P } from './palette'
-import { leafFan, paintLand, paintSky } from './scenery'
+import { paintLand, paintSky } from './scenery'
 
 type Ctx = CanvasRenderingContext2D
 
-const LOG = 8
-const LOGS = ['#5b3a2b', '#64412e', '#553628', '#6a4732', '#5f3c30']
-const LACE = 8
-const SWAG = 32
-const PER_SWAG = 2
-const LONGEST_STRING = 14
-const BERRIES = ['#ff7a3c', '#ffc34a', '#ff5a48', '#ffd98a']
-const FLOWERS = ['#ff8a5c', '#ffd35c', '#f4e6d0', '#6fc6e8', '#e86a8a']
-const GRASS = ['#3f7440', '#5b9348', '#2f5c3c', '#7fae52']
-const FURNITURE = [birch, leshy, toadstools, stove, waystone, birch]
+const LACQUER = '#21171e'
+const LINE = '#d9a852'
+const SPRIG = { stepX: 5, stepY: 3 }
+const FLOWERS = ['#e88a68', '#ecc766', '#efe2cc']
+const GRASS = ['#4f7a4c', '#6b9658', '#43694a']
+const BORDER_DROP = 6.4
+const SMALL = 0.66
+const FURNITURE = [birch, leshy, toadstools].map(small)
 
 export function bakePalekhMap(map: MapGrid, seed: number, density: number, live?: LiveMap) {
     const w = map.cols * map.tileW,
@@ -34,15 +32,16 @@ export function bakePalekhMap(map: MapGrid, seed: number, density: number, live?
     const lamps = paintLamps(ctx, map, createRandom(seed ^ 0xb42), density, live)
     furnishBays(ctx, map, createRandom(seed ^ 0xb43), FURNITURE)
     paintAppleBranches(ctx, map, createRandom(seed ^ 0xb44))
+    ctx.save()
+    ctx.globalAlpha = 0.4
     paintContacts(ctx, map)
-    paintLogs(ctx, map, createRandom(seed ^ 0xb45))
+    ctx.restore()
+    paintLacquer(ctx, map, createRandom(seed ^ 0xb45))
     paintPlatforms(ctx, map, 'palekh')
     paintTeams(ctx, map)
-    grain(ctx, 0, 0, w, h, 0.1, density, !!live?.scenery)
-    paintLace(ctx, map)
+    grain(ctx, 0, 0, w, h, 0.04, density, !!live?.scenery)
+    paintEdges(ctx, map)
     paintFloors(ctx, map, createRandom(seed ^ 0xb46))
-    const hung = placeProps(map, seed, lamps, HANGING)
-    paintBerryStrings(ctx, map, createRandom(seed ^ 0xb47), [...lamps, ...hung], live)
     addProps(ctx, map, seed, density, live, lamps, HANGING)
     live?.flyovers.push(...paintFlights(h, density))
     return canvas
@@ -58,19 +57,29 @@ export function palekhBackground(w: number, h: number, density: number) {
     return canvas
 }
 
+function small(paint: typeof birch): typeof birch {
+    return (ctx, x, y) => {
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.scale(SMALL, SMALL)
+        paint(ctx, 0, 0)
+        ctx.restore()
+    }
+}
+
 function paintLamps(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?: LiveMap) {
     const lamps: Point[] = []
     for (const { from, to, row } of surfaces(map).ceilings) {
-        if (to <= from || rng() > 0.45) continue
+        if (to <= from || rng() > 0.2) continue
         const x = ((from + to + 1) * map.tileW) / 2,
             y = (row + 1) * map.tileH + 13
-        lampPool(ctx, map, density, live, { x, y }, 46, true, (c) => {
-            c.fillStyle = radial(c, x, y, 46, [
-                [0, '#ffb24a70'],
-                [0.3, '#f08a2e3c'],
-                [1, '#f0802000'],
+        lampPool(ctx, map, density, live, { x, y }, 34, true, (c) => {
+            c.fillStyle = radial(c, x, y, 34, [
+                [0, '#ffc46a48'],
+                [0.3, '#f09a3e20'],
+                [1, '#f0903000'],
             ])
-            c.fillRect(x - 46, y - 46, 92, 92)
+            c.fillRect(x - 34, y - 34, 68, 68)
         })
         lamps.push({ x, y })
         paintLantern(ctx, x, y)
@@ -102,7 +111,7 @@ function paintAppleBranches(ctx: Ctx, map: MapGrid, rng: Rng) {
     const taken: Point[] = []
     for (const { x, y, dx } of surfaces(map).walls) {
         const near = taken.some((p) => Math.abs(p.x - x) < 130 && Math.abs(p.y - y) < 96)
-        if (near || rng() > 0.2) continue
+        if (near || rng() > 0.09) continue
         const col = Math.floor(x / w) + (dx > 0 ? 0 : -1)
         const row = y / h
         const clear = [0, 1].every((c) =>
@@ -112,7 +121,7 @@ function paintAppleBranches(ctx: Ctx, map: MapGrid, rng: Rng) {
         )
         if (!clear) continue
         taken.push({ x, y })
-        paintAppleBranch(ctx, x, y + h * 0.7, dx, 36 + rng() * 14)
+        paintAppleBranch(ctx, x, y + h * 0.7, dx, 26 + rng() * 8)
     }
 }
 
@@ -121,9 +130,9 @@ function paintAppleBranch(ctx: Ctx, x: number, y: number, dx: number, length: nu
     ctx.translate(x, y)
     ctx.scale(dx, 1)
     ctx.strokeStyle = '#5b3826'
-    ctx.lineWidth = 2.6
+    ctx.lineWidth = 1.7
     ctx.stroke(new Path2D(`M-1 1 Q${length * 0.4} 2 ${length * 0.6} -7`))
-    ctx.lineWidth = 1.5
+    ctx.lineWidth = 1
     ctx.stroke(
         new Path2D(
             `M${length * 0.58} -6 Q${length * 0.8} -13 ${length} -11 M${length * 0.3} 0 Q${length * 0.42} -11 ${length * 0.56} -17`,
@@ -132,11 +141,11 @@ function paintAppleBranch(ctx: Ctx, x: number, y: number, dx: number, length: nu
     const leaves = { dark: '#1c4632', mid: '#33704a', light: '#74ab5e' }
     for (const [t, lift, turn] of [
         [0.26, 5, -0.3],
-        [0.54, 19, 0.1],
+        [0.54, 18, 0.1],
         [0.7, 11, 0.3],
         [1, 12, 0.7],
     ] as const)
-        leafFan(ctx, length * t, -lift, 6.6, turn, leaves)
+        leafFan(ctx, length * t, -lift, 4.4, turn, leaves)
     for (const [t, drop] of [
         [0.46, 4],
         [0.84, 2],
@@ -149,62 +158,49 @@ function paintAppleBranch(ctx: Ctx, x: number, y: number, dx: number, length: nu
             [1, '#b56f1d'],
         ])
         ctx.beginPath()
-        ctx.arc(at, drop + 1, 3.4, 0, Math.PI * 2)
+        ctx.arc(at, drop + 1, 2.5, 0, Math.PI * 2)
         ctx.fill()
     }
     ctx.restore()
 }
 
-function paintLogs(ctx: Ctx, map: MapGrid, rng: Rng) {
+function paintLacquer(ctx: Ctx, map: MapGrid, rng: Rng) {
     const { tileW: w, tileH: h } = map
-    for (const { row, from, to } of solidRuns(map)) {
-        const left = from * w
-        const right = (to + 1) * w
-        for (let y = row * h; y < (row + 1) * h; y += LOG) {
-            for (let x = left; x < right; ) {
-                const width = Math.min(right - x, 40 + rng() * 70)
-                paintLog(ctx, x, y, width, rng)
-                x += width
-            }
-            if (from > 0) paintLogEnd(ctx, left + LOG / 2, y + LOG / 2)
-            if (to < map.cols - 1) paintLogEnd(ctx, right - LOG / 2, y + LOG / 2)
+    ctx.fillStyle = LACQUER
+    for (const { row, from, to } of solidRuns(map))
+        ctx.fillRect(from * w, row * h, (to - from + 1) * w, h)
+    for (let row = 1; row < map.rows - 1; row += SPRIG.stepY)
+        for (let i = 0; i < map.cols; i += SPRIG.stepX) {
+            const col = i + Math.floor(rng() * SPRIG.stepX)
+            const lift = Math.floor(rng() * 2)
+            const buried = [-1, 0, 1].every((r) => map.solid(col, row + lift + r))
+            if (buried)
+                paintSprig(ctx, (col + 0.5) * w, (row + lift + 0.5) * h, rng() < 0.5 ? 1 : -1)
         }
-    }
-    forEachSolid(map, (col, row) => {
-        if (!map.solid(col, row + 1)) rect(ctx, '#1c0f10', col * w, row * h + h - 1.6, w, 1.6)
-    })
 }
 
-function paintLog(ctx: Ctx, x: number, y: number, width: number, rng: Rng) {
-    const color = LOGS[Math.floor(rng() * LOGS.length)]!
-    ctx.fillStyle = vGradient(ctx, y, y + LOG, [
-        [0, shade(color, -0.3)],
-        [0.22, shade(color, 0.17)],
-        [0.5, color],
-        [1, shade(color, -0.62)],
-    ])
-    ctx.fillRect(x, y, width, LOG)
-    ctx.strokeStyle = rgba(shade(color, -0.5), 0.55)
-    ctx.lineWidth = 0.5
-    for (let i = 0; i < width / 16; i++) {
-        const at = x + rng() * (width - 10)
-        const line = y + 2 + rng() * 4
-        ctx.stroke(new Path2D(`M${at} ${line} q4 ${rng() - 0.5} ${5 + rng() * 9} 0`))
+function paintSprig(ctx: Ctx, x: number, y: number, side: number) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(side, 1)
+    ctx.globalAlpha = 0.5
+    ctx.strokeStyle = LINE
+    ctx.lineWidth = 0.6
+    ctx.stroke(new Path2D('M-8 4 Q-2 4 1 0 T8 -4'))
+    for (const [dx, dy, turn] of [
+        [-4, 3.4, -1.1],
+        [-1, 1.8, 0.7],
+        [2.4, -1.2, -1.3],
+        [5, -3.2, 0.5],
+    ] as const) {
+        ctx.save()
+        ctx.translate(dx, dy)
+        ctx.rotate(turn)
+        fill(ctx, LINE, 'M0 0 Q2 -1.3 4 0 Q2 1.3 0 0Z')
+        ctx.restore()
     }
-    if (rng() < 0.4 && width > 16) {
-        const at = x + 6 + rng() * (width - 12)
-        disc(ctx, shade(color, -0.5), at, y + 4, 1.5)
-        disc(ctx, shade(color, 0.12), at, y + 4, 0.8)
-    }
-    rect(ctx, '#20110f', x + width - 0.7, y, 0.7, LOG)
-}
-
-function paintLogEnd(ctx: Ctx, x: number, y: number) {
-    disc(ctx, '#241310', x, y, LOG / 2)
-    disc(ctx, '#a87848', x, y, LOG / 2 - 0.6)
-    disc(ctx, '#855a34', x, y, 2.3)
-    disc(ctx, '#b98a55', x, y, 1.6)
-    disc(ctx, '#7a5030', x, y, 0.7)
+    disc(ctx, '#c9523c', 8.6, -4.2, 1.2)
+    ctx.restore()
 }
 
 function paintTeams(ctx: Ctx, map: MapGrid) {
@@ -217,23 +213,13 @@ function paintTeams(ctx: Ctx, map: MapGrid) {
     })
 }
 
-function paintLace(ctx: Ctx, map: MapGrid) {
+function paintEdges(ctx: Ctx, map: MapGrid) {
     const { tileW: w, tileH: h } = map
-    for (const { from, to, row } of surfaces(map).ceilings) {
-        if (row === 0 || materialAt(map, 'palekh', from, row) === 'glazed') continue
-        const y = (row + 1) * h
-        const width = (to - from + 1) * w
-        rect(ctx, '#7d4f2a', from * w, y - 2, width, 2.6)
-        rect(ctx, '#d9a65a', from * w, y - 2, width, 0.8)
-        for (let x = from * w; x < (to + 1) * w; x += LACE) {
-            fill(
-                ctx,
-                '#b98142',
-                `M${x + 0.5} ${y} h7 q-.4 3 -2.4 3.4 l-1.1 2 l-1.1 -2 q-2 -.4 -2.4 -3.4Z`,
-            )
-            disc(ctx, '#3a2018', x + LACE / 2, y + 1.7, 0.9)
-        }
-    }
+    const { ceilings, walls } = surfaces(map)
+    const color = rgba(LINE, 0.62)
+    for (const { from, to, row } of ceilings)
+        rect(ctx, color, from * w, (row + 1) * h - 1, (to - from + 1) * w, 0.8)
+    for (const { x, y, dx } of walls) rect(ctx, color, dx > 0 ? x - 0.9 : x + 0.1, y, 0.8, h)
 }
 
 function paintFloors(ctx: Ctx, map: MapGrid, rng: Rng) {
@@ -243,28 +229,30 @@ function paintFloors(ctx: Ctx, map: MapGrid, rng: Rng) {
         const left = from * w
         const right = (to + 1) * w
         if (materialAt(map, 'palekh', from, row) !== materials.palekh[0]) {
-            rect(ctx, P.goldDark, left, y, right - left, 2.4)
-            rect(ctx, '#ffdc8a', left, y, right - left, 1.2)
+            rect(ctx, '#e9c883', left, y, right - left, 1.1)
             continue
         }
-        paintMoss(ctx, left, right, y, rng)
-        for (let x = left + 2; x < right - 2; x += 5 + rng() * 15) {
-            if (rng() < 0.2) paintFlower(ctx, x, y, rng)
+        rect(ctx, '#47704a', left, y, right - left, 2.2)
+        rect(ctx, '#8fb56c', left, y, right - left, 0.9)
+        paintBorder(ctx, left, right, y + BORDER_DROP)
+        for (let x = left + 4 + rng() * 20; x < right - 3; x += 14 + rng() * 34) {
+            if (rng() < 0.16) paintFlower(ctx, x, y, rng)
             else paintTuft(ctx, x, y, rng)
         }
     }
 }
 
-function paintMoss(ctx: Ctx, left: number, right: number, y: number, rng: Rng) {
-    let path = `M${left} ${y} V${y + 2.4}`
-    for (let x = left; x < right; ) {
-        const next = Math.min(right, x + 5 + rng() * 9)
-        path += ` Q${(x + next) / 2} ${y + 3 + rng() * 5} ${next} ${y + 2.4}`
-        x = next
+function paintBorder(ctx: Ctx, left: number, right: number, y: number) {
+    const color = rgba(LINE, 0.5)
+    for (let x = left + 4; x < right; x += 8) {
+        if ((x - left) % 32 !== 20) {
+            disc(ctx, color, x, y, 0.5)
+            continue
+        }
+        fill(ctx, color, `M${x - 0.6} ${y} q-2 -2.6 -4.6 -1.4 q1.6 2.6 4.6 1.4Z`)
+        fill(ctx, color, `M${x + 0.6} ${y} q2 -2.6 4.6 -1.4 q-1.6 2.6 -4.6 1.4Z`)
+        disc(ctx, '#c9523c', x, y - 0.4, 0.9)
     }
-    fill(ctx, '#345f3a', `${path} V${y}Z`)
-    rect(ctx, '#5f9a4c', left, y, right - left, 1.9)
-    rect(ctx, '#a9d06c', left, y, right - left, 0.9)
 }
 
 function paintTuft(ctx: Ctx, x: number, y: number, rng: Rng) {
@@ -290,54 +278,4 @@ function paintFlower(ctx: Ctx, x: number, y: number, rng: Rng) {
         disc(ctx, color, x + Math.cos(angle) * 1.2, top + Math.sin(angle) * 1.2, 0.95)
     }
     disc(ctx, '#7a4a1c', x, top, 0.7)
-}
-
-function paintBerryStrings(ctx: Ctx, map: MapGrid, rng: Rng, taken: Point[], live?: LiveMap) {
-    const { tileW: w, tileH: h } = map
-    let next = 0
-    for (const { from, to, row } of surfaces(map).ceilings) {
-        const y = (row + 1) * h
-        const near = (from: number, to: number) =>
-            taken.some((p) => p.y >= y && p.y < y + h && p.x > from && p.x < to)
-        const [left, right] = [from * w, (to + 1) * w]
-        const short = to - from < LONGEST_STRING
-        if ((short && near(left, right)) || rng() > 0.35) continue
-        for (let x = left; x < right; x += SWAG) {
-            if (near(x - SWAG / 2, x + SWAG * 1.5)) continue
-            ctx.strokeStyle = '#6f8f3e'
-            ctx.lineWidth = 0.9
-            ctx.stroke(new Path2D(`M${x} ${y} Q${x + SWAG / 2} ${y + 11} ${x + SWAG} ${y}`))
-            for (let i = 0; i < PER_SWAG; i++) {
-                const t = (i + 0.5) / PER_SWAG
-                const bulb = {
-                    x: x + t * SWAG,
-                    y: y + 22 * t * (1 - t) + 2.8,
-                    color: BERRIES[next++ % BERRIES.length]!,
-                }
-                paintBerries(ctx, bulb, !live)
-                live?.bulbs.push(bulb)
-            }
-        }
-    }
-}
-
-function paintBerries(ctx: Ctx, { x, y, color }: Bulb, lit: boolean) {
-    if (lit) {
-        ctx.fillStyle = radial(ctx, x, y, 7, [
-            [0, rgba(color, 0.5)],
-            [1, rgba(color, 0)],
-        ])
-        ctx.fillRect(x - 7, y - 7, 14, 14)
-    }
-    fill(
-        ctx,
-        '#5f9148',
-        `M${x} ${y - 2} q-5 -3 -7 .6 q4 2.4 7 -.6Z M${x} ${y - 2} q5 -3 7 .6 q-4 2.4 -7 -.6Z`,
-    )
-    for (const [dx, dy] of [
-        [-1.8, 0.2],
-        [1.8, 0.2],
-        [0, 1.9],
-    ] as const)
-        disc(ctx, shade(color, lit ? 0.1 : -0.14), x + dx, y + dy, 1.7)
 }
