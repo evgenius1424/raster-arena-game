@@ -1,5 +1,6 @@
-import { createRandom } from '../core/random'
+import { createRandom, type Rng } from '../core/random'
 import { createArt } from './canvas'
+import { surfaces } from './grid'
 import type { LiveMap, MapGrid, Point, Prop } from './types'
 
 type Design = Pick<Prop, 'length' | 'weight' | 'cable'> & {
@@ -109,4 +110,29 @@ export function lampPool(
         for (let col = Math.floor((source.x - radius) / w); col < (source.x + radius) / w; col++)
             if (map.solid(col, r)) c.clearRect(col * w, r * h, w, h)
     live.lamps.push({ ...source, add, art: { canvas, density, pivot: { x: halfWidth, y: top } } })
+}
+
+export function furnishBays(
+    ctx: CanvasRenderingContext2D,
+    map: MapGrid,
+    rng: Rng,
+    pieces: ((ctx: CanvasRenderingContext2D, x: number, y: number) => void)[],
+) {
+    const bays = surfaces(map).bays.map((bay) => ({ ...bay, rank: rng() }))
+    bays.sort((a, b) => b.to - b.from - (a.to - a.from) || a.rank - b.rank)
+    for (const [i, paint] of pieces.entries()) {
+        const bay = bays[i]
+        if (!bay) return
+        for (let col = bay.from; col <= bay.to; col++) {
+            if (nearItem(map, col, bay.row)) continue
+            paint(ctx, (col + 0.5) * map.tileW, bay.row * map.tileH)
+            break
+        }
+    }
+}
+
+function nearItem(map: MapGrid, col: number, row: number) {
+    for (let r = row - 4; r < row; r++)
+        for (let c = col - 1; c <= col + 1; c++) if (map.reserved?.(c, r)) return true
+    return false
 }

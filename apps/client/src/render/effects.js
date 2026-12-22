@@ -45,6 +45,8 @@ const tones = {
     rubber: 0x696b76,
     ice: 0xbfeaff,
     gingerbread: 0xd99a62,
+    lacquer: 0xe08a5c,
+    bamboo: 0xc3c47e,
 }
 const marks = createMarks()
 const markLayer = new PIXI.Container()
@@ -112,12 +114,14 @@ export function addExplosion(x, y, type, proj) {
             false,
         )
     }
+    const layer = theme.fx.solid && quality.fx.smoke ? 'smoke' : 'glow'
     flash(x, y, style.fire, style.light, 3)
     shakeFrom(x, y, style.radius)
     emit({ x, y, size0: r * 0.85, size1: r * 0.3, color: style.core, alpha: 0.94, life: 4 })
     emit({
         x,
         y,
+        layer,
         tex: 'ring',
         size0: r * 0.38,
         size1: ringDiameter(r),
@@ -138,6 +142,7 @@ export function addExplosion(x, y, type, proj) {
             vx: dx * r * 0.055,
             vy: dy * r * 0.055,
             drag: 0.89,
+            layer,
             tex: energy ? 'glow' : 'puff',
             size0: r * 0.62,
             size1: r * 0.84,

@@ -53,6 +53,7 @@ export interface WeaponArt extends Art {
     rearGrip: Point
     frontGrip: Point | null
     muzzle: Point
+    reach?: number
 }
 
 export type ItemId =
@@ -111,6 +112,7 @@ export interface FxStyle {
     dust: number
     debris: number
     scraps?: number[]
+    solid?: boolean
     item: Record<ItemId, number>
 }
 
@@ -271,6 +273,7 @@ export interface SnowStyle {
     sway: number
     minSpeed: number
     maxSpeed: number
+    petals?: boolean
 }
 
 export interface ThemePack {
