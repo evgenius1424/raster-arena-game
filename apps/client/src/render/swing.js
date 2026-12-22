@@ -1,4 +1,4 @@
-const limit = (35 * Math.PI) / 180
+const LIMIT = (35 * Math.PI) / 180
 
 export function push(p, grid, x, y, radius, strength) {
     const dx = p.x - x,
@@ -7,7 +7,7 @@ export function push(p, grid, x, y, radius, strength) {
     if (distance >= radius || blocked(grid, x, y, dx, dy)) return
     p.speed += ((dx < 0 ? 1 : -1) * strength * (1 - distance / radius)) / p.weight
     // Bound the entire oscillation, including the next peak.
-    const max = Math.sqrt(Math.max(0, limit * limit - p.angle * p.angle))
+    const max = Math.sqrt(Math.max(0, LIMIT * LIMIT - p.angle * p.angle))
     p.speed = Math.max(-max, Math.min(max, p.speed))
 }
 

@@ -60,7 +60,6 @@ export function bakeWizardMap(
             (c) => paintTorchLight(c, [t]),
         )
     paintVines(ctx, map, ceilings, createRandom(seed ^ 0x481))
-
     paintContacts(ctx, map)
     forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, seed))
     paintPlatforms(ctx, map, 'wizard')

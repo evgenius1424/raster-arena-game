@@ -21,7 +21,6 @@ const ITEM_BOB = 1.5
 const ITEM_GLOW = 43
 
 const itemSprites = []
-
 let rendering = false
 
 onDensityChange(() => {
@@ -38,7 +37,6 @@ export function renderMap() {
     itemSprites.length = 0
 
     const density = getView().density
-
     const started = performance.now()
     const grid = createMapGrid()
     const seed = mapSeed()
@@ -51,8 +49,7 @@ export function renderMap() {
     const live = { props: [], lamps: [] }
     const canvas = theme.bakeMap(grid, seed, density, live)
     mountProps(tiles, grid, live, canvas)
-    const bakedTexture = canvasTexture(canvas)
-    const sprite = new PIXI.Sprite(bakedTexture)
+    const sprite = new PIXI.Sprite(canvasTexture(canvas))
     sprite.scale.set(1 / density)
     tiles.addChildAt(sprite, 0)
     console.info(

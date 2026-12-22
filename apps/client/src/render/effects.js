@@ -450,7 +450,7 @@ function drawMarks() {
         sprite.width = slot.width
         sprite.height = slot.height
         sprite.tint = theme.fx.mark
-        sprite.alpha = Math.min(1, (5500 - age) / 1500)
+        sprite.alpha = 0.6 * Math.min(1, (5500 - age) / 1500)
     }
 }
 

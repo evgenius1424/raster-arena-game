@@ -31,7 +31,6 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number, live?: 
     const sources: Source[] = []
     ironwork(ctx, map, createRandom(seed ^ 0x741))
     lamps(ctx, map, createRandom(seed ^ 0x742), sources, density, live)
-
     paintContacts(ctx, map)
     masonry(ctx, map, seed ^ 0x744)
     paintPlatforms(ctx, map, 'noir')
@@ -68,11 +67,10 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number, live?: 
             c.stroke()
         },
     }
-    const shop = sign('BAR', 28)
     addProps(ctx, map, seed, density, live, sources, [
         sign('HOTEL', 40),
         wire,
-        shop,
+        sign('BAR', 28),
         wire,
         sign('CAFE', 30),
         wire,

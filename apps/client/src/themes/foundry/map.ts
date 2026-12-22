@@ -55,7 +55,6 @@ export function bakeFoundryMap(
             22,
         )
     paintContacts(ctx, map)
-
     paintTiles(ctx, map, strips, seed)
     paintPlatforms(ctx, map, 'foundry')
     paintLips(ctx, map, C.edgeLight)
@@ -74,7 +73,7 @@ export function bakeFoundryMap(
         length: 31,
         weight: 1.1,
         paint: (c: Ctx) => {
-            c.fillStyle = C.cable
+            c.fillStyle = C.cableHi
             c.fillRect(6, 0, 2, 23)
             c.strokeStyle = '#947458'
             c.lineWidth = 2
