@@ -10,8 +10,13 @@ import { weatherRandom } from './random'
 const MAX_STREAKS = 16
 const SPRAYS = 12
 const FLAKE_TEXTURE = 16
+const FLAKES = {
+    flake: 'M1 8A7 7 0 1 0 15 8A7 7 0 1 0 1 8Z',
+    petal: 'M1 8Q4 2 12 3.4L15 6L13.4 8L15 10L12 12.6Q4 14 1 8Z',
+}
 const point = {}
-let grid, floors, paths, drips, street, sprays, flakeTexture
+const flakeTextures = {}
+let grid, floors, paths, drips, street, sprays
 let used = 0,
     next = 0,
     streaks = 0
@@ -26,7 +31,7 @@ export function setWeatherGrid(map, seed) {
     grid = map
     floors = openFloors(map)
     paths = rainPaths(grid, seed, style)
-    if (style.snow) return addFlakes()
+    if (style.snow) return addFlakes(style.snow.petals ? 'petal' : 'flake')
     drips = edgeDrips(weatherRandom(seed ^ 0x821))
     street = surfaces(grid).floors.filter((run) => run.row === grid.rows - 1)
     sprays = Array.from({ length: SPRAYS }, () => ({ start: -Infinity }))
@@ -120,13 +125,13 @@ export function drawWeather(lights) {
     used = streaks = 0
 }
 
-function addFlakes() {
-    flakeTexture ??= drawFlake()
+function addFlakes(kind) {
+    const texture = (flakeTextures[kind] ??= drawFlake(FLAKES[kind]))
     for (const path of paths) {
-        const sprite = new Sprite(flakeTexture)
+        const sprite = new Sprite(texture)
         sprite.anchor.set(0.5)
         sprite.tint = path.color
-        path.size = 1.5 + path.alpha * 5
+        path.size = kind === 'petal' ? 3 + path.alpha * 8 : 1.5 + path.alpha * 5
         weather.addChild(sprite)
     }
 }
@@ -141,17 +146,25 @@ function drawSnow(style, time) {
         const sprite = weather.children[i]
         sprite.position.set(point.x, point.y - path.size * 0.3)
         sprite.scale.set(path.size / FLAKE_TEXTURE)
+        if (style.snow.petals) flutter(sprite, path, point)
         sprite.alpha = melt < 1 ? (0.3 + path.alpha * 1.7) * (1 - melt) : 0
     }
 }
 
-function drawFlake() {
+function flutter(sprite, { offset, end }, { y }) {
+    const height = end - y
+    const phase = height * 0.05 + offset
+    const settle = Math.min(1, height / 12)
+    sprite.rotation = Math.sin(phase * 0.6) * 1.1 * settle
+    sprite.scale.y *= 1 - settle * (0.4 + 0.4 * Math.sin(phase))
+}
+
+function drawFlake(path) {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = FLAKE_TEXTURE
     const c = canvas.getContext('2d')
     c.fillStyle = 'white'
-    c.arc(FLAKE_TEXTURE / 2, FLAKE_TEXTURE / 2, FLAKE_TEXTURE / 2 - 1, 0, Math.PI * 2)
-    c.fill()
+    c.fill(new Path2D(path))
     return canvasTexture(canvas)
 }
 

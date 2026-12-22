@@ -1,11 +1,11 @@
 import { createRandom, hash2, type Rng } from '../../core/random'
-import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
+import { createArt, disc, fill, grain, radial, rect, rgba, shade, vGradient } from '../canvas'
 import { forEachSolid, openFloors, paintContacts, surfaces } from '../grid'
 import { paintPlatforms } from '../materials'
-import { addProps, lampPool } from '../props'
+import { addProps, furnishBays, lampPool } from '../props'
 import { sceneryLayer } from '../scenery'
 import type { Bulb, LiveMap, MapGrid, Point } from '../types'
-import { HANGING, disc, fence, fill, firTree, lampPost, rect, sled } from './decorations'
+import { HANGING, fence, firTree, lampPost, sled } from './decorations'
 import { X } from './palette'
 import { SLEIGH, drawSleigh } from './sleigh'
 
@@ -32,7 +32,7 @@ export function bakeChristmasMap(map: MapGrid, seed: number, density: number, li
     })
     sceneryLayer(ctx, map, density, live, 0.6, (c) => paintForest(c, w, h, woods))
     const lamps = paintLanterns(ctx, map, createRandom(seed ^ 0x942), density, live)
-    paintScenery(ctx, map, createRandom(seed ^ 0x943))
+    furnishBays(ctx, map, createRandom(seed ^ 0x943), SCENERY)
     paintContacts(ctx, map)
     paintBricks(ctx, map, seed ^ 0x944)
     paintPlatforms(ctx, map, 'christmas')
@@ -238,26 +238,6 @@ function paintLanterns(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?:
         rect(ctx, '#fff3cf', x - 1, y + 8, 2, 4)
     }
     return lamps
-}
-
-function paintScenery(ctx: Ctx, map: MapGrid, rng: Rng) {
-    const bays = surfaces(map).bays.map((bay) => ({ ...bay, rank: rng() }))
-    bays.sort((a, b) => b.to - b.from - (a.to - a.from) || a.rank - b.rank)
-    for (const [i, paint] of SCENERY.entries()) {
-        const bay = bays[i]
-        if (!bay) return
-        for (let col = bay.from; col <= bay.to; col++) {
-            if (nearItem(map, col, bay.row)) continue
-            paint(ctx, (col + 0.5) * map.tileW, bay.row * map.tileH)
-            break
-        }
-    }
-}
-
-function nearItem(map: MapGrid, col: number, row: number) {
-    for (let r = row - 4; r < row; r++)
-        for (let c = col - 1; c <= col + 1; c++) if (map.reserved?.(c, r)) return true
-    return false
 }
 
 function paintBricks(ctx: Ctx, map: MapGrid, seed: number) {

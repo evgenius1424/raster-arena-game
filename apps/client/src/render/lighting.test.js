@@ -16,6 +16,7 @@ import { FOUNDRY_FX } from '../themes/foundry/fx'
 import { WIZARD_FX } from '../themes/wizard/fx'
 import { NOIR_FX } from '../themes/noir/fx'
 import { CHRISTMAS_FX } from '../themes/christmas/fx'
+import { SAKURA_FX } from '../themes/sakura/fx'
 
 const shot = FOUNDRY_FX.muzzle[2]
 const white = 0xffffff
@@ -120,7 +121,7 @@ test('one-tile platforms block light in both vertical directions', () => {
 })
 
 test('30, 60 and 144 Hz agree on muzzle and explosion fades after dropped frames', () => {
-    for (const theme of [FOUNDRY_FX, WIZARD_FX, NOIR_FX, CHRISTMAS_FX]) {
+    for (const theme of [FOUNDRY_FX, WIZARD_FX, NOIR_FX, CHRISTMAS_FX, SAKURA_FX]) {
         for (const style of [...Object.values(theme.muzzle), theme.explosion.rocket.light]) {
             const samples = []
             const early = []
