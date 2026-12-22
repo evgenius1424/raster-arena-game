@@ -217,9 +217,12 @@ mod tests {
     use super::parse_map;
     use physics_core::tilemap::TileMap;
 
-    const STOCK_MAPS: [&str; 2] = [
+    const STOCK_MAPS: [&str; 5] = [
         include_str!("../../../apps/client/public/maps/crucible.txt"),
         include_str!("../../../apps/client/public/maps/spire.txt"),
+        include_str!("../../../apps/client/public/maps/bornagain.txt"),
+        include_str!("../../../apps/client/public/maps/facecontrol.txt"),
+        include_str!("../../../apps/client/public/maps/overlook.txt"),
     ];
 
     #[test]

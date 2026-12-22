@@ -53,9 +53,28 @@ export const MODES = [
     },
 ]
 
+// Layouts are tributes to Need For Kill maps, with items and spawns added or moved:
+// crucible: "Ground Zero" by virus
+// spire: "More Frags & Martini" by Virus
+// bornagain: "Born Again" by 3d[Power]
+// facecontrol: "FaceControl" by S^2_12z and PsY
+// overlook: "Rail Arena" by mkl
 export const MAPS = [
     { id: 'crucible', name: 'Crucible', blurb: 'Tight and vertical', size: '2–6 players' },
     { id: 'spire', name: 'Spire', blurb: 'Tall, with long drops', size: '2–8 players' },
+    {
+        id: 'bornagain',
+        name: 'Born Again',
+        blurb: 'Two towers and a low road',
+        size: '2–6 players',
+    },
+    { id: 'facecontrol', name: 'FaceControl', blurb: 'Ledges all the way up', size: '2–6 players' },
+    {
+        id: 'overlook',
+        name: 'Overlook',
+        blurb: 'Open air, made for the Lance',
+        size: '2–6 players',
+    },
 ]
 
 export const LOOK_NAMES = ['Standard', 'Ponytail', 'Heavy', 'Topknot']

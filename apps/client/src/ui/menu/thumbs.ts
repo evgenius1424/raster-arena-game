@@ -1,9 +1,18 @@
 import { getTheme, type MapGrid, type TileTeam } from '../../themes'
 import type { Art, Point } from '../../themes/types'
+import bornagainMap from '/maps/bornagain.txt?raw'
 import crucibleMap from '/maps/crucible.txt?raw'
+import facecontrolMap from '/maps/facecontrol.txt?raw'
+import overlookMap from '/maps/overlook.txt?raw'
 import spireMap from '/maps/spire.txt?raw'
 
-const SOURCES: Record<string, string> = { crucible: crucibleMap, spire: spireMap }
+const SOURCES: Record<string, string> = {
+    crucible: crucibleMap,
+    spire: spireMap,
+    bornagain: bornagainMap,
+    facecontrol: facecontrolMap,
+    overlook: overlookMap,
+}
 const TEAMS: Record<string, TileTeam> = { 0: 'neutral', 1: 'red', 2: 'blue' }
 const TILE = { w: 32, h: 16 }
 const MAP_WIDTH = 256
