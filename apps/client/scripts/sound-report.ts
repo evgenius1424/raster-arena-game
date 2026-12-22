@@ -1,4 +1,5 @@
 import { FOUNDRY_SOUND } from '../src/themes/foundry/sound'
+import { NOIR_SOUND } from '../src/themes/noir/sound'
 import { WIZARD_SOUND } from '../src/themes/wizard/sound'
 import { SOUND_IDS, type SoundId, type SoundPreset } from '../src/themes/types'
 import { SAMPLE_RATE, biquadStatic, renderPreset } from '../src/audio/synth'
@@ -6,6 +7,7 @@ import { SAMPLE_RATE, biquadStatic, renderPreset } from '../src/audio/synth'
 const THEMES: Record<string, Record<SoundId, SoundPreset>> = {
     foundry: FOUNDRY_SOUND,
     wizard: WIZARD_SOUND,
+    noir: NOIR_SOUND,
 }
 
 const only = process.argv[2]

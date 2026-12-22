@@ -1,4 +1,4 @@
-import { FOUNDRY_SOUND, FOUNDRY_ROOM } from '../foundry/sound'
+import { NOIR_SOUND, NOIR_ROOM } from './sound'
 import { noirWeapon } from './weapons'
 import { noirItem } from './items'
 import { noirProjectile } from './projectiles'
@@ -13,8 +13,8 @@ export const noir: ThemePack = {
     projectile: noirProjectile,
     weaponName: (id) => NOIR_WEAPON_NAMES[id] ?? 'Unknown',
     boostName: 'HARD-BOILED',
-    sound: FOUNDRY_SOUND,
-    room: FOUNDRY_ROOM,
+    sound: NOIR_SOUND,
+    room: NOIR_ROOM,
     id: 'noir',
     name: 'Rain Noir',
     weather: {
