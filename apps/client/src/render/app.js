@@ -12,6 +12,7 @@ stage.addChild(backdrop, world)
 
 export const weather = new PIXI.Container()
 export const shadows = new PIXI.Container()
+export const scenery = new PIXI.Container()
 export const tiles = new PIXI.Container()
 export const garland = new PIXI.Container()
 export const ragdolls = new PIXI.Container()
@@ -20,13 +21,17 @@ export const fxSmoke = new PIXI.Container()
 export const fxLight = new PIXI.Container()
 export const projectiles = new PIXI.Container()
 export const entities = new PIXI.Container()
+export const terrain = new PIXI.Container()
+export const liquid = new PIXI.Container()
 export const fxGlow = new PIXI.Container()
 export const beams = new PIXI.Graphics()
 export const aimLine = new PIXI.Graphics()
 
 beams.blendMode = 'add'
 world.addChild(
+    scenery,
     tiles,
+    terrain,
     garland,
     weather,
     shadows,
@@ -36,6 +41,7 @@ world.addChild(
     fxSmoke,
     projectiles,
     entities,
+    liquid,
     fxGlow,
     beams,
     aimLine,

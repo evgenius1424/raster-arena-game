@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::game::WeaponId;
 use physics_core::constants::{BFG_INITIAL_DELAY, PLAYER_HALF_H, TILE_H, TILE_W, WEAPON_RESPAWN};
+use physics_core::tilemap::{FlatTileMap, Tile, TileMap};
 use rand::Rng;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,7 +76,7 @@ impl ItemKind {
 pub struct GameMap {
     pub rows: i32,
     pub cols: i32,
-    pub tiles: Vec<u8>,
+    tiles: FlatTileMap,
     pub spawns: Vec<(i32, i32)>,
     pub items: Vec<MapItem>,
     pub name: String,
@@ -113,11 +114,6 @@ impl GameMap {
         parse_map(map_text, map_name)
     }
 
-    #[inline]
-    fn idx(&self, col: i32, row: i32) -> usize {
-        row as usize * self.cols as usize + col as usize
-    }
-
     pub fn pick_spawn<R: Rng + ?Sized>(
         &self,
         others: &[(f32, f32)],
@@ -150,7 +146,7 @@ impl GameMap {
     }
 }
 
-impl physics_core::tilemap::TileMap for GameMap {
+impl TileMap for GameMap {
     fn rows(&self) -> i32 {
         self.rows
     }
@@ -159,17 +155,14 @@ impl physics_core::tilemap::TileMap for GameMap {
         self.cols
     }
 
-    fn is_solid_in_bounds(&self, col: i32, row: i32) -> bool {
-        self.tiles[self.idx(col, row)] != 0
+    fn tile_in_bounds(&self, col: i32, row: i32) -> Tile {
+        self.tiles.tile_in_bounds(col, row)
     }
 }
 
 fn parse_map(map_text: &str, map_name: &str) -> GameMap {
     let rows_vec: Vec<&str> = map_text.trim_end_matches(['\r', '\n']).lines().collect();
-    let rows = rows_vec.len() as i32;
-    let cols = rows_vec.iter().map(|line| line.len()).max().unwrap_or(0) as i32;
-
-    let mut tiles = vec![0_u8; rows.max(0) as usize * cols.max(0) as usize];
+    let tiles = FlatTileMap::from_text(map_text);
     let mut spawns = Vec::new();
     let mut items = Vec::new();
 
@@ -177,12 +170,6 @@ fn parse_map(map_text: &str, map_name: &str) -> GameMap {
         let row = row_idx as i32;
         for (col_idx, byte) in line.as_bytes().iter().copied().enumerate() {
             let col = col_idx as i32;
-            let is_solid = matches!(byte, b'0' | b'1' | b'2');
-            if is_solid {
-                let idx = row as usize * cols as usize + col as usize;
-                tiles[idx] = 1;
-            }
-
             let ch = byte as char;
             if ch == 'R' {
                 spawns.push((row, col));
@@ -203,8 +190,8 @@ fn parse_map(map_text: &str, map_name: &str) -> GameMap {
     }
 
     GameMap {
-        rows,
-        cols,
+        rows: tiles.rows(),
+        cols: tiles.cols(),
         tiles,
         spawns,
         items,
@@ -217,12 +204,13 @@ mod tests {
     use super::parse_map;
     use physics_core::tilemap::TileMap;
 
-    const STOCK_MAPS: [&str; 5] = [
+    const STOCK_MAPS: [&str; 6] = [
         include_str!("../../../apps/client/public/maps/crucible.txt"),
         include_str!("../../../apps/client/public/maps/spire.txt"),
         include_str!("../../../apps/client/public/maps/bornagain.txt"),
         include_str!("../../../apps/client/public/maps/facecontrol.txt"),
         include_str!("../../../apps/client/public/maps/overlook.txt"),
+        include_str!("../../../apps/client/public/maps/caldera.txt"),
     ];
 
     #[test]
@@ -251,6 +239,17 @@ mod tests {
                     .collect();
                 assert_eq!(matching.len(), 1);
                 assert_eq!(matching[0].active, weapon != 8);
+            }
+        }
+    }
+
+    #[test]
+    fn stock_map_items_float_at_chest_height() {
+        for text in STOCK_MAPS {
+            let map = parse_map(text, "test");
+            for item in &map.items {
+                let (row, col) = (item.row, item.col);
+                assert!(!map.is_solid(col, row + 1), "out of reach at {row},{col}");
             }
         }
     }

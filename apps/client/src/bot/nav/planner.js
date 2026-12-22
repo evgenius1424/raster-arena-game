@@ -3,6 +3,7 @@ import { Start } from './graph'
 const STILL_START_COST = 6
 const RUN_START_COST = 3
 const TRAP_COST = 1e6
+const LAVA_COST = 250
 
 export function shortestPaths(graph, source, penalty = null) {
     const n = graph.nodes.length
@@ -26,7 +27,8 @@ export function shortestPaths(graph, source, penalty = null) {
         for (const edgeId of graph.out[u]) {
             const edge = graph.edges[edgeId]
             const trap = graph.trap?.[edge.to] && !graph.trap[source] ? TRAP_COST : 0
-            const cost = edgeCost(edge) + trap + (penalty ? penalty(edge) : 0)
+            const lava = graph.nodes[edge.to].lava ? LAVA_COST : 0
+            const cost = edgeCost(edge) + trap + lava + (penalty ? penalty(edge) : 0)
             const next = best + cost
             if (next < dist[edge.to]) {
                 dist[edge.to] = next

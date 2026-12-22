@@ -9,15 +9,18 @@ import { activeTheme as theme } from '../themes/active'
 
 const MARGIN = 8
 const MAX_DENSITY = 4
-const FOLLOW_MS = 550
-const FOLLOW_HEIGHT = 0.26
-const FOLLOW_OVERSCROLL = 0.45
+const SCREENFUL = { width: 720, height: 540 }
+const MENU_FOLLOW = { ms: 550, height: 0.26, below: 0.45, slackX: 0, slackY: 0, fallView: 0 }
+const PLAY_FOLLOW = { ms: 110, height: 0.5, below: 0.12, slackX: 18, slackY: 34, fallView: 130 }
+const FALL_SPEED = { from: 3, full: 5 }
+const FALL_VIEW_MS = 260
+const CUT_DISTANCE = 120
 
 const SHAKE_DECAY = 0.86
 const SHAKE_KEY = 'dev.shake'
 
 const view = { scale: 1, density: 1, offsetX: 0, offsetY: 0 }
-const follow = { on: false, x: null, y: null, last: 0 }
+const follow = { menu: false, x: null, y: null, seen: null, fall: 0, last: 0 }
 const tremor = { amount: 0, last: 0 }
 const listeners = new Set()
 let shakeEnabled = readShake()
@@ -40,7 +43,7 @@ export function setCameraHud(hud) {
 }
 
 export function setCameraFollow(on) {
-    follow.on = on
+    follow.menu = on
     follow.x = null
     recalcCamera()
 }
@@ -50,6 +53,11 @@ export function onDensityChange(fn) {
     return () => listeners.delete(fn)
 }
 
+export function isLargeMap() {
+    const [width, height] = mapSize()
+    return width > SCREENFUL.width || height > SCREENFUL.height
+}
+
 export function getView() {
     return view
 }
@@ -57,13 +65,14 @@ export function getView() {
 export function recalcCamera() {
     if (!rendererRef || !worldRef) return
     rendererRef.resize(innerWidth, innerHeight)
-    const mapW = Map.getCols() * PhysicsConstants.TILE_W
-    const mapH = Map.getRows() * PhysicsConstants.TILE_H
+    const [mapW, mapH] = mapSize()
     if (!mapW || !mapH) return
 
-    view.scale = follow.on
+    view.scale = follow.menu
         ? Math.max(innerWidth / mapW, innerHeight / mapH)
-        : Math.min((innerWidth - MARGIN * 2) / mapW, (innerHeight - MARGIN * 2) / mapH)
+        : isLargeMap()
+          ? Math.min(innerWidth / SCREENFUL.width, innerHeight / SCREENFUL.height)
+          : Math.min((innerWidth - MARGIN * 2) / mapW, (innerHeight - MARGIN * 2) / mapH)
     view.offsetX = Math.round((innerWidth - mapW * view.scale) / 2)
     view.offsetY = Math.round((innerHeight - mapH * view.scale) / 2)
     worldRef.scale.set(view.scale)
@@ -98,7 +107,7 @@ export function shake(amount) {
 export function updateCamera(player) {
     if (!worldRef) return
     const now = clockNow()
-    if (follow.on && player) followPlayer(player, now)
+    if (player && (follow.menu || isLargeMap())) followPlayer(player, now)
     const dt = tremor.last ? Math.min(50, now - tremor.last) / 16.67 : 1
     tremor.last = now
     tremor.amount = tremor.amount < 0.05 ? 0 : tremor.amount * Math.pow(SHAKE_DECAY, dt)
@@ -124,28 +133,46 @@ export function getRenderPosition(player) {
 }
 
 function followPlayer(player, now) {
+    const { ms, height, below, slackX, slackY, fallView } = follow.menu ? MENU_FOLLOW : PLAY_FOLLOW
     const target = getRenderPosition(player)
     const dt = Math.min(50, now - follow.last)
+    const moved = follow.seen ? Math.hypot(target.x - follow.seen.x, target.y - follow.seen.y) : 0
     follow.last = now
-    if (follow.x === null) {
+    follow.seen = target
+    if (follow.x === null || (moved > CUT_DISTANCE && !player.dead)) {
         follow.x = target.x
         follow.y = target.y
+        follow.fall = 0
     } else if (!player.dead) {
-        const k = 1 - Math.exp(-dt / FOLLOW_MS)
-        follow.x += (target.x - follow.x) * k
-        follow.y += (target.y - follow.y) * k
+        const k = 1 - Math.exp(-dt / ms)
+        follow.x += beyond(target.x - follow.x, slackX) * k
+        follow.y += beyond(target.y - follow.y, slackY) * k
+        const { from, full } = FALL_SPEED
+        const falling = clamp((player.velocityY - from) / (full - from), 0, 1)
+        follow.fall += (falling * fallView - follow.fall) * (1 - Math.exp(-dt / FALL_VIEW_MS))
     }
-    const mapW = Map.getCols() * PhysicsConstants.TILE_W * view.scale
-    const mapH = Map.getRows() * PhysicsConstants.TILE_H * view.scale
-    view.offsetX = pan(innerWidth / 2 - follow.x * view.scale, innerWidth - mapW)
+    const [mapW, mapH] = mapSize()
+    view.offsetX = pan(innerWidth / 2 - follow.x * view.scale, innerWidth - mapW * view.scale)
     view.offsetY = pan(
-        innerHeight * FOLLOW_HEIGHT - follow.y * view.scale,
-        innerHeight * (1 - FOLLOW_OVERSCROLL) - mapH,
+        innerHeight * height - (follow.y + follow.fall) * view.scale,
+        innerHeight * (1 - below) - mapH * view.scale,
     )
 }
 
+function mapSize() {
+    return [Map.getCols() * PhysicsConstants.TILE_W, Map.getRows() * PhysicsConstants.TILE_H]
+}
+
 function pan(offset, lowest) {
-    return Math.min(0, Math.max(lowest, offset))
+    return lowest > 0 ? lowest / 2 : clamp(offset, lowest, 0)
+}
+
+function beyond(distance, slack) {
+    return Math.sign(distance) * Math.max(0, Math.abs(distance) - slack)
+}
+
+function clamp(value, min, max) {
+    return Math.min(max, Math.max(min, value))
 }
 
 function rebuildBackdrop() {

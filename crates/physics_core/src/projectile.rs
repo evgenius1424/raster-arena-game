@@ -195,12 +195,12 @@ pub fn calculate_bounds(cols: i32, rows: i32) -> (f32, f32) {
 mod tests {
     use super::{step_projectile, Projectile, ProjectileKind};
     use crate::constants::{TILE_H, TILE_W};
-    use crate::tilemap::FlatTileMap;
+    use crate::tilemap::{FlatTileMap, Tile};
 
     fn floor_map() -> FlatTileMap {
-        let mut tiles = vec![0_u8; 32 * 32];
+        let mut tiles = vec![Tile::Open; 32 * 32];
         for col in 0..32 {
-            tiles[20 * 32 + col] = 1;
+            tiles[20 * 32 + col] = Tile::Solid;
         }
         FlatTileMap::new(32, 32, tiles)
     }

@@ -1,3 +1,5 @@
+const TELEPORT_DISTANCE = 120
+
 export function applyPlayerState(player, state, isRemote) {
     if (!player || !state) return
     player.prevX = player.x
@@ -34,8 +36,13 @@ export function applyInterpolatedState(player, a, b, t) {
     player.prevY = player.y
     player.prevAimAngle = player.aimAngle
 
-    player.x = lerp(a.x, b.x, t)
-    player.y = lerp(a.y, b.y, t)
+    const teleported = Math.hypot(b.x - a.x, b.y - a.y) > TELEPORT_DISTANCE
+    player.x = teleported ? b.x : lerp(a.x, b.x, t)
+    player.y = teleported ? b.y : lerp(a.y, b.y, t)
+    if (teleported) {
+        player.prevX = player.x
+        player.prevY = player.y
+    }
     player.velocityX = lerp(a.vx ?? player.velocityX, b.vx ?? player.velocityX, t)
     player.velocityY = lerp(a.vy ?? player.velocityY, b.vy ?? player.velocityY, t)
     const turned = a.facing_left !== b.facing_left

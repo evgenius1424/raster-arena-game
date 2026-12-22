@@ -5,7 +5,7 @@ import { loadBundle } from './load.mjs'
 
 const lab = await loadBundle('arena.js')
 
-for (const map of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook']) {
+for (const map of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook', 'caldera']) {
     test(`bots leave completed goals outside combat on ${map}`, () => {
         const mapText = readFileSync(new URL(`../public/maps/${map}.txt`, import.meta.url), 'utf8')
         const arena = lab.createArena({ mapText, seed: 1 })

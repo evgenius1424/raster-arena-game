@@ -6,7 +6,7 @@ use wasm_bindgen::prelude::*;
 use physics_core::constants;
 use physics_core::movement::step_player;
 use physics_core::projectile::{calculate_bounds, step_projectile, Projectile, ProjectileKind};
-use physics_core::tilemap::FlatTileMap;
+use physics_core::tilemap::{FlatTileMap, TileMap};
 use physics_core::types::{PlayerInput, PlayerState};
 use physics_core::weapon;
 
@@ -31,16 +31,9 @@ pub struct WasmMap {
 #[wasm_bindgen]
 impl WasmMap {
     #[wasm_bindgen(constructor)]
-    pub fn new(rows: i32, cols: i32) -> Self {
-        let len = (rows.max(0) as usize) * (cols.max(0) as usize);
+    pub fn new(text: &str) -> Self {
         Self {
-            inner: FlatTileMap::new(rows, cols, vec![0_u8; len]),
-        }
-    }
-
-    pub fn upload_tiles(&mut self, tiles: &[u8]) {
-        if tiles.len() == self.inner.tiles().len() {
-            self.inner.tiles_mut().copy_from_slice(tiles);
+            inner: FlatTileMap::from_text(text),
         }
     }
 }
@@ -306,10 +299,10 @@ impl WasmProjectile {
             explosion_y: 0.0,
         }
     }
-    pub fn step(&mut self, map: &WasmMap, cols: i32, rows: i32) -> bool {
+    pub fn step(&mut self, map: &WasmMap) -> bool {
         self.exploded = false;
 
-        let bounds = calculate_bounds(cols, rows);
+        let bounds = calculate_bounds(map.inner.cols(), map.inner.rows());
         if let Some(explosion) = step_projectile(&mut self.inner, &map.inner, bounds) {
             self.exploded = true;
             self.explosion_x = explosion.x;

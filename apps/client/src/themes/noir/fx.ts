@@ -1,4 +1,4 @@
-import type { FxStyle, UiTokens } from '../types'
+import type { FxStyle, UiTokens, TerrainStyle } from '../types'
 export const NOIR_WEAPON_NAMES = [
     'Cane',
     'Typewriter',
@@ -29,6 +29,20 @@ const orange = 0xff7928,
     jade = 0x38df84,
     violet = 0xae72ff,
     gold = 0xffdf97
+export const NOIR_TERRAIN: TerrainStyle = {
+    lava: {
+        crest: '#f2ffff',
+        top: '#3f8fb0',
+        deep: '#0d1c2c',
+        blotch: '#081320',
+        ember: 0x9fe8ff,
+    },
+    portals: ['#ffdf97', '#ff5362'],
+    portalFrame: '#2b2f38',
+    pad: '#f1d6a5',
+    padBase: '#383d46',
+}
+
 export const NOIR_FX: FxStyle = {
     mark: 0x01040a,
     projectile: {

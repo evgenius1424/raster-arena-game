@@ -98,22 +98,15 @@ export class WasmMap {
         wasm.__wbg_wasmmap_free(ptr, 0);
     }
     /**
-     * @param {number} rows
-     * @param {number} cols
+     * @param {string} text
      */
-    constructor(rows, cols) {
-        const ret = wasm.wasmmap_new(rows, cols);
+    constructor(text) {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wasmmap_new(ptr0, len0);
         this.__wbg_ptr = ret >>> 0;
         WasmMapFinalization.register(this, this.__wbg_ptr, this);
         return this;
-    }
-    /**
-     * @param {Uint8Array} tiles
-     */
-    upload_tiles(tiles) {
-        const ptr0 = passArray8ToWasm0(tiles, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        wasm.wasmmap_upload_tiles(this.__wbg_ptr, ptr0, len0);
     }
 }
 if (Symbol.dispose) WasmMap.prototype[Symbol.dispose] = WasmMap.prototype.free;
@@ -326,13 +319,11 @@ export class WasmProjectile {
     }
     /**
      * @param {WasmMap} map
-     * @param {number} cols
-     * @param {number} rows
      * @returns {boolean}
      */
-    step(map, cols, rows) {
+    step(map) {
         _assertClass(map, WasmMap);
-        const ret = wasm.wasmprojectile_step(this.__wbg_ptr, map.__wbg_ptr, cols, rows);
+        const ret = wasm.wasmprojectile_step(this.__wbg_ptr, map.__wbg_ptr);
         return ret !== 0;
     }
 }

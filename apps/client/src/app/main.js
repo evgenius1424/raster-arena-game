@@ -17,6 +17,7 @@ import { createInputSender } from '../net/inputSender'
 import { readRoomParams } from '../net/p2p/room'
 import { Match } from '../game/match'
 import { createSim } from '../game/sim'
+import { createTerrainWatch, findTerrain } from '../game/terrain'
 import { applyInput, applyMovementInput, applyWeaponInput, clearInputFrame } from '../game/input'
 import { mountOverlay, showMenu } from '../ui/overlay'
 import { wipe } from '../ui/wipe'
@@ -37,14 +38,15 @@ const AUTOPILOT_LEVEL = 'veteran'
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
 const AUTOPILOT_MAX_CATCHUP = 3
+let watchTerrain = null
 
 initFxTextures()
 await Promise.all([
     Map.loadFromQuery(),
     preloadNavGraph(new URLSearchParams(location.search).get('mapfile') ?? 'crucible'),
 ])
-Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
-Sound.setGrid(soundGrid())
+Physics.setMap(Map.getText())
+readTerrain()
 if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)
 
 const localPlayer = new Player()
@@ -161,8 +163,8 @@ async function loadMap(name) {
     return wipe(Render.snapshot(), async () => {
         const loaded = await Map.loadFromName(name)
         if (!loaded) return false
-        Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
-        Sound.setGrid(soundGrid())
+        Physics.setMap(Map.getText())
+        readTerrain()
         Render.renderMap()
         sim.loadMap()
         restartMatch()
@@ -231,13 +233,21 @@ function visiblePlayers() {
         : BotManager.getAllPlayers()
 }
 
-function soundGrid() {
+function readTerrain() {
+    const grid = terrainGrid()
+    const terrain = findTerrain(grid)
+    Sound.setGrid(grid, terrain)
+    watchTerrain = createTerrainWatch(terrain, PhysicsConstants.PLAYER_HALF_H - 1)
+}
+
+function terrainGrid() {
     return {
         cols: Map.getCols(),
         rows: Map.getRows(),
         tileW: PhysicsConstants.TILE_W,
         tileH: PhysicsConstants.TILE_H,
         solid: (col, row) => Map.isSolid(col, row),
+        tile: (col, row) => Map.getTile(col, row),
     }
 }
 
@@ -248,6 +258,10 @@ function listenForMatchSounds() {
 }
 
 function playFrameSounds(players) {
+    for (const cue of watchTerrain(players, performance.now())) {
+        Render.playTerrainCue(cue)
+        Sound.terrain(cue)
+    }
     Sound.frame({
         players,
         projectiles: Projectiles.getAll(),
@@ -415,8 +429,8 @@ function initNetwork() {
                 const loaded = await Map.loadFromName(map)
                 if (loaded) {
                     await preloadNavGraph(map)
-                    Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
-                    Sound.setGrid(soundGrid())
+                    Physics.setMap(Map.getText())
+                    readTerrain()
                     Render.renderMap()
                 }
             }

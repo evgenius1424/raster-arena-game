@@ -6,7 +6,7 @@ import { foundryWeapon } from './weapons'
 import { foundryItem } from './items'
 import { foundryProjectile } from './projectiles'
 import { FOUNDRY_ROOM, FOUNDRY_SOUND } from './sound'
-import { FOUNDRY_FX, FOUNDRY_UI, FOUNDRY_WEAPON_NAMES } from './fx'
+import { FOUNDRY_FX, FOUNDRY_TERRAIN, FOUNDRY_UI, FOUNDRY_WEAPON_NAMES } from './fx'
 
 export const foundry: ThemePack = {
     id: 'foundry',
@@ -23,6 +23,7 @@ export const foundry: ThemePack = {
     item: foundryItem,
     projectile: foundryProjectile,
     fx: FOUNDRY_FX,
+    terrain: FOUNDRY_TERRAIN,
     ui: FOUNDRY_UI,
     sound: FOUNDRY_SOUND,
     room: FOUNDRY_ROOM,

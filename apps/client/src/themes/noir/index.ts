@@ -4,7 +4,7 @@ import { noirItem } from './items'
 import { noirProjectile } from './projectiles'
 import type { ThemePack } from '../types'
 import { noirCharacter, noirSkinColor, NOIR_SIZES } from './character'
-import { NOIR_FX, NOIR_UI, NOIR_WEAPON_NAMES } from './fx'
+import { NOIR_FX, NOIR_TERRAIN, NOIR_UI, NOIR_WEAPON_NAMES } from './fx'
 import { bakeNoirMap, noirBackground } from './map'
 
 export const noir: ThemePack = {
@@ -32,5 +32,6 @@ export const noir: ThemePack = {
     skinColor: noirSkinColor,
     character: noirCharacter,
     fx: NOIR_FX,
+    terrain: NOIR_TERRAIN,
     ui: NOIR_UI,
 }

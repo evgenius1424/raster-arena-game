@@ -1,3 +1,4 @@
+pub use physics_core::movement::stands_in;
 use physics_core::movement::step_player as core_step_player;
 
 use crate::map::GameMap;

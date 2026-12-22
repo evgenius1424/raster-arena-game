@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRagdoll, startRagdoll, advanceRagdoll, blastRagdoll } from './ragdoll.js'
 
-for (const map of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook'])
+for (const map of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook', 'caldera'])
     test(map + ' ragdoll constraints and sleep', () => {
         const rows = readFileSync(
             new URL('../../public/maps/' + map + '.txt', import.meta.url),

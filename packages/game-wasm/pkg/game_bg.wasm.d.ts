@@ -39,7 +39,6 @@ export const wasmhost_set_recipe: (a: number, b: number, c: number, d: number, e
 export const wasmhost_step: (a: number, b: number) => void;
 export const wasmhost_tick: (a: number) => number;
 export const wasmmap_new: (a: number, b: number) => number;
-export const wasmmap_upload_tiles: (a: number, b: number, c: number) => void;
 export const wasmphysicskernel_rollout: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => number;
 export const wasmphysicskernel_step_player: (a: number, b: number, c: number, d: number) => void;
 export const wasmplayerinput_new: () => number;
@@ -55,7 +54,7 @@ export const wasmprojectile_get_y: (a: number) => number;
 export const wasmprojectile_import_host_state: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
 export const wasmprojectile_is_active: (a: number) => number;
 export const wasmprojectile_new: (a: bigint, b: number, c: number, d: number, e: number, f: number, g: bigint) => number;
-export const wasmprojectile_step: (a: number, b: number, c: number, d: number) => number;
+export const wasmprojectile_step: (a: number, b: number) => number;
 export const wasmraytracer_distance: (a: number) => number;
 export const wasmraytracer_hit_wall: (a: number) => number;
 export const wasmraytracer_new: () => number;

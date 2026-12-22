@@ -1,4 +1,4 @@
-import { Map } from '../../game/map'
+import { Map, Tile } from '../../game/map'
 import { Physics, PhysicsConstants, ROLLOUT_STRIDE } from '../../game/physics'
 import { KeyBit } from '../../game/input'
 
@@ -6,7 +6,7 @@ export const EdgeKind = Object.freeze({ WALK: 0, AIR: 1 })
 export const Start = Object.freeze({ STILL: 0, RUN: 1 })
 
 export const RUN_SPEED = 3
-export const MAX_SCRIPT_TICKS = 110
+export const MAX_SCRIPT_TICKS = 170
 
 const TILE_W = PhysicsConstants.TILE_W
 const TILE_H = PhysicsConstants.TILE_H
@@ -19,6 +19,8 @@ const SWITCH_TICKS = [0, 3, 6, 10, 15, 21, 28, 36]
 const STILL_JUMP_TICKS = [0, 3, 7, 12]
 const RUN_JUMP_TICKS = [-1, 0, 2]
 const CROUCH_SPEED = 2
+const PAD_SWITCH_TICKS = [50, 65, 80, 95]
+const TELEPORT_DISTANCE = TILE_W
 
 const baked = new globalThis.Map()
 let cached = null
@@ -138,6 +140,7 @@ export function replayKeys(graph, rollout, node, variant, keys, dx = 0, dvx = 0)
 export function findFinalLanding(out, ticks, after) {
     let air = 0
     for (let t = 0; t < ticks; t++) {
+        if (teleportedAt(out, t)) air = MIN_AIR_TICKS
         if ((out[t * ROLLOUT_STRIDE + 4] & 1) === 0) {
             air++
             continue
@@ -178,7 +181,7 @@ function decodeKeys(text) {
 }
 
 function mapKey() {
-    const tiles = Map.getSolidFlat()
+    const tiles = Map.getTiles()
     let hash = 2166136261
     for (let i = 0; i < tiles.length; i++) {
         hash ^= tiles[i]
@@ -270,7 +273,8 @@ function findNodes(graph, rollout) {
             if (!grounded || Math.abs(o[last] - x) > 0.5 || Math.abs(o[last + 1] - y) > 0.5)
                 continue
             const id = graph.nodes.length
-            graph.nodes.push({ id, col, row, x, y, crouch })
+            const lava = Map.getTile(col, row - 1) === Tile.LAVA
+            graph.nodes.push({ id, col, row, x, y, crouch, lava })
             graph.nodeAt[row * graph.cols + col] = id
         }
     }
@@ -323,8 +327,9 @@ function addAirEdges(graph, rollout) {
     const links = new globalThis.Map()
 
     for (const node of graph.nodes) {
+        const switchTicks = besidePad(node) ? [...SWITCH_TICKS, ...PAD_SWITCH_TICKS] : SWITCH_TICKS
         for (const variant of startVariants(graph, node)) {
-            for (const script of scriptLibrary(variant)) {
+            for (const script of scriptLibrary(variant, switchTicks)) {
                 writeScript(script, keys, MAX_SCRIPT_TICKS)
                 const landing = simulate(graph, rollout, node, variant, keys, script)
                 if (!landing) continue
@@ -373,13 +378,13 @@ function startVariants(graph, node) {
     return variants
 }
 
-function* scriptLibrary(variant) {
+function* scriptLibrary(variant, switchTicks) {
     const jumpTicks = variant.start === Start.RUN ? RUN_JUMP_TICKS : STILL_JUMP_TICKS
     const dirs = variant.start === Start.RUN ? [variant.dir] : [-1, 0, 1]
     for (const runDir of dirs) {
         for (const jumpAt of jumpTicks) {
             if (jumpAt < 0 && runDir === 0) continue
-            for (const switchAt of SWITCH_TICKS) {
+            for (const switchAt of switchTicks) {
                 for (const afterDir of [-1, 0, 1]) {
                     if (switchAt === 0 && afterDir !== runDir) continue
                     for (const crouchAfter of [false, true]) {
@@ -426,6 +431,7 @@ function findLanding(graph, out, ticks, script) {
     let landedAt = -1
     for (let t = 0; t < ticks; t++) {
         const grounded = (out[t * ROLLOUT_STRIDE + 4] & 1) === 1
+        if (teleportedAt(out, t)) airTicks = MIN_AIR_TICKS
         if (!grounded) {
             airTicks++
             continue
@@ -447,6 +453,18 @@ function findLanding(graph, out, ticks, script) {
         landVx: out[base + 2],
         path: copyPath(out, landedAt + 1),
     }
+}
+
+function teleportedAt(out, t) {
+    if (t === 0) return false
+    const base = t * ROLLOUT_STRIDE
+    const dx = out[base] - out[base - ROLLOUT_STRIDE]
+    const dy = out[base + 1] - out[base + 1 - ROLLOUT_STRIDE]
+    return Math.hypot(dx, dy) > TELEPORT_DISTANCE
+}
+
+function besidePad({ col, row }) {
+    return [-1, 1].some((side) => Map.getTile(col + side, row - 1) === Tile.JUMP_PAD)
 }
 
 function copyPath(out, ticks) {

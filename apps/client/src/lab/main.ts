@@ -9,7 +9,7 @@ import { timeControls } from './time'
 
 const TILE_W = 32
 const TILE_H = 16
-const MAPS = ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook']
+const MAPS = ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook', 'caldera']
 const ITEMS: ItemId[] = [
     'health5',
     'health25',
