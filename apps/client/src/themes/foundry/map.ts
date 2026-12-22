@@ -1,7 +1,8 @@
+import { addProps, lampPool } from '../props'
 import { materialAt, paintPlatforms } from '../materials'
 import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
-import type { MapGrid } from '../types'
+import type { MapGrid, LiveMap } from '../types'
 import { surfaces, paintContacts, paintLips, forEachSolid, reachBelow, type Run } from '../grid'
 import { C } from './palette'
 
@@ -18,7 +19,12 @@ interface Lamp {
 
 type Ctx = CanvasRenderingContext2D
 
-export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTMLCanvasElement {
+export function bakeFoundryMap(
+    map: MapGrid,
+    seed: number,
+    density: number,
+    live?: LiveMap,
+): HTMLCanvasElement {
     const width = map.cols * map.tileW
     const height = map.rows * map.tileH
     const { canvas, ctx } = createArt(width, height, density)
@@ -35,15 +41,52 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number): HTM
     paintPipes(ctx, map, width, height, rng)
     braces(ctx, map)
     grain(ctx, 0, 0, width, height, 0.25, density)
-    paintLampLight(ctx, lamps)
+    for (const lamp of lamps)
+        lampPool(
+            ctx,
+            map,
+            density,
+            live,
+            lamp,
+            Math.ceil(lamp.reach),
+            true,
+            (c) => paintLampLight(c, [lamp]),
+            Math.max(22, Math.ceil(lamp.reach * 0.75)),
+            22,
+        )
     paintContacts(ctx, map)
-    paintCables(ctx, map, ceilings, rng)
     paintTiles(ctx, map, strips, seed)
     paintPlatforms(ctx, map, 'foundry')
     paintLips(ctx, map, C.edgeLight)
     grain(ctx, 0, 0, width, height, 0.12, density)
     paintStripGlow(ctx, map, strips)
     paintLampFixtures(ctx, lamps)
+    const wire = {
+        width: 60,
+        length: 18,
+        weight: 0.8,
+        cable: true,
+        paint: (c: Ctx) => cable(c, 2, 58, 1, 15),
+    }
+    const hook = {
+        width: 14,
+        length: 31,
+        weight: 1.1,
+        paint: (c: Ctx) => {
+            c.fillStyle = C.cableHi
+            c.fillRect(6, 0, 2, 23)
+            c.strokeStyle = '#947458'
+            c.lineWidth = 2
+            c.beginPath()
+            c.arc(7, 25, 4, -Math.PI / 2, Math.PI)
+            c.stroke()
+            c.fillStyle = '#575657'
+            c.fillRect(3, 14, 8, 7)
+            c.fillStyle = '#9a7951'
+            c.fillRect(3, 16, 8, 2)
+        },
+    }
+    addProps(ctx, map, seed, density, live, lamps, [wire, hook, wire, hook, wire, hook])
     return canvas
 }
 
@@ -269,18 +312,6 @@ function paintLampFixtures(ctx: Ctx, lamps: Lamp[]) {
         ctx.roundRect(lamp.x - 4, lamp.y + 2, 8, 1.4, 0.7)
         ctx.fill()
         ctx.restore()
-    }
-}
-
-function paintCables(ctx: Ctx, map: MapGrid, ceilings: Run[], rng: Rng) {
-    for (const run of ceilings) {
-        if (run.to - run.from < 3 || rng() > 0.4) continue
-        const y = (run.row + 1) * map.tileH
-        const x0 = run.from * map.tileW + 6 + rng() * 10
-        const x1 = (run.to + 1) * map.tileW - 6 - rng() * 10
-        const sag = 7 + rng() * 10
-        cable(ctx, x0, x1, y, sag)
-        if (rng() < 0.5) cable(ctx, x0 + 9, x1 - 13, y, Math.max(3, sag - 4))
     }
 }
 

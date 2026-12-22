@@ -1,8 +1,9 @@
+import { addProps, lampPool } from '../props'
 import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, vGradient } from '../canvas'
 import { openFloors, surfaces, forEachSolid, paintLips, paintContacts } from '../grid'
 import { paintPlatforms } from '../materials'
-import type { MapGrid } from '../types'
+import type { MapGrid, LiveMap } from '../types'
 
 type Building = { x: number; y: number; width: number; color: string }
 type Source = { x: number; y: number; color: string }
@@ -10,7 +11,7 @@ type Ctx = CanvasRenderingContext2D
 const brick = ['#232630', '#292c34', '#2d3039', '#222630', '#33353b']
 const iron = '#383d46'
 
-export function bakeNoirMap(map: MapGrid, seed: number, density: number) {
+export function bakeNoirMap(map: MapGrid, seed: number, density: number, live?: LiveMap) {
     const w = map.cols * map.tileW,
         h = map.rows * map.tileH
     const { canvas, ctx } = createArt(w, h, density)
@@ -29,8 +30,7 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number) {
     ctx.fillRect(0, 0, w, h)
     const sources: Source[] = []
     ironwork(ctx, map, createRandom(seed ^ 0x741))
-    lamps(ctx, map, createRandom(seed ^ 0x742), sources)
-    signs(ctx, map, createRandom(seed ^ 0x743), sources)
+    lamps(ctx, map, createRandom(seed ^ 0x742), sources, density, live)
     paintContacts(ctx, map)
     masonry(ctx, map, seed ^ 0x744)
     paintPlatforms(ctx, map, 'noir')
@@ -53,6 +53,28 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number) {
         rect(ctx, '#edf0e9', x, y, width, 1.3)
     }
     paintLips(ctx, map, '#ffffff')
+    const wire = {
+        width: 62,
+        length: 17,
+        weight: 0.8,
+        cable: true,
+        paint(c: Ctx) {
+            c.strokeStyle = iron
+            c.lineWidth = 1.4
+            c.beginPath()
+            c.moveTo(1, 1)
+            c.quadraticCurveTo(31, 29, 61, 1)
+            c.stroke()
+        },
+    }
+    addProps(ctx, map, seed, density, live, sources, [
+        sign('HOTEL', 40),
+        wire,
+        sign('BAR', 28),
+        wire,
+        sign('CAFE', 30),
+        wire,
+    ])
     return canvas
 }
 
@@ -175,41 +197,45 @@ function ironwork(c: Ctx, map: MapGrid, rng: Rng) {
     }
 }
 
-function lamps(c: Ctx, map: MapGrid, rng: Rng, sources: Source[]) {
+function lamps(c: Ctx, map: MapGrid, rng: Rng, sources: Source[], density: number, live?: LiveMap) {
     for (const { from, to, row } of surfaces(map).ceilings) {
         if (to <= from || rng() > 0.56) continue
         const x = ((from + to + 1) * map.tileW) / 2,
             y = (row + 1) * map.tileH
-        c.fillStyle = radial(c, x, y + 6, 30, [
-            [0, '#ffe5aecc'],
-            [0.45, '#ffd8994d'],
-            [1, '#ffdeaa00'],
-        ])
-        c.fillRect(x - 30, y - 24, 60, 60)
+        lampPool(c, map, density, live, { x, y: y + 6 }, 30, false, (c) => {
+            c.fillStyle = radial(c, x, y + 6, 30, [
+                [0, '#ffe5aecc'],
+                [0.45, '#ffd8994d'],
+                [1, '#ffdeaa00'],
+            ])
+            c.fillRect(x - 30, y - 24, 60, 60)
+        })
         sources.push({ x, y: y + 5, color: '#ffca79' })
         rect(c, iron, x - 4, y, 8, 5)
         rect(c, '#ffe7ba', x - 3, y + 3, 6, 2)
     }
 }
 
-function signs(c: Ctx, map: MapGrid, rng: Rng, sources: Source[]) {
-    const candidates = surfaces(map).walls.filter(({ x, y, dx }) => {
-        if (y < map.tileH * 3 || y > map.rows * map.tileH * 0.47) return false
-        const col = Math.floor((x + dx) / map.tileW)
-        return !map.solid(col + dx, y / map.tileH) && !map.solid(col, y / map.tileH + 1)
-    })
-    const wall = candidates[Math.floor(rng() * candidates.length)]
-    if (!wall) return
-    const x = wall.x + wall.dx * 24,
-        y = wall.y
-    rect(c, iron, x - 24, y + 3, 48, 2)
-    rect(c, '#454851', x - 20, y, 40, 14)
-    rect(c, '#333740', x - 19, y + 1, 38, 12)
-    c.fillStyle = '#a59585'
-    c.font = 'bold 10px monospace'
-    c.textAlign = 'center'
-    sources.push({ x, y: y + 14, color: '#efae92' })
-    c.fillText('HOTEL', x, y + 10.5)
+function sign(label: string, width: number) {
+    return {
+        width,
+        length: 24,
+        chains: 10,
+        weight: 1.2,
+        paint(c: Ctx) {
+            const x = width / 2
+            for (const a of [5, width - 5]) {
+                strut(c, a, 0, a, 10, 1.3)
+                for (let y = 1; y < 10; y += 3) rect(c, '#696971', a - 1, y, 2, 1)
+            }
+            rect(c, '#454851', 0, 10, width, 14)
+            rect(c, '#333740', 1, 11, width - 2, 12)
+            c.fillStyle = '#a59585'
+            c.font = 'bold 10px monospace'
+            c.textAlign = 'center'
+            c.fillText(label, x, 20.5)
+        },
+    }
 }
 
 function strut(c: Ctx, x: number, y: number, a: number, b: number, width: number) {

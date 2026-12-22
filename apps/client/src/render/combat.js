@@ -57,14 +57,17 @@ export function mark(pool, f, grid, time, burn) {
     if (!f) return
     const slot = pool.slots[pool.next]
     pool.next = (pool.next + 1) % pool.slots.length
-    const depth = burn ? 6 : 3
-    const half = burn ? 6 : 2
+    const depth = burn ? 9 : 5
+    const half = burn ? 10 : 2
     const x = f.col * grid.tileW,
         y = f.row * grid.tileH
     const left = Math.max(x, f.x - (f.nx ? (f.nx > 0 ? depth : 0) : half))
-    const top = Math.max(y, f.y - (f.ny ? (f.ny > 0 ? depth : 0) : half))
+    const lip = grid.solid(f.col, f.row - 1) ? 0 : 3
+    const top = Math.max(y + lip, f.y - (f.ny ? (f.ny > 0 ? depth : 0) : half))
     slot.width = Math.min(x + grid.tileW, f.x + (f.nx ? (f.nx < 0 ? depth : 0) : half)) - left
-    slot.height = Math.min(y + grid.tileH, f.y + (f.ny ? (f.ny < 0 ? depth : 0) : half)) - top
+    slot.height =
+        Math.min(y + grid.tileH, Math.max(top + 1, f.y + (f.ny ? (f.ny < 0 ? depth : 0) : half))) -
+        top
     slot.x = left
     slot.y = top
     slot.time = time

@@ -30,6 +30,7 @@ const orange = 0xff7928,
     violet = 0xae72ff,
     gold = 0xffdf97
 export const NOIR_FX: FxStyle = {
+    mark: 0x01040a,
     projectile: {
         rocket: {
             light: light(90, 75, 0.21),
