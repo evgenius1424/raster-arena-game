@@ -74,11 +74,9 @@ export const NOIR_FX: FxStyle = {
     rail: { core: gold, glow: 0xd9a450, edge: 0x312318 },
     shaft: { core: 0xf2eaff, glow: violet },
     impact: 0xffcb71,
-    pelletImpact: 0xff9350,
     melee: 0xd39a48,
     hit: 0xffca79,
     death: 0x525762,
-    hitTint: 0xffe6bd,
     dust: 0x5b6069,
     debris: 0x434954,
     item: {

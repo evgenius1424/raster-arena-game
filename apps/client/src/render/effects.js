@@ -252,7 +252,7 @@ export function addBulletImpact(x, y, options = {}) {
     const { radius = 2.5, dx, dy } = options
     if (radius >= 2.5) return impactSparks(x, y, fx.impact, 3, radius / 2.5, dx, dy)
     if (++state.pellets <= PELLET_SPARK_BUDGET)
-        impactSparks(x, y, fx.pelletImpact ?? fx.impact, state.pellets % 2, 0.68, dx, dy)
+        impactSparks(x, y, fx.impact, state.pellets % 2, 0.68, dx, dy)
 }
 
 export function addGauntletSpark(x, y, options = {}) {

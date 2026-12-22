@@ -113,7 +113,7 @@ export function updateRig(rig, player, pos) {
     rig.rim.visible = false
     rig.root.position.set(pos.x, pos.y)
     if (player.dead && rig.last?.dead) {
-        rig.body.tint = now < rig.hitUntil ? (theme.fx.hitTint ?? HIT_TINT) : rig.baseTint
+        rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
         return updateDead(rig, now)
     }
     const sizes = theme.sizes
@@ -127,7 +127,7 @@ export function updateRig(rig, player, pos) {
 
     const reset = rig.last?.dead || (player.spawnProtection ?? 0) > rig.last?.spawn + 1 || gap > 150
     react(rig, player, pos, now)
-    rig.body.tint = now < rig.hitUntil ? (theme.fx.hitTint ?? HIT_TINT) : rig.baseTint
+    rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
     if (player.dead) return updateDead(rig, now)
     rig.deadSince = 0
     rig.body.rotation = 0

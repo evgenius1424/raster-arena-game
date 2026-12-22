@@ -26,11 +26,13 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     meleeHit: {
-        ...layer('meleeHit', 'strike', 0.46),
+        ...layer('meleeHit', 'strike', 0.6),
+        gain: 1.6,
         voices: [thump(103, 0.09, 0.63), crack(850, 0.04, 0.48), metal(483, 0.07, 0.16)],
     },
     machine: {
-        ...layer('machine', 'bolt', 0.42),
+        ...layer('machine', 'bolt', 0.56),
+        gain: 1.3,
         voices: [
             thump(128, 0.065, 0.49),
             crack(1450, 0.027, 0.41),
@@ -42,7 +44,8 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
         spread: 0.035,
     },
     shotgun: {
-        ...layer('shotgun', 'scatter', 0.68),
+        ...layer('shotgun', 'scatter', 0.8),
+        gain: 1.9,
         voices: [
             boom(98, 0.19, 0.59),
             crack(1280, 0.08, 0.54),
@@ -55,7 +58,8 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
         voices: [metal(338, 0.052, 0.21), crack(1150, 0.045, 0.36, { delay: 0.072 })],
     },
     grenade: {
-        ...layer('grenade', 'tube', 0.5),
+        ...layer('grenade', 'tube', 0.62),
+        gain: 1.5,
         voices: [
             thump(88, 0.14, 0.56),
             tone(335, 0.09, 0.22, { to: 174 }),
@@ -64,7 +68,8 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     rocket: {
-        ...layer('rocket', 'jet', 0.57),
+        ...layer('rocket', 'jet', 0.64),
+        gain: 2.2,
         voices: [
             boom(68, 0.22, 0.52),
             crack(930, 0.065, 0.52),

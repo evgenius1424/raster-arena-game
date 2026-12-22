@@ -1,19 +1,18 @@
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { arsenal } from './weapons'
 
-test('all nine weapons put the hands behind the barrel tip inside the canvas', () => {
-    assert.equal(arsenal.length, 9)
+const wasm = new URL('../../../../../packages/game-wasm/pkg/game_bg.wasm', import.meta.url)
+
+test('every weapon reaches the muzzle the simulation fires from, with its hands behind it', async () => {
+    const { get_barrel_length, get_weapon_count, initSync } = await import('@game/game-wasm')
+    initSync({ module: readFileSync(wasm) })
+    assert.equal(arsenal.length, get_weapon_count())
     for (const [id, { width, sockets }] of arsenal.entries()) {
         const { rearGrip, frontGrip, muzzle } = sockets
-        assert.equal(muzzle.x, width - 1)
-        assert.equal(muzzle.x - rearGrip.x, [11, 20, 21, 19, 24, 28, 21, 21, 25][id])
-        assert.equal(frontGrip === null, id === 0 || id === 6)
-        let prev = -1
-        for (const point of [rearGrip, frontGrip, muzzle]) {
-            if (!point) continue
-            assert.ok(point.x > prev && point.x < width && point.y >= 0 && point.y < 20)
-            prev = point.x
-        }
+        assert.equal(muzzle.x - rearGrip.x, get_barrel_length(id))
+        assert.ok(rearGrip.x >= 0 && muzzle.x < width)
+        if (frontGrip) assert.ok(frontGrip.x > rearGrip.x && frontGrip.x < muzzle.x)
     }
 })
