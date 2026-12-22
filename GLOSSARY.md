@@ -108,27 +108,28 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Look and sound
 
-| Term           | Means                                                                                     | Where                                            | _Not_             |
-| -------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
-| **Theme**      | All art, sound and names for one look: `foundry`, `wizard`, `noir`, `christmas`, `sakura` | `src/themes`                                     | skin, style       |
-| **Loader**     | The title over a soft glow while the game starts, until the arena fades in                | `src/loader`                                     | splash, spinner   |
-| **Glow**       | A tiny blurred picture of a theme's opening screen                                        | `src/loader/glows.json`                          |                   |
-| **Character**  | A theme's body art for one look                                                           | `src/themes/types.ts`                            | model, player     |
-| **Rig**        | The jointed sprites that animate a character                                              | `src/render/rig.js`                              | skeleton          |
-| **Ragdoll**    | A defeated player’s jointed fall against the map                                          | `src/render/ragdoll.js`                          |                   |
-| **Prop**       | Hanging art that can swing without affecting play                                         | `src/render/props.js`                            |                   |
-| **Open floor** | First floor below a column’s solid top border                                             | `src/themes/grid.ts`                             |                   |
-| **Garland**    | String of lights or paper lanterns that twinkle and go dark after a blast                 | `src/render/garland.js`                          |                   |
-| **Bulb**       | One light on a garland                                                                    | `src/themes/types.ts`                            | lamp              |
-| **Large map**  | A map bigger than one screenful. The camera follows the player                            | `src/render/camera.js`                           |                   |
-| **Scenery**    | Layers behind a large map that move slower than it does                                   | `src/render/scenery.js`, `src/themes/scenery.ts` | parallax          |
-| **Flyover**    | Art that crosses the sky behind the platforms now and then                                | `src/render/flyover.js`                          |                   |
-| **Weather**    | Slow rain, snow or petals that land on open floors                                        | `src/render/weather.js`                          |                   |
-| **Scraps**     | Paper or petals thrown by a theme's explosions                                            | `src/render/effects.js`                          |                   |
-| **Street**     | Bottom-row floors with a baked city reflection                                            | `src/themes/noir/map.ts`                         |                   |
-| **Effect**     | A short visual such as sparks, trails or smoke                                            | `src/render/effects.js`                          |                   |
-| **Quality**    | The `low`, `high` or `ultra` set of effects                                               | `src/render/quality.js`                          | graphics settings |
-| **Preset**     | The data a sound is generated from                                                        | `src/themes/foundry/sound.ts`                    |                   |
-| **Voice**      | One playing or synthesised layer of a sound                                               | `src/audio/synth.ts`                             | channel           |
-| **Lab**        | The page for judging art and sound, `/lab.html`                                           | `src/lab`                                        | sandbox           |
-| **Demo**       | The live bot fight behind the opening menu                                                | `src/app/main.js`                                | attract mode      |
+| Term            | Means                                                                                     | Where                                            | _Not_             |
+| --------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
+| **Theme**       | All art, sound and names for one look: `foundry`, `wizard`, `noir`, `christmas`, `sakura` | `src/themes`                                     | skin, style       |
+| **Loader**      | The title, placeholders and a glow while the game starts, until the arena fades in        | `src/loader`                                     | splash, spinner   |
+| **Glow**        | A tiny blurred picture of a theme's opening screen                                        | `src/loader/glows.json`                          |                   |
+| **Placeholder** | Blank copy of a control on the opening screen. Edit with `Title.tsx`                      | `src/loader/loader.html`                         | skeleton          |
+| **Character**   | A theme's body art for one look                                                           | `src/themes/types.ts`                            | model, player     |
+| **Rig**         | The jointed sprites that animate a character                                              | `src/render/rig.js`                              | skeleton          |
+| **Ragdoll**     | A defeated player’s jointed fall against the map                                          | `src/render/ragdoll.js`                          |                   |
+| **Prop**        | Hanging art that can swing without affecting play                                         | `src/render/props.js`                            |                   |
+| **Open floor**  | First floor below a column’s solid top border                                             | `src/themes/grid.ts`                             |                   |
+| **Garland**     | String of lights or paper lanterns that twinkle and go dark after a blast                 | `src/render/garland.js`                          |                   |
+| **Bulb**        | One light on a garland                                                                    | `src/themes/types.ts`                            | lamp              |
+| **Large map**   | A map bigger than one screenful. The camera follows the player                            | `src/render/camera.js`                           |                   |
+| **Scenery**     | Layers behind a large map that move slower than it does                                   | `src/render/scenery.js`, `src/themes/scenery.ts` | parallax          |
+| **Flyover**     | Art that crosses the sky behind the platforms now and then                                | `src/render/flyover.js`                          |                   |
+| **Weather**     | Slow rain, snow or petals that land on open floors                                        | `src/render/weather.js`                          |                   |
+| **Scraps**      | Paper or petals thrown by a theme's explosions                                            | `src/render/effects.js`                          |                   |
+| **Street**      | Bottom-row floors with a baked city reflection                                            | `src/themes/noir/map.ts`                         |                   |
+| **Effect**      | A short visual such as sparks, trails or smoke                                            | `src/render/effects.js`                          |                   |
+| **Quality**     | The `low`, `high` or `ultra` set of effects                                               | `src/render/quality.js`                          | graphics settings |
+| **Preset**      | The data a sound is generated from                                                        | `src/themes/foundry/sound.ts`                    |                   |
+| **Voice**       | One playing or synthesised layer of a sound                                               | `src/audio/synth.ts`                             | channel           |
+| **Lab**         | The page for judging art and sound, `/lab.html`                                           | `src/lab`                                        | sandbox           |
+| **Demo**        | The live bot fight behind the opening menu                                                | `src/app/main.js`                                | attract mode      |

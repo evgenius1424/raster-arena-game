@@ -8,6 +8,9 @@ export function hideLoader() {
 }
 
 export function failLoader() {
-    const message = document.querySelector('#loader p')
-    if (message) message.textContent = 'The game could not start. Reload the page to try again.'
+    const loader = document.getElementById('loader')
+    const message = loader?.querySelector('.loader-error')
+    if (!loader || !message) return
+    loader.dataset.onlyTitle = ''
+    message.textContent = 'The game could not start. Reload the page to try again.'
 }

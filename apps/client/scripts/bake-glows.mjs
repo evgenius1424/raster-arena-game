@@ -15,21 +15,21 @@ const base = server.resolvedUrls.local[0]
 const browser = await chromium.launch()
 
 const glows = {}
-for (const theme of await themeIds()) glows[theme] = await bakeGlow(theme)
+for (const { id, name } of await themes()) glows[id] = { name, ...(await bakeGlow(id)) }
 await writeFile(OUT, `${JSON.stringify(glows, null, 4)}\n`)
 
 await browser.close()
 await server.close()
 
-async function themeIds() {
+async function themes() {
     const page = await browser.newPage()
     await page.goto(base)
-    const ids = await page.evaluate(async () => {
+    const list = await page.evaluate(async () => {
         const { listThemes } = await import('/src/themes/index.ts')
-        return listThemes().map((theme) => theme.id)
+        return listThemes().map(({ id, name }) => ({ id, name }))
     })
     await page.close()
-    return ids
+    return list
 }
 
 async function bakeGlow(theme) {

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import type { Plugin } from 'vite'
+import { MAPS } from '../ui/menu/catalog'
 
-type Glow = { ground: string; image: string }
+type Glow = { name: string; ground: string; image: string }
 
 export function loaderPlugin(): Plugin {
     return {
@@ -16,10 +17,14 @@ export function loaderHtml() {
         ([id, { ground, image }]) =>
             `#loader[data-theme='${id}']{--ground:${ground};--glow:url(${image})}`,
     )
+    const names = JSON.stringify({
+        themes: Object.fromEntries(Object.entries(glows).map(([id, { name }]) => [id, name])),
+        maps: Object.fromEntries(MAPS.map(({ id, name }) => [id, name])),
+    })
     return [
-        `<style>${read('loader.css')}${styles.join('')}</style>`,
+        `<style>${read('../ui/menu/title.css')}${read('loader.css')}${styles.join('')}</style>`,
         read('loader.html'),
-        `<script>${read('start.js')}</script>`,
+        `<script>${read('start.js').replace("'LOADER_NAMES'", () => names)}</script>`,
     ].join('\n')
 }
 
