@@ -1,5 +1,4 @@
 export const C = {
-    void: '#07080d',
     ink: '#07090e',
     wallTop: '#151b28',
     wallBottom: '#0d111a',
@@ -21,7 +20,6 @@ export const C = {
     cyan: '#45f3ff',
     cyanHot: '#e2feff',
     cyanGlow: '#1fb8d6',
-    housing: '#2b313d',
     cable: '#0b0e15',
     cableHi: '#3a4559',
     teamRed: '#ff4d5e',

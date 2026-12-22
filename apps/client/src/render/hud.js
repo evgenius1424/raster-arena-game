@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { renderer, theme } from './app'
+import { entities, renderer, theme, world } from './app'
+import { now } from './clock'
 import { particleCount } from './fx'
 import { canvasTexture } from './textures'
 
@@ -11,6 +12,9 @@ const PANEL_H = 100
 const BAR_W = 196
 const ART_DENSITY = 4
 const LOW_HEALTH = 25
+const REVEAL_ALPHA = 0.45
+const REVEAL_MS = 90
+const REVEAL_REACH = 24
 
 export function createHUD() {
     ui = theme.ui
@@ -82,6 +86,7 @@ export function createHUD() {
         boostBar,
         last: {},
         scale: 1,
+        fadedAt: 0,
     }
     drawPanel(left.bg, PANEL_W, PANEL_H)
     drawPanel(right.bg, PANEL_W, PANEL_H)
@@ -102,6 +107,7 @@ export function layoutHUD(hud, width, height) {
 }
 
 export function updateHUD(player, hud) {
+    if (hud.container.visible) revealPlayers(hud)
     const hp = Math.max(0, player.health)
     const armor = Math.max(0, player.armor)
     const weapon = player.currentWeapon
@@ -262,4 +268,24 @@ function fitSprite(sprite, w, h) {
 function setTextResolution(node, res) {
     if (node instanceof PIXI.Text) node.resolution = res
     for (const child of node.children ?? []) setTextResolution(child, res)
+}
+
+function revealPlayers(hud) {
+    const time = now()
+    const k = 1 - Math.exp(-Math.min(50, time - hud.fadedAt) / REVEAL_MS)
+    hud.fadedAt = time
+    for (const panel of [hud.left, hud.right]) {
+        const target = entities.children.some((rig) => rig.visible && isBehind(rig, panel, hud))
+            ? REVEAL_ALPHA
+            : 1
+        panel.alpha += (target - panel.alpha) * k
+    }
+}
+
+function isBehind(rig, panel, hud) {
+    const scale = world.scale.x
+    const x = world.x + rig.x * scale
+    const y = world.y + rig.y * scale
+    const reach = REVEAL_REACH * scale
+    return x > panel.x - reach && x < panel.x + PANEL_W * hud.scale + reach && y > panel.y - reach
 }
