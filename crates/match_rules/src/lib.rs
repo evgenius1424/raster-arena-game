@@ -3,6 +3,9 @@ mod recipe;
 
 pub use recipe::{Loadout, Mode, Recipe, Rules, DRAIN_HP_PER_S};
 
+const LOOK_LIMIT: u8 = 8;
+const COLOR_COUNT: u8 = 6;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
     Warmup,
@@ -19,6 +22,12 @@ pub enum Winner {
     Draw,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Outfit {
+    pub look: Option<u8>,
+    pub color: Option<u8>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub id: u64,
@@ -30,6 +39,7 @@ pub struct Entry {
     pub ready: bool,
     pub shots: u32,
     pub hits: u32,
+    pub outfit: Outfit,
 }
 
 pub struct Match {
@@ -46,6 +56,15 @@ pub struct Match {
     team_rounds: [u32; 3],
     eliminated: Vec<u64>,
     round_check_pending: bool,
+}
+
+impl Outfit {
+    pub fn new(look: Option<u8>, color: Option<u8>) -> Self {
+        Self {
+            look: look.filter(|v| *v < LOOK_LIMIT),
+            color: color.filter(|v| *v < COLOR_COUNT),
+        }
+    }
 }
 
 impl Phase {
@@ -195,6 +214,7 @@ impl Match {
                 ready: false,
                 shots: 0,
                 hits: 0,
+                outfit: Outfit::default(),
             });
             if self.rules().rounds && self.scoring() {
                 self.eliminated.push(id);
@@ -207,6 +227,15 @@ impl Match {
         if let Some(entry) = self.entry_mut(id) {
             if entry.name != name {
                 entry.name = name.to_string();
+                self.touch();
+            }
+        }
+    }
+
+    pub fn set_outfit(&mut self, id: u64, outfit: Outfit) {
+        if let Some(entry) = self.entry_mut(id) {
+            if entry.outfit != outfit {
+                entry.outfit = outfit;
                 self.touch();
             }
         }

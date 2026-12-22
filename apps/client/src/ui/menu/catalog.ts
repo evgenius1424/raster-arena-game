@@ -58,6 +58,9 @@ export const MAPS = [
     { id: 'spire', name: 'Spire', blurb: 'Tall, with long drops', size: '2–8 players' },
 ]
 
+export const LOOK_NAMES = ['Standard', 'Ponytail', 'Heavy', 'Topknot']
+export const COLOR_NAMES = ['Blue', 'Red', 'White', 'Purple', 'Orange', 'Green']
+
 export const THEME_NOTES: Record<string, string> = {
     foundry: 'Soldiers, steel and rockets',
     wizard: 'Robes, stone and fireballs',

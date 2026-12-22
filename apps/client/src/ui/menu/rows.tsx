@@ -1,4 +1,6 @@
 import { MAX_BOTS } from '../../bot/params'
+import { DEFAULT_SKIN, MULTIPLAYER_SKINS } from '../../core/outfits'
+import type { Outfit } from '../../core/playerOutfit'
 import { Settings } from '../../core/settings'
 import { Sound } from '../../audio/sound'
 import { Match } from '../../game/match'
@@ -15,6 +17,8 @@ import { activeTheme, savedThemeId } from '../../themes/active'
 import { copyText } from '../clipboard'
 import { isFullscreen, toggleFullscreen } from '../fullscreen'
 import {
+    COLOR_NAMES,
+    LOOK_NAMES,
     MAPS,
     MODES,
     THEME_NOTES,
@@ -28,7 +32,7 @@ import {
 } from './catalog'
 import { Icon } from './icons'
 import { refresh, toast } from './store'
-import { mapThumb, themeThumb } from './thumbs'
+import { lookThumb, mapThumb, themeThumb } from './thumbs'
 import type { MenuActions, Page, RoomInfo, Row, Section } from './types'
 
 export type RowContext = {
@@ -46,6 +50,7 @@ const PICKUP_NAMES: Record<string, string> = {
 const MAX_FILL = 8
 
 export function pageSections(page: Page, ctx: RowContext): Section[] {
+    if (page === 'look') return [{ id: 'looks', rows: lookRows(ctx) }]
     if (page === 'theme') return [{ id: 'themes', rows: themeRows(ctx) }]
     if (page === 'map') return [{ id: 'maps', rows: mapRows(ctx) }]
     if (page === 'mode') return [{ id: 'modes', rows: modeRows(ctx) }]
@@ -71,6 +76,8 @@ export function searchRows(query: string, ctx: RowContext): Row[] {
     if (quickStart) return [quickStartRow(quickStart, ctx)]
     return [
         ...rootSections(ctx).flatMap((section) => section.rows),
+        ...lookRows(ctx),
+        ...colorRows(ctx),
         ...themeRows(ctx),
         ...(a.room() ? [] : mapRows(ctx)),
         ...(canChangeMode(a) ? modeRows(ctx) : []),
@@ -80,6 +87,7 @@ export function searchRows(query: string, ctx: RowContext): Row[] {
 }
 
 export function currentRow(page: Page, a: MenuActions) {
+    if (page === 'look') return `look:${a.playerOutfit().look ?? 'auto'}`
     if (page === 'theme') return `theme:${activeTheme.id}`
     if (page === 'map') return `map:${a.currentMap()}`
     if (page === 'mode') return `mode:${Match.state.mode}`
@@ -176,6 +184,7 @@ function rootSections(ctx: RowContext): Section[] {
     else if (Match.canChangeRecipe) arena.push(fillRow(a))
     return [
         { id: 'play', rows: room ? roomRows(room, ctx) : localRows(ctx) },
+        { id: 'player', heading: 'Player', rows: [lookRow(ctx), colorRow(a)] },
         { id: 'arena', heading: 'Arena', rows: arena },
         {
             id: 'more',
@@ -310,6 +319,87 @@ function fillRow(a: MenuActions): Row {
         step,
         run: () => step(1),
     }
+}
+
+function lookRow({ actions: a, go }: RowContext): Row {
+    const { look } = a.playerOutfit()
+    return {
+        id: 'look',
+        label: 'Character',
+        value: look === null ? 'Automatic' : LOOK_NAMES[look],
+        thumb: lookThumb(look ?? wornLook(), wornSkin(), activeTheme.id),
+        keywords: ['look', 'skin', 'outfit', 'hero'],
+        opens: true,
+        step: (direction) => changeOutfit(a, { look: stepChoice(look, LOOK_NAMES, direction) }),
+        run: () => go('look'),
+    }
+}
+
+function colorRow(a: MenuActions): Row {
+    const { color } = a.playerOutfit()
+    const step = (direction: number) =>
+        changeOutfit(a, { color: stepChoice(color, COLOR_NAMES, direction) })
+    return {
+        id: 'color',
+        label: 'Colour',
+        hint: Match.state.teams ? 'Your team colour is used in this mode' : undefined,
+        value: color === null ? 'Automatic' : COLOR_NAMES[color],
+        icon: <Swatch skin={color === null ? null : MULTIPLAYER_SKINS[color]} />,
+        keywords: ['color', 'skin', 'paint'],
+        step,
+        run: () => step(1),
+    }
+}
+
+function lookRows({ actions: a, close }: RowContext): Row[] {
+    const saved = a.playerOutfit().look
+    const skin = wornSkin()
+    const choose = (look: number | null) => () => {
+        changeOutfit(a, { look })
+        close()
+    }
+    return [
+        ...LOOK_NAMES.map((name, look) => ({
+            id: `look:${look}`,
+            label: name,
+            thumb: lookThumb(look, skin, activeTheme.id),
+            keywords: ['character', 'look', 'skin'],
+            current: saved === look,
+            action: 'wear',
+            run: choose(look),
+        })),
+        {
+            id: 'look:auto',
+            label: 'Automatic character',
+            hint: 'Picked so you stand out',
+            icon: <Icon name="swap" />,
+            keywords: ['character', 'look', 'random'],
+            current: saved === null,
+            action: 'use',
+            run: choose(null),
+        },
+    ]
+}
+
+function colorRows({ actions: a, close }: RowContext): Row[] {
+    const saved = a.playerOutfit().color
+    return COLOR_NAMES.map((name, color) => ({
+        id: `color:${color}`,
+        label: `${name} colour`,
+        icon: <Swatch skin={MULTIPLAYER_SKINS[color]} />,
+        keywords: ['color', 'skin'],
+        current: saved === color,
+        action: 'wear',
+        run: () => {
+            changeOutfit(a, { color })
+            close()
+        },
+    }))
+}
+
+function Swatch({ skin }: { skin?: string | null }) {
+    const background = skin ? activeTheme.skinColor(skin) : undefined
+    return <i className="pal-swatch" style={{ background }} />
 }
 
 function themeRows({ actions: a, close }: RowContext): Row[] {
@@ -501,6 +591,26 @@ async function applyQuickStart(a: MenuActions, quickStart: QuickStart) {
 function applyTheme(a: MenuActions, id: string) {
     a.setTheme(id)
     a.saveTheme()
+}
+
+function changeOutfit(a: MenuActions, changes: Partial<Outfit>) {
+    a.changeOutfit(changes)
+    Sound.play('uiTick')
+    refresh()
+}
+
+function stepChoice(current: number | null, names: string[], direction: number) {
+    const count = names.length + 1
+    const next = ((current ?? names.length) + direction + count) % count
+    return next === names.length ? null : next
+}
+
+function wornSkin(): string {
+    return Match.outfitOf(Match.localId)?.skin ?? DEFAULT_SKIN
+}
+
+function wornLook(): number {
+    return Match.outfitOf(Match.localId)?.look ?? 0
 }
 
 function changeMode(a: MenuActions, id: string) {

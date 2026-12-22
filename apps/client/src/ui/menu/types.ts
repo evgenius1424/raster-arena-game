@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
+import type { Outfit } from '../../core/playerOutfit'
 
-export type Page = 'root' | 'theme' | 'map' | 'mode' | 'settings' | 'controls' | 'name'
+export type Page = 'root' | 'look' | 'theme' | 'map' | 'mode' | 'settings' | 'controls' | 'name'
 
 export type RoomInfo = {
     role: 'host' | 'guest' | 'member'
@@ -35,6 +36,8 @@ export type MenuActions = {
     setBotFill(target: number): void
     playerName(): string
     renamePlayer(name: string): void
+    playerOutfit(): Outfit
+    changeOutfit(changes: Partial<Outfit>): void
     currentMap(): string
 }
 

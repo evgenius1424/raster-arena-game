@@ -438,6 +438,14 @@
     color: var(--text);
 }
 
+.pal-swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: conic-gradient(#3d8bff, #9a7cff, #ff4d5e, #ffa53d, #4dffa0, #3d8bff);
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+}
+
 .pal-thumb {
     width: 64px;
     height: 48px;
@@ -446,6 +454,7 @@
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
+.pal-page-look .pal-thumb,
 .pal-page-theme .pal-thumb,
 .pal-page-map .pal-thumb {
     width: 128px;
@@ -453,6 +462,7 @@
     border-radius: 8px;
 }
 
+.pal-page-look .pal-text,
 .pal-page-theme .pal-text,
 .pal-page-map .pal-text {
     flex-direction: column;

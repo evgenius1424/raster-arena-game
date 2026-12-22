@@ -543,6 +543,14 @@ export class WasmSim {
     }
     /**
      * @param {number} id
+     * @param {number | null} [look]
+     * @param {number | null} [color]
+     */
+    set_outfit(id, look, color) {
+        wasm.wasmsim_set_outfit(this.__wbg_ptr, id, isLikeNone(look) ? 0xFFFFFF : look, isLikeNone(color) ? 0xFFFFFF : color);
+    }
+    /**
+     * @param {number} id
      * @param {boolean} ready
      */
     set_ready(id, ready) {
@@ -827,12 +835,14 @@ export function wasm_decode_server_message(buffer) {
 
 /**
  * @param {string} username
+ * @param {number | null} [look]
+ * @param {number | null} [color]
  * @returns {Uint8Array}
  */
-export function wasm_encode_hello(username) {
+export function wasm_encode_hello(username, look, color) {
     const ptr0 = passStringToWasm0(username, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
     const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.wasm_encode_hello(ptr0, len0);
+    const ret = wasm.wasm_encode_hello(ptr0, len0, isLikeNone(look) ? 0xFFFFFF : look, isLikeNone(color) ? 0xFFFFFF : color);
     var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     return v2;
@@ -1034,6 +1044,10 @@ function handleError(f, args) {
         const idx = addToExternrefTable0(e);
         wasm.__wbindgen_exn_store(idx);
     }
+}
+
+function isLikeNone(x) {
+    return x === undefined || x === null;
 }
 
 function passArray32ToWasm0(arg, malloc) {

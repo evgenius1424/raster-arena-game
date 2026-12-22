@@ -10,8 +10,8 @@ use crate::encode::{
 use crate::types::EffectEvent;
 
 #[wasm_bindgen]
-pub fn wasm_encode_hello(username: &str) -> Vec<u8> {
-    encode_hello(username)
+pub fn wasm_encode_hello(username: &str, look: Option<u8>, color: Option<u8>) -> Vec<u8> {
+    encode_hello(username, look, color)
 }
 
 #[wasm_bindgen]

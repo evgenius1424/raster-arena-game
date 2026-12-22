@@ -1,4 +1,4 @@
-import { assignSkins } from '../core/skins'
+import { assignOutfits } from '../core/outfits'
 import { encodeReady, encodeRecipe } from '../net/protocol'
 
 const MODES = ['practice', 'ffa', 'duel', 'team', 'rail', 'arena']
@@ -49,7 +49,7 @@ const state = {
     localId: null,
     offlineId: null,
     snapshot: EMPTY_STATE,
-    skins: new Map(),
+    outfits: new Map(),
     receivedAt: 0,
     clockMs: 0,
     limits: { timeLimitS: 0, fragLimit: 0 },
@@ -70,6 +70,10 @@ export const Match = {
         state.sim.join(player, name ?? BOT_NAMES[state.botIndex++ % BOT_NAMES.length])
         refresh()
         return entry
+    },
+    setOutfit(outfit) {
+        state.sim.setOutfit(state.offlineId, outfit)
+        refresh()
     },
     rename(name) {
         state.sim.rename(state.offlineId, name)
@@ -101,15 +105,13 @@ export const Match = {
             !state.remote || parsed.v !== state.snapshot.v || parsed.phase !== state.snapshot.phase
         state.remote = true
         state.localId = localId ?? state.localId
-        state.snapshot = parsed
-        state.skins = assignSkins(parsed.players.map((p) => p.id))
+        setSnapshot(parsed)
         state.receivedAt = now()
         if (changed) emitChange()
     },
     leaveRemote() {
         state.remote = false
         state.localId = state.offlineId
-        state.skins = new Map()
         refresh(true)
     },
     setSender(fn) {
@@ -186,8 +188,11 @@ export const Match = {
     nameOf(id) {
         return state.snapshot.players.find((p) => p.id === id)?.name ?? '?'
     },
-    skinOf(id) {
-        return state.skins.get(id)
+    outfitOf(id) {
+        return state.outfits.get(id)
+    },
+    dress(players) {
+        for (const p of players) Object.assign(p, state.outfits.get(p.id))
     },
     reset() {
         state.sim.restart()
@@ -227,9 +232,14 @@ function refresh(force = false) {
     if (state.remote || !state.sim) return
     const version = state.sim.matchVersion()
     if (!force && version === state.snapshot.v) return
-    state.snapshot = state.sim.matchState()
+    setSnapshot(state.sim.matchState())
     state.receivedAt = state.clockMs
     emitChange()
+}
+
+function setSnapshot(snapshot) {
+    state.snapshot = snapshot
+    state.outfits = assignOutfits(snapshot.players)
 }
 
 function emitKill(victimId, attackerId, weapon) {

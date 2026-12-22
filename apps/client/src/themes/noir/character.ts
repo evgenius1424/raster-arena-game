@@ -1,6 +1,9 @@
 import { hashString } from '../../core/random'
 import { createArt, hGradient, rgba, shade } from '../canvas'
+import { drawLook } from '../looks'
 import type { Art, CharacterArt, CharacterSizes } from '../types'
+
+import { NOIR_LOOKS } from './looks'
 
 export const NOIR_SIZES: CharacterSizes = {
     thigh: 11,
@@ -32,7 +35,13 @@ export function noirSkinColor(id: string) {
     return colors[id] ?? hueColor(hashString(id) % 360)
 }
 
-export function noirCharacter(skin: string, darken: number, density: number): CharacterArt {
+export function noirCharacter(
+    skin: string,
+    look: number,
+    darken: number,
+    density: number,
+): CharacterArt {
+    const variant = NOIR_LOOKS[look]
     const shadow = shade(skin, -0.76)
     const wool = shade(skin, -0.36)
     const silk = shade(skin, 0.22)
@@ -40,11 +49,6 @@ export function noirCharacter(skin: string, darken: number, density: number): Ch
         const { canvas, ctx } = createArt(w, h, density)
         ctx.translate(x, y)
         draw(ctx)
-        if (darken > 0) {
-            ctx.globalCompositeOperation = 'source-atop'
-            ctx.fillStyle = rgba(ink, darken)
-            ctx.fillRect(-x, -y, w, h)
-        }
         return { canvas, pivot: { x, y }, density }
     }
     function sleeve(c: Ctx) {
@@ -59,7 +63,7 @@ export function noirCharacter(skin: string, darken: number, density: number): Ch
         )
         line(c, rim, 'M-2.5 0 L-1 -1.6 L1 -1.6')
     }
-    return {
+    const standard = {
         head: part(22, 19, 10, 16, (c) => {
             shape(c, '#b5876a', 'M-4 -9 L4 -8 L4 -5 L5.3 -3.4 L4 -3 L3.6 0 L-2 0 L-4 -3Z')
             shape(c, ink, 'M-4 -8 L4 -7 L4 -5 L0 -4 L-1 -1 L-4 -2Z')
@@ -117,6 +121,17 @@ export function noirCharacter(skin: string, darken: number, density: number): Ch
             line(c, wool, 'M-2 1 L2 1')
         }),
     }
+    const out = variant ? drawLook(variant, standard, skin, ink, density) : standard
+    if (darken > 0) for (const art of Object.values(out)) dim(art, darken)
+    return out
+}
+
+function dim({ canvas }: Art, amount: number) {
+    const ctx = canvas.getContext('2d') as Ctx
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.fillStyle = rgba(ink, amount)
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
 }
 
 function shape(c: Ctx, fill: string | CanvasGradient, path: string, width = 1) {

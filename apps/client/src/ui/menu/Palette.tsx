@@ -16,6 +16,7 @@ type Player = { id: number; name: string; local: boolean; team: number; ready: b
 const PREVIEW_DELAY_MS = 160
 const TITLES: Record<Page, string> = {
     root: '',
+    look: 'Character',
     theme: 'Theme',
     map: 'Map',
     mode: 'Mode',
@@ -25,6 +26,7 @@ const TITLES: Record<Page, string> = {
 }
 const PLACEHOLDERS: Partial<Record<Page, string>> = {
     root: 'Try “duel spire 3 bots”',
+    look: 'Search characters',
     theme: 'Search themes',
     map: 'Search maps',
     mode: 'Search modes',
@@ -132,7 +134,8 @@ export function Palette({ actions, close, play }: Props) {
         return () => window.clearTimeout(timer)
     }, [page, selected, actions])
 
-    const showsArena = page === 'theme' || selected === 'theme' || selected === 'map'
+    const showsArena =
+        page === 'theme' || page === 'look' || ['look', 'color', 'theme', 'map'].includes(selected)
     return (
         <div
             className={`pal-scrim${showsArena ? ' pal-clear' : ''}`}

@@ -166,3 +166,18 @@ canvas.px {
     border: 0;
     border-bottom: 1px solid #161c29;
 }
+
+.look-row {
+    display: flex;
+    background: linear-gradient(90deg, #1b2130 50%, #aeb8be 50%);
+}
+
+.looks {
+    font: 13px monospace;
+    border-spacing: 16px 4px;
+    text-align: right;
+}
+
+.looks .bad {
+    color: #ff6b6b;
+}

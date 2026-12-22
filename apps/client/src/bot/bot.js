@@ -4,7 +4,6 @@ import { Physics, PhysicsConstants, ROLLOUT_STRIDE } from '../game/physics'
 import { Projectiles } from '../game/projectiles'
 import { aimPitch, clearInputFrame, KeyBit, nextFacing } from '../game/input'
 import { createRandom } from '../core/random'
-import { SkinId } from '../core/skins'
 import { resolveParams } from './params'
 import { Perception } from './perception'
 import { AimMotor, gaussian } from './aim'
@@ -43,7 +42,7 @@ export class Bot {
     constructor(options = 'medium') {
         const config = typeof options === 'string' ? { difficulty: options } : (options ?? {})
         this.difficulty = config.difficulty ?? 'medium'
-        this.player = config.player ?? new Player({ skin: config.skin ?? SkinId.RED })
+        this.player = config.player ?? new Player()
         this.random = createRandom(config.seed ?? nextSeed++ * 7919)
         this.params = resolveParams(this.difficulty, config.params)
         this.perception = new Perception()

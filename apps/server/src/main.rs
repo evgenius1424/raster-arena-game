@@ -38,6 +38,7 @@ mod constants;
 mod room;
 mod room_manager;
 
+use game_sim::sim::Outfit;
 use game_sim::snapshot::{decode_client_message, encode_pong, encode_welcome, ClientMsg};
 use game_sim::{GameMap, WeaponId};
 
@@ -372,6 +373,7 @@ async fn negotiate(
     let session_task = tokio::spawn(async move {
         let mut current_room: Option<Arc<RoomHandle>> = None;
         let mut username = format!("player{}", player_id.0);
+        let mut outfit = Outfit::default();
 
         while let Some(cmd) = rtc_cmd_rx.recv().await {
             match cmd {
@@ -380,6 +382,7 @@ async fn negotiate(
                         &state_for_session,
                         &mut current_room,
                         &mut username,
+                        &mut outfit,
                         player_id,
                         client_msg,
                         &game_outbound_tx_for_session,
@@ -510,6 +513,7 @@ async fn handle_client_msg(
     state: &Arc<AppState>,
     current_room: &mut Option<Arc<crate::room::RoomHandle>>,
     username: &mut String,
+    outfit: &mut Outfit,
     player_id: PlayerId,
     msg: ClientMsg,
     outbound_tx: &mpsc::Sender<Bytes>,
@@ -517,12 +521,16 @@ async fn handle_client_msg(
     match msg {
         ClientMsg::Hello {
             username: requested_name,
+            look,
+            color,
         } => {
             if requested_name.is_empty() {
                 return true;
             }
+            *outfit = Outfit::new(look, color);
             if let Some(room) = current_room.as_ref() {
                 room.rename(player_id, requested_name.clone()).await;
+                room.set_outfit(player_id, *outfit).await;
             }
             *username = requested_name;
             true
@@ -568,6 +576,7 @@ async fn handle_client_msg(
                     if outbound_tx.try_send(success.room_state).is_err() {
                         return false;
                     }
+                    success.room.set_outfit(player_id, *outfit).await;
                     *current_room = Some(success.room);
                     true
                 }

@@ -1,6 +1,8 @@
 import { hashString } from '../../core/random'
 import { createArt, hGradient, rgba, shade, vGradient } from '../canvas'
 import type { Art, CharacterArt, CharacterSizes } from '../types'
+import { drawLook } from '../looks'
+import { FOUNDRY_LOOKS } from './looks'
 import { C } from './palette'
 
 export const FOUNDRY_SIZES: CharacterSizes = {
@@ -37,13 +39,20 @@ export function foundrySkinColor(skinId: string): string {
     return SKINS[skinId] ?? `hsl(${hashString(skinId) % 360} 80% 62%)`
 }
 
-export function foundryCharacter(skin: string, darken: number, density: number): CharacterArt {
+export function foundryCharacter(
+    skin: string,
+    look: number,
+    darken: number,
+    density: number,
+): CharacterArt {
+    const variant = FOUNDRY_LOOKS[look]
     const parts = { gear, head, torso, upperArm, foreArm, thigh, shin }
-    const out = {} as Record<keyof CharacterArt, Art>
-    for (const [name, draw] of Object.entries(parts)) {
-        out[name as keyof CharacterArt] = draw(skin.startsWith('#') ? skin : '#8899aa', density)
-        if (darken > 0) dim(out[name as keyof CharacterArt], darken)
-    }
+    const color = skin.startsWith('#') ? skin : '#8899aa'
+    const standard = {} as Record<keyof typeof parts, Art>
+    for (const [name, draw] of Object.entries(parts))
+        standard[name as keyof typeof parts] = draw(color, density)
+    const out = variant ? drawLook(variant, standard, color, C.ink, density) : standard
+    if (darken > 0) for (const art of Object.values(out)) dim(art, darken)
     return out
 }
 

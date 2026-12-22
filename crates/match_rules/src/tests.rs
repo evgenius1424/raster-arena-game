@@ -374,3 +374,16 @@ fn team_match_without_an_opponent_returns_to_warmup_and_rebalances() {
     game.step(live + 32);
     assert_ne!(game.team_of(1), game.team_of(3));
 }
+
+#[test]
+fn json_carries_the_outfit_and_drops_unknown_values() {
+    let mut game = Match::new(Recipe::preset(Mode::Practice), 0);
+    game.add_player(1, "a");
+    assert!(game.to_json().contains("\"look\":null,\"color\":null"));
+    let version = game.version();
+    game.set_outfit(1, Outfit::new(Some(3), Some(5)));
+    assert!(game.version() > version);
+    assert!(game.to_json().contains("\"look\":3,\"color\":5"));
+    game.set_outfit(1, Outfit::new(Some(8), Some(6)));
+    assert_eq!(game.entries()[0].outfit, Outfit::default());
+}

@@ -30,6 +30,7 @@ const DEFAULT_SERVER_TICK_MILLIS = 20
 const PING_INTERVAL_MS = 1000
 const PENDING_INPUT_MAX = 240
 const TELEPORT_THRESHOLD_UNITS = 40
+const AUTO_OUTFIT = { look: null, color: null }
 const textDecoder = new TextDecoder()
 
 export class NetworkClient {
@@ -42,6 +43,7 @@ export class NetworkClient {
         this.localPlayer = null
         this.predictor = null
         this.username = ''
+        this.outfit = AUTO_OUTFIT
         this.serverTickMillis = DEFAULT_SERVER_TICK_MILLIS
         this.resetConnectionState()
     }
@@ -90,6 +92,7 @@ export class NetworkClient {
     connect({
         url = getServerUrl(),
         username,
+        outfit = AUTO_OUTFIT,
         roomId,
         map = DEFAULT_MAP,
         signaling = null,
@@ -98,6 +101,7 @@ export class NetworkClient {
         if (this.connected) return Promise.resolve()
         if (!username) return Promise.reject(new Error('Username required'))
         this.username = username
+        this.outfit = outfit
 
         return initWasm().then(async () => {
             this.resetConnectionState()
@@ -121,7 +125,16 @@ export class NetworkClient {
 
     rename(username) {
         this.username = username
-        if (this.connected) this.sendControl(encodeHello(username))
+        if (this.connected) this.sendHello()
+    }
+
+    setOutfit(outfit) {
+        this.outfit = outfit
+        if (this.connected) this.sendHello()
+    }
+
+    sendHello() {
+        this.sendControl(encodeHello(this.username, this.outfit))
     }
 
     getRoute() {
@@ -238,7 +251,7 @@ export class NetworkClient {
         this.connected = true
         this.lastPingSentAt = -Infinity
         this.lastAckedInputSeq = 0
-        this.sendControl(encodeHello(this.username))
+        this.sendHello()
         this.sendControl(encodeJoinRoom(roomId ?? '', map))
         this.handlers.onOpen?.()
     }

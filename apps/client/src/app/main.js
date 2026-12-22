@@ -1,6 +1,6 @@
 import { Sound } from '../audio/sound'
 import { playerName, savePlayerName } from '../core/playerName'
-import { SkinId } from '../core/skins'
+import { playerOutfit, savePlayerOutfit } from '../core/playerOutfit'
 import { Map } from '../game/map'
 import { Player } from '../game/player'
 import { Physics, PhysicsConstants } from '../game/physics'
@@ -73,6 +73,7 @@ watchFinalFrag(() => network.isActive())
 Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
 Match.register(localPlayer, { name: playerName(), local: true })
+Match.setOutfit(playerOutfit())
 for (let i = readBotCount(); i > 0; i--) BotManager.spawnBot('medium')
 afterReset()
 setupPointerLock()
@@ -106,6 +107,8 @@ Match.setActions({
     leaveGame: room.leave,
     playerName,
     renamePlayer,
+    playerOutfit,
+    changeOutfit,
     currentMap: room.currentMap,
 })
 onThemeChange(() => {
@@ -170,6 +173,12 @@ function renamePlayer(name) {
     syncUrl({ name: null })
     Match.rename(saved)
     network.rename(saved)
+}
+
+function changeOutfit(changes) {
+    const outfit = savePlayerOutfit(changes)
+    Match.setOutfit(outfit)
+    network.setOutfit(outfit)
 }
 
 function restartMatch() {
@@ -285,22 +294,10 @@ function gameLoop(timestamp, player) {
     const steps = Physics.consumeTicks(slowMotionTime(timestamp))
     for (let i = 0; i < steps; i++) stepLocalTick(player)
 
-    applySkins(BotManager.getAllPlayers())
+    Match.dress(BotManager.getAllPlayers())
     Render.renderGame(player, BotManager.getBots())
     playFrameSounds(BotManager.getAllPlayers())
     requestAnimationFrame((ts) => gameLoop(ts, player))
-}
-
-function applySkins(players) {
-    const teams = Match.state.teams
-    const online = network.isActive()
-    for (const p of players) {
-        p.baseSkin ??= p.skin
-        const team = teams ? Match.teamOf(p.id) : 0
-        const own = (online && Match.skinOf(p.id)) || p.baseSkin
-        const skin = team === 1 ? SkinId.RED : team === 2 ? SkinId.BLUE : own
-        if (p.skin !== skin) p.skin = skin
-    }
 }
 
 function stepLocalTick(player) {
@@ -346,7 +343,7 @@ function stepNetworkFrame(timestamp, player) {
 
     network.updateInterpolation()
     netStats.update(timestamp)
-    applySkins([player, ...remotePlayers])
+    Match.dress([player, ...remotePlayers])
     Render.renderGame(player, getRemoteBotWrappers(remotePlayers))
     playFrameSounds([player, ...remotePlayers])
 }

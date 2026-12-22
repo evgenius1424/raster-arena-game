@@ -26,6 +26,7 @@ pub const EVENT_DAMAGE: u8 = 0x08;
 pub const EVENT_PROJECTILE_REMOVE: u8 = 0x09;
 
 pub const MAX_USERNAME_LEN: usize = 96;
+pub const OUTFIT_AUTO: u8 = 0xff;
 pub const WEAPON_COUNT: usize = 9;
 
 pub const PROJ_ROCKET: u8 = 0;

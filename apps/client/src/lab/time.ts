@@ -9,7 +9,7 @@ const lab = { speed: 1, paused: false, steps: 0, time: 1000, last: 0 }
 const listeners = new Set<() => void>()
 let remote: () => Remote | undefined = () => undefined
 
-setClock(() => lab.time)
+setClock(labTime)
 window.addEventListener('keydown', onLabKey)
 
 export function advanceLabTime(realNow: number) {
@@ -17,6 +17,10 @@ export function advanceLabTime(realNow: number) {
     lab.last = realNow
     lab.time += lab.paused ? lab.steps * STEP_MS : dt * lab.speed
     lab.steps = 0
+    return lab.time
+}
+
+export function labTime() {
     return lab.time
 }
 

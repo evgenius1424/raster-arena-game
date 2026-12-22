@@ -34,6 +34,11 @@ impl WasmSim {
         self.sim.rename(player_id(id), name.to_string());
     }
 
+    pub fn set_outfit(&mut self, id: u32, look: Option<u8>, color: Option<u8>) {
+        self.sim
+            .set_outfit(player_id(id), match_rules::Outfit::new(look, color));
+    }
+
     pub fn join(&mut self, id: u32, name: &str) -> bool {
         self.sim.join(player_id(id), name.to_string()).is_ok()
     }

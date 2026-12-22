@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use bytes::Bytes;
+use match_rules::Outfit;
 
 use crate::game::WeaponId;
 use crate::map::GameMap;
@@ -15,9 +16,14 @@ pub struct Outgoing {
     pub bytes: Bytes,
 }
 
+struct Peer {
+    username: String,
+    outfit: Outfit,
+}
+
 pub struct Host {
     sim: Sim,
-    peers: HashMap<PlayerId, String>,
+    peers: HashMap<PlayerId, Peer>,
     outbox: Vec<Outgoing>,
 }
 
@@ -39,9 +45,10 @@ impl Host {
     }
 
     pub fn connect(&mut self, peer: PlayerId) {
-        self.peers
-            .entry(peer)
-            .or_insert_with(|| format!("player{}", peer.0));
+        self.peers.entry(peer).or_insert_with(|| Peer {
+            username: format!("player{}", peer.0),
+            outfit: Outfit::default(),
+        });
         self.push(peer, true, Bytes::from(encode_welcome(peer.0)));
     }
 
@@ -60,10 +67,16 @@ impl Host {
             return;
         };
         match msg {
-            ClientMsg::Hello { username } => {
+            ClientMsg::Hello {
+                username,
+                look,
+                color,
+            } => {
                 if !username.is_empty() {
+                    let outfit = Outfit::new(look, color);
                     self.sim.rename(peer, username.clone());
-                    self.peers.insert(peer, username);
+                    self.sim.set_outfit(peer, outfit);
+                    self.peers.insert(peer, Peer { username, outfit });
                 }
             }
             ClientMsg::JoinRoom { .. } => self.join(peer),
@@ -117,9 +130,12 @@ impl Host {
     }
 
     fn join(&mut self, peer: PlayerId) {
-        let username = self.peers.get(&peer).cloned().unwrap_or_default();
-        match self.sim.join(peer, username) {
+        let Some(Peer { username, outfit }) = self.peers.get(&peer) else {
+            return;
+        };
+        match self.sim.join(peer, username.clone()) {
             Ok(outcome) => {
+                self.sim.set_outfit(peer, *outfit);
                 self.push(peer, true, outcome.room_state);
                 if let Some(joined) = outcome.joined_broadcast {
                     self.push_all_except(peer, true, joined);
@@ -179,7 +195,7 @@ mod tests {
 
     fn join(host: &mut Host, peer: u64, name: &str) {
         host.connect(PlayerId(peer));
-        host.receive(PlayerId(peer), &encode_hello(name), 0);
+        host.receive(PlayerId(peer), &encode_hello(name, None, None), 0);
         host.receive(PlayerId(peer), &encode_join_room("p2p", ""), 0);
     }
 
@@ -283,8 +299,8 @@ mod tests {
         join(&mut host, 2, "b");
         host.step(20);
         drained(&mut host);
-        host.receive(PlayerId(1), &encode_hello("Evgenii"), 0);
-        host.receive(PlayerId(1), &encode_hello(""), 0);
+        host.receive(PlayerId(1), &encode_hello("Evgenii", Some(2), Some(4)), 0);
+        host.receive(PlayerId(1), &encode_hello("", None, None), 0);
         host.step(40);
         let updates: Vec<_> = host
             .drain()
@@ -295,6 +311,20 @@ mod tests {
         assert!(updates
             .iter()
             .all(|json| json.contains("Evgenii") && !json.contains("player-ab3d")));
+        assert!(updates
+            .iter()
+            .all(|json| json.contains("\"look\":2,\"color\":4")));
+    }
+
+    #[test]
+    fn an_outfit_sent_before_joining_reaches_everyone() {
+        let mut host = host();
+        join(&mut host, 1, "a");
+        host.connect(PlayerId(2));
+        host.receive(PlayerId(2), &encode_hello("b", Some(3), Some(1)), 0);
+        host.receive(PlayerId(2), &encode_join_room("p2p", ""), 0);
+        let entry = &host.sim().game().entries()[1];
+        assert_eq!(entry.outfit, Outfit::new(Some(3), Some(1)));
     }
 
     #[test]

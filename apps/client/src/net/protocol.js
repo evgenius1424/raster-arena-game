@@ -4,8 +4,8 @@ const MSG_MATCH_CMD = 0x05
 const CMD_READY = 0x01
 const CMD_RECIPE = 0x02
 
-export function encodeHello(username) {
-    return getWasmModuleSync().wasm_encode_hello(username ?? '')
+export function encodeHello(username, { look, color }) {
+    return getWasmModuleSync().wasm_encode_hello(username ?? '', look, color)
 }
 
 export function encodeJoinRoom(roomId, map) {

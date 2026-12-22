@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use binary_protocol::MatchCmd;
 use bytes::Bytes;
-use game_sim::sim::{JoinError, Sim, SimConfig};
+use game_sim::sim::{JoinError, Outfit, Sim, SimConfig};
 use smallvec::SmallVec;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::interval;
@@ -105,6 +105,10 @@ impl RoomHandle {
             .await;
     }
 
+    pub async fn set_outfit(&self, player_id: PlayerId, outfit: Outfit) {
+        let _ = self.tx.send(RoomCmd::Outfit { player_id, outfit }).await;
+    }
+
     pub fn leave(&self, player_id: PlayerId) {
         let _ = self.tx.try_send(RoomCmd::Leave { player_id });
     }
@@ -149,6 +153,10 @@ enum RoomCmd {
     Rename {
         player_id: PlayerId,
         username: String,
+    },
+    Outfit {
+        player_id: PlayerId,
+        outfit: Outfit,
     },
     Leave {
         player_id: PlayerId,
@@ -264,6 +272,7 @@ impl RoomTask {
                 player_id,
                 username,
             } => self.sim.rename(player_id, username),
+            RoomCmd::Outfit { player_id, outfit } => self.sim.set_outfit(player_id, outfit),
             RoomCmd::Leave { player_id } => {
                 self.outbound.remove(&player_id);
                 if let Some(left) = self.sim.leave(player_id) {

@@ -6,6 +6,8 @@ use crate::constants::WEAPON_COUNT;
 pub enum ClientMsg {
     Hello {
         username: String,
+        look: Option<u8>,
+        color: Option<u8>,
     },
     JoinRoom {
         room_id: Option<String>,
