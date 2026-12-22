@@ -172,14 +172,7 @@ mod tests {
     use game_sim::GameMap;
 
     fn map() -> GameMap {
-        GameMap {
-            rows: 1,
-            cols: 1,
-            tiles: vec![0],
-            spawns: vec![(0, 0)],
-            items: Vec::new(),
-            name: "crucible".to_string(),
-        }
+        GameMap::parse("R", "crucible")
     }
 
     fn config(name: &str, max: usize) -> RoomConfig {

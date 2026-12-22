@@ -1,7 +1,7 @@
 import { loadBundle } from './load.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 
-const maps = (process.argv[2] ?? 'crucible,spire,bornagain,facecontrol,overlook').split(',')
+const maps = (process.argv[2] ?? 'crucible,spire,bornagain,facecontrol,overlook,caldera').split(',')
 const budget = Number(process.argv[3] ?? 300)
 const lab = await loadBundle('bake-entry.js')
 

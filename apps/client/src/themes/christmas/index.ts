@@ -1,6 +1,6 @@
 import type { ThemePack } from '../types'
 import { CHRISTMAS_SIZES, christmasCharacter, christmasSkinColor, deathPowder } from './character'
-import { CHRISTMAS_FX, CHRISTMAS_UI, CHRISTMAS_WEAPON_NAMES } from './fx'
+import { CHRISTMAS_FX, CHRISTMAS_TERRAIN, CHRISTMAS_UI, CHRISTMAS_WEAPON_NAMES } from './fx'
 import { christmasItem } from './items'
 import { bakeChristmasMap, christmasBackground } from './map'
 import { christmasProjectile } from './projectiles'
@@ -33,6 +33,7 @@ export const christmas: ThemePack = {
     item: christmasItem,
     projectile: christmasProjectile,
     fx: CHRISTMAS_FX,
+    terrain: CHRISTMAS_TERRAIN,
     ui: CHRISTMAS_UI,
     sound: CHRISTMAS_SOUND,
     room: CHRISTMAS_ROOM,

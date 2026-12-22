@@ -5,7 +5,7 @@ import { climbEdges } from '../src/bot/nav/climb'
 
 export function bake(mapText, options) {
     Map.loadFromText(mapText)
-    Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
+    Physics.setMap(Map.getText())
     const t0 = performance.now()
     const graph = buildNavGraph()
     const built = performance.now() - t0

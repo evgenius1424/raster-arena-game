@@ -1,4 +1,5 @@
 import { Player } from '../game/player'
+import { Map as ArenaMap, Tile } from '../game/map'
 import { Match } from '../game/match'
 import { Physics, PhysicsConstants, ROLLOUT_STRIDE } from '../game/physics'
 import { Projectiles } from '../game/projectiles'
@@ -226,6 +227,7 @@ export class Bot {
             const edge = graph.edges[edgeId]
             if (edge.cost > JUKE_MAX_COST || this.penalty(edge) > 0) continue
             const to = graph.nodes[edge.to]
+            if (to.lava) continue
             if (target && this.canSee(target) && !lineClear(to.x, to.y - 10, target.x, target.y, 8))
                 continue
             const air = edge.kind === EdgeKind.AIR
@@ -393,7 +395,9 @@ export class Bot {
         for (const keys of candidates) {
             rollout.keys.set(keys.subarray(0, horizon))
             Physics.rolloutFromPlayer(rollout, this.player, horizon)
-            const clearance = threatClearance(rollout.out, horizon, threats)
+            const clearance = endsInLava(rollout.out, horizon)
+                ? 0
+                : threatClearance(rollout.out, horizon, threats)
             if (!baseline) baseline = clearance
             if (!best || clearance > best.clearance) best = { keys, clearance }
         }
@@ -575,6 +579,14 @@ function respawnTicks(item) {
         { health100: 900, armor100: 900, boost: 1200, health5: 300, health25: 300 }[item.type] ??
         600
     )
+}
+
+function endsInLava(out, horizon) {
+    const base = (horizon - 1) * ROLLOUT_STRIDE
+    const { TILE_W, TILE_H, PLAYER_HALF_H } = PhysicsConstants
+    const col = Math.trunc(out[base] / TILE_W)
+    const row = Math.trunc((out[base + 1] + PLAYER_HALF_H - 1) / TILE_H)
+    return ArenaMap.getTile(col, row) === Tile.LAVA
 }
 
 function threatClearance(out, horizon, threats) {

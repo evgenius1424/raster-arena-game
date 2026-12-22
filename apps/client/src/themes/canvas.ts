@@ -21,7 +21,9 @@ export function grain(
     h: number,
     alpha: number,
     density: number,
+    seeThrough = false,
 ) {
+    const shape = seeThrough ? copyOf(ctx.canvas) : null
     if (!noiseCanvas) noiseCanvas = makeNoise()
     const pattern = ctx.createPattern(noiseCanvas, 'repeat')
     if (!pattern) return
@@ -31,6 +33,12 @@ export function grain(
     ctx.globalCompositeOperation = 'overlay'
     ctx.fillStyle = pattern
     ctx.fillRect(x, y, w, h)
+    if (shape) {
+        ctx.resetTransform()
+        ctx.globalAlpha = 1
+        ctx.globalCompositeOperation = 'destination-in'
+        ctx.drawImage(shape, 0, 0)
+    }
     ctx.restore()
 }
 
@@ -90,6 +98,14 @@ export function hueColor(hue: number) {
         return Math.round(245 - 204 * Math.max(0, Math.min(k, 4 - k, 1))).toString(16)
     }
     return '#' + channel(5) + channel(3) + channel(1)
+}
+
+function copyOf(canvas: HTMLCanvasElement) {
+    const copy = document.createElement('canvas')
+    copy.width = canvas.width
+    copy.height = canvas.height
+    copy.getContext('2d')!.drawImage(canvas, 0, 0)
+    return copy
 }
 
 function makeNoise() {

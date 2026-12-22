@@ -3,6 +3,7 @@ import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, vGradient } from '../canvas'
 import { openFloors, surfaces, forEachSolid, paintLips, paintContacts } from '../grid'
 import { paintPlatforms } from '../materials'
+import { sceneryLayer } from '../scenery'
 import type { MapGrid, LiveMap } from '../types'
 
 type Building = { x: number; y: number; width: number; color: string }
@@ -15,19 +16,25 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number, live?: 
     const w = map.cols * map.tileW,
         h = map.rows * map.tileH
     const { canvas, ctx } = createArt(w, h, density)
-    ctx.fillStyle = vGradient(ctx, 0, h, [
-        [0, '#717e90'],
-        [0.46, '#c0c6c9'],
-        [1, '#949da8'],
-    ])
-    ctx.fillRect(0, 0, w, h)
-    const city = skyline(ctx, w, h, seed)
-    ctx.fillStyle = vGradient(ctx, 0, h, [
-        [0, '#1c253e61'],
-        [0.47, '#27314a05'],
-        [1, '#111a3238'],
-    ])
-    ctx.fillRect(0, 0, w, h)
+    const city: Building[] = []
+    sceneryLayer(ctx, map, density, live, 0.3, (c) => {
+        c.fillStyle = vGradient(c, 0, h, [
+            [0, '#717e90'],
+            [0.46, '#c0c6c9'],
+            [1, '#949da8'],
+        ])
+        c.fillRect(0, 0, w, h)
+        city.push(...skyline(c, w, h, seed, 0, 2))
+    })
+    sceneryLayer(ctx, map, density, live, 0.6, (c) => {
+        city.push(...skyline(c, w, h, seed, 2, 4))
+        c.fillStyle = vGradient(c, 0, h, [
+            [0, '#1c253e61'],
+            [0.47, '#27314a05'],
+            [1, '#111a3238'],
+        ])
+        c.fillRect(0, 0, w, h)
+    })
     const sources: Source[] = []
     ironwork(ctx, map, createRandom(seed ^ 0x741))
     lamps(ctx, map, createRandom(seed ^ 0x742), sources, density, live)
@@ -44,7 +51,7 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number, live?: 
         rect(ctx, team === 'red' ? '#d53e4e' : '#336edf', x, y + 3, map.tileW, map.tileH - 5)
         rect(ctx, team === 'red' ? '#ff9696' : '#86bcff', x, y + 3, map.tileW, 2)
     })
-    grain(ctx, 0, 0, w, h, 0.1, density)
+    grain(ctx, 0, 0, w, h, 0.1, density, !!live?.scenery)
     for (const { from, to, row } of surfaces(map).floors) {
         const x = from * map.tileW,
             y = row * map.tileH,
@@ -84,10 +91,11 @@ export function noirBackground(w: number, h: number, density: number) {
     return canvas
 }
 
-function skyline(c: Ctx, w: number, h: number, seed: number) {
+function skyline(c: Ctx, w: number, h: number, seed: number, first: number, end: number) {
     const city: Building[] = []
     const layers = ['#96a2af', '#82909e', '#687583', '#505967']
-    layers.forEach((color, i) => {
+    layers.slice(first, end).forEach((color, index) => {
+        const i = first + index
         const rng = createRandom(seed ^ (0x750 + i)),
             windows = createRandom(seed ^ (0x760 + i))
         const pitch = 6 + i * 2

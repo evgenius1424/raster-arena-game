@@ -3,6 +3,22 @@ import type { SoundId } from '../themes/types'
 import { createEngine, type PlayOptions } from './engine'
 import type { Point, SoundGrid } from './spatial'
 
+interface Pool extends Point {
+    width: number
+    height: number
+}
+
+interface SoundTerrain {
+    pools: Pool[]
+    entrances: Point[]
+}
+
+interface TerrainCue {
+    type: 'launch' | 'teleport' | 'burn'
+    player: SoundPlayer
+    from?: Point
+}
+
 interface SoundPlayer {
     id: number | string
     x: number
@@ -99,6 +115,7 @@ const state = {
     volume: readVolume(),
     local: null as SoundPlayer | null,
     grid: null as SoundGrid | null,
+    terrain: null as SoundTerrain | null,
     feetOffset: 24,
     tracks: new Map<number | string, Track>(),
     bounces: new Map<number | string, { vx: number; vy: number }>(),
@@ -129,6 +146,7 @@ export const Sound = {
     hit,
     kill,
     lead,
+    terrain: terrainCue,
     matchStart: () => engine.play('matchStart'),
     matchEnd: () => engine.play('matchEnd'),
     frame,
@@ -147,8 +165,9 @@ function attach(local: SoundPlayer, feetOffset: number) {
     state.feetOffset = feetOffset
 }
 
-function setGrid(grid: SoundGrid | null) {
+function setGrid(grid: SoundGrid | null, terrain: SoundTerrain | null = null) {
     state.grid = grid
+    state.terrain = terrain
     engine.setGrid(grid)
 }
 
@@ -224,6 +243,15 @@ function lead(taken: boolean) {
     engine.play(taken ? 'leadTaken' : 'leadLost')
 }
 
+function terrainCue({ type, player, from: entrance }: TerrainCue) {
+    if (type === 'launch') engine.play('jumpPad', from(player))
+    else if (type === 'burn') engine.play('lavaSizzle', from(player))
+    else {
+        if (player !== state.local && entrance) engine.play('teleportIn', { at: entrance })
+        engine.play('teleportOut', from(player))
+    }
+}
+
 function frame(input: FrameInput) {
     if (!engine.running) return
     const local = state.local
@@ -247,6 +275,7 @@ function frame(input: FrameInput) {
         else state.shafts.delete(id)
     }
 
+    if (local && state.terrain) loopTerrain(state.terrain, local)
     if (state.ambience) engine.loop('ambience', 'ambience', { centred: true })
 
     for (const key of engine.sweep()) {
@@ -303,6 +332,14 @@ function trackPlayer(player: SoundPlayer, dt: number, tickMs: number) {
     prev.grounded = grounded
     prev.dead = player.dead
     prev.weapon = player.currentWeapon ?? -1
+}
+
+function loopTerrain({ pools, entrances }: SoundTerrain, listener: Point) {
+    pools.forEach(({ x, y, width }, i) => {
+        const at = { x: Math.max(x, Math.min(x + width, listener.x)), y }
+        engine.loop(`lava:${i}`, 'lavaLoop', { at })
+    })
+    entrances.forEach((at, i) => engine.loop(`teleport:${i}`, 'teleportHum', { at }))
 }
 
 function trackBoost(player: SoundPlayer, prev: Track, tickMs: number) {

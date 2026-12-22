@@ -4,7 +4,9 @@ import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import type { MapGrid, LiveMap } from '../types'
 import { surfaces, paintContacts, paintLips, forEachSolid, reachBelow, type Run } from '../grid'
+import { cutOpenings, insideOpening, sceneryLayer, wallOpenings, type Opening } from '../scenery'
 import { C } from './palette'
+import { outlineBay, paintBayFrame, paintFurnaceSky, paintMills } from './scenery'
 
 const PANEL_W = 64
 const PANEL_H = 48
@@ -36,12 +38,19 @@ export function bakeFoundryMap(
         (run) => rng() < 0.45 && materialAt(map, 'foundry', run.from, run.row) === 'steel',
     )
 
+    const openings = live?.scenery ? wallOpenings(map) : []
+    if (openings.length) {
+        sceneryLayer(ctx, map, density, live, 0.3, (c) => paintFurnaceSky(c, width, height, seed))
+        sceneryLayer(ctx, map, density, live, 0.6, (c) => paintMills(c, width, height, seed))
+    }
     paintBackWall(ctx, width, height, seed)
-    serviceBays(ctx, map, seed)
+    cutOpenings(ctx, openings, outlineBay)
+    for (const opening of openings) paintBayFrame(ctx, opening)
+    serviceBays(ctx, map, seed, openings)
     paintPipes(ctx, map, width, height, rng)
     braces(ctx, map)
-    grain(ctx, 0, 0, width, height, 0.25, density)
-    for (const lamp of lamps)
+    grain(ctx, 0, 0, width, height, 0.25, density, !!live?.scenery)
+    for (const lamp of lamps.filter(({ x, y }) => !insideOpening(openings, x, y, 20)))
         lampPool(
             ctx,
             map,
@@ -58,7 +67,7 @@ export function bakeFoundryMap(
     paintTiles(ctx, map, strips, seed)
     paintPlatforms(ctx, map, 'foundry')
     paintLips(ctx, map, C.edgeLight)
-    grain(ctx, 0, 0, width, height, 0.12, density)
+    grain(ctx, 0, 0, width, height, 0.12, density, !!live?.scenery)
     paintStripGlow(ctx, map, strips)
     paintLampFixtures(ctx, lamps)
     const wire = {
@@ -358,12 +367,13 @@ function rivet(ctx: Ctx, x: number, y: number, r: number, color: string) {
     ctx.fill()
 }
 
-function serviceBays(ctx: Ctx, map: MapGrid, seed: number) {
+function serviceBays(ctx: Ctx, map: MapGrid, seed: number, openings: Opening[]) {
     const rng = createRandom(seed ^ 0x6daa)
     for (const { row, from, to } of surfaces(map).bays) {
         const x = ((from + to + 1) * map.tileW) / 2
         const y = row * map.tileH
         const door = to - from >= 2
+        if (insideOpening(openings, x, y - 27, 30)) continue
         if (hash2(from, row, seed ^ 0x7ab) > (door ? 0.72 : 0.28)) continue
         const w = door ? 23 : 13
         const h = door ? 54 : 34

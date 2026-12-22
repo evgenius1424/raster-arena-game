@@ -14,7 +14,7 @@ export { registerBakedGraph } from '../src/bot/nav/graph'
 
 export function createArena({ mapText, seed = 1 }) {
     Map.loadFromText(mapText)
-    Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
+    Physics.setMap(Map.getText())
     Projectiles.clear()
     const sim = createSim({ seed })
     sim.setRecipe('practice', 0, 0)

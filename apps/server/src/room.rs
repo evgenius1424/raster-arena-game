@@ -378,14 +378,7 @@ mod tests {
     use game_sim::GameMap;
 
     fn simple_map() -> GameMap {
-        GameMap {
-            rows: 1,
-            cols: 1,
-            tiles: vec![0],
-            spawns: vec![(0, 0)],
-            items: Vec::new(),
-            name: "test".to_string(),
-        }
+        GameMap::parse("R", "test")
     }
 
     fn cfg(name: &str, max_players: usize) -> RoomConfig {

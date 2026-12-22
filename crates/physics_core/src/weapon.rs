@@ -213,12 +213,12 @@ fn muzzle_point(x: f32, y: f32, crouch: bool, aim_angle: f32, weapon_id: i32) ->
 mod tests {
     use super::{fire_origin, ray_trace};
     use crate::constants::{TILE_H, TILE_W};
-    use crate::tilemap::FlatTileMap;
+    use crate::tilemap::{FlatTileMap, Tile};
 
     #[test]
     fn ray_trace_hits_wall() {
-        let mut tiles = vec![0_u8; 64];
-        tiles[2 * 8 + 3] = 1;
+        let mut tiles = vec![Tile::Open; 64];
+        tiles[2 * 8 + 3] = Tile::Solid;
         let map = FlatTileMap::new(8, 8, tiles);
 
         let hit = ray_trace(&map, 64.0, 40.0, 0.0, 200.0);
@@ -230,7 +230,7 @@ mod tests {
 
     #[test]
     fn ray_trace_stops_at_max_distance() {
-        let map = FlatTileMap::new(8, 8, vec![0_u8; 64]);
+        let map = FlatTileMap::new(8, 8, vec![Tile::Open; 64]);
         let hit = ray_trace(&map, 32.0, 16.0, 0.0, 25.0);
 
         assert!(!hit.hit_wall);
@@ -241,7 +241,7 @@ mod tests {
 
     #[test]
     fn ray_trace_hits_map_boundary() {
-        let map = FlatTileMap::new(4, 4, vec![0_u8; 16]);
+        let map = FlatTileMap::new(4, 4, vec![Tile::Open; 16]);
         let hit = ray_trace(&map, 96.0, 48.0, 0.0, 500.0);
 
         assert!(hit.hit_wall);
@@ -251,7 +251,7 @@ mod tests {
 
     #[test]
     fn ray_trace_does_not_stop_mid_air_near_corner() {
-        let map = FlatTileMap::new(8, 8, vec![0_u8; 64]);
+        let map = FlatTileMap::new(8, 8, vec![Tile::Open; 64]);
         let angle = std::f32::consts::FRAC_PI_4;
         let hit = ray_trace(&map, 48.0, 48.0, angle, 64.0);
 
@@ -265,7 +265,7 @@ mod tests {
     fn ray_trace_horizontal_from_tile_boundary_is_stable() {
         let rows = 8;
         let cols = 8;
-        let map = FlatTileMap::new(rows, cols, vec![0_u8; (rows * cols) as usize]);
+        let map = FlatTileMap::new(rows, cols, vec![Tile::Open; (rows * cols) as usize]);
         let start_x = TILE_W * 1.5;
         let start_y = TILE_H; // exactly on an interior tile boundary
         let hit = ray_trace(&map, start_x, start_y, 0.0, 500.0);
@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn fire_origin_is_at_muzzle_in_open_space() {
-        let map = FlatTileMap::new(16, 16, vec![0_u8; 256]);
+        let map = FlatTileMap::new(16, 16, vec![Tile::Open; 256]);
         let (x, y) = fire_origin(&map, 200.0, 100.0, false, 0.0, 4);
         assert!((x - 225.0).abs() < 1e-4);
         assert!((y - 97.0).abs() < 1e-4);
@@ -293,9 +293,9 @@ mod tests {
 
     #[test]
     fn fire_origin_stays_out_of_walls() {
-        let mut tiles = vec![0_u8; 256];
+        let mut tiles = vec![Tile::Open; 256];
         for row in 0..16 {
-            tiles[row * 16 + 7] = 1;
+            tiles[row * 16 + 7] = Tile::Solid;
         }
         let map = FlatTileMap::new(16, 16, tiles);
         let (x, _) = fire_origin(&map, 7.0 * TILE_W - 10.0, 100.0, false, 0.0, 5);

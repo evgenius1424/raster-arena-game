@@ -4,8 +4,10 @@ import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import { surfaces, paintContacts, paintLips, forEachSolid, reachBelow, type Run } from '../grid'
 import type { MapGrid, LiveMap } from '../types'
+import { cutOpenings, insideOpening, sceneryLayer, wallOpenings } from '../scenery'
 import { flame } from './draw'
 import { W } from './palette'
+import { outlineArch, paintArchFrame, paintCastles, paintNightSky } from './scenery'
 
 const BLOCK_W = 24
 const BLOCK_H = 12
@@ -41,13 +43,23 @@ export function bakeWizardMap(
     const rng = createRandom(seed)
 
     const { ceilings, floors } = surfaces(map)
-    const windows = placeWindows(map, rng)
-    const torches = placeTorches(map, ceilings, rng)
+    const openings = live?.scenery ? wallOpenings(map) : []
+    const windows = openings.length ? [] : placeWindows(map, rng)
+    const torches = placeTorches(map, ceilings, rng).filter(
+        ({ x, y }) => !insideOpening(openings, x, y, 12),
+    )
 
+    if (openings.length) {
+        sceneryLayer(ctx, map, density, live, 0.3, (c) => paintNightSky(c, width, height, seed))
+        sceneryLayer(ctx, map, density, live, 0.6, (c) => paintCastles(c, width, height, seed))
+    }
     paintBackWall(ctx, width, height, seed)
-    masonry(ctx, map, windows, seed)
+    cutOpenings(ctx, openings, outlineArch)
+    for (const opening of openings) paintArchFrame(ctx, opening)
+    const holes = openings.map(({ x, y, width: w, height: h }) => ({ x, y, w, h }))
+    masonry(ctx, map, [...windows, ...holes], seed)
     paintWindows(ctx, windows, rng)
-    grain(ctx, 0, 0, width, height, 0.21, density)
+    grain(ctx, 0, 0, width, height, 0.21, density, !!live?.scenery)
     for (const t of torches)
         lampPool(
             ctx,
@@ -64,7 +76,7 @@ export function bakeWizardMap(
     forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, seed))
     paintPlatforms(ctx, map, 'wizard')
     paintLips(ctx, map, shade(W.stoneTop, 0.55))
-    grain(ctx, 0, 0, width, height, 0.14, density)
+    grain(ctx, 0, 0, width, height, 0.14, density, !!live?.scenery)
     paintMoss(ctx, map, floors, rng)
     paintCandles(ctx, map, floors, createRandom(seed ^ 0x483), density)
     paintTorches(ctx, torches, density)

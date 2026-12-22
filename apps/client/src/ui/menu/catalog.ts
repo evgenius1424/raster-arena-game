@@ -53,7 +53,7 @@ export const MODES = [
     },
 ]
 
-// Layouts are tributes to Need For Kill maps, with items and spawns added or moved:
+// Layouts, except caldera, are tributes to Need For Kill maps, with items and spawns added or moved:
 // crucible: "Ground Zero" by virus
 // spire: "More Frags & Martini" by Virus
 // bornagain: "Born Again" by 3d[Power]
@@ -74,6 +74,12 @@ export const MAPS = [
         name: 'Overlook',
         blurb: 'Open air, made for the Lance',
         size: '2–6 players',
+    },
+    {
+        id: 'caldera',
+        name: 'Caldera',
+        blurb: 'A long fall to the lava lake',
+        size: '3–8 players',
     },
 ]
 

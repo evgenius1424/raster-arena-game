@@ -70,7 +70,7 @@ async function createScene(scenario) {
     await Map.loadFromQuery()
     await preloadNavGraph(params.get('mapfile') ?? 'crucible')
     await document.fonts?.ready
-    Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
+    Physics.setMap(Map.getText())
     const sim = createSim({ seed })
     Match.init(sim, 'practice')
     sim.takeReset()
@@ -133,7 +133,7 @@ function spreadOut({ sim, players }) {
 async function loadMap(ctx, name) {
     await Map.loadFromName(name)
     await preloadNavGraph(name)
-    Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
+    Physics.setMap(Map.getText())
     Projectiles.clear()
     renderMap(ctx)
     ctx.sim.loadMap()
