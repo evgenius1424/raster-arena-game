@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { renderer, theme, entities, world } from './app'
+import { entities, renderer, theme, world } from './app'
+import { now } from './clock'
 import { particleCount } from './fx'
 import { canvasTexture } from './textures'
 
@@ -11,6 +12,9 @@ const PANEL_H = 100
 const BAR_W = 196
 const ART_DENSITY = 4
 const LOW_HEALTH = 25
+const REVEAL_ALPHA = 0.45
+const REVEAL_MS = 90
+const REVEAL_REACH = 24
 
 export function createHUD() {
     ui = theme.ui
@@ -82,6 +86,7 @@ export function createHUD() {
         boostBar,
         last: {},
         scale: 1,
+        fadedAt: 0,
     }
     drawPanel(left.bg, PANEL_W, PANEL_H)
     drawPanel(right.bg, PANEL_W, PANEL_H)
@@ -266,18 +271,21 @@ function setTextResolution(node, res) {
 }
 
 function revealPlayers(hud) {
-    let left = 1,
-        right = 1
-    const scale = world.scale.x
-    for (const rig of entities.children) {
-        if (!rig.visible) continue
-        const y = world.y + rig.y * scale
-        const x = world.x + rig.x * scale
-        const clearance = (hud.left.y - y) / scale
-        const opacity = Math.max(0.24, Math.min(1, clearance / 24))
-        if (x < hud.left.x + PANEL_W * hud.scale + 12 * scale) left = Math.min(left, opacity)
-        if (x > hud.right.x - 12 * scale) right = Math.min(right, opacity)
+    const time = now()
+    const k = 1 - Math.exp(-Math.min(50, time - hud.fadedAt) / REVEAL_MS)
+    hud.fadedAt = time
+    for (const panel of [hud.left, hud.right]) {
+        const target = entities.children.some((rig) => rig.visible && isBehind(rig, panel, hud))
+            ? REVEAL_ALPHA
+            : 1
+        panel.alpha += (target - panel.alpha) * k
     }
-    hud.left.alpha = left
-    hud.right.alpha = right
+}
+
+function isBehind(rig, panel, hud) {
+    const scale = world.scale.x
+    const x = world.x + rig.x * scale
+    const y = world.y + rig.y * scale
+    const reach = REVEAL_REACH * scale
+    return x > panel.x - reach && x < panel.x + PANEL_W * hud.scale + reach && y > panel.y - reach
 }

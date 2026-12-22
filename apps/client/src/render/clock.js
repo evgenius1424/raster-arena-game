@@ -16,8 +16,7 @@ export function drawTimed(list, draw) {
         if (first) item.started = time
         const elapsed = (time - item.started) * 0.06
         if (elapsed + 1e-8 >= item.life) {
-            list.copyWithin(i, i + 1)
-            list.pop()
+            list.splice(i, 1)
             continue
         }
         item.age = Math.min(item.life, 1 + elapsed)

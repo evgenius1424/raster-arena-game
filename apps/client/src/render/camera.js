@@ -7,7 +7,6 @@ import { canvasTexture } from './textures'
 import { layoutHUD } from './hud'
 import { activeTheme as theme } from '../themes/active'
 
-const MAX_SHAKE = 6
 const MARGIN = 8
 const MAX_DENSITY = 4
 const FOLLOW_MS = 550
@@ -27,7 +26,7 @@ let rendererRef = null
 let worldRef = null
 let hudRef = null
 let backdropRef = null
-let backdropArt = null
+let backdropSprite = null
 
 export function initCamera({ renderer, world, hud, backdrop }) {
     rendererRef = renderer
@@ -78,7 +77,7 @@ export function recalcCamera() {
         view.density = density
         for (const fn of listeners) fn(density)
     }
-    rebuildBackdrop(mapW, mapH)
+    rebuildBackdrop()
     positionHud()
 }
 
@@ -93,7 +92,7 @@ export function setShakeEnabled(enabled) {
 }
 
 export function shake(amount) {
-    if (shakeEnabled) tremor.amount = Math.min(MAX_SHAKE, Math.max(tremor.amount, amount))
+    if (shakeEnabled) tremor.amount = Math.min(6, Math.max(tremor.amount, amount))
 }
 
 export function updateCamera(player) {
@@ -149,54 +148,14 @@ function pan(offset, lowest) {
     return Math.min(0, Math.max(lowest, offset))
 }
 
-function rebuildBackdrop(mapW, mapH) {
+function rebuildBackdrop() {
     if (!backdropRef) return
-    const geometry = backdropArt?.geometry
-    backdropArt?.destroy(true)
-    geometry?.destroy()
+    backdropSprite?.destroy(true)
     const canvas = theme.background(innerWidth, innerHeight, rendererRef.resolution)
-    const texture = canvasTexture(canvas)
-    const w = innerWidth,
-        h = innerHeight
-    const x = view.offsetX,
-        y = view.offsetY
-    const pad = MAX_SHAKE + 2
-    const right = x + Math.floor(mapW * view.scale) - pad
-    const bottom = y + Math.floor(mapH * view.scale) - pad
-    // Only the fixed view guarantees an opaque rectangle through every shake.
-    if (follow.on || right <= x + pad || bottom <= y + pad) {
-        backdropArt = new PIXI.Sprite(texture)
-        backdropArt.width = w
-        backdropArt.height = h
-    } else {
-        const positions = new Float32Array([
-            0,
-            0,
-            w,
-            0,
-            w,
-            h,
-            0,
-            h,
-            x + pad,
-            y + pad,
-            right,
-            y + pad,
-            right,
-            bottom,
-            x + pad,
-            bottom,
-        ])
-        const uvs = positions.map((v, i) => v / (i % 2 ? h : w))
-        const indices = new Uint32Array([
-            0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7,
-        ])
-        backdropArt = new PIXI.Mesh({
-            texture,
-            geometry: new PIXI.MeshGeometry({ positions, uvs, indices }),
-        })
-    }
-    backdropRef.addChild(backdropArt)
+    backdropSprite = new PIXI.Sprite(canvasTexture(canvas))
+    backdropSprite.width = innerWidth
+    backdropSprite.height = innerHeight
+    backdropRef.addChild(backdropSprite)
 }
 
 function positionHud() {
