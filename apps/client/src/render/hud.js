@@ -1,6 +1,6 @@
 import * as PIXI from 'pixi.js'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { renderer, theme } from './app'
+import { renderer, theme, entities, world } from './app'
 import { particleCount } from './fx'
 import { canvasTexture } from './textures'
 
@@ -102,6 +102,7 @@ export function layoutHUD(hud, width, height) {
 }
 
 export function updateHUD(player, hud) {
+    if (hud.container.visible) revealPlayers(hud)
     const hp = Math.max(0, player.health)
     const armor = Math.max(0, player.armor)
     const weapon = player.currentWeapon
@@ -262,4 +263,21 @@ function fitSprite(sprite, w, h) {
 function setTextResolution(node, res) {
     if (node instanceof PIXI.Text) node.resolution = res
     for (const child of node.children ?? []) setTextResolution(child, res)
+}
+
+function revealPlayers(hud) {
+    let left = 1,
+        right = 1
+    const scale = world.scale.x
+    for (const rig of entities.children) {
+        if (!rig.visible) continue
+        const y = world.y + rig.y * scale
+        const x = world.x + rig.x * scale
+        const clearance = (hud.left.y - y) / scale
+        const opacity = Math.max(0.24, Math.min(1, clearance / 24))
+        if (x < hud.left.x + PANEL_W * hud.scale + 12 * scale) left = Math.min(left, opacity)
+        if (x > hud.right.x - 12 * scale) right = Math.min(right, opacity)
+    }
+    hud.left.alpha = left
+    hud.right.alpha = right
 }
