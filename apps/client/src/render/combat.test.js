@@ -18,11 +18,12 @@ test('the incoming direction resolves corners and air has no face', () => {
 test('a platform is one material end to end and walls keep the base material', () => {
     const rows = ['.......', '.###.#.', '.....#.', '.##....', '.......', '#######']
     const map = { cols: 7, rows: 6, tileW: 32, tileH: 16, solid: (c, r) => rows[r]?.[c] === '#' }
-    for (const theme of ['foundry', 'wizard']) {
+    for (const theme of ['foundry', 'wizard', 'noir']) {
         const at = (c, r) => materialAt({ ...map, theme }, theme, c, r)
         assert.equal(at(1, 1), at(3, 1))
         assert.equal(at(1, 3), at(2, 3))
         assert.equal(at(5, 1), materials[theme][0])
+        assert.equal(hitFace(map, theme, 176, 16, 0, 1).material, materials[theme][0])
         assert.equal(at(5, 2), materials[theme][0])
     }
 })

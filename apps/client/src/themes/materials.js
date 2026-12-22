@@ -3,6 +3,7 @@ import { surfaces } from './grid'
 export const materials = {
     foundry: ['steel', 'concrete', 'glass', 'rubber'],
     wizard: ['stone', 'wood', 'iron'],
+    noir: ['brick', 'concrete', 'iron'],
 }
 
 const cache = new WeakMap()

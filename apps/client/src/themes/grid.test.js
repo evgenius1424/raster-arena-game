@@ -27,9 +27,9 @@ test('open sky is not a corridor and a lone post cannot host a bay', () => {
     assert.deepEqual(s.bays, [])
 })
 
-test('the same grid can be baked for both themes without leaking platform materials', () => {
+test('the same grid can be baked for all themes without leaking platform materials', () => {
     const map = grid('......', '..###.', '......')
-    for (const theme of ['foundry', 'wizard', 'foundry']) {
+    for (const theme of ['foundry', 'wizard', 'noir', 'foundry']) {
         const kind = materialAt(map, theme, 2, 1)
         assert.ok(materials[theme].includes(kind))
         assert.equal(materialAt(map, theme, 4, 1), kind)
