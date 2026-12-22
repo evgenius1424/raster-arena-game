@@ -6,7 +6,6 @@ type Tones = [string, string, string]
 
 const WATERLINE = 0.77
 const FAR_BLOSSOM: Tones = ['#cf96b4', '#e6b3c8', '#f6d3dc']
-const NEAR_BLOSSOM: Tones = ['#cb8dac', '#e4b0c5', '#f6d3dc']
 
 export function paintSky(ctx: Ctx, w: number, h: number, rng: Rng) {
     ctx.fillStyle = vGradient(ctx, 0, h, [
@@ -31,14 +30,12 @@ export function paintShore(ctx: Ctx, w: number, h: number, rng: Rng) {
     paintHills(ctx, w, water, h * 0.15, '#93a0c4', rng)
     paintHills(ctx, w, water, h * 0.09, '#7c8cb4', rng)
     paintPagoda(ctx, w * 0.8, water - h * 0.05, h * 0.27)
-    paintGrove(ctx, w * 0.62, w * 1.02, water + 2, h * 0.055, FAR_BLOSSOM, rng)
-    paintGrove(ctx, -w * 0.02, w * 0.24, water + 2, h * 0.05, FAR_BLOSSOM, rng)
+    paintGrove(ctx, w * 0.7, w * 1.02, water + 2, h * 0.055, FAR_BLOSSOM, rng)
+    paintGrove(ctx, -w * 0.02, w * 0.16, water + 2, h * 0.05, FAR_BLOSSOM, rng)
     paintLake(ctx, w, h, water, rng)
     paintGate(ctx, w * 0.4, h * 0.9, h * 0.17)
     for (let i = 0; i < 4; i++)
         paintMist(ctx, w * (0.1 + i * 0.28), h * (0.8 + rng() * 0.06), w * 0.24, 0.42, rng)
-    paintGrove(ctx, w * 0.56, w * 1.04, h * 1.01, h * 0.09, NEAR_BLOSSOM, rng)
-    paintGrove(ctx, -w * 0.04, w * 0.2, h * 1.01, h * 0.08, NEAR_BLOSSOM, rng)
 }
 
 export function blossom(

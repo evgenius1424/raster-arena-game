@@ -5,7 +5,7 @@ export const materials = {
     wizard: ['stone', 'wood', 'iron'],
     noir: ['brick', 'concrete', 'iron'],
     christmas: ['brick', 'gingerbread', 'ice'],
-    sakura: ['stone', 'lacquer', 'bamboo'],
+    sakura: ['stone', 'lacquer', 'bamboo', 'indigo'],
     folklore: ['stone', 'madder', 'malachite', 'walnut'],
 }
 
@@ -20,7 +20,7 @@ export function materialAt(map, theme, col, row) {
 }
 
 export function paintPlatforms(ctx, map, theme, painters) {
-    const brushes = painters ?? paint
+    const brushes = { ...paint, ...painters }
     const { tileW: w, tileH: h } = map
     for (const run of surfaces(map).platforms) {
         const kind = materialAt(map, theme, run.from, run.row)
@@ -62,20 +62,6 @@ const paint = {
                 fill(ctx, '#9ed2ec', x + h - y, y, 3, 1)
                 fill(ctx, '#7fbadd', x + h - y + 6, y, 1, 1)
             }
-        }
-    },
-    lacquer(ctx, w, h) {
-        fill(ctx, '#983a31', 1, 2, w - 2, h - 3)
-        fill(ctx, '#c05a48', 1, 4, w - 2, 1.4)
-        fill(ctx, '#6d2529', 1, h - 5, w - 2, 3)
-        for (let x = 32; x < w - 8; x += 32) {
-            fill(ctx, '#3a2130', x - 3, 2, 6, h - 3)
-            fill(ctx, '#d9ab5c', x - 1, 7, 2, 2)
-        }
-        for (const x of [1, w - 8]) {
-            fill(ctx, '#b98743', x, 2, 7, h - 3)
-            fill(ctx, '#f0cf8a', x + 1, 5, 5, 1)
-            fill(ctx, '#7d5530', x + 1, h - 5, 5, 1)
         }
     },
     bamboo(ctx, w, h) {

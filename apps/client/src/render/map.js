@@ -50,9 +50,8 @@ export function renderMap() {
     setEffectGrid(grid)
     setShadowGrid(grid)
     setRigGrid(grid)
-    // The folklore backdrop is the clear colour. Avoid drawing a second full-screen quad.
-    backdrop.visible = theme.id !== 'folklore'
-    if (theme.id === 'folklore') {
+    backdrop.visible = !theme.solidBackdrop
+    if (theme.bakeCombatArt) {
         prepareLight(renderer)
         prepareInventory()
         prepareEffects()
