@@ -36,8 +36,10 @@ const RECORD_KEY = 'F9'
 const AUTOPILOT_MAX_CATCHUP = 3
 
 initFxTextures()
-await Map.loadFromQuery()
-await preloadNavGraph(new URLSearchParams(location.search).get('mapfile') ?? 'crucible')
+await Promise.all([
+    Map.loadFromQuery(),
+    preloadNavGraph(new URLSearchParams(location.search).get('mapfile') ?? 'crucible'),
+])
 Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
 Sound.setGrid(soundGrid())
 if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)

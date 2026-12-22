@@ -6,8 +6,13 @@ export function Game() {
     useEffect(() => {
         if (booted.current) return
         booted.current = true
-        import('./app/bootstrap.js').catch(console.error)
+        loadApp().catch(console.error)
     }, [])
 
     return <div id="game" />
+}
+
+function loadApp(): Promise<unknown> {
+    const bench = new URLSearchParams(location.search).has('bench')
+    return bench ? import('./bench/main') : import('./app/main')
 }
