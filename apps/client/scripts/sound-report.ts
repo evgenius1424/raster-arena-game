@@ -1,3 +1,4 @@
+import { CHRISTMAS_SOUND } from '../src/themes/christmas/sound'
 import { FOUNDRY_SOUND } from '../src/themes/foundry/sound'
 import { NOIR_SOUND } from '../src/themes/noir/sound'
 import { WIZARD_SOUND } from '../src/themes/wizard/sound'
@@ -8,6 +9,7 @@ const THEMES: Record<string, Record<SoundId, SoundPreset>> = {
     foundry: FOUNDRY_SOUND,
     wizard: WIZARD_SOUND,
     noir: NOIR_SOUND,
+    christmas: CHRISTMAS_SOUND,
 }
 
 const only = process.argv[2]

@@ -332,7 +332,8 @@ function react(rig, player, pos, now) {
         rig.hitDirection = direction
         rig.damage = last.health - state.health
     }
-    if (state.dead && !last.dead) playerDeath(pos.x, pos.y, skinTint(rig))
+    if (state.dead && !last.dead)
+        playerDeath(pos.x, pos.y, skinTint(rig), theme.deathPowder?.(rig.look))
     if (state.dead) return
     if (state.spawn > last.spawn + 1 || (last.dead && !state.dead))
         playerSpawn(pos.x, pos.y, skinTint(rig))

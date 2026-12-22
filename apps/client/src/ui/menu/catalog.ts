@@ -84,6 +84,7 @@ export const THEME_NOTES: Record<string, string> = {
     foundry: 'Soldiers, steel and rockets',
     wizard: 'Robes, stone and fireballs',
     noir: 'Trench coats, brass and rain',
+    christmas: 'Santas, snowmen and fairy lights',
 }
 
 const ONLINE_WORDS = ['friends', 'friend', 'online', 'invite', 'host', 'multiplayer']

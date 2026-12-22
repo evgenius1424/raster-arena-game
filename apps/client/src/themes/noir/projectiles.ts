@@ -1,7 +1,8 @@
 import type { ProjectileKind } from '../types'
-import { collection, ink, rim, brass } from './draw'
+import { collection } from '../illustration'
+import { ink, rim, brass } from './draw'
 
-export const noirProjectile = collection<ProjectileKind>({
+export const noirProjectile = collection<ProjectileKind>(ink, {
     grenade: [
         10,
         17,
