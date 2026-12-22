@@ -1,4 +1,4 @@
-import type { FxStyle, UiTokens } from '../types'
+import type { FxStyle, UiTokens, TerrainStyle } from '../types'
 
 export const CHRISTMAS_WEAPON_NAMES = [
     'Candy Cane',
@@ -32,6 +32,20 @@ const cherry = 0xff4a4f,
     snow = 0xe6f6ff,
     tinsel = 0xffd24d,
     star = 0xfff0a0
+
+export const CHRISTMAS_TERRAIN: TerrainStyle = {
+    lava: {
+        crest: '#f4fdff',
+        top: '#4fc0e6',
+        deep: '#123f78',
+        blotch: '#d6f2ff',
+        ember: 0xd8f6ff,
+    },
+    portals: ['#62e39b', '#ff6a5e'],
+    portalFrame: '#f2bf4e',
+    pad: '#ff6a5e',
+    padBase: '#8f2338',
+}
 
 export const CHRISTMAS_FX: FxStyle = {
     mark: 0x150d22,

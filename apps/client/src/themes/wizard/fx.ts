@@ -1,4 +1,4 @@
-import type { FxStyle, UiTokens } from '../types'
+import type { FxStyle, UiTokens, TerrainStyle } from '../types'
 
 export const WIZARD_UI: UiTokens = {
     font: '"Cinzel", "Trajan Pro", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif',
@@ -24,6 +24,20 @@ export const WIZARD_WEAPON_NAMES = [
     'Sunbeam',
     'Curse',
 ]
+
+export const WIZARD_TERRAIN: TerrainStyle = {
+    lava: {
+        crest: '#e9ffb0',
+        top: '#7fdc3c',
+        deep: '#17482a',
+        blotch: '#0f3320',
+        ember: 0x9cf05a,
+    },
+    portals: ['#b77bff', '#ffb85a'],
+    portalFrame: '#6a6378',
+    pad: '#e8c26a',
+    padBase: '#4a4458',
+}
 
 export const WIZARD_FX: FxStyle = {
     mark: 0x22140f,

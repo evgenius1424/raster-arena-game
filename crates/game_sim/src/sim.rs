@@ -4,19 +4,21 @@ use binary_protocol::MatchCmd;
 use bytes::Bytes;
 pub use match_rules::Outfit;
 use match_rules::{Loadout, Match, Mode, Recipe, DRAIN_HP_PER_S};
+use physics_core::tilemap::Tile;
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use smallvec::SmallVec;
 
 use crate::constants::{
-    MAX_AMMO, MEGA_HEALTH, RESPAWN_TIME, SNAPSHOT_INTERVAL_TICKS, SPAWN_PROTECTION,
+    LAVA_DAMAGE, LAVA_DAMAGE_TICKS, MAX_AMMO, MEGA_HEALTH, RESPAWN_TIME, SNAPSHOT_INTERVAL_TICKS,
+    SPAWN_PROTECTION,
 };
 use crate::game::{
     apply_explosions, apply_hit_actions, apply_projectile_hits, process_item_pickups, try_fire,
     update_projectiles, EventVec, Explosion, HitAction, IdGen, Projectile, WeaponId,
 };
 use crate::map::{GameMap, MapItem};
-use crate::physics::{step_player, PlayerState};
+use crate::physics::{stands_in, step_player, PlayerState};
 use crate::snapshot::{
     encode_match_state, encode_player_joined, encode_player_left, encode_room_state,
     player_snapshot_from_state, EffectEvent, ItemSnapshot, PlayerSnapshot, SnapshotEncoder,
@@ -506,6 +508,9 @@ impl Sim {
         if self.game.draining() && self.tick % self.config.tick_rate == 0 {
             drain_players(&mut self.players.states, &mut self.scratch_events);
         }
+        if self.tick % LAVA_DAMAGE_TICKS == 0 {
+            burn_players(&mut self.players.states, map, &mut self.scratch_events);
+        }
         self.record_kills();
 
         self.pending_snapshot_events
@@ -763,30 +768,76 @@ fn aim_within_facing(aim: f32, facing_left: bool) -> f32 {
 
 fn drain_players(states: &mut [PlayerState], events: &mut EventVec) {
     for state in states.iter_mut().filter(|state| !state.dead) {
-        let from_armor = state.armor.min(DRAIN_HP_PER_S);
-        state.armor -= from_armor;
-        let amount = DRAIN_HP_PER_S - from_armor;
-        if amount == 0 {
-            continue;
-        }
-        state.health -= amount;
-        let killed = state.health <= 0;
-        if killed {
-            state.dead = true;
-            state.respawn_timer = RESPAWN_TIME;
-        }
-        events.push(EffectEvent::Damage {
-            attacker_id: state.id,
-            target_id: state.id,
-            amount,
-            killed,
-        });
+        wear_down(state, DRAIN_HP_PER_S, events);
     }
+}
+
+fn burn_players(states: &mut [PlayerState], map: &GameMap, events: &mut EventVec) {
+    for state in states.iter_mut() {
+        if !state.dead && state.spawn_protection == 0 && stands_in(state, Tile::Lava, map) {
+            wear_down(state, LAVA_DAMAGE, events);
+        }
+    }
+}
+
+fn wear_down(state: &mut PlayerState, damage: i32, events: &mut EventVec) {
+    let from_armor = state.armor.min(damage);
+    state.armor -= from_armor;
+    let amount = damage - from_armor;
+    if amount == 0 {
+        return;
+    }
+    state.health -= amount;
+    let killed = state.health <= 0;
+    if killed {
+        state.dead = true;
+        state.respawn_timer = RESPAWN_TIME;
+    }
+    events.push(EffectEvent::Damage {
+        attacker_id: state.id,
+        target_id: state.id,
+        amount,
+        killed,
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lava_burns_through_armor_and_counts_as_a_suicide() {
+        let map = GameMap::parse("00000000\n0  R  R0\n0~~~~~~0\n00000000\n", "test");
+        let mut sim = Sim::new(
+            map,
+            SimConfig {
+                room_id: "lava".to_string(),
+                max_players: 2,
+                tick_rate: 50,
+            },
+        );
+        sim.join(PlayerId(1), "A".to_string()).unwrap();
+        sim.players.states[0].armor = 20;
+        sim.players.states[0].spawn_protection = 0;
+        for _ in 0..20 {
+            sim.advance();
+        }
+        assert_eq!(sim.players.states[0].armor, 0);
+        assert_eq!(sim.players.states[0].health, 100);
+        for _ in 0..100 {
+            sim.advance();
+        }
+        assert!(sim.players.states[0].dead);
+        assert!(sim.take_events().iter().any(|event| matches!(
+            event,
+            EffectEvent::Damage {
+                attacker_id: 1,
+                target_id: 1,
+                killed: true,
+                ..
+            }
+        )));
+    }
 
     fn open_map() -> GameMap {
         GameMap::parse("00000000\n0  R  R0\n0      0\n00000000\n", "test")

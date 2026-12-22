@@ -2,6 +2,26 @@ const TEAM_COLORS = { neutral: null, red: 0xff4444, blue: 0x4444ff }
 
 const TILE_CHARS = { 0: 'neutral', 1: 'red', 2: 'blue' }
 
+export const Tile = Object.freeze({
+    OPEN: 0,
+    SOLID: 1,
+    JUMP_PAD: 2,
+    LAVA: 3,
+    ENTRANCE_A: 4,
+    EXIT_A: 5,
+    ENTRANCE_B: 6,
+    EXIT_B: 7,
+})
+
+const TILE_TOKENS = {
+    '^': Tile.JUMP_PAD,
+    '~': Tile.LAVA,
+    u: Tile.ENTRANCE_A,
+    U: Tile.EXIT_A,
+    v: Tile.ENTRANCE_B,
+    V: Tile.EXIT_B,
+}
+
 const ITEM_TOKENS = {
     H: 'health100',
     h: 'health25',
@@ -20,7 +40,11 @@ const ITEM_TOKENS = {
     B: 'weapon_bfg',
 }
 
-const state = { text: '', rows: 0, cols: 0, tiles: [], solidFlat: [], colors: [], items: [] }
+const state = { text: '', rows: 0, cols: 0, tiles: [], colors: [], items: [] }
+
+export function tileFromChar(char) {
+    return TILE_CHARS[char] ? Tile.SOLID : (TILE_TOKENS[char] ?? Tile.OPEN)
+}
 
 export const Map = {
     async loadFromQuery() {
@@ -47,8 +71,13 @@ export const Map = {
     },
 
     isSolid(col, row) {
+        return Map.getTile(col, row) === Tile.SOLID
+    },
+
+    getTile(col, row) {
         const { rows, cols, tiles } = state
-        return row < 0 || col < 0 || row >= rows || col >= cols || tiles[row][col]
+        if (row < 0 || col < 0 || row >= rows || col >= cols) return Tile.SOLID
+        return tiles[row * cols + col]
     },
 
     getTileColor(col, row) {
@@ -59,7 +88,7 @@ export const Map = {
 
     getRows: () => state.rows,
     getCols: () => state.cols,
-    getSolidFlat: () => state.solidFlat,
+    getTiles: () => state.tiles,
     getItems: () => state.items,
     getText: () => state.text,
 
@@ -98,22 +127,19 @@ function parseMapText(mapText) {
 
     state.rows = lines.length
     state.cols = Math.max(...lines.map((l) => l.length))
-    state.tiles = []
-    state.solidFlat = Array(state.rows * state.cols).fill(0)
+    state.tiles = Array(state.rows * state.cols).fill(0)
     state.colors = []
     state.items = []
 
     for (let row = 0; row < state.rows; row++) {
         const line = lines[row] ?? ''
-        state.tiles[row] = []
         state.colors[row] = []
 
         for (let col = 0; col < state.cols; col++) {
             const char = line[col] ?? ' '
 
             const team = TILE_CHARS[char]
-            state.tiles[row][col] = !!team
-            state.solidFlat[row * state.cols + col] = team ? 1 : 0
+            state.tiles[row * state.cols + col] = tileFromChar(char)
             state.colors[row][col] = team ? TEAM_COLORS[team] : null
 
             const itemType = ITEM_TOKENS[char]

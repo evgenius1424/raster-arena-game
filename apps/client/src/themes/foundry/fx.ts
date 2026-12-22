@@ -1,4 +1,4 @@
-import type { FxStyle, UiTokens } from '../types'
+import type { FxStyle, UiTokens, TerrainStyle } from '../types'
 
 export const FOUNDRY_UI: UiTokens = {
     font: '"Rajdhani", "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif',
@@ -24,6 +24,20 @@ export const FOUNDRY_WEAPON_NAMES = [
     'Arc',
     'Nova',
 ]
+
+export const FOUNDRY_TERRAIN: TerrainStyle = {
+    lava: {
+        crest: '#fff0b0',
+        top: '#ff9a2e',
+        deep: '#8f1f0c',
+        blotch: '#5a1408',
+        ember: 0xff8a2e,
+    },
+    portals: ['#45f3ff', '#ff6fd8'],
+    portalFrame: '#4a5871',
+    pad: '#ffb347',
+    padBase: '#36415a',
+}
 
 export const FOUNDRY_FX: FxStyle = {
     mark: 0x080a0f,

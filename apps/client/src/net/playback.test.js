@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Playback } from './playback'
+import { applyInterpolatedState } from './playerState'
 import { adaptTuning, chooseProfile, tuningFor } from './tuning'
 
 const TICK_MS = 20
@@ -74,3 +75,13 @@ function started() {
 function snapshot(tick, x, vx = 0) {
     return { tick, server_time_ms: tick * TICK_MS, players: [{ id: 7, x, y: 0, vx, vy: 0 }] }
 }
+
+test('a remote player who teleports appears at the exit without crossing the map', () => {
+    const player = { x: 0, y: 0, aimAngle: 0 }
+    const at = (x) => ({ x, y: 100, vx: 0, vy: 0, aim_angle: 0, facing_left: false })
+    applyInterpolatedState(player, at(40), at(500), 0.25)
+    assert.equal(player.x, 500)
+    assert.equal(player.prevX, 500)
+    applyInterpolatedState(player, at(500), at(510), 0.5)
+    assert.equal(player.x, 505)
+})

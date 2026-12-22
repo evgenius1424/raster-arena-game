@@ -1,6 +1,10 @@
 import { getTheme, type MapGrid, type TileTeam } from '../../themes'
+import { tileFromChar } from '../../game/map'
+import { findTerrain } from '../../game/terrain'
+import { paintTerrain } from '../../themes/terrain'
 import type { Art, Point } from '../../themes/types'
 import bornagainMap from '/maps/bornagain.txt?raw'
+import calderaMap from '/maps/caldera.txt?raw'
 import crucibleMap from '/maps/crucible.txt?raw'
 import facecontrolMap from '/maps/facecontrol.txt?raw'
 import overlookMap from '/maps/overlook.txt?raw'
@@ -12,6 +16,7 @@ const SOURCES: Record<string, string> = {
     bornagain: bornagainMap,
     facecontrol: facecontrolMap,
     overlook: overlookMap,
+    caldera: calderaMap,
 }
 const TEAMS: Record<string, TileTeam> = { 0: 'neutral', 1: 'red', 2: 'blue' }
 const TILE = { w: 32, h: 16 }
@@ -124,7 +129,16 @@ function drawHero(g: CanvasRenderingContext2D, themeId: string) {
 }
 
 function bake(mapId: string, themeId: string, density: number) {
-    return getTheme(themeId).bakeMap(parseGrid(SOURCES[mapId] ?? crucibleMap), 7, density)
+    const theme = getTheme(themeId)
+    const grid = parseGrid(SOURCES[mapId] ?? crucibleMap)
+    const canvas = theme.bakeMap(grid, 7, density)
+    paintTerrain(
+        canvas.getContext('2d')!,
+        findTerrain({ ...grid, tile: grid.tile! }),
+        theme.terrain,
+        density,
+    )
+    return canvas
 }
 
 function parseGrid(text: string): MapGrid {
@@ -139,6 +153,7 @@ function parseGrid(text: string): MapGrid {
         tileW: TILE.w,
         tileH: TILE.h,
         solid: (col, row) => !inside(col, row) || team(col, row) !== null,
+        tile: (col, row) => tileFromChar(lines[row]?.[col] ?? ' '),
         team,
     }
 }

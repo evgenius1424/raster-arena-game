@@ -10,8 +10,6 @@ const runtime = {
     module: null,
     kernel: null,
     map: null,
-    mapRows: 0,
-    mapCols: 0,
     scratchInput: null,
     scratchOutput: null,
     scratchStatus: null,
@@ -81,13 +79,9 @@ async function initKernel() {
 await initKernel()
 
 export const Physics = {
-    setMap(rows, cols, solidFlat) {
+    setMap(text) {
         runtime.map?.free()
-        const map = new runtime.WasmMap(rows, cols)
-        map.upload_tiles(solidFlat)
-        runtime.map = map
-        runtime.mapRows = rows
-        runtime.mapCols = cols
+        runtime.map = new runtime.WasmMap(text)
         runtime.playerStates.clear()
     },
 
@@ -179,7 +173,7 @@ export const Physics = {
 
     stepWasmProjectile(projectile) {
         if (!runtime.map || !projectile) return false
-        return projectile.step(runtime.map, runtime.mapCols, runtime.mapRows)
+        return projectile.step(runtime.map)
     },
 
     rayTrace(startX, startY, angle, maxDistance) {

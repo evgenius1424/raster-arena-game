@@ -33,6 +33,7 @@ export function scoreGoals(bot, graph, paths, target, mode) {
     const hotspots = bot.dangerMap
 
     for (const node of graph.nodes) {
+        if (node.lava) continue
         const travel = paths.dist[node.id]
         if (!Number.isFinite(travel) || travel > HORIZON_TICKS) continue
         let score = -p.goalTravel * (travel / 60)

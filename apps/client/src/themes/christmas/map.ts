@@ -3,6 +3,7 @@ import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import { forEachSolid, openFloors, paintContacts, surfaces } from '../grid'
 import { paintPlatforms } from '../materials'
 import { addProps, lampPool } from '../props'
+import { sceneryLayer } from '../scenery'
 import type { Bulb, LiveMap, MapGrid, Point } from '../types'
 import { HANGING, disc, fence, fill, firTree, lampPost, rect, sled } from './decorations'
 import { X } from './palette'
@@ -23,15 +24,20 @@ export function bakeChristmasMap(map: MapGrid, seed: number, density: number, li
     const w = map.cols * map.tileW,
         h = map.rows * map.tileH
     const { canvas, ctx } = createArt(w, h, density)
-    paintSky(ctx, w, h, createRandom(seed ^ 0x940))
-    paintForest(ctx, w, h, createRandom(seed ^ 0x941))
+    const woods = createRandom(seed ^ 0x941)
+    sceneryLayer(ctx, map, density, live, 0.3, (c) => {
+        paintSky(c, w, h, createRandom(seed ^ 0x940))
+        paintPeaks(c, w, h, h * 0.7, 150, '#3b6fa8', woods)
+        paintPeaks(c, w, h, h * 0.8, 105, '#356599', woods)
+    })
+    sceneryLayer(ctx, map, density, live, 0.6, (c) => paintForest(c, w, h, woods))
     const lamps = paintLanterns(ctx, map, createRandom(seed ^ 0x942), density, live)
     paintScenery(ctx, map, createRandom(seed ^ 0x943))
     paintContacts(ctx, map)
     paintBricks(ctx, map, seed ^ 0x944)
     paintPlatforms(ctx, map, 'christmas')
     paintTeams(ctx, map)
-    grain(ctx, 0, 0, w, h, 0.07, density)
+    grain(ctx, 0, 0, w, h, 0.07, density, !!live?.scenery)
     paintIcicles(ctx, map, createRandom(seed ^ 0x945))
     paintGarlands(ctx, map, createRandom(seed ^ 0x946), lamps, live)
     paintSnow(ctx, map, createRandom(seed ^ 0x947))
@@ -119,8 +125,6 @@ function paintAurora(ctx: Ctx, w: number, h: number, rng: Rng) {
 }
 
 function paintForest(ctx: Ctx, w: number, h: number, rng: Rng) {
-    paintPeaks(ctx, w, h, h * 0.7, 150, '#3b6fa8', rng)
-    paintPeaks(ctx, w, h, h * 0.8, 105, '#356599', rng)
     paintPines(ctx, w, h, h * 0.86, 58, '#3f73a3', rng)
     paintVillage(ctx, w, h, rng)
     paintPines(ctx, w, h, h * 0.95, 74, '#35658f', rng)

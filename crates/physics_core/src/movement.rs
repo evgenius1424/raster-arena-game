@@ -1,11 +1,11 @@
 use crate::constants::{
     AIR_DRAG, BODY_HALF_W, CROUCH_BODY_HALF_W, CROUCH_SPEED_PENALTY, DOUBLE_JUMP_SPEED,
-    DOUBLE_JUMP_WINDOW, FALL_GAIN, GRAVITY, GROUND_DRAG, HEAD_BUMP_DELAY, JUMP_DELAY, JUMP_SPEED,
-    PLAYER_MAX_VELOCITY_X, PLAYER_VELOCITY_CLAMP, RISE_DRAG, RUN_ACCELERATION, SPEED_JUMP_X,
-    SPEED_JUMP_Y, STOP_SPEED, TILE_H, TILE_W, TURN_ACCELERATION, WALL_REACH, WALL_REST_LEFT,
-    WALL_REST_RIGHT,
+    DOUBLE_JUMP_WINDOW, FALL_GAIN, FEET_REACH, GRAVITY, GROUND_DRAG, HEAD_BUMP_DELAY, JUMP_DELAY,
+    JUMP_PAD_SPEED, JUMP_SPEED, PLAYER_HALF_H, PLAYER_MAX_VELOCITY_X, PLAYER_VELOCITY_CLAMP,
+    RISE_DRAG, RUN_ACCELERATION, SPEED_JUMP_X, SPEED_JUMP_Y, STOP_SPEED, TILE_H, TILE_W,
+    TURN_ACCELERATION, WALL_REACH, WALL_REST_LEFT, WALL_REST_RIGHT,
 };
-use crate::tilemap::TileMap;
+use crate::tilemap::{Tile, TileMap};
 use crate::types::{trunc_i32, PlayerInput, PlayerState};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -58,14 +58,20 @@ pub fn step_player<M: TileMap + ?Sized>(player: &mut PlayerState, input: PlayerI
     fall(player);
     slow_down(player);
     travel(player, map);
+    teleport(player, map);
     player.doublejump_countdown = (player.doublejump_countdown - 1).max(0);
     if player.is_on_ground() {
         player.velocity_y = 0.0;
     }
 
     jump(player);
+    bounce(player, map);
     crouch(player);
     run(player);
+}
+
+pub fn stands_in<M: TileMap + ?Sized>(player: &PlayerState, tile: Tile, map: &M) -> bool {
+    map.tile_at(player.x, player.y + FEET_REACH) == tile
 }
 
 fn fall(player: &mut PlayerState) {
@@ -179,6 +185,25 @@ fn jump(player: &mut PlayerState) {
     }
 }
 
+fn teleport<M: TileMap + ?Sized>(player: &mut PlayerState, map: &M) {
+    let entered = map.tile_at(player.x, player.y);
+    let Some((col, row)) = entered.exit().and_then(|exit| map.find(exit)) else {
+        return;
+    };
+    let x = col as f32 * TILE_W + TILE_W / 2.0;
+    let y = (row + 1) as f32 * TILE_H - PLAYER_HALF_H;
+    player.move_to(x, y, map);
+    player.prev_x = x;
+    player.prev_y = y;
+}
+
+fn bounce<M: TileMap + ?Sized>(player: &mut PlayerState, map: &M) {
+    if player.is_on_ground() && stands_in(player, Tile::JumpPad, map) {
+        player.velocity_y = -JUMP_PAD_SPEED;
+        player.speed_jump = 0;
+    }
+}
+
 fn single_jump(player: &mut PlayerState) {
     if player.doublejump_countdown == 0 {
         player.doublejump_countdown = JUMP_DELAY;
@@ -258,25 +283,48 @@ mod tests {
     const MAP: &str = include_str!("../../../apps/client/public/maps/crucible.txt");
 
     fn crucible() -> FlatTileMap {
-        let rows: Vec<&str> = MAP.lines().collect();
-        let tiles = rows
-            .iter()
-            .flat_map(|row| row.bytes().map(|tile| u8::from(tile == b'0')))
-            .collect();
-        FlatTileMap::new(rows.len() as i32, rows[0].len() as i32, tiles)
+        FlatTileMap::from_text(MAP)
     }
 
     #[test]
     fn contacts_see_the_floor_and_the_ceiling() {
-        let room = FlatTileMap::new(
-            6,
-            3,
-            [1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1].into(),
-        );
+        let room = FlatTileMap::from_text("000\n0 0\n0 0\n0 0\n0 0\n000");
         let standing = Contacts::at(&room, 48.0, 56.0);
         assert!(standing.floor && !standing.ceiling);
         let against_ceiling = Contacts::at(&room, 48.0, 40.0);
         assert!(!against_ceiling.floor && against_ceiling.ceiling);
+    }
+
+    #[test]
+    fn a_jump_pad_throws_higher_than_any_jump() {
+        let shaft = format!("000\n{}0^0\n000", "0 0\n".repeat(20));
+        let map = FlatTileMap::from_text(&shaft);
+        let mut player = PlayerState::new(1);
+        let floor = 22.0 * TILE_H - PLAYER_HALF_H;
+        player.move_to(48.0, floor, &map);
+        let mut top = floor;
+        for _ in 0..200 {
+            step_player(&mut player, PlayerInput::default(), &map);
+            top = top.min(player.y);
+        }
+        assert!((190.0..240.0).contains(&(floor - top)), "{}", floor - top);
+    }
+
+    #[test]
+    fn a_teleporter_keeps_speed_and_leaves_no_trail() {
+        let map = FlatTileMap::from_text("0000000\n0  0  0\n0 u0  0\n0  0U 0\n0000000");
+        let mut player = PlayerState::new(1);
+        player.move_to(48.0, 40.0, &map);
+        let input = PlayerInput {
+            key_right: true,
+            ..PlayerInput::default()
+        };
+        while player.x < 100.0 {
+            step_player(&mut player, input, &map);
+        }
+        assert_eq!((player.x, player.y), (144.0, 40.0));
+        assert_eq!((player.prev_x, player.prev_y), (player.x, player.y));
+        assert!(player.velocity_x > 0.0);
     }
 
     #[test]

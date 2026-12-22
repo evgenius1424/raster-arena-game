@@ -38,6 +38,8 @@ pub const DOUBLE_JUMP_SPEED: f32 = 3.0;
 pub const JUMP_DELAY: i32 = 14;
 pub const HEAD_BUMP_DELAY: i32 = 3;
 pub const DOUBLE_JUMP_WINDOW: RangeInclusive<i32> = 5..=10;
+pub const JUMP_PAD_SPEED: f32 = 5.0;
+pub const FEET_REACH: f32 = 23.0;
 pub const SPEED_JUMP_Y: [f32; 7] = [0.0, 0.0, 0.4, 0.8, 1.0, 1.2, 1.4];
 pub const SPEED_JUMP_X: [f32; 7] = [0.0, 0.33, 0.8, 1.1, 1.4, 1.8, 2.2];
 
@@ -55,6 +57,8 @@ pub const ARMOR_ABSORPTION: f32 = 0.67;
 pub const SELF_DAMAGE_REDUCTION: f32 = 0.5;
 pub const BOOST_MULTIPLIER: f32 = 3.0;
 pub const BOOST_DURATION: i32 = 900;
+pub const LAVA_DAMAGE: i32 = 10;
+pub const LAVA_DAMAGE_TICKS: u64 = 10;
 pub const RESPAWN_TIME: i32 = 180;
 pub const SPAWN_PROTECTION: i32 = 120;
 

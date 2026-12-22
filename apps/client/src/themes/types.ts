@@ -6,6 +6,7 @@ export interface MapGrid {
     tileW: number
     tileH: number
     reserved?(col: number, row: number): boolean
+    tile?(col: number, row: number): number
     solid(col: number, row: number): boolean
     team(col: number, row: number): TileTeam | null
 }
@@ -111,6 +112,14 @@ export interface FxStyle {
     debris: number
     scraps?: number[]
     item: Record<ItemId, number>
+}
+
+export interface TerrainStyle {
+    lava: { crest: string; top: string; deep: string; blotch: string; ember: number }
+    portals: [string, string]
+    portalFrame: string
+    pad: string
+    padBase: string
 }
 
 export interface UiTokens {
@@ -281,6 +290,7 @@ export interface ThemePack {
     item(id: ItemId, density: number): Art
     projectile(kind: ProjectileKind, density: number): Art
     fx: FxStyle
+    terrain: TerrainStyle
     ui: UiTokens
     sound: Record<SoundId, SoundPreset>
     room: RoomStyle
@@ -307,7 +317,14 @@ export interface Flyover {
     everyMs: number
 }
 
+export interface SceneryLayer {
+    canvas: HTMLCanvasElement
+    density: number
+    depth: number
+}
+
 export interface LiveMap {
+    scenery?: SceneryLayer[]
     props: Prop[]
     lamps: (Point & { art: Art; add: boolean })[]
     bulbs: Bulb[]

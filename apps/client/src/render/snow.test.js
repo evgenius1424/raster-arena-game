@@ -14,7 +14,7 @@ const style = {
 }
 const flyover = { crossMs: 24000, everyMs: 58000, y: 100, bob: 9 }
 
-for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook']) {
+for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook', 'caldera']) {
     test(`${name}: flakes stay in open air, land on open floors and never fall fast`, () => {
         const map = load(name)
         const floors = openFloors(map)

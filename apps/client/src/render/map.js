@@ -4,7 +4,7 @@ import { hashString } from '../core/random'
 import { Map } from '../game/map'
 import { items, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
-import { getView, onDensityChange, recalcCamera } from './camera'
+import { getView, isLargeMap, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
 import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
@@ -13,6 +13,8 @@ import { mountGarland, drawGarland } from './garland'
 import { mountFlyover, drawFlyover } from './flyover'
 import { FX, emit } from './fx'
 import { setWeatherGrid } from './weather'
+import { mountScenery } from './scenery'
+import { drawTerrain, mountTerrain } from './terrain'
 import { setLightGrid } from './lights'
 import { setShadowGrid } from './shadows'
 import { onRigContact, setRigGrid, weaponSprite } from './rig'
@@ -49,12 +51,15 @@ export function renderMap() {
     setRigGrid(grid)
     onRigContact(contactDust)
     const live = { props: [], lamps: [], bulbs: [] }
+    if (isLargeMap()) live.scenery = []
     const canvas = theme.bakeMap(grid, seed, density, live)
     mountProps(tiles, grid, live, canvas)
     mountGarland(live.bulbs)
     const sprite = new PIXI.Sprite(canvasTexture(canvas))
     sprite.scale.set(1 / density)
     tiles.addChildAt(sprite, 0)
+    mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)
+    mountTerrain(grid, density)
     mountFlyover(tiles, grid, live.flyover, sprite.texture)
     console.info(
         `[map] baked ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
@@ -97,6 +102,7 @@ export function updateItemSprites() {
     drawProps()
     drawGarland()
     drawFlyover()
+    drawTerrain()
     for (const entry of itemSprites) {
         if (entry.item.active !== entry.active) {
             entry.active = entry.item.active
@@ -122,6 +128,7 @@ export function createMapGrid() {
         tileW: PhysicsConstants.TILE_W,
         tileH: PhysicsConstants.TILE_H,
         solid: (col, row) => Map.isSolid(col, row),
+        tile: (col, row) => Map.getTile(col, row),
         team: (col, row) => {
             if (!Map.isSolid(col, row)) return null
             return TEAM_BY_COLOR[Map.getTileColor(col, row)] ?? 'neutral'
@@ -150,6 +157,6 @@ function respawnFlash(entry) {
 
 function mapSeed() {
     const param = new URLSearchParams(location.search).get('seed')
-    const source = param ?? `${Map.getCols()}x${Map.getRows()}:${Map.getSolidFlat().join('')}`
+    const source = param ?? `${Map.getCols()}x${Map.getRows()}:${Map.getTiles().join('')}`
     return hashString(source)
 }

@@ -18,12 +18,17 @@ import {
     renderEffects as renderFx,
 } from './effects'
 import { initCamera, recalcCamera, setCameraFollow, setCameraHud, updateCamera } from './camera'
+import { now } from './clock'
 import { createFpsMeter } from './hud'
+import { drawScenery } from './scenery'
+import { playTerrainCue } from './terrain'
 import { nameTags, refreshNameTags, updateNameTags } from './nameTags'
 
 export const frameTimings = { players: 0, effects: 0, camera: 0, hud: 0, draw: 0 }
 
 let hud = createHUD()
+const SPECTATE_AFTER_MS = 4500
+let diedAt = null
 const FPS_KEY = 'dev.fps'
 const fpsMeter = createFpsMeter()
 
@@ -50,6 +55,7 @@ export const Render = {
     addBulletImpact,
     addGauntletSpark,
     addExplosion,
+    playTerrainCue,
 }
 
 function initSprites(player) {
@@ -91,7 +97,8 @@ function renderGame(player, bots = []) {
     const players = performance.now()
     renderEffects(player)
     const effects = performance.now()
-    updateCamera(player)
+    updateCamera(cameraSubject(player, bots))
+    drawScenery()
     if (hud.container.visible) updateNameTags(bots)
     else nameTags.visible = false
     const camera = performance.now()
@@ -130,6 +137,16 @@ function renderPlayers(player, bots) {
 function renderEffects(player) {
     updateItemSprites()
     renderFx(player)
+}
+
+function cameraSubject(player, bots) {
+    if (!player.dead) {
+        diedAt = null
+        return player
+    }
+    diedAt ??= now()
+    if (now() - diedAt < SPECTATE_AFTER_MS) return player
+    return bots.find((bot) => !bot.player.dead)?.player ?? player
 }
 
 function readFpsFlag() {

@@ -25,7 +25,7 @@ test('reject a slanted path entering the side of a roof or the dry space below i
     assert.equal(traceDrop(map, 60, 0.5).end, 32)
 })
 
-for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook']) {
+for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook', 'caldera']) {
     const rows = readFileSync(
         new URL('../../public/maps/' + name + '.txt', import.meta.url),
         'utf8',
@@ -33,29 +33,32 @@ for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook']
         .trimEnd()
         .split(/\r?\n/)
     const map = grid(...rows)
-    test(name + ' has 18 open floors and every drop stays in open air until contact', () => {
-        const floors = openFloors(map)
-        assert.equal(floors.filter((r) => r >= 0).length, 18)
-        for (let seed = 1; seed <= 5; seed++) {
-            const paths = rainPaths(map, seed, style)
-            assert.equal(paths.length, style.amount)
-            for (const path of paths) {
-                const p = {}
-                for (let y = path.start; y < path.end; y += 0.5) {
-                    const x = path.x + (y - path.start) * path.slant
-                    const col = Math.floor(x / map.tileW)
-                    assert.ok(!map.solid(col, Math.floor(y / map.tileH)))
-                    assert.ok(y < floors[col] * map.tileH)
+    test(
+        name + ' has an open floor in every column and every drop stays in open air until contact',
+        () => {
+            const floors = openFloors(map)
+            assert.equal(floors.filter((r) => r >= 0).length, map.cols - 2)
+            for (let seed = 1; seed <= 5; seed++) {
+                const paths = rainPaths(map, seed, style)
+                assert.equal(paths.length, style.amount)
+                for (const path of paths) {
+                    const p = {}
+                    for (let y = path.start; y < path.end; y += 0.5) {
+                        const x = path.x + (y - path.start) * path.slant
+                        const col = Math.floor(x / map.tileW)
+                        assert.ok(!map.solid(col, Math.floor(y / map.tileH)))
+                        assert.ok(y < floors[col] * map.tileH)
+                    }
+                    sampleDrop(path, path.period - path.offset + path.duration + 1, p)
+                    assert.equal(p.y, path.end)
+                    const col = Math.floor(p.x / map.tileW)
+                    assert.equal(floors[col] * map.tileH, p.y)
+                    assert.equal(map.solid(col, p.y / map.tileH - 1), false)
+                    assert.equal(map.solid(col, p.y / map.tileH), true)
                 }
-                sampleDrop(path, path.period - path.offset + path.duration + 1, p)
-                assert.equal(p.y, path.end)
-                const col = Math.floor(p.x / map.tileW)
-                assert.equal(floors[col] * map.tileH, p.y)
-                assert.equal(map.solid(col, p.y / map.tileH - 1), false)
-                assert.equal(map.solid(col, p.y / map.tileH), true)
             }
-        }
-    })
+        },
+    )
     test(name + ' positions agree at 60 and 144 Hz across multiple cycles', () => {
         seedVisualRandom(42)
         const expected = visualRandom()

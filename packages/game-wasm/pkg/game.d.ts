@@ -17,8 +17,7 @@ export class WasmHost {
 export class WasmMap {
     free(): void;
     [Symbol.dispose](): void;
-    constructor(rows: number, cols: number);
-    upload_tiles(tiles: Uint8Array): void;
+    constructor(text: string);
 }
 
 export class WasmPhysicsKernel {
@@ -55,7 +54,7 @@ export class WasmProjectile {
     import_host_state(x: number, y: number, velocity_x: number, velocity_y: number, age: number, active: boolean): void;
     is_active(): boolean;
     constructor(id: bigint, kind: number, x: number, y: number, velocity_x: number, velocity_y: number, owner_id: bigint);
-    step(map: WasmMap, cols: number, rows: number): boolean;
+    step(map: WasmMap): boolean;
 }
 
 export class WasmRayTracer {
@@ -201,7 +200,6 @@ export interface InitOutput {
     readonly wasmhost_step: (a: number, b: number) => void;
     readonly wasmhost_tick: (a: number) => number;
     readonly wasmmap_new: (a: number, b: number) => number;
-    readonly wasmmap_upload_tiles: (a: number, b: number, c: number) => void;
     readonly wasmphysicskernel_rollout: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => number;
     readonly wasmphysicskernel_step_player: (a: number, b: number, c: number, d: number) => void;
     readonly wasmplayerinput_new: () => number;
@@ -217,7 +215,7 @@ export interface InitOutput {
     readonly wasmprojectile_import_host_state: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly wasmprojectile_is_active: (a: number) => number;
     readonly wasmprojectile_new: (a: bigint, b: number, c: number, d: number, e: number, f: number, g: bigint) => number;
-    readonly wasmprojectile_step: (a: number, b: number, c: number, d: number) => number;
+    readonly wasmprojectile_step: (a: number, b: number) => number;
     readonly wasmraytracer_distance: (a: number) => number;
     readonly wasmraytracer_hit_wall: (a: number) => number;
     readonly wasmraytracer_new: () => number;
