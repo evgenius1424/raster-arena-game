@@ -3,10 +3,12 @@ import assert from 'node:assert/strict'
 import { listThemes } from '../themes'
 import { loaderHtml } from './plugin'
 
-test('every theme has a loader scene', () => {
+test('every theme has a glow for the loader', () => {
     const html = loaderHtml()
     for (const { id } of listThemes()) {
-        const scene = html.split(`data-loader="${id}"`)[1]?.split('</template>')[0]
-        assert.match(scene ?? '', /data-ground="#[0-9a-f]{6}"/, id)
+        assert.ok(
+            html.includes(`[data-theme='${id}']{--ground:#`),
+            `${id}: npm run glows:bake -w @game/client`,
+        )
     }
 })

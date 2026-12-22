@@ -13,6 +13,7 @@
         "format": "prettier --write .",
         "lab:shots": "node scripts/lab-shots.mjs",
         "bench": "node scripts/bench.mjs",
+        "glows:bake": "node scripts/bake-glows.mjs",
         "bots:bake": "node botlab/bake.mjs",
         "bots:pursuit": "node botlab/pursuit.mjs",
         "bots:duel": "node botlab/duel.mjs",

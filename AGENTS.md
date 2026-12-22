@@ -35,6 +35,7 @@ npm run check                                # lint, types and every test; run b
 npm run build:wasm                           # after any change in crates/ or packages/
 npm run bots:bake -w @game/client            # after a map or movement change
 npm run bots:ladder -w @game/client          # how the bot levels score against each other
+npm run glows:bake -w @game/client           # after a theme's opening screen changes (loader)
 npm run bench -w @game/client                # rendering cost
 scripts/update-vps.sh                        # deploy the server from main
 ```

@@ -3,6 +3,8 @@
     inset: 0;
     z-index: 100;
     overflow: hidden;
+    pointer-events: none;
+    background: var(--ground);
     color: #fff;
     font-family:
         Inter,
@@ -15,30 +17,17 @@
     -webkit-font-smoothing: antialiased;
     font-variant-numeric: tabular-nums;
 }
-.loader-scene {
+.loader-glow {
     position: absolute;
     inset: 0;
-    animation: loader-in 0.5s ease 0.4s backwards;
+    background: var(--glow) 50% 50% / auto 100% no-repeat;
+    animation: loader-breathe 3.5s ease-in-out infinite alternate;
 }
-.loader-stage {
+.loader-shade {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100vw, 177.78vh);
-    aspect-ratio: 16 / 9;
-    transform: translate(-50%, -50%);
-}
-.loader-stage svg {
-    position: absolute;
-    left: calc(var(--x, 0) / 12.8 * 1%);
-    top: calc(var(--y, 0) / 7.2 * 1%);
-    width: calc(var(--w, 1280) / 12.8 * 1%);
-    height: calc(var(--h, 720) / 7.2 * 1%);
-    overflow: visible;
-}
-.loader-raised {
-    position: absolute;
-    inset: 0;
+    inset: auto 0 0;
+    height: 336px;
+    background: linear-gradient(transparent, rgba(5, 6, 8, 0.62) 46%, rgba(5, 6, 8, 0.9));
 }
 .loader-title {
     position: absolute;
@@ -76,11 +65,6 @@
         display: block;
     }
 }
-@media (hover: none) and (pointer: coarse) and (orientation: portrait) {
-    .loader-raised {
-        transform: translateY(-26%) scale(0.6);
-    }
-}
 @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
     .loader-title {
         bottom: max(20px, env(safe-area-inset-bottom));
@@ -97,81 +81,13 @@
     text-align: center;
     font-size: 16px;
 }
-.loader-sway {
-    transform-origin: 50% 0;
-    animation: loader-sway 4s ease-in-out infinite alternate;
-}
-.loader-fall {
-    animation: loader-fall var(--t) linear infinite;
-}
-.loader-rise {
-    animation: loader-fall 26s linear infinite reverse;
-}
-.loader-breathe {
-    animation: loader-breathe 8s ease-in-out infinite;
-}
-.loader-flame {
-    transform-origin: 50% 100%;
-    animation: loader-flame 3.4s ease-in-out infinite alternate;
-}
-.loader-ripple {
-    animation: loader-ripple 5s ease-out var(--d, 0s) infinite;
-}
-.loader-bulbs {
-    animation: loader-bulbs 4s ease-in-out var(--d, 0s) infinite;
-}
-@keyframes loader-in {
-    from {
-        opacity: 0;
-    }
-}
-@keyframes loader-sway {
-    from {
-        transform: rotate(-3deg);
-    }
-    to {
-        transform: rotate(3deg);
-    }
-}
-@keyframes loader-fall {
-    from {
-        transform: translateY(-100%);
-    }
-    to {
-        transform: translateY(0);
-    }
-}
 @keyframes loader-breathe {
-    50% {
-        transform: scale(1.18);
-        opacity: 0.6;
-    }
-}
-@keyframes loader-flame {
-    from {
-        transform: scale(0.96, 0.94) rotate(-1.5deg);
-    }
     to {
-        transform: scale(1.03, 1.06) rotate(1.5deg);
-    }
-}
-@keyframes loader-ripple {
-    from {
-        transform: scale(0.15);
-        opacity: 0.9;
-    }
-    to {
-        transform: scale(1);
-        opacity: 0;
-    }
-}
-@keyframes loader-bulbs {
-    50% {
-        opacity: 0.28;
+        opacity: 0.82;
     }
 }
 @media (prefers-reduced-motion: reduce) {
-    .loader-stage svg {
+    .loader-glow {
         animation: none;
     }
 }
