@@ -2,6 +2,7 @@ import './lab.css'
 import { hashString } from '../core/random'
 import { getTheme, listThemes, type ItemId, type MapGrid, type ProjectileKind } from '../themes'
 import { mountCharacters } from './characters'
+import { lookSheet } from './looks'
 import { SCENES, sceneFrame } from './scenes'
 import { soundBoard, spatialPad } from './sounds'
 import { timeControls } from './time'
@@ -48,6 +49,7 @@ async function render() {
 
     if (state.scene) root.append(sceneFrame(state))
 
+    root.append(section('Looks', await lookSheet()))
     const chars = section('Characters and weapons', [])
     root.append(chars)
     await mountCharacters(chars.querySelector('.row') as HTMLElement)

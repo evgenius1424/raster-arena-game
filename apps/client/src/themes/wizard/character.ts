@@ -1,7 +1,9 @@
 import { hashString } from '../../core/random'
 import { createArt, radial, rgba, shade, vGradient } from '../canvas'
 import type { Art, CharacterArt, CharacterSizes } from '../types'
+import { drawLook } from '../looks'
 import { cloth, outlined } from './draw'
+import { WIZARD_LOOKS } from './looks'
 import { W } from './palette'
 
 export const WIZARD_SIZES: CharacterSizes = {
@@ -33,14 +35,20 @@ export function wizardSkinColor(skinId: string): string {
     return SKINS[skinId] ?? `hsl(${hashString(skinId) % 360} 60% 50%)`
 }
 
-export function wizardCharacter(skin: string, darken: number, density: number): CharacterArt {
+export function wizardCharacter(
+    skin: string,
+    look: number,
+    darken: number,
+    density: number,
+): CharacterArt {
+    const variant = WIZARD_LOOKS[look]
     const robe = toHex(skin)
     const parts = { gear, head, torso, upperArm, foreArm, thigh, shin }
-    const out = {} as Record<keyof CharacterArt, Art>
-    for (const [name, draw] of Object.entries(parts)) {
-        out[name as keyof CharacterArt] = draw(robe, density)
-        if (darken > 0) dim(out[name as keyof CharacterArt], darken)
-    }
+    const standard = {} as Record<keyof typeof parts, Art>
+    for (const [name, draw] of Object.entries(parts))
+        standard[name as keyof typeof parts] = draw(robe, density)
+    const out = variant ? drawLook(variant, standard, robe, W.ink, density) : standard
+    if (darken > 0) for (const art of Object.values(out)) dim(art, darken)
     return out
 }
 

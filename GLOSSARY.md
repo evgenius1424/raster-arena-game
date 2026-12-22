@@ -26,7 +26,9 @@ Paths starting with `src/` are inside `apps/client/`.
 | **Autopilot**  | A bot brain driving the local player                         | `src/app/main.js`                                                  | autobot          |
 | **Name**       | What others call a player. They can change it mid-match      | `src/core/playerName.ts`, `Sim::rename`                            | nickname         |
 | **Name tag**   | The name drawn above a player                                | `src/render/nameTags.js`                                           | label            |
-| **Skin**       | A player's colours                                           | `src/core/skins.js`                                                | model            |
+| **Skin**       | A player's colours. In team modes, the team's                | `src/core/outfits.js`                                              | model            |
+| **Look**       | The figure a player wears, 0 to 3. It never changes physics  | `src/themes/*/looks.ts`                                            | class, model     |
+| **Outfit**     | A look and a colour. What a player leaves open is automatic  | `src/core/outfits.js`, `Outfit` in `crates/match_rules/src/lib.rs` | loadout          |
 | **Input**      | Raw keyboard and mouse state                                 | `src/core/input.js`                                                |                  |
 | **InputFrame** | What a human or bot asks for in one tick                     | `src/game/input.js`                                                | command          |
 | **Facing**     | Left or right: the run key, else the glide. Hits never turn  | `next_facing` in `crates/game_sim/src/sim.rs`, `src/game/input.js` |                  |
@@ -104,7 +106,7 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | Term           | Means                                                              | Where                         | _Not_             |
 | -------------- | ------------------------------------------------------------------ | ----------------------------- | ----------------- |
 | **Theme**      | All art, sound and names for one look: `foundry`, `wizard`, `noir` | `src/themes`                  | skin, style       |
-| **Character**  | A theme's body art for a player                                    | `src/themes/types.ts`         | model, player     |
+| **Character**  | A theme's body art for one look                                    | `src/themes/types.ts`         | model, player     |
 | **Rig**        | The jointed sprites that animate a character                       | `src/render/rig.js`           | skeleton          |
 | **Open floor** | First floor below a column’s solid top border                      | `src/themes/grid.ts`          |                   |
 | **Street**     | Bottom-row floors with a baked city reflection                     | `src/themes/noir/map.ts`      |                   |

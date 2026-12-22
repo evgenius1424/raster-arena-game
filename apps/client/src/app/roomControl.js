@@ -1,4 +1,5 @@
 import { playerName } from '../core/playerName'
+import { playerOutfit } from '../core/playerOutfit'
 import { Match } from '../game/match'
 import { MAX_ONLINE_BOTS, createBotPeers, isBotName } from '../net/botPeers'
 import {
@@ -170,6 +171,7 @@ export function createRoomControl({ network, predict }) {
         if (import.meta.env.DEV) window.__hostSession = active.session
         await network.connect({
             username: playerName(),
+            outfit: playerOutfit(),
             roomId: room.code,
             link: active.session.localLink,
         })
@@ -181,7 +183,12 @@ export function createRoomControl({ network, predict }) {
     async function joinPeerRoom(room) {
         const signaling = await openSignaling(room.code)
         try {
-            await network.connect({ username: playerName(), roomId: room.code, signaling })
+            await network.connect({
+                username: playerName(),
+                outfit: playerOutfit(),
+                roomId: room.code,
+                signaling,
+            })
         } finally {
             signaling.close()
         }
@@ -194,6 +201,7 @@ export function createRoomControl({ network, predict }) {
         await network.connect({
             url: getServerUrl(),
             username: playerName(),
+            outfit: playerOutfit(),
             roomId: `friends-${room.code}`,
             map: room.mapName,
         })

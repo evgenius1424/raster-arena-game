@@ -1,4 +1,3 @@
-import { DEFAULT_SKIN } from '../core/skins'
 import { getRenderPosition } from './camera'
 import { entities } from './app'
 import { createRig, destroyRig, updateRig } from './rig'
@@ -10,7 +9,7 @@ let frame = 0
 
 export function initPlayerSprites(player) {
     if (local.rig) release(local.rig)
-    local.rig = createRig(player?.skin ?? DEFAULT_SKIN)
+    local.rig = createRig(player.skin, player.look)
     attachShadow(local.rig)
     entities.addChild(local.rig.root)
 }
@@ -21,7 +20,7 @@ export function refreshRigs() {
 
 export function updatePlayerSprite(player) {
     if (!local.rig) return
-    if (local.rig.skinId !== player.skin) {
+    if (!wears(local.rig, player)) {
         initPlayerSprites(player)
     }
     local.rig.root.visible = true
@@ -35,9 +34,9 @@ export function updateBotSprites(bots) {
         if (!bot) continue
         const player = bot.player
         let rig = remoteRigs.get(player.id)
-        if (!rig || rig.skinId !== player.skin) {
+        if (!rig || !wears(rig, player)) {
             if (rig) release(rig)
-            rig = createRig(player.skin ?? DEFAULT_SKIN)
+            rig = createRig(player.skin, player.look)
             remoteRigs.set(player.id, rig)
             attachShadow(rig)
             entities.addChild(rig.root)
@@ -60,6 +59,10 @@ export function cleanupBotSprite(playerId) {
     if (!rig) return
     release(rig)
     remoteRigs.delete(playerId)
+}
+
+function wears(rig, player) {
+    return rig.skinId === player.skin && rig.look === player.look
 }
 
 function release(rig) {

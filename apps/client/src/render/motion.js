@@ -11,6 +11,7 @@ export const RECOIL = [
     profile(5.2, 0.15, 1.8, 1.4, 0.55, 11), // BFG
 ]
 
+const TRAIL_FORWARD = -0.12
 const hits = new WeakMap()
 
 export function noteHit(victim, attacker) {
@@ -34,6 +35,8 @@ export function createMotion() {
         head: spring(),
         arms: spring(),
         gear: spring(),
+        trail: spring(),
+        trailTip: spring(),
         crouch: spring(),
         gait: spring(),
         stop: spring(),
@@ -101,6 +104,9 @@ export function updateMotion(m, p, pos, s, facing, grounded, distance, dt, now, 
     const head = step(m.head, weight, 0.36, dt) * facing
     const arms = step(m.arms, weight, 0.27, dt) * facing
     m.sway = step(m.gear, weight * 0.32 + vy * 0.045, 0.24, dt) * facing
+    const lift = Math.max(-0.3, Math.min(1.1, vy * 0.16))
+    m.trailSway = trail(m.trail, weight * 0.75 + lift * facing, 0.2, dt, facing)
+    m.tipSway = trail(m.trailTip, m.trail.x * 1.35, 0.17, dt, facing)
     const breath =
         moving || !grounded
             ? 0
@@ -184,7 +190,19 @@ export function muzzle(m, pos, grip, angle, barrel, room) {
     m.aimY = pos.y + grip.y + y * barrel
 }
 
-const channels = ['hips', 'torso', 'head', 'arms', 'gear', 'crouch', 'gait', 'stop', 'grip']
+const channels = [
+    'hips',
+    'torso',
+    'head',
+    'arms',
+    'gear',
+    'trail',
+    'trailTip',
+    'crouch',
+    'gait',
+    'stop',
+    'grip',
+]
 
 function profile(kick, rotation, absorption, elbow, wrist, recovery) {
     return { kick, rotation, absorption, elbow, wrist, recovery }
@@ -192,6 +210,10 @@ function profile(kick, rotation, absorption, elbow, wrist, recovery) {
 
 function spring() {
     return { x: 0, v: 0 }
+}
+
+function trail(s, target, w, dt, facing) {
+    return Math.max(TRAIL_FORWARD, step(s, target, w, dt) * facing)
 }
 
 function step(s, target, w, dt) {

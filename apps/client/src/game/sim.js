@@ -19,6 +19,7 @@ export function createSim({ seed = Math.random() } = {}) {
             return true
         },
         rename: (id, name) => engine.rename(id, name),
+        setOutfit: (id, { look, color }) => engine.set_outfit(id, look, color),
         leave(player) {
             engine.leave(player.id)
             players.delete(player.id)

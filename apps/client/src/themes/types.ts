@@ -18,10 +18,13 @@ export interface Art {
     canvas: HTMLCanvasElement
     density: number
     pivot: Point
+    at?: Point
 }
 
 export interface CharacterArt {
-    gear: Art
+    gear?: Art
+    hair?: Art
+    hairTip?: Art
     head: Art
     torso: Art
     upperArm: Art
@@ -264,7 +267,7 @@ export interface ThemePack {
     background(width: number, height: number, density: number): HTMLCanvasElement
     sizes: CharacterSizes
     skinColor(skinId: string): string
-    character(skin: string, shade: number, density: number): CharacterArt
+    character(skin: string, look: number, shade: number, density: number): CharacterArt
     weapon(weaponId: number, density: number): WeaponArt
     weaponName(weaponId: number): string
     boostName: string

@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use binary_protocol::MatchCmd;
 use bytes::Bytes;
+pub use match_rules::Outfit;
 use match_rules::{Loadout, Match, Mode, Recipe, DRAIN_HP_PER_S};
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
@@ -270,6 +271,10 @@ impl Sim {
         };
         self.game.rename_player(player_id.0, &username);
         slot.username = username;
+    }
+
+    pub fn set_outfit(&mut self, player_id: PlayerId, outfit: Outfit) {
+        self.game.set_outfit(player_id.0, outfit);
     }
 
     pub fn leave(&mut self, player_id: PlayerId) -> Option<Bytes> {

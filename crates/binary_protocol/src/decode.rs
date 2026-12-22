@@ -44,7 +44,12 @@ fn decode_hello(bytes: &[u8]) -> Result<ClientMsg, DecodeError> {
         return Err(DecodeError::OutOfBounds);
     }
     let username = read_string(bytes, 2, name_len)?;
-    Ok(ClientMsg::Hello { username })
+    let choice = |offset: usize| bytes.get(offset).copied().filter(|v| *v != OUTFIT_AUTO);
+    Ok(ClientMsg::Hello {
+        username,
+        look: choice(2 + name_len),
+        color: choice(3 + name_len),
+    })
 }
 
 fn decode_join_room(bytes: &[u8]) -> Result<ClientMsg, DecodeError> {
@@ -143,12 +148,40 @@ mod tests {
 
     #[test]
     fn hello_roundtrip() {
-        let encoded = encode_hello("TestUser");
-        let decoded = decode_client_message(&encoded).unwrap();
-        match decoded {
-            ClientMsg::Hello { username } => assert_eq!(username, "TestUser"),
-            _ => panic!("expected Hello"),
+        let outfits = [
+            (None, None),
+            (Some(3), None),
+            (None, Some(0)),
+            (Some(7), Some(5)),
+        ];
+        for sent in outfits {
+            let encoded = encode_hello("TestUser", sent.0, sent.1);
+            match decode_client_message(&encoded).unwrap() {
+                ClientMsg::Hello {
+                    username,
+                    look,
+                    color,
+                } => {
+                    assert_eq!(username, "TestUser");
+                    assert_eq!((look, color), sent);
+                }
+                _ => panic!("expected Hello"),
+            }
         }
+    }
+
+    #[test]
+    fn hello_from_an_older_client_leaves_the_outfit_automatic() {
+        let mut encoded = encode_hello("TestUser", Some(1), Some(2));
+        encoded.truncate(encoded.len() - 2);
+        assert!(matches!(
+            decode_client_message(&encoded),
+            Ok(ClientMsg::Hello {
+                look: None,
+                color: None,
+                ..
+            })
+        ));
     }
 
     #[test]
@@ -157,8 +190,8 @@ mod tests {
         let long = format!("a{}", "語".repeat(40));
         let cut = format!("a{}", "語".repeat(31));
         for (sent, expected) in [(fits, fits), (&long, &cut)] {
-            match decode_client_message(&encode_hello(sent)).unwrap() {
-                ClientMsg::Hello { username } => assert_eq!(username, expected),
+            match decode_client_message(&encode_hello(sent, None, None)).unwrap() {
+                ClientMsg::Hello { username, .. } => assert_eq!(username, expected),
                 _ => panic!("expected Hello"),
             }
         }

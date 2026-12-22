@@ -209,3 +209,26 @@ function sample(hz, s) {
     }
     return out
 }
+
+test('hair and capes stream behind a runner, settle at rest and reset on a teleport', () => {
+    for (const facing of [-1, 1]) {
+        const m = createMotion()
+        let x = 0
+        const run = (vx, frames) => {
+            for (let i = 0; i < frames; i++) {
+                x += vx
+                const player = { velocityX: vx }
+                updateMotion(m, player, { x, y: 0 }, FOUNDRY_SIZES, facing, true, Infinity, 1, i)
+                assert.ok(m.trailSway >= -0.12 && m.tipSway >= -0.12)
+            }
+        }
+        run(3 * facing, 60)
+        assert.ok(m.trailSway > 0.4 && m.tipSway > m.trailSway)
+        run(0, 120)
+        assert.ok(Math.abs(m.trailSway) < 0.01 && Math.abs(m.tipSway) < 0.01)
+        run(3 * facing, 60)
+        x += 500
+        run(0, 1)
+        assert.ok(Math.abs(m.trailSway) < 0.01 && Math.abs(m.tipSway) < 0.01)
+    }
+})

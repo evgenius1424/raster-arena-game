@@ -25,12 +25,14 @@ impl BinaryWriter for bytes::BytesMut {
     }
 }
 
-pub fn encode_hello(username: &str) -> Vec<u8> {
+pub fn encode_hello(username: &str, look: Option<u8>, color: Option<u8>) -> Vec<u8> {
     let username = clip(username, MAX_USERNAME_LEN);
-    let mut out = Vec::with_capacity(2 + username.len());
+    let mut out = Vec::with_capacity(4 + username.len());
     out.push(MSG_HELLO);
     out.push(username.len() as u8);
     out.extend_from_slice(username.as_bytes());
+    out.push(look.unwrap_or(OUTFIT_AUTO));
+    out.push(color.unwrap_or(OUTFIT_AUTO));
     out
 }
 

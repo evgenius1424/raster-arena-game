@@ -25,7 +25,7 @@ pub fn encode(game: &Match) -> String {
         }
         let _ = write!(
             out,
-            "{{\"id\":{},\"name\":\"{}\",\"team\":{},\"frags\":{},\"deaths\":{},\"rounds\":{},\"ready\":{},\"shots\":{},\"hits\":{}}}",
+            "{{\"id\":{},\"name\":\"{}\",\"team\":{},\"frags\":{},\"deaths\":{},\"rounds\":{},\"ready\":{},\"shots\":{},\"hits\":{},\"look\":{},\"color\":{}}}",
             entry.id,
             escape(&entry.name),
             entry.team,
@@ -35,6 +35,8 @@ pub fn encode(game: &Match) -> String {
             entry.ready,
             entry.shots,
             entry.hits,
+            optional(entry.outfit.look),
+            optional(entry.outfit.color),
         );
     }
     let rules = game.rules();
@@ -53,7 +55,7 @@ pub fn encode(game: &Match) -> String {
     out
 }
 
-fn optional(value: Option<u64>) -> String {
+fn optional(value: Option<impl ToString>) -> String {
     value.map_or_else(|| "null".to_string(), |v| v.to_string())
 }
 

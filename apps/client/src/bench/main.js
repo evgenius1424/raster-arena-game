@@ -1,4 +1,3 @@
-import { MULTIPLAYER_SKINS } from '../core/skins'
 import { hashString, seedRandom } from '../core/random'
 import { Bot } from '../bot/bot'
 import { BotManager } from '../bot/manager'
@@ -92,6 +91,7 @@ async function createScene(scenario) {
     }
     if (scenario.bots) addBots(ctx, scenario.bots)
     else addActors(ctx, scenario.actors)
+    Match.dress(ctx.players)
     ctx.events = createSimEvents({
         getPlayers: () => ctx.players,
         localPlayer: ctx.players[0],
@@ -104,7 +104,7 @@ async function createScene(scenario) {
 
 function addActors(ctx, count) {
     for (let i = 0; i < count; i++) {
-        const player = new Player({ skin: MULTIPLAYER_SKINS[i % MULTIPLAYER_SKINS.length] })
+        const player = new Player()
         Match.register(player, { name: `P${i + 1}`, local: i === 0 })
         ctx.players.push(player)
     }

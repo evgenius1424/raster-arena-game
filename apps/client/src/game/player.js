@@ -1,6 +1,6 @@
 import { WeaponId } from '../core/weaponId'
 import { PhysicsConstants } from './physics'
-import { DEFAULT_SKIN } from '../core/skins'
+import { DEFAULT_SKIN } from '../core/outfits'
 import { createInputFrame } from './input'
 
 let nextPlayerId = 1
@@ -8,6 +8,7 @@ let nextPlayerId = 1
 export class Player {
     id = nextPlayerId++
     skin = DEFAULT_SKIN
+    look = 0
 
     x = 0
     y = 0
@@ -46,10 +47,6 @@ export class Player {
 
     boosted = false
     boostTimer = 0
-
-    constructor(options = {}) {
-        if (options.skin) this.skin = options.skin
-    }
 
     isOnGround() {
         return this.cacheOnGround

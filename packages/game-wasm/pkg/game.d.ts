@@ -86,6 +86,7 @@ export class WasmSim {
     rename(id: number, name: string): void;
     resets(): number;
     restart(): void;
+    set_outfit(id: number, look?: number | null, color?: number | null): void;
     set_ready(id: number, ready: boolean): void;
     set_recipe(mode: string, time_limit_s: number, frag_limit: number): void;
     step(): Array<any>;
@@ -150,7 +151,7 @@ export function get_weapon_pivot_y(crouch: boolean): number;
 
 export function wasm_decode_server_message(buffer: Uint8Array): any;
 
-export function wasm_encode_hello(username: string): Uint8Array;
+export function wasm_encode_hello(username: string, look?: number | null, color?: number | null): Uint8Array;
 
 export function wasm_encode_input(seq: bigint, aim_angle: number, key_up: boolean, key_down: boolean, key_left: boolean, key_right: boolean, mouse_down: boolean, facing_left: boolean, weapon_switch: number, weapon_scroll: number): Uint8Array;
 
@@ -237,6 +238,7 @@ export interface InitOutput {
     readonly wasmsim_rename: (a: number, b: number, c: number, d: number) => void;
     readonly wasmsim_resets: (a: number) => number;
     readonly wasmsim_restart: (a: number) => void;
+    readonly wasmsim_set_outfit: (a: number, b: number, c: number, d: number) => void;
     readonly wasmsim_set_ready: (a: number, b: number, c: number) => void;
     readonly wasmsim_set_recipe: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasmsim_step: (a: number) => any;
@@ -250,7 +252,7 @@ export interface InitOutput {
     readonly wasmweaponkernel_origin_x: (a: number) => number;
     readonly wasmweaponkernel_origin_y: (a: number) => number;
     readonly wasm_decode_server_message: (a: number, b: number) => any;
-    readonly wasm_encode_hello: (a: number, b: number) => [number, number];
+    readonly wasm_encode_hello: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasm_encode_input: (a: bigint, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number];
     readonly wasm_encode_join_room: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasm_encode_ping: (a: bigint) => [number, number];

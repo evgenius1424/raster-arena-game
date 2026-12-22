@@ -15,6 +15,7 @@ const WALL_GAP = 1
 const GRIP_MARGIN = 2
 const DEATH_FALL_MS = 420
 const DEATH_FADE_MS = 1400
+const CAPE_SWAY = 0.7
 const HEAD_TURN = 0.45
 const HEAD_TURN_MAX = 0.4
 const SOLE = 1.2
@@ -34,7 +35,7 @@ export function onRigContact(listener) {
 const partCache = new Map()
 const weaponCache = new Map()
 
-export function createRig(skinId) {
+export function createRig(skinId, look = 0) {
     const root = new PIXI.Container()
     const body = new PIXI.Container()
     root.addChild(body)
@@ -43,6 +44,7 @@ export function createRig(skinId) {
         root,
         body,
         skinId,
+        look,
         density: 0,
         backArm: { upper: s(), lower: s() },
         frontArm: { upper: s(), lower: s() },
@@ -51,6 +53,8 @@ export function createRig(skinId) {
         rim: s(),
         torso: s(),
         head: s(),
+        hair: s(),
+        hairTip: s(),
         weapon: s(),
         weaponId: -1,
         phase: 0,
@@ -81,6 +85,8 @@ export function createRig(skinId) {
         rig.torso,
         rig.frontLeg.upper,
         rig.frontLeg.lower,
+        rig.hairTip,
+        rig.hair,
         rig.head,
         rig.rim,
         rig.weapon,
@@ -183,8 +189,6 @@ export function updateRig(rig, player, pos) {
     const response =
         now - rig.hitAt < 330 ? flinch(rig.damage, rig.hitDirection * facing, now - rig.hitAt) : 0
     const lean = m.lean + response
-    rig.gear.position.set(hip.x - 4, hip.y - 3)
-    rig.gear.rotation = m.sway
     const half = sizes.hipSpread / 2
     placeLimb(
         rig.backLeg,
@@ -212,6 +216,8 @@ export function updateRig(rig, player, pos) {
     rig.head.position.set(shoulderX + sin * sizes.neck + m.headX, shoulderY - cos * sizes.neck)
     rig.head.rotation =
         response * 0.75 + m.headTurn + clamp(localAim * HEAD_TURN, -HEAD_TURN_MAX, HEAD_TURN_MAX)
+
+    placeCloth(rig, m)
 
     const art = setWeapon(rig, player.currentWeapon)
     const grip = player.crouch
@@ -265,6 +271,26 @@ export function updateRig(rig, player, pos) {
         sizes.foreArm,
         -1,
     )
+}
+
+function placeCloth(rig, m) {
+    const { gear, hair, hairTip, torso, head } = rig
+    if (gear.at) hang(gear, torso, m.trailSway * CAPE_SWAY)
+    else {
+        gear.position.set(m.hipX - 4, m.hipY - 3)
+        gear.rotation = m.sway
+    }
+    if (!hair.visible) return
+    hang(hair, head, m.trailSway)
+    hang(hairTip, hair, m.tipSway)
+}
+
+function hang(sprite, parent, angle) {
+    const c = Math.cos(parent.rotation),
+        s = Math.sin(parent.rotation)
+    const { x, y } = sprite.at
+    sprite.position.set(parent.x + x * c - y * s, parent.y + x * s + y * c)
+    sprite.rotation = angle
 }
 
 function react(rig, player, pos, now) {
@@ -445,9 +471,11 @@ function applyParts(rig) {
     rig.backLeg.stretch = rig.frontLeg.stretch = rig.backArm.stretch = rig.frontArm.stretch = 1
     rig.density = getView().density
     if (theme.weather) rig.coatColor = skinTint(rig)
-    const front = getParts(rig.skinId, rig.density, 0)
-    const back = getParts(rig.skinId, rig.density, BACK_SHADE)
+    const front = getParts(rig, 0)
+    const back = getParts(rig, BACK_SHADE)
     setPart(rig.gear, front.gear)
+    setPart(rig.hair, front.hair)
+    setPart(rig.hairTip, front.hairTip)
     setPart(rig.torso, front.torso)
     setPart(rig.head, front.head)
     setPart(rig.frontArm.upper, front.upperArm)
@@ -461,11 +489,11 @@ function applyParts(rig) {
     rig.weaponId = -1
 }
 
-function getParts(skinId, density, shade) {
-    const key = `${theme.id}:${skinId}:${density}:${shade}`
+function getParts({ skinId, look, density }, shade) {
+    const key = `${theme.id}:${skinId}:${look}:${density}:${shade}`
     let parts = partCache.get(key)
     if (parts) return parts
-    const art = theme.character(theme.skinColor(skinId), shade, density)
+    const art = theme.character(theme.skinColor(skinId), look, shade, density)
     parts = {}
     for (const [name, part] of Object.entries(art))
         parts[name] = { art: part, texture: canvasTexture(part.canvas) }
@@ -474,6 +502,9 @@ function getParts(skinId, density, shade) {
 }
 
 function setPart(sprite, part) {
+    sprite.visible = !!part
+    if (!part) return
+    sprite.at = part.art.at
     sprite.texture = part.texture
     anchor(sprite, part.art)
 }
