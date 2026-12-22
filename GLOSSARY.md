@@ -111,6 +111,8 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | Term           | Means                                                                           | Where                                            | _Not_             |
 | -------------- | ------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
 | **Theme**      | All art, sound and names for one look: `foundry`, `wizard`, `noir`, `christmas` | `src/themes`                                     | skin, style       |
+| **Loader**     | The title over a soft glow while the game starts, until the arena fades in      | `src/loader`                                     | splash, spinner   |
+| **Glow**       | A tiny blurred picture of a theme's opening screen                              | `src/loader/glows.json`                          |                   |
 | **Character**  | A theme's body art for one look                                                 | `src/themes/types.ts`                            | model, player     |
 | **Rig**        | The jointed sprites that animate a character                                    | `src/render/rig.js`                              | skeleton          |
 | **Ragdoll**    | A defeated player’s jointed fall against the map                                | `src/render/ragdoll.js`                          |                   |

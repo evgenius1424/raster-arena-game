@@ -64,7 +64,6 @@
     transition:
         opacity 0.2s,
         transform 0.35s var(--out);
-    animation: title-in 0.7s var(--out);
 }
 
 .title-hidden {
@@ -712,13 +711,6 @@
 .ra-demo .mh-event,
 .ra-demo .mh-end {
     display: none;
-}
-
-@keyframes title-in {
-    from {
-        opacity: 0;
-        transform: translateY(24px);
-    }
 }
 
 @keyframes pal-in {

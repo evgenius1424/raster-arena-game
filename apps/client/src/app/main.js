@@ -22,6 +22,7 @@ import { applyInput, applyMovementInput, applyWeaponInput, clearInputFrame } fro
 import { mountOverlay, showMenu } from '../ui/overlay'
 import { wipe } from '../ui/wipe'
 import { isTouch } from '../ui/device'
+import { hideLoader } from '../loader'
 import { activeTheme, onThemeChange, saveActiveTheme, setActiveTheme } from '../themes/active'
 import { createRecorder } from '../game/recorder'
 import { mountDevPanel } from '../ui/devPanel'
@@ -40,8 +41,10 @@ const AUTOPILOT_MAX_CATCHUP = 3
 let watchTerrain = null
 
 initFxTextures()
-await Map.loadFromQuery()
-await preloadNavGraph(new URLSearchParams(location.search).get('mapfile') ?? 'crucible')
+await Promise.all([
+    Map.loadFromQuery(),
+    preloadNavGraph(new URLSearchParams(location.search).get('mapfile') ?? 'crucible'),
+])
 Physics.setMap(Map.getText())
 readTerrain()
 if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)
@@ -136,7 +139,10 @@ if (import.meta.env.DEV) {
     void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
 }
 
-requestAnimationFrame((ts) => gameLoop(ts, localPlayer))
+requestAnimationFrame((ts) => {
+    gameLoop(ts, localPlayer)
+    requestAnimationFrame(hideLoader)
+})
 
 function setBots(count) {
     const target = Math.max(0, Math.min(MAX_BOTS, Math.floor(count)))
