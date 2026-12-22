@@ -139,3 +139,40 @@ export function blast(base: number, decay: number, volume = 1): Voice[] {
         thump(base * 1.7, 0.12, volume * 0.6),
     ]
 }
+
+export function pluck(freq: number, release: number, volume: number, extra: Extra = {}): Voice {
+    return {
+        wave: 'triangle',
+        freq,
+        snap: [1.04, 0.02],
+        fm: [2, 1.1, release * 0.18],
+        attack: 0.001,
+        release,
+        volume,
+        ...extra,
+    }
+}
+
+export function drum(freq: number, release: number, volume: number, extra: Extra = {}): Voice {
+    return {
+        wave: 'sine',
+        freq,
+        snap: [1.7, 0.03],
+        fm: [1.6, 0.7, 0.04],
+        release,
+        volume,
+        ...extra,
+    }
+}
+
+export function wood(freq: number, release: number, volume: number, extra: Extra = {}): Voice {
+    return {
+        wave: 'triangle',
+        freq,
+        fm: [2.7, 1.2, 0.012],
+        attack: 0.0008,
+        release,
+        volume,
+        ...extra,
+    }
+}

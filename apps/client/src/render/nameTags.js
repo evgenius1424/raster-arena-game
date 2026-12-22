@@ -29,9 +29,12 @@ export function updateNameTags(remotes) {
     const seen = new Set()
     for (const { player } of remotes) {
         const name = Match.nameOf(player.id)
-        if (player.dead || name === '?') continue
+        if (name === '?' || (player.dead && theme.id !== 'folklore')) continue
         seen.add(player.id)
-        place(tagFor(player.id), player, name, teams)
+        // Keep the same text texture across deaths and release it when the player leaves.
+        const tag = tagFor(player.id)
+        tag.visible = !player.dead
+        if (tag.visible) place(tag, player, name, teams)
     }
     for (const id of [...tags.keys()]) if (!seen.has(id)) remove(id)
 }

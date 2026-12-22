@@ -6,6 +6,7 @@ export const materials = {
     noir: ['brick', 'concrete', 'iron'],
     christmas: ['brick', 'gingerbread', 'ice'],
     sakura: ['stone', 'lacquer', 'bamboo'],
+    folklore: ['stone', 'madder', 'malachite', 'walnut'],
 }
 
 const cache = new WeakMap()
@@ -18,14 +19,15 @@ export function materialAt(map, theme, col, row) {
     return tiles.get(row * map.cols + col) ?? materials[theme][0]
 }
 
-export function paintPlatforms(ctx, map, theme) {
+export function paintPlatforms(ctx, map, theme, painters) {
+    const brushes = painters ?? paint
     const { tileW: w, tileH: h } = map
     for (const run of surfaces(map).platforms) {
         const kind = materialAt(map, theme, run.from, run.row)
         if (kind === materials[theme][0]) continue
         ctx.save()
         ctx.translate(run.from * w, run.row * h)
-        paint[kind](ctx, (run.to - run.from + 1) * w, h)
+        brushes[kind](ctx, (run.to - run.from + 1) * w, h)
         const width = (run.to - run.from + 1) * w
         fill(ctx, 'rgba(8,10,19,.32)', 1, h - 3, width - 2, 2)
         ctx.restore()

@@ -6,20 +6,20 @@ Paths starting with `src/` are inside `apps/client/`.
 
 ## The world
 
-| Term           | Means                                                                                                | Where                                                                      | _Not_             |
-| -------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------- |
-| **Map**        | A text grid of tiles, spawns and items                                                               | `apps/client/public/maps`, `src/game/map.js`, `crates/game_sim/src/map.rs` | level             |
-| **Tile**       | One 32×16 px grid cell. It is **solid** or open                                                      | `crates/physics_core/src/tilemap.rs`                                       | brick, block      |
-| **Terrain**    | Tiles that act on a player: jump pads, lava, teleporters                                             | `src/game/terrain.js`, `src/render/terrain.js`, `src/themes/terrain.ts`    | hazard            |
-| **Jump pad**   | A tile (`^`) that throws a player about 13 rows up                                                   | `crates/physics_core/src/movement.rs`                                      | bouncer, launcher |
-| **Lava**       | A liquid tile (`~`) that burns. Each theme draws its own: metal, brew, live water, ice water, embers | `burn_players` in `crates/game_sim/src/sim.rs`                             | acid, water       |
-| **Teleporter** | An entrance (`u`, `v`) and its one-way exit (`U`, `V`). Speed is kept                                | `crates/physics_core/src/movement.rs`                                      |                   |
-| **Spawn**      | A grid cell where players appear (`R` in the map file)                                               | `crates/game_sim/src/map.rs`                                               | respawn point     |
-| **Item**       | A thing on the map: weapon, health, armor or boost                                                   | `crates/game_sim/src/map.rs`                                               | powerup           |
-| **Pickup**     | The event of a player taking an item                                                                 | `crates/game_sim/src/game.rs`                                              |                   |
-| **Boost**      | The timed damage multiplier item                                                                     | `crates/physics_core/src/constants.rs`                                     | quad, power       |
-| **Tick**       | One 20 ms simulation step, 50 per second                                                             | `crates/physics_core/src/constants.rs`                                     | frame             |
-| **Frame**      | One drawn picture, at the display's rate                                                             | `src/render/index.js`                                                      | tick              |
+| Term           | Means                                                                                                                 | Where                                                                      | _Not_             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------- |
+| **Map**        | A text grid of tiles, spawns and items                                                                                | `apps/client/public/maps`, `src/game/map.js`, `crates/game_sim/src/map.rs` | level             |
+| **Tile**       | One 32×16 px grid cell. It is **solid** or open                                                                       | `crates/physics_core/src/tilemap.rs`                                       | brick, block      |
+| **Terrain**    | Tiles that act on a player: jump pads, lava, teleporters                                                              | `src/game/terrain.js`, `src/render/terrain.js`, `src/themes/terrain.ts`    | hazard            |
+| **Jump pad**   | A tile (`^`) that throws a player about 13 rows up                                                                    | `crates/physics_core/src/movement.rs`                                      | bouncer, launcher |
+| **Lava**       | A liquid tile (`~`) that burns. Each theme draws its own: metal, brew, live water, ice water, embers, a river of fire | `burn_players` in `crates/game_sim/src/sim.rs`                             | acid, water       |
+| **Teleporter** | An entrance (`u`, `v`) and its one-way exit (`U`, `V`). Speed is kept                                                 | `crates/physics_core/src/movement.rs`                                      |                   |
+| **Spawn**      | A grid cell where players appear (`R` in the map file)                                                                | `crates/game_sim/src/map.rs`                                               | respawn point     |
+| **Item**       | A thing on the map: weapon, health, armor or boost                                                                    | `crates/game_sim/src/map.rs`                                               | powerup           |
+| **Pickup**     | The event of a player taking an item                                                                                  | `crates/game_sim/src/game.rs`                                              |                   |
+| **Boost**      | The timed damage multiplier item                                                                                      | `crates/physics_core/src/constants.rs`                                     | quad, power       |
+| **Tick**       | One 20 ms simulation step, 50 per second                                                                              | `crates/physics_core/src/constants.rs`                                     | frame             |
+| **Frame**      | One drawn picture, at the display's rate                                                                              | `src/render/index.js`                                                      | tick              |
 
 ## Players and combat
 
@@ -50,17 +50,17 @@ Paths starting with `src/` are inside `apps/client/`.
 
 Code uses the core id. Theme names are display text and belong only in `src/themes` and `src/ui`.
 
-| Id  | Core id    | Kind       | Neon Foundry | Wizard Duel | Rain Noir  | Christmas Eve | Sakura Dawn |
-| --- | ---------- | ---------- | ------------ | ----------- | ---------- | ------------- | ----------- |
-| 0   | `gauntlet` | melee      | Breaker      | Staff       | Cane       | Candy Cane    | Katana      |
-| 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter | Nutcracker    | Senbon      |
-| 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   | Cracker       | Matchlock   |
-| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   | Gift          | Horoku      |
-| 4   | `rocket`   | projectile | Hornet       | Fireball    | Stovepipe  | Firework      | Fire Arrow  |
-| 5   | `rail`     | hitscan    | Lance        | Bolt        | Longshot   | Icicle        | Yumi        |
-| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  | Snowballs     | Shuriken    |
-| 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   | Tinsel        | Foxfire     |
-| 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   | North Star    | Dragon      |
+| Id  | Core id    | Kind       | Neon Foundry | Wizard Duel | Rain Noir  | Christmas Eve | Sakura Dawn | Firebird Vespers |
+| --- | ---------- | ---------- | ------------ | ----------- | ---------- | ------------- | ----------- | ---------------- |
+| 0   | `gauntlet` | melee      | Breaker      | Staff       | Cane       | Candy Cane    | Katana      | Mace             |
+| 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter | Nutcracker    | Senbon      | Rattle           |
+| 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   | Cracker       | Matchlock   | Samovar          |
+| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   | Gift          | Horoku      | Kolobok          |
+| 4   | `rocket`   | projectile | Hornet       | Fireball    | Stovepipe  | Firework      | Fire Arrow  | Gorynych         |
+| 5   | `rail`     | hitscan    | Lance        | Bolt        | Longshot   | Icicle        | Yumi        | Needle           |
+| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  | Snowballs     | Shuriken    | Gusli            |
+| 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   | Tinsel        | Foxfire     | Lantern          |
+| 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   | North Star    | Dragon      | Firebird         |
 
 `src/core/weaponId.js` and `WeaponId` in `crates/game_sim/src/game.rs` hold the ids.
 
@@ -108,28 +108,28 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Look and sound
 
-| Term            | Means                                                                                     | Where                                            | _Not_             |
-| --------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
-| **Theme**       | All art, sound and names for one look: `foundry`, `wizard`, `noir`, `christmas`, `sakura` | `src/themes`                                     | skin, style       |
-| **Loader**      | The title, placeholders and a glow while the game starts, until the arena fades in        | `src/loader`                                     | splash, spinner   |
-| **Glow**        | A tiny blurred picture of a theme's opening screen                                        | `src/loader/glows.json`                          |                   |
-| **Placeholder** | Blank copy of a control on the opening screen. Edit with `Title.tsx`                      | `src/loader/loader.html`                         | skeleton          |
-| **Character**   | A theme's body art for one look                                                           | `src/themes/types.ts`                            | model, player     |
-| **Rig**         | The jointed sprites that animate a character                                              | `src/render/rig.js`                              | skeleton          |
-| **Ragdoll**     | A defeated player’s jointed fall against the map                                          | `src/render/ragdoll.js`                          |                   |
-| **Prop**        | Hanging art that can swing without affecting play                                         | `src/render/props.js`                            |                   |
-| **Open floor**  | First floor below a column’s solid top border                                             | `src/themes/grid.ts`                             |                   |
-| **Garland**     | String of lights or paper lanterns that twinkle and go dark after a blast                 | `src/render/garland.js`                          |                   |
-| **Bulb**        | One light on a garland                                                                    | `src/themes/types.ts`                            | lamp              |
-| **Large map**   | A map bigger than one screenful. The camera follows the player                            | `src/render/camera.js`                           |                   |
-| **Scenery**     | Layers behind a large map that move slower than it does                                   | `src/render/scenery.js`, `src/themes/scenery.ts` | parallax          |
-| **Flyover**     | Art that crosses the sky behind the platforms now and then                                | `src/render/flyover.js`                          |                   |
-| **Weather**     | Slow rain, snow or petals that land on open floors                                        | `src/render/weather.js`                          |                   |
-| **Scraps**      | Paper or petals thrown by a theme's explosions                                            | `src/render/effects.js`                          |                   |
-| **Street**      | Bottom-row floors with a baked city reflection                                            | `src/themes/noir/map.ts`                         |                   |
-| **Effect**      | A short visual such as sparks, trails or smoke                                            | `src/render/effects.js`                          |                   |
-| **Quality**     | The `low`, `high` or `ultra` set of effects                                               | `src/render/quality.js`                          | graphics settings |
-| **Preset**      | The data a sound is generated from                                                        | `src/themes/foundry/sound.ts`                    |                   |
-| **Voice**       | One playing or synthesised layer of a sound                                               | `src/audio/synth.ts`                             | channel           |
-| **Lab**         | The page for judging art and sound, `/lab.html`                                           | `src/lab`                                        | sandbox           |
-| **Demo**        | The live bot fight behind the opening menu                                                | `src/app/main.js`                                | attract mode      |
+| Term            | Means                                                                                                 | Where                                            | _Not_             |
+| --------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
+| **Theme**       | All art, sound and names for one look: `foundry`, `wizard`, `noir`, `christmas`, `sakura`, `folklore` | `src/themes`                                     | skin, style       |
+| **Loader**      | The title, placeholders and a glow while the game starts, until the arena fades in                    | `src/loader`                                     | splash, spinner   |
+| **Glow**        | A tiny blurred picture of a theme's opening screen                                                    | `src/loader/glows.json`                          |                   |
+| **Placeholder** | Blank copy of a control on the opening screen. Edit with `Title.tsx`                                  | `src/loader/loader.html`                         | skeleton          |
+| **Character**   | A theme's body art for one look                                                                       | `src/themes/types.ts`                            | model, player     |
+| **Rig**         | The jointed sprites that animate a character                                                          | `src/render/rig.js`                              | skeleton          |
+| **Ragdoll**     | A defeated player’s jointed fall against the map                                                      | `src/render/ragdoll.js`                          |                   |
+| **Prop**        | Hanging art that can swing without affecting play                                                     | `src/render/props.js`                            |                   |
+| **Open floor**  | First floor below a column’s solid top border                                                         | `src/themes/grid.ts`                             |                   |
+| **Garland**     | String of lights, paper lanterns or berries that twinkle and go dark after a blast                    | `src/render/garland.js`                          |                   |
+| **Bulb**        | One light on a garland                                                                                | `src/themes/types.ts`                            | lamp              |
+| **Large map**   | A map bigger than one screenful. The camera follows the player                                        | `src/render/camera.js`                           |                   |
+| **Scenery**     | Layers behind a large map that move slower than it does                                               | `src/render/scenery.js`, `src/themes/scenery.ts` | parallax          |
+| **Flyover**     | Art that crosses the sky behind the platforms now and then                                            | `src/render/flyover.js`                          |                   |
+| **Weather**     | Slow rain, snow, petals or leaves that land on open floors                                            | `src/render/weather.js`                          |                   |
+| **Scraps**      | Paper or petals thrown by a theme's explosions                                                        | `src/render/effects.js`                          |                   |
+| **Street**      | Bottom-row floors with a baked city reflection                                                        | `src/themes/noir/map.ts`                         |                   |
+| **Effect**      | A short visual such as sparks, trails or smoke                                                        | `src/render/effects.js`                          |                   |
+| **Quality**     | The `low`, `high` or `ultra` set of effects                                                           | `src/render/quality.js`                          | graphics settings |
+| **Preset**      | The data a sound is generated from                                                                    | `src/themes/foundry/sound.ts`                    |                   |
+| **Voice**       | One playing or synthesised layer of a sound                                                           | `src/audio/synth.ts`                             | channel           |
+| **Lab**         | The page for judging art and sound, `/lab.html`                                                       | `src/lab`                                        | sandbox           |
+| **Demo**        | The live bot fight behind the opening menu                                                            | `src/app/main.js`                                | attract mode      |

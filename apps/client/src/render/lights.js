@@ -20,6 +20,10 @@ let pool
 const rigs = new Array(16)
 let count = 0
 
+export function prepareLight(renderer) {
+    renderer.texture.bind(texture)
+}
+
 export function setLightGrid(grid) {
     if (pool) {
         for (const f of pool.faces) f.sprite.destroy()

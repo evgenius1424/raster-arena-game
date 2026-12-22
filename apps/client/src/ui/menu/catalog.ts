@@ -94,6 +94,7 @@ export const THEME_NOTES: Record<string, string> = {
     noir: 'Trench coats, brass and rain',
     christmas: 'Santas, snowmen and fairy lights',
     sakura: 'Samurai, ninja and falling petals',
+    folklore: 'Heroes, bears and the firebird',
 }
 
 const ONLINE_WORDS = ['friends', 'friend', 'online', 'invite', 'host', 'multiplayer']
