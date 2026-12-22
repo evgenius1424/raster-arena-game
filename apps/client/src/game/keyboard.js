@@ -1,9 +1,9 @@
 const DEGREE = Math.PI / 180
 
 export const FINE_AIM_SPEED = 45 * DEGREE
-export const FAST_AIM_SPEED = 240 * DEGREE
+export const STEADY_AIM_SPEED = 149 * DEGREE
 export const FINE_AIM_SECONDS = 0.1
-export const AIM_RAMP_SECONDS = 0.1
+export const AIM_RAMP_SECONDS = 0.05
 
 export function createKeyboardAim() {
     let direction = 0
@@ -42,5 +42,5 @@ function turnAfter(seconds) {
     const sinceFine = Math.max(0, seconds - FINE_AIM_SECONDS)
     const ramp = Math.min(AIM_RAMP_SECONDS, sinceFine)
     const boosted = (ramp * ramp) / (2 * AIM_RAMP_SECONDS) + sinceFine - ramp
-    return FINE_AIM_SPEED * seconds + (FAST_AIM_SPEED - FINE_AIM_SPEED) * boosted
+    return FINE_AIM_SPEED * seconds + (STEADY_AIM_SPEED - FINE_AIM_SPEED) * boosted
 }
