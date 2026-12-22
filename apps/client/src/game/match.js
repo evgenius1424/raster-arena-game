@@ -2,19 +2,6 @@ import { assignOutfits } from '../core/outfits'
 import { encodeReady, encodeRecipe } from '../net/protocol'
 
 const MODES = ['practice', 'ffa', 'duel', 'team', 'rail', 'arena']
-
-export const BOT_NAMES = [
-    'Vex',
-    'Rook',
-    'Nyx',
-    'Kade',
-    'Juno',
-    'Orin',
-    'Sable',
-    'Wren',
-    'Pike',
-    'Lux',
-]
 const EMPTY_STATE = Object.freeze({
     v: 0,
     mode: 'practice',
@@ -43,7 +30,6 @@ const changeListeners = new Set()
 const state = {
     paused: false,
     actions: {},
-    botIndex: 0,
     sim: null,
     remote: false,
     localId: null,
@@ -62,12 +48,12 @@ export const Match = {
         sim.setRecipe(normalizeMode(mode), timeLimitS, fragLimit)
         refresh()
     },
-    register(player, { name, local = false } = {}) {
+    register(player, { name, local = false }) {
         if (roster.has(player.id)) return roster.get(player.id)
         const entry = { id: player.id, local, player }
         roster.set(player.id, entry)
         if (local) state.localId = state.offlineId = player.id
-        state.sim.join(player, name ?? BOT_NAMES[state.botIndex++ % BOT_NAMES.length])
+        state.sim.join(player, name)
         refresh()
         return entry
     },
@@ -75,8 +61,8 @@ export const Match = {
         state.sim.setOutfit(state.offlineId, outfit)
         refresh()
     },
-    rename(name) {
-        state.sim.rename(state.offlineId, name)
+    rename(name, id = state.offlineId) {
+        state.sim.rename(id, name)
         refresh()
     },
     unregister(player) {

@@ -1,3 +1,4 @@
+import { LEVELS, levelOf } from '../../bot/levels'
 import { MAX_BOTS } from '../../bot/params'
 import { DEFAULT_SKIN, MULTIPLAYER_SKINS } from '../../core/outfits'
 import type { Outfit } from '../../core/playerOutfit'
@@ -54,6 +55,7 @@ export function pageSections(page: Page, ctx: RowContext): Section[] {
     if (page === 'theme') return [{ id: 'themes', rows: themeRows(ctx) }]
     if (page === 'map') return [{ id: 'maps', rows: mapRows(ctx) }]
     if (page === 'mode') return [{ id: 'modes', rows: modeRows(ctx) }]
+    if (page === 'level') return [{ id: 'levels', rows: levelRows(ctx) }]
     if (page === 'settings') return [{ id: 'settings', rows: settingRows(ctx) }]
     return rootSections(ctx)
 }
@@ -80,7 +82,7 @@ export function searchRows(query: string, ctx: RowContext): Row[] {
         ...colorRows(ctx),
         ...themeRows(ctx),
         ...(a.room() ? [] : mapRows(ctx)),
-        ...(canChangeMode(a) ? modeRows(ctx) : []),
+        ...(canChangeMode(a) ? [...modeRows(ctx), ...levelRows(ctx)] : []),
         ...settingRows(ctx).filter((row) => !a.room() || row.id !== 'name'),
         ...(a.room() ? [] : [restartRow(ctx)]),
     ]
@@ -91,6 +93,7 @@ export function currentRow(page: Page, a: MenuActions) {
     if (page === 'theme') return `theme:${activeTheme.id}`
     if (page === 'map') return `map:${a.currentMap()}`
     if (page === 'mode') return `mode:${Match.state.mode}`
+    if (page === 'level') return `level:${a.botLevel()}`
     if (page === 'settings') return 'volume'
     return a.room()?.created ? 'invite' : 'play'
 }
@@ -99,7 +102,7 @@ function matchLine(a: MenuActions) {
     const map = mapName(a.currentMap())
     const mode = modeOf(Match.state.mode).name
     if (a.room()) return `${mode} on ${map}`
-    return `${mode} on ${map} ${botPhrase(a.botCount())}`
+    return `${mode} on ${map} ${botPhrase(a.botCount(), a.botLevel())}`
 }
 
 export function stepTheme(a: MenuActions, direction: number) {
@@ -180,8 +183,8 @@ function rootSections(ctx: RowContext): Section[] {
             run: () => go('mode'),
         })
     }
-    if (!room) arena.push(botsRow(a))
-    else if (Match.canChangeRecipe) arena.push(fillRow(a))
+    if (!room) arena.push(botsRow(a), levelRow(ctx))
+    else if (Match.canChangeRecipe) arena.push(fillRow(a), levelRow(ctx))
     return [
         { id: 'play', rows: room ? roomRows(room, ctx) : localRows(ctx) },
         { id: 'player', heading: 'Player', rows: [lookRow(ctx), colorRow(a)] },
@@ -301,6 +304,23 @@ function botsRow(a: MenuActions): Row {
         keywords: ['opponents', 'enemies', 'ai'],
         step,
         run: () => step(1),
+    }
+}
+
+function levelRow({ actions: a, go }: RowContext): Row {
+    const level = levelOf(a.botLevel())
+    return {
+        id: 'level',
+        label: 'Bot level',
+        value: level.name,
+        icon: <Icon name="level" />,
+        keywords: ['difficulty', 'skill', 'ai', 'bots'],
+        opens: true,
+        step: (direction) => {
+            const ids = LEVELS.map(({ id }) => id)
+            changeLevel(a, cycle(ids, level.id, direction))
+        },
+        run: () => go('level'),
     }
 }
 
@@ -450,6 +470,23 @@ function modeRows({ actions: a, play }: RowContext): Row[] {
     }))
 }
 
+function levelRows({ actions: a, close }: RowContext): Row[] {
+    return LEVELS.map((level, i) => ({
+        id: `level:${level.id}`,
+        label: level.name,
+        hint: level.blurb,
+        value: `${i + 1} of ${LEVELS.length}`,
+        icon: <Icon name="level" />,
+        keywords: ['bots', 'level', 'difficulty', 'skill', ...level.words],
+        current: level.id === a.botLevel(),
+        action: 'use',
+        run: () => {
+            changeLevel(a, level.id)
+            close()
+        },
+    }))
+}
+
 function nameRow({ actions: a, go }: RowContext): Row {
     return {
         id: 'name',
@@ -566,7 +603,9 @@ function quickStartRow(quickStart: QuickStart, { actions: a, play, close }: RowC
         id: 'quick-start',
         label: `${modeOf(quickStart.online ? onlineMode(mode) : mode).name} on ${mapName(map)}`,
         hint: [
-            quickStart.online ? 'Online, link copied for you' : capitalize(botPhrase(bots)),
+            quickStart.online
+                ? 'Online, link copied for you'
+                : capitalize(botPhrase(bots, quickStart.level ?? a.botLevel())),
             theme && `${theme.name} theme`,
         ]
             .filter(Boolean)
@@ -578,6 +617,7 @@ function quickStartRow(quickStart: QuickStart, { actions: a, play, close }: RowC
                 close()
                 toast('Creating the match and copying your link')
                 if (quickStart.theme) applyTheme(a, quickStart.theme)
+                if (quickStart.level) a.setBotLevel(quickStart.level)
                 void a.hostGame({ mode: onlineMode(mode), map })
             } else void applyQuickStart(a, quickStart).then(play)
         },
@@ -588,6 +628,7 @@ async function applyQuickStart(a: MenuActions, quickStart: QuickStart) {
     if (quickStart.theme) applyTheme(a, quickStart.theme)
     if (quickStart.map && quickStart.map !== a.currentMap()) await a.loadMap(quickStart.map)
     if (quickStart.mode && quickStart.mode !== Match.state.mode) changeMode(a, quickStart.mode)
+    if (quickStart.level) a.setBotLevel(quickStart.level)
     if (quickStart.bots !== undefined) a.setBots(quickStart.bots)
     if (!a.room()) a.restartMatch()
 }
@@ -617,6 +658,12 @@ function wornLook(): number {
     return Match.outfitOf(Match.localId)?.look ?? 0
 }
 
+function changeLevel(a: MenuActions, id: string) {
+    a.setBotLevel(id)
+    Sound.play('uiTick')
+    refresh()
+}
+
 function changeMode(a: MenuActions, id: string) {
     a.setMode(id)
     if (!a.room() && id === 'duel') a.setBots(1)
@@ -643,8 +690,9 @@ function transportLabel() {
     return chooseTransport(probe, 'auto') === 'server' ? `Auto · ${server}` : 'Auto · your browser'
 }
 
-function botPhrase(bots: number) {
-    return bots === 0 ? 'with no bots' : `against ${bots} bot${bots === 1 ? '' : 's'}`
+function botPhrase(bots: number, level: string) {
+    if (bots === 0) return 'with no bots'
+    return `against ${bots} ${levelOf(level).name} bot${bots === 1 ? '' : 's'}`
 }
 
 function capitalize(text: string) {

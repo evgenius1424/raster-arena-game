@@ -80,6 +80,7 @@ async function readMatch(query) {
         mapfile: map.id,
     })
     if (wanted.bots) search.set('fill', wanted.bots + 1)
+    if (wanted.level) search.set('level', wanted.level)
     const bots = wanted.bots
         ? `, ${wanted.bots} bot${wanted.bots > 1 ? 's' : ''} until others join`
         : ''

@@ -1,3 +1,4 @@
+import { DEFAULT_LEVEL, isLevel } from '../bot/levels'
 import { PickupSwitch } from '../game/weaponChoice'
 
 export const Settings = createSettings()
@@ -31,6 +32,7 @@ function createSettings() {
     }
 
     const storedPickup = localStorage.getItem('weaponPickupSwitch')
+    const storedLevel = localStorage.getItem('botLevel')
     const pickupModes = Object.values(PickupSwitch)
 
     return {
@@ -44,6 +46,12 @@ function createSettings() {
         setShowNames(value) {
             this.showNames = value
             localStorage.setItem('showNames', value ? '1' : '0')
+            return value
+        },
+        botLevel: isLevel(storedLevel) ? storedLevel : DEFAULT_LEVEL,
+        setBotLevel(value) {
+            this.botLevel = value
+            localStorage.setItem('botLevel', value)
             return value
         },
         aimSensitivity: initial,
