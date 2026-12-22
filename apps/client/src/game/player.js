@@ -7,9 +7,6 @@ import { Weapons } from './weapons'
 import { createInputFrame } from './input'
 import { Match } from './match'
 
-const HALF_PI = Math.PI / 2
-const TWO_PI = Math.PI * 2
-
 let nextPlayerId = 0
 
 export class Player {
@@ -233,14 +230,4 @@ function createAmmoArray() {
         { length: PhysicsConstants.WEAPON_COUNT },
         (_, i) => PhysicsConstants.DEFAULT_AMMO[i] ?? 0,
     )
-}
-
-function normalizeAngle(angle) {
-    while (angle > Math.PI) angle -= TWO_PI
-    while (angle < -Math.PI) angle += TWO_PI
-    return angle
-}
-
-function clamp(val, min, max) {
-    return val < min ? min : val > max ? max : val
 }

@@ -1,6 +1,5 @@
 import { layer } from '../../audio/layers'
 import {
-    arpeggio,
     bell,
     blast,
     boom,

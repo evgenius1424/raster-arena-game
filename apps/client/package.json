@@ -11,7 +11,6 @@
         "dev": "vite dev --port 8080",
         "preview": "vite preview --host 0.0.0.0 --port 4173",
         "format": "prettier --write .",
-        "lint": "prettier --check .",
         "lab:shots": "node scripts/lab-shots.mjs",
         "bench": "node scripts/bench.mjs",
         "bots:bake": "node botlab/bake.mjs",
@@ -19,6 +18,7 @@
         "bots:duel": "node botlab/duel.mjs",
         "bots:tune": "node botlab/tune.mjs",
         "test": "node --import tsx --test 'src/**/*.test.{js,ts}'",
+        "typecheck": "tsc -p .",
         "sound:report": "tsx scripts/sound-report.ts"
     },
     "dependencies": {

@@ -182,7 +182,7 @@ export class Bot {
             const keys = this.stepEvasion()
             if (keys) return keys
         }
-        if (!exec.inScript) this.considerEvasion(graph)
+        if (!exec.inScript) this.considerEvasion()
         if (this.evasion) return this.stepEvasion() ?? exec.keys
 
         if (
@@ -198,17 +198,17 @@ export class Bot {
         const keys = exec.update(graph)
         if (exec.event === ExecEvent.FAILED) {
             this.penalize(exec.failedEdge)
-            this.replan(graph, target)
+            this.replan(graph)
         } else if (exec.event === ExecEvent.ARRIVED || exec.event === ExecEvent.DISTURBED) {
             if (exec.index >= exec.route.length || exec.event === ExecEvent.DISTURBED) {
-                this.replan(graph, target)
+                this.replan(graph)
             }
         }
         this.applyTurnShot(keys, target)
         return keys
     }
 
-    replan(graph, target) {
+    replan(graph) {
         if (this.goal < 0) return
         const source = this.currentNode(graph)
         if (source < 0) return
@@ -382,7 +382,7 @@ export class Bot {
         )
     }
 
-    considerEvasion(graph) {
+    considerEvasion() {
         if (!this.player.isOnGround() && this.executor.inScript) return
         const threats = this.observedThreats()
         if (!threats.length) return

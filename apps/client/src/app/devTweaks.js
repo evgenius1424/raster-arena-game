@@ -1,5 +1,6 @@
 import { Settings } from '../core/settings'
 import { Render } from '../render'
+import { TUNING_PROFILES } from '../net/tuning'
 import { PROFILES, quality, setQuality } from '../render/quality'
 import { isShakeEnabled, setShakeEnabled } from '../render/camera'
 
@@ -56,14 +57,14 @@ export function devSections({ network, autopilot, setAutopilot, netStats, setNet
             controls: [
                 toggle(
                     'Adaptive tuning',
-                    () => network.isAutoTuneEnabled(),
-                    (v) => network.setAutoTuneEnabled(v),
+                    () => network.playback.autoTune,
+                    (v) => network.playback.setAutoTune(v),
                 ),
                 choice(
                     'Profile',
-                    network.getTuningProfiles(),
-                    () => network.getCurrentTuningProfile(),
-                    (name) => network.applyTuningProfile(name),
+                    TUNING_PROFILES,
+                    () => network.playback.profile,
+                    (name) => network.playback.setProfile(name),
                 ),
             ],
         },

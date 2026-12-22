@@ -1,4 +1,7 @@
 import { NetworkClient } from './client'
+import { createInputSender } from './inputSender'
+import { encodeReady } from './protocol'
+import { BOT_NAMES } from '../game/match'
 import { Player } from '../game/player'
 import { Physics } from '../game/physics'
 import { World } from '../game/world'
@@ -7,7 +10,6 @@ import { Bot } from '../bot/bot'
 const BOT_TAG = ' (bot)'
 export const MAX_ONLINE_BOTS = 6
 
-const NAMES = ['Vex', 'Rook', 'Nyx', 'Kade', 'Juno', 'Orin', 'Sable', 'Wren']
 const MAX_CATCHUP = 3
 
 export function isBotName(name) {
@@ -22,13 +24,13 @@ export function createBotPeers({ openLink, predict }) {
         const player = new Player()
         const bot = new Bot({ difficulty: 'medium', player })
         const client = new NetworkClient()
-        const name = `${NAMES[nameIndex++ % NAMES.length]}${BOT_TAG}`
+        const name = `${BOT_NAMES[nameIndex++ % BOT_NAMES.length]}${BOT_TAG}`
         const peer = {
             player,
             bot,
             client,
             name,
-            pending: { switch: -1, scroll: 0 },
+            sender: createInputSender(client, player),
             lastTick: null,
         }
         client.setLocalPlayer(player)
@@ -80,35 +82,16 @@ export function createBotPeers({ openLink, predict }) {
 }
 
 function stepPeer(peer, timestamp, tick, ticks) {
-    const { client, player, bot, pending } = peer
+    const { client, player, bot, sender } = peer
     client.flushSnapshots()
     const others = client.getRemotePlayers()
     const due = peer.lastTick === null ? 1 : Math.min(MAX_CATCHUP, tick - peer.lastTick)
     peer.lastTick = tick
     for (let i = 0; i < due; i++) bot.update([player, ...others])
 
-    const input = player.input
-    if (input.weaponSwitch >= 0) pending.switch = input.weaponSwitch
-    pending.scroll += input.weaponScroll
+    sender.collect()
     World.applyInput(player)
-    const sent = client.sendInput(
-        {
-            key_up: player.keyUp,
-            key_down: player.keyDown,
-            key_left: player.keyLeft,
-            key_right: player.keyRight,
-            mouse_down: input.fire,
-            weapon_switch: pending.switch,
-            weapon_scroll: pending.scroll,
-            aim_angle: player.aimAngle,
-            facing_left: player.facingLeft,
-        },
-        ticks,
-    )
-    if (sent) {
-        pending.switch = -1
-        pending.scroll = 0
-    }
+    sender.send(ticks)
     for (let i = 0; i < ticks; i++) {
         Physics.stepPlayers([player], 1)
         player.update()

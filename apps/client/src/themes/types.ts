@@ -256,6 +256,7 @@ export interface ThemePack {
     character(skin: string, shade: number, density: number): CharacterArt
     weapon(weaponId: number, density: number): WeaponArt
     weaponName(weaponId: number): string
+    boostName: string
     item(id: ItemId, density: number): Art
     projectile(kind: ProjectileKind, density: number): Art
     fx: FxStyle
