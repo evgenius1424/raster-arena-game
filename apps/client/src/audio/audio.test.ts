@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { FOUNDRY_SOUND } from '../themes/foundry/sound'
+import { NOIR_SOUND } from '../themes/noir/sound'
 import { WIZARD_SOUND } from '../themes/wizard/sound'
 import { SOUND_IDS } from '../themes/types'
 import { SOUND_META } from './catalog'
@@ -43,8 +44,8 @@ test('walls muffle and the path field finds the way around', () => {
     assert.ok(route && route.distance > Math.hypot(b.x - a.x, b.y - a.y) / 32)
 })
 
-test('every sound renders finite audio in both themes', () => {
-    for (const table of [FOUNDRY_SOUND, WIZARD_SOUND]) {
+test('every sound renders finite audio in every theme', () => {
+    for (const table of [FOUNDRY_SOUND, WIZARD_SOUND, NOIR_SOUND]) {
         for (const id of SOUND_IDS) {
             assert.ok(SOUND_META[id], id)
             if (table[id].samples?.length && !table[id].voices.length) continue
@@ -52,6 +53,7 @@ test('every sound renders finite audio in both themes', () => {
             let peak = 0
             for (const s of data) peak = Math.max(peak, Math.abs(s))
             assert.ok(Number.isFinite(peak) && peak > 0.02 && peak < 1, `${id} peak ${peak}`)
+            if (table[id].loop) assert.ok(Math.abs(data[0]! - data[data.length - 1]!) <= 0.05, id)
         }
     }
 })
@@ -74,8 +76,8 @@ test('close lateral cues stay readable without hard-panning either ear', () => {
     assert.ok(pan(640) > pan(384) && pan(640) <= 0.8)
 })
 
-test('both themes ship playable layers for every round-robin slot and retain a synth fallback', () => {
-    for (const table of [FOUNDRY_SOUND, WIZARD_SOUND]) {
+test('all themes ship playable layers for every round-robin slot and retain a synth fallback', () => {
+    for (const table of [FOUNDRY_SOUND, WIZARD_SOUND, NOIR_SOUND]) {
         for (const id of SOUND_IDS) {
             const { samples, voices } = table[id]
             if (!samples) continue

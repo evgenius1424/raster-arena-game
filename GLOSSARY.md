@@ -44,17 +44,17 @@ Paths starting with `src/` are inside `apps/client/`.
 
 Code uses the core id. Theme names are display text and belong only in `src/themes` and `src/ui`.
 
-| Id  | Core id    | Kind       | Neon Foundry | Wizard Duel |
-| --- | ---------- | ---------- | ------------ | ----------- |
-| 0   | `gauntlet` | melee      | Breaker      | Staff       |
-| 1   | `machine`  | hitscan    | Stinger      | Sparks      |
-| 2   | `shotgun`  | hitscan    | Scatter      | Shards      |
-| 3   | `grenade`  | projectile | Lobber       | Flask       |
-| 4   | `rocket`   | projectile | Hornet       | Fireball    |
-| 5   | `rail`     | hitscan    | Lance        | Bolt        |
-| 6   | `plasma`   | projectile | Ion          | Orbs        |
-| 7   | `shaft`    | hitscan    | Arc          | Sunbeam     |
-| 8   | `bfg`      | projectile | Nova         | Curse       |
+| Id  | Core id    | Kind       | Neon Foundry | Wizard Duel | Rain Noir  |
+| --- | ---------- | ---------- | ------------ | ----------- | ---------- |
+| 0   | `gauntlet` | melee      | Breaker      | Staff       | Cane       |
+| 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter |
+| 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   |
+| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   |
+| 4   | `rocket`   | projectile | Hornet       | Fireball    | Stovepipe  |
+| 5   | `rail`     | hitscan    | Lance        | Bolt        | Longshot   |
+| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  |
+| 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   |
+| 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   |
 
 `src/core/weaponId.js` and `WeaponId` in `crates/game_sim/src/game.rs` hold the ids.
 

@@ -48,6 +48,7 @@ let grid
 export function setEffectGrid(map) {
     grid = map
     fx = theme.fx
+    beams.blendMode = fx.rail.edge == null ? 'add' : 'normal'
     clearMarks(marks)
     if (quality.fx.decals && !markLayer.parent) {
         projectiles.parent.addChildAt(markLayer, projectiles.parent.getChildIndex(projectiles))
@@ -314,6 +315,7 @@ export function playerHit(x, y) {
 }
 
 export function playerDeath(x, y, color) {
+    color = fx.death ?? color
     emit({ x, y, size0: 30, size1: 50, color, alpha: 0.8, life: 10 })
     emit({ x, y, tex: 'ring', size0: 10, size1: 60, color, alpha: 0.6, life: 14 })
     burst(14, () => {
@@ -620,7 +622,7 @@ function drawRail(shot) {
     const alpha = Settings.railProgressiveAlpha ? 1 - t : 1 - t * t
     const k = Math.max(0.25, Settings.railWidth / 8)
     line(shot, 5 * k, fx.rail.glow, alpha * 0.16)
-    line(shot, 2.2 * k, fx.rail.glow, alpha * 0.5)
+    line(shot, 2.2 * k, fx.rail.edge ?? fx.rail.glow, alpha * (fx.rail.edge == null ? 0.5 : 0.95))
     line(shot, 0.8 * k, fx.rail.core, alpha)
 }
 

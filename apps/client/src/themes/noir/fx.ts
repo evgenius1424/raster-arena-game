@@ -1,8 +1,21 @@
-import { FOUNDRY_FX, FOUNDRY_UI } from '../foundry/fx'
-import type { FxStyle, UiTokens, ProjectileKind } from '../types'
-
+import type { FxStyle, UiTokens } from '../types'
+export const NOIR_WEAPON_NAMES = [
+    'Cane',
+    'Typewriter',
+    'Sawn-off',
+    'Cocktail',
+    'Stovepipe',
+    'Longshot',
+    'Flashbulb',
+    'Livewire',
+    'Blackout',
+]
 export const NOIR_UI: UiTokens = {
-    ...FOUNDRY_UI,
+    font: '"Rajdhani", "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif',
+    health: 0x78eb76,
+    armor: 0xffce54,
+    danger: 0xff5362,
+    boost: 0xb884ed,
     panel: 0x14161b,
     panelEdge: 0xadb7bc,
     text: 0xf3efe4,
@@ -10,25 +23,94 @@ export const NOIR_UI: UiTokens = {
     accent: 0xf1d6a5,
 }
 
-export const NOIR_FX: FxStyle = tuneLights()
-
-function tuneLights() {
-    const fx = structuredClone(FOUNDRY_FX)
-    const colors = { rocket: 0xff621c, grenade: 0x42dc57, plasma: 0x00bfea, bfg: 0x31ed63 }
-    for (const kind of Object.keys(colors) as ProjectileKind[]) {
-        const shot = fx.projectile[kind]
-        shot.glow = shot.trailColor = colors[kind]
-        shot.glowSize *= 0.8
-        if (shot.light) shot.light.power *= 0.65
-        const blast = fx.explosion[kind]
-        blast.light.power *= 0.6
-        blast.fire = kind === 'grenade' ? 0xff8616 : colors[kind]
-        blast.smoke = 0x363841
+const orange = 0xff7928,
+    ember = 0xff5026,
+    ice = 0x65caff,
+    jade = 0x38df84,
+    violet = 0xae72ff,
+    gold = 0xffdf97
+export const NOIR_FX: FxStyle = {
+    projectile: {
+        rocket: {
+            light: light(90, 75, 0.21),
+            glow: orange,
+            glowSize: 13,
+            trail: 'smoke',
+            trailColor: orange,
+        },
+        grenade: { glow: ember, glowSize: 5, trail: 'smoke', trailColor: 0xdb3c17 },
+        plasma: {
+            light: light(69, 75, 0.16),
+            glow: ice,
+            glowSize: 7,
+            trail: 'sparks',
+            trailColor: 0x388ee4,
+        },
+        bfg: {
+            light: light(112, 75, 0.24),
+            glow: jade,
+            glowSize: 17,
+            trail: 'sparks',
+            trailColor: 0x1acd71,
+        },
+    },
+    explosion: {
+        rocket: blast(38, 18, 133, 390, 0xffefd1, orange, 0x972d12),
+        grenade: blast(38, 16, 122, 350, 0xffd686, ember, 0x802313),
+        plasma: blast(12, 6, 70, 175, 0xf1fbff, ice, 0x18477d),
+        bfg: blast(60, 28, 158, 460, 0xeaffec, jade, 0x104433),
+    },
+    muzzle: {
+        0: flash(0xd39a48, 55, 80, 0.15),
+        1: flash(0xffcb71, 70, 64, 0.13),
+        2: flash(0xffa15b, 105, 143, 0.3),
+        3: flash(ember, 82, 120, 0.21),
+        4: flash(orange, 98, 160, 0.25),
+        5: flash(gold, 88, 103, 0.24),
+        6: flash(ice, 70, 90, 0.16),
+        7: flash(violet, 70, 87, 0.12),
+        8: flash(jade, 118, 180, 0.29),
+    },
+    rail: { core: gold, glow: 0xd9a450, edge: 0x312318 },
+    shaft: { core: 0xf2eaff, glow: violet },
+    impact: 0xffcb71,
+    melee: 0xd39a48,
+    hit: 0xffca79,
+    death: 0x525762,
+    dust: 0x5b6069,
+    debris: 0x434954,
+    item: {
+        health5: 0x78eb76,
+        health25: 0xffce54,
+        health50: 0xff893d,
+        health100: 0x48bdff,
+        armor50: 0xffd34d,
+        armor100: 0xff5362,
+        boost: 0xad69ed,
+    },
+}
+function light(radius: number, decay: number, power: number) {
+    return { radius, attack: 14, decay, power }
+}
+function flash(color: number, radius: number, decay: number, power: number) {
+    return { color, radius, attack: 5, decay, power }
+}
+function blast(
+    radius: number,
+    sparks: number,
+    reach: number,
+    decay: number,
+    core: number,
+    fire: number,
+    edge: number,
+) {
+    return {
+        radius,
+        sparks,
+        core,
+        fire,
+        edge,
+        smoke: 0x363841,
+        light: { radius: reach, decay, attack: 0, power: 0.33 },
     }
-    for (const light of Object.values(fx.muzzle)) light.power *= 0.7
-    fx.rail.glow = colors.plasma
-    fx.shaft.glow = 0x9133ee
-    fx.dust = 0x5b6069
-    fx.impact = 0xffac47
-    return fx
 }
