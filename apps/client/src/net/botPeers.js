@@ -1,11 +1,11 @@
 import { NetworkClient } from './client'
 import { createInputSender } from './inputSender'
 import { encodeReady } from './protocol'
-import { BOT_NAMES } from '../game/match'
 import { Player } from '../game/player'
 import { Physics } from '../game/physics'
 import { applyInput } from '../game/input'
 import { Bot } from '../bot/bot'
+import { botName } from '../bot/levels'
 
 const BOT_TAG = ' (bot)'
 export const MAX_ONLINE_BOTS = 6
@@ -16,20 +16,20 @@ export function isBotName(name) {
     return typeof name === 'string' && name.endsWith(BOT_TAG)
 }
 
-export function createBotPeers({ openLink, predict }) {
+export function createBotPeers({ openLink, predict, level }) {
     const peers = []
-    let nameIndex = 0
+    let added = 0
 
     async function add() {
         const player = new Player()
-        const bot = new Bot({ difficulty: 'medium', player })
+        const bot = new Bot({ level: level(), player })
         const client = new NetworkClient()
-        const name = `${BOT_NAMES[nameIndex++ % BOT_NAMES.length]}${BOT_TAG}`
+        const nameIndex = added++
         const peer = {
             player,
             bot,
             client,
-            name,
+            nameIndex,
             sender: createInputSender(client, player),
             lastTick: null,
         }
@@ -41,7 +41,7 @@ export function createBotPeers({ openLink, predict }) {
         })
         peers.push(peer)
         try {
-            await client.connect({ username: name, ...(await openLink()) })
+            await client.connect({ username: peerName(peer), ...(await openLink()) })
         } catch {
             remove(peer)
         }
@@ -52,6 +52,13 @@ export function createBotPeers({ openLink, predict }) {
         if (index < 0) return
         peers.splice(index, 1)
         peer.client.disconnect()
+    }
+
+    function applyLevel() {
+        for (const peer of peers) {
+            peer.bot.setLevel(level())
+            peer.client.rename(peerName(peer))
+        }
     }
 
     function step(timestamp, ticks) {
@@ -77,8 +84,13 @@ export function createBotPeers({ openLink, predict }) {
         clear() {
             for (const peer of [...peers]) remove(peer)
         },
+        applyLevel,
         step,
     }
+}
+
+function peerName({ bot, nameIndex }) {
+    return `${botName(bot.level, nameIndex)}${BOT_TAG}`
 }
 
 function stepPeer(peer, timestamp, tick, ticks) {

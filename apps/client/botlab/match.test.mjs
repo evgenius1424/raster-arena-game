@@ -30,7 +30,8 @@ function play(mode, durationMs, limits) {
     Match.init(arena.sim, mode, limits)
     arena.sim.takeReset()
     const bots = [1, 2, 3].map((seed) => new lab.Bot({ seed }))
-    for (const [i, bot] of bots.entries()) Match.register(bot.player, { local: i === 0 })
+    for (const [i, bot] of bots.entries())
+        Match.register(bot.player, { name: `P${i + 1}`, local: i === 0 })
     Match.setReady(true)
     const players = bots.map((bot) => bot.player)
     const seen = { phases: [], resets: 0, kills: 0, weapons: new Set(), rounds: 0 }

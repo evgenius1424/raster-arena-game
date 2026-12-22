@@ -27,10 +27,10 @@ const RATE_FEATURES = [
 ]
 const DIST_FEATURES = ['pitchSpeed', 'holdTicks', 'speed']
 
-const [humanPath, map = 'crucible', ticks = '6000', difficulty = 'medium'] = process.argv.slice(2)
+const [humanPath, map = 'crucible', ticks = '6000', level = 'veteran'] = process.argv.slice(2)
 const lab = await loadBundle('arena.js')
 
-const bots = await botStreams(map, Number(ticks), difficulty)
+const bots = await botStreams(map, Number(ticks), level)
 const humans = humanPath ? loadStreams(humanPath).filter((s) => !s.bot) : []
 const botFeatures = merge(bots.map(features))
 const humanFeatures = humans.length ? merge(humans.map(features)) : null
@@ -65,8 +65,8 @@ async function botStreams(mapName, totalTicks, level) {
         ),
     )
     const arena = lab.createArena({ mapText: text, seed: 11 })
-    arena.addBot({ difficulty: level })
-    arena.addBot({ difficulty: level })
+    arena.addBot({ level: level })
+    arena.addBot({ level: level })
     const recorder = lab.createRecorder({ map: mapName, tickMillis: 20 })
     for (let t = 0; t < totalTicks; t++) {
         arena.step()

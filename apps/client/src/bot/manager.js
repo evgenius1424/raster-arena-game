@@ -1,20 +1,30 @@
 import { Bot } from './bot'
+import { DEFAULT_LEVEL, botName } from './levels'
 import { Match } from '../game/match'
 import { Render } from '../render'
 
-const state = { bots: [], players: [] }
+const state = { bots: [], players: [], level: DEFAULT_LEVEL, spawned: 0 }
 
 export const BotManager = {
     init(localPlayer) {
         state.players = [localPlayer]
     },
 
-    spawnBot(difficulty = 'medium', options = {}) {
-        const bot = new Bot({ difficulty, ...options })
+    spawnBot(options = {}) {
+        const bot = new Bot({ level: state.level, ...options })
+        bot.nameIndex = state.spawned++
         state.bots.push(bot)
         state.players.push(bot.player)
-        Match.register(bot.player)
+        Match.register(bot.player, { name: botName(bot.level, bot.nameIndex) })
         return bot
+    },
+
+    setLevel(level) {
+        state.level = level
+        for (const bot of state.bots) {
+            bot.setLevel(level)
+            Match.rename(botName(level, bot.nameIndex), bot.player.id)
+        }
     },
 
     removeBot(bot) {

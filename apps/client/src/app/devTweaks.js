@@ -1,10 +1,11 @@
+import { LEVELS } from '../bot/levels'
 import { Settings } from '../core/settings'
 import { Render } from '../render'
 import { TUNING_PROFILES } from '../net/tuning'
 import { PROFILES, quality, setQuality } from '../render/quality'
 import { isShakeEnabled, setShakeEnabled } from '../render/camera'
 
-const AUTOPILOT_LEVELS = ['off', 'easy', 'medium', 'hard']
+const AUTOPILOT_LEVELS = ['off', ...LEVELS.map((level) => level.id)]
 
 export function devSections({ network, autopilot, setAutopilot, netStats, setNetStats }) {
     return [
