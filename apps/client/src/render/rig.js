@@ -239,12 +239,12 @@ export function updateRig(rig, player, pos) {
         ? PhysicsConstants.WEAPON_PIVOT.crouch
         : PhysicsConstants.WEAPON_PIVOT.stand
     const barrel = rig.barrel
-    const room = wallRoom(pos, facing, grip, localAim, barrel)
+    const room = wallRoom(pos, facing, grip, localAim, barrel + (art.reach ?? 0))
     muzzle(m, pos, grip, localAim, barrel, room)
     const cut = m.cut
     const dir = { x: m.cos, y: m.sin }
     const tip = { x: m.tipX, y: m.tipY }
-    cropWeapon(rig, art, cut)
+    cropWeapon(rig, art, cut || Math.min(0, barrel - m.recoil - room))
     rig.weapon.position.set(tip.x, tip.y)
     rig.weapon.rotation = m.rotation
     rig.weapon.visible = true
@@ -456,7 +456,8 @@ function keepVisible(point, rear, end, dir) {
 }
 
 function cropWeapon(rig, art, cut) {
-    const step = Math.round(cut * 2) / 2
+    const reach = art.reach ?? 0
+    const step = Math.max(-reach, Math.round(cut * 2) / 2)
     if (rig.weaponCut === step && rig.weaponCutArt === art) return
     rig.weaponCut = step
     rig.weaponCutArt = art
@@ -465,7 +466,7 @@ function cropWeapon(rig, art, cut) {
     if (!tex) {
         const base = weaponTexture(rig.weaponId, art)
         const width =
-            step > 0
+            step > -reach
                 ? Math.max(1, Math.round((art.muzzle.x - step) * art.density))
                 : art.canvas.width
         tex = new PIXI.Texture({

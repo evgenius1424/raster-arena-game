@@ -1,4 +1,4 @@
-import { radial, shade } from '../canvas'
+import { disc, fill, radial, rect, shade } from '../canvas'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -143,23 +143,6 @@ export function fence(ctx: Ctx, x: number, y: number) {
     }
     rect(ctx, PICKET, x - 23, y - 11, 46, 2.4)
     rect(ctx, PICKET, x - 23, y - 5.6, 46, 2.4)
-}
-
-export function rect(c: Ctx, color: string, x: number, y: number, w: number, h: number) {
-    c.fillStyle = color
-    c.fillRect(x, y, w, h)
-}
-
-export function fill(c: Ctx, color: string, path: string) {
-    c.fillStyle = color
-    c.fill(new Path2D(path))
-}
-
-export function disc(c: Ctx, color: string, x: number, y: number, r: number) {
-    c.fillStyle = color
-    c.beginPath()
-    c.arc(x, y, r, 0, Math.PI * 2)
-    c.fill()
 }
 
 function bauble(color: string, length: number) {

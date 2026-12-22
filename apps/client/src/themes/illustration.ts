@@ -5,6 +5,7 @@ export type Pen = ReturnType<typeof illustration>
 
 interface WeaponDesign {
     width: number
+    tall: number
     draw(pen: Pen): void
     sockets: Omit<WeaponArt, 'canvas' | 'density'>
 }
@@ -54,7 +55,8 @@ export function collection<K extends string>(
 export function armory(ink: string, arsenal: readonly WeaponDesign[]) {
     return cached((id: number, density: number): WeaponArt => {
         const spec = (arsenal[id] ?? arsenal[1])!
-        const pen = illustration(spec.width, WEAPON_HEIGHT, density, ink)
+        const pen = illustration(spec.width, WEAPON_HEIGHT + 2 * spec.tall, density, ink)
+        pen.canvas.getContext('2d')!.translate(0, spec.tall)
         spec.draw(pen)
         return { canvas: pen.canvas, density, ...spec.sockets }
     })
@@ -65,17 +67,20 @@ export function design(
     length: number,
     front: number | null,
     draw: (pen: Pen) => void,
+    { reach = 0, tall = 0 } = {},
 ): WeaponDesign {
-    const rearGrip = { x: rear, y: front === null ? MUZZLE_Y : GRIP_Y }
-    const muzzle = { x: rear + length, y: MUZZLE_Y }
+    const rearGrip = { x: rear, y: tall + (front === null ? MUZZLE_Y : GRIP_Y) }
+    const muzzle = { x: rear + length, y: tall + MUZZLE_Y }
     return {
-        width: muzzle.x + 1,
+        width: muzzle.x + 1 + reach,
+        tall,
         draw,
         sockets: {
             pivot: rearGrip,
             rearGrip,
-            frontGrip: front === null ? null : { x: front, y: GRIP_Y },
+            frontGrip: front === null ? null : { x: front, y: tall + GRIP_Y },
             muzzle,
+            reach,
         },
     }
 }

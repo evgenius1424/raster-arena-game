@@ -100,6 +100,36 @@ export function hueColor(hue: number) {
     return '#' + channel(5) + channel(3) + channel(1)
 }
 
+export function rect(
+    ctx: CanvasRenderingContext2D,
+    color: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+) {
+    ctx.fillStyle = color
+    ctx.fillRect(x, y, w, h)
+}
+
+export function fill(ctx: CanvasRenderingContext2D, color: string, path: string) {
+    ctx.fillStyle = color
+    ctx.fill(new Path2D(path))
+}
+
+export function disc(
+    ctx: CanvasRenderingContext2D,
+    color: string,
+    x: number,
+    y: number,
+    r: number,
+) {
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+}
+
 function copyOf(canvas: HTMLCanvasElement) {
     const copy = document.createElement('canvas')
     copy.width = canvas.width

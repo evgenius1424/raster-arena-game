@@ -10,6 +10,7 @@ const MARGIN = 20
 const PANEL_W = 236
 const PANEL_H = 100
 const BAR_W = 196
+const TALL_ART = 30
 const ART_DENSITY = 4
 const LOW_HEALTH = 25
 const REVEAL_ALPHA = 0.45
@@ -132,7 +133,8 @@ export function updateHUD(player, hud) {
         last.weapon = weapon
         hud.weaponName.text = theme.weaponName(weapon).toUpperCase()
         hud.weaponArt.texture = weaponTexture(weapon)
-        fitSprite(hud.weaponArt, 84, 30)
+        const tall = hud.weaponArt.texture.height > TALL_ART * ART_DENSITY
+        fitSprite(hud.weaponArt, 84, tall ? 46 : 30)
         hud.weaponArt.tint = 0xffffff
     }
     if (last.ammo !== ammo) {
