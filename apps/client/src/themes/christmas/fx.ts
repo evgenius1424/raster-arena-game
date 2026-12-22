@@ -34,7 +34,7 @@ const cherry = 0xff4a4f,
     star = 0xfff0a0
 
 export const CHRISTMAS_FX: FxStyle = {
-    mark: 0x1d2b52,
+    mark: 0x150d22,
     projectile: {
         rocket: {
             light: light(96, 75, 0.27),

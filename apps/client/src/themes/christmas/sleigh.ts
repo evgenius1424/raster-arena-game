@@ -2,8 +2,8 @@ type Ctx = CanvasRenderingContext2D
 
 export const SLEIGH = { width: 108, height: 32 }
 
-const SHADOW = '#17305f'
-const HARNESS = '#2b4a80'
+const SHADOW = '#0f2450'
+const HARNESS = '#1d3a6e'
 const DEER = [66, 81, 96]
 
 export function drawSleigh(ctx: Ctx) {

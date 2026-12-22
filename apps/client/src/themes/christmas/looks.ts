@@ -138,8 +138,8 @@ const elf: ChristmasLook = {
 const snowman: ChristmasLook = {
     girth: 1.2,
     colors: (skin) => ({
-        sleeve: '#f1f7fd',
-        cuff: skin,
+        sleeve: skin,
+        cuff: X.snow,
         hand: skin,
         leg: '#dbe8f5',
         boot: COAL,
@@ -202,8 +202,8 @@ const snowman: ChristmasLook = {
 const reindeer: ChristmasLook = {
     girth: 0.98,
     colors: (skin) => ({
-        sleeve: X.fur,
-        cuff: skin,
+        sleeve: skin,
+        cuff: X.goldHi,
         hand: '#4b2f27',
         leg: X.fur,
         boot: '#3c2723',

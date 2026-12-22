@@ -56,7 +56,7 @@ function sleighFlight(height: number, density: number) {
     drawSleigh(ctx)
     return {
         art: { canvas, density, pivot: { x: SLEIGH.width / 2, y: SLEIGH.height / 2 } },
-        y: height * 0.17,
+        y: height * 0.24,
         bob: 9,
         crossMs: 24000,
         everyMs: 58000,
@@ -119,31 +119,46 @@ function paintAurora(ctx: Ctx, w: number, h: number, rng: Rng) {
 }
 
 function paintForest(ctx: Ctx, w: number, h: number, rng: Rng) {
-    paintRidge(ctx, w, h, h * 0.6, 34, '#4f83b6', rng)
-    paintRidge(ctx, w, h, h * 0.69, 22, '#457aad', rng)
+    paintPeaks(ctx, w, h, h * 0.7, 150, '#3b6fa8', rng)
+    paintPeaks(ctx, w, h, h * 0.8, 105, '#356599', rng)
     paintPines(ctx, w, h, h * 0.86, 58, '#3f73a3', rng)
     paintVillage(ctx, w, h, rng)
     paintPines(ctx, w, h, h * 0.95, 74, '#35658f', rng)
     paintPines(ctx, w, h, h * 1.05, 92, '#2c5680', rng)
 }
 
-function paintRidge(
+function paintPeaks(
     ctx: Ctx,
     w: number,
     h: number,
-    y: number,
-    rise: number,
+    foot: number,
+    size: number,
     color: string,
     rng: Rng,
 ) {
-    const a = rng() * 6
-    let top = ''
-    for (let x = 0; x <= w; x += 4)
-        top += `L${x} ${y - rise * Math.abs(Math.sin(x / 74 + a)) - 6 * Math.sin(x / 17 + a)}`
-    fill(ctx, color, `M0 ${h}${top}L${w} ${h}Z`)
-    ctx.strokeStyle = '#a5cbe655'
-    ctx.lineWidth = 2
-    ctx.stroke(new Path2D('M' + top.slice(1)))
+    const lit = shade(color, 0.33)
+    for (let x = -size * 0.4; x < w + size; x += size * (0.65 + rng() * 0.45)) {
+        const rise = size * (0.62 + rng() * 0.5),
+            half = rise * (0.85 + rng() * 0.25)
+        const y = foot - rise
+        fill(ctx, color, `M${x} ${y} L${x + half} ${foot} V${h} H${x - half} V${foot}Z`)
+        const at = (side: number, down: number) => `L${x + side * half} ${y + down * rise}`
+        fill(
+            ctx,
+            lit,
+            `M${x} ${y}${at(0.4, 0.4)}${at(0.24, 0.36)}${at(0.16, 0.5)}${at(0.05, 0.33)}${at(-0.05, 0.42)}Z`,
+        )
+        fill(
+            ctx,
+            shade(color, 0.2),
+            `M${x} ${y}${at(-0.05, 0.42)}${at(-0.16, 0.3)}${at(-0.24, 0.4)}${at(-0.34, 0.34)}Z`,
+        )
+    }
+    ctx.fillStyle = vGradient(ctx, foot - size, foot + size * 0.4, [
+        [0, '#8dbbe000'],
+        [1, '#8dbbe066'],
+    ])
+    ctx.fillRect(0, foot - size, w, h - foot + size)
 }
 
 function paintPines(
@@ -159,13 +174,13 @@ function paintPines(
         paintPine(ctx, x, foot + rng() * 10, size * (0.75 + rng() * 0.5), color)
     ctx.fillStyle = vGradient(ctx, h * 0.55, h, [
         [0, '#a9cde600'],
-        [1, '#a9cde638'],
+        [1, '#8fbadb30'],
     ])
     ctx.fillRect(0, h * 0.55, w, h * 0.45)
 }
 
 function paintPine(ctx: Ctx, x: number, foot: number, size: number, color: string) {
-    const snow = shade(color, 0.3)
+    const snow = shade(color, 0.2)
     const drop = size * 0.33
     for (let i = 0; i < 4; i++) {
         const y = foot - size + i * size * 0.21

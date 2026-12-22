@@ -34,7 +34,7 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
     },
     meleeHit: {
         ...layer('meleeHit', 'strike', 0.55),
-        gain: 1.6,
+        gain: 2.3,
         voices: [
             thump(110, 0.09, 0.6),
             crack(1500, 0.035, 0.5),
@@ -70,7 +70,7 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
     },
     grenade: {
         ...layer('grenade', 'tube', 0.6),
-        gain: 1.7,
+        gain: 1.0,
         voices: [
             thump(98, 0.14, 0.58),
             tone(262, 0.11, 0.26, { to: 440 }),
@@ -98,7 +98,11 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
             bell(1568, 0.16, 0.08, { delay: 0.045 }),
         ],
     },
-    railHum: { voices: [bell(G5, 0.12, 0.13), bell(C6, 0.14, 0.11, { delay: 0.08 })], limit: 1 },
+    railHum: {
+        gain: 1.8,
+        voices: [bell(G5, 0.12, 0.13), bell(C6, 0.14, 0.11, { delay: 0.08 })],
+        limit: 1,
+    },
     plasma: {
         gain: 1.25,
         voices: [
@@ -114,16 +118,19 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
             thump(170, 0.05, 0.26),
         ],
     },
-    shaftLoop: bed(
-        1.9,
-        crack(1500, 0, 0.26, { tremolo: [17, 0.5] }),
-        crack(780, 0, 0.32, { tremolo: [8, 0.4] }),
-        tone(196, 0, 0.1, { vibrato: [6, 0.05] }),
-        tone(392, 0, 0.045, { tremolo: [11, 0.6] }),
-    ),
-    shaftStop: { voices: [hiss(2200, 520, 0.1, 0.34), bell(G5, 0.08, 0.12)] },
+    shaftLoop: {
+        ...bed(
+            2,
+            crack(1500, 0, 0.26, { tremolo: [17, 0.5] }),
+            crack(780, 0, 0.32, { tremolo: [8, 0.4] }),
+            tone(196, 0, 0.1, { vibrato: [6, 0.05] }),
+            tone(392, 0, 0.045, { tremolo: [11, 0.6] }),
+        ),
+        gain: 1.45,
+    },
+    shaftStop: { gain: 1.35, voices: [hiss(2200, 520, 0.1, 0.34), bell(G5, 0.08, 0.12)] },
     bfg: {
-        gain: 1.05,
+        gain: 1.7,
         voices: [
             boom(66, 0.28, 0.66),
             ...chimes([C5, G5, C6], 0.045, 0.24, 0.13),
@@ -134,24 +141,33 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
     noAmmo: { voices: [crack(1000, 0.035, 0.24), thump(240, 0.035, 0.18)] },
     weaponSwitch: { voices: [crack(760, 0.06, 0.26), bell(E5, 0.05, 0.1, { delay: 0.04 })] },
     ricochet: { voices: [crack(1700, 0.04, 0.32), bell(1100, 0.09, 0.09)] },
-    rocketFly: bed(1.6, crack(1600, 0, 0.16, { tremolo: [21, 0.35] }), rumble(800, 800, 0, 0.26)),
-    plasmaFly: bed(1.3, crack(900, 0, 0.12), rumble(500, 500, 0, 0.09)),
-    bfgFly: bed(
-        1.7,
-        rumble(560, 560, 0, 0.24),
-        tone(C5, 0, 0.045, { tremolo: [5, 0.5] }),
-        tone(G5, 0, 0.03, { tremolo: [7, 0.5] }),
-    ),
+    rocketFly: {
+        ...bed(1.6, crack(1600, 0, 0.16, { tremolo: [21, 0.35] }), rumble(800, 800, 0, 0.26)),
+        gain: 1.5,
+    },
+    plasmaFly: { ...bed(1.3, crack(900, 0, 0.12), rumble(500, 500, 0, 0.09)), gain: 2 },
+    bfgFly: {
+        ...bed(
+            1.7,
+            rumble(560, 560, 0, 0.24),
+            tone(C5, 0, 0.045, { tremolo: [5, 0.5] }),
+            tone(G5, 0, 0.03, { tremolo: [7, 0.5] }),
+        ),
+        gain: 1.8,
+    },
     grenadeBounce: {
+        gain: 1.4,
         ...layer('grenadeBounce', 'shell', 0.22),
         voices: [thump(190, 0.06, 0.34), crack(800, 0.045, 0.2), bell(740, 0.07, 0.09)],
     },
     explodeRocket: {
-        ...layer('explodeRocket', 'blast', 0.54),
+        gain: 1.6,
+        ...layer('explodeRocket', 'blast', 0.68),
         voices: [...blast(82, 0.25, 0.58), ...sparkle(0.1, 0.12)],
     },
     explodeGrenade: {
-        ...layer('explodeGrenade', 'debris', 0.5),
+        gain: 1.7,
+        ...layer('explodeGrenade', 'debris', 0.66),
         voices: [...blast(108, 0.2, 0.52), hiss(2600, 900, 0.26, 0.26), ...sparkle(0.07, 0.09)],
     },
     explodePlasma: {
@@ -188,20 +204,21 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
     pain75: pain(130, 0.19, 0.56),
     pain100: pain(108, 0.25, 0.7),
     death: {
+        gain: 1.7,
         voices: [
             ...grunt(126, 560, 0.3, 0.48),
             thump(88, 0.16, 0.42, { delay: 0.05 }),
             crack(720, 0.16, 0.32, { delay: 0.05 }),
         ],
     },
-    gib: { voices: [...blast(105, 0.14, 0.42), hiss(2000, 700, 0.18, 0.32)] },
+    gib: { gain: 1.7, voices: [...blast(105, 0.14, 0.42), hiss(2000, 700, 0.18, 0.32)] },
     respawn: jingle([C5, E5, G5], 0.06),
     pickupHealth5: { ...jingle([1047, 1319], 0.05), gain: 0.62 },
     pickupHealth25: jingle([E5, A5], 0.055),
     pickupHealth50: jingle([C5, E5, G5], 0.055),
-    pickupMega: { ...jingle([C5, G5, E5, C6], 0.07), gain: 1.2 },
+    pickupMega: { ...jingle([C5, G5, E5, C6], 0.07), gain: 1.9 },
     pickupArmor: knit(330, 1.5),
-    pickupArmorHeavy: knit(247, 2.1),
+    pickupArmorHeavy: knit(247, 2.9),
     pickupWeapon: {
         voices: [
             hiss(1200, 2600, 0.08, 0.3),
@@ -210,13 +227,16 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
             bell(G5, 0.12, 0.13, { delay: 0.11 }),
         ],
     },
-    pickupBoost: { ...jingle([G5, A5, C6, 1319], 0.06), gain: 1.35 },
-    boostHum: bed(1.5, rumble(460, 460, 0, 0.2), tone(196, 0, 0.06, { tremolo: [4, 0.4] })),
+    pickupBoost: { ...jingle([G5, A5, C6, 1319], 0.06), gain: 2.1 },
+    boostHum: {
+        ...bed(1.5, rumble(460, 460, 0, 0.2), tone(196, 0, 0.06, { tremolo: [4, 0.4] })),
+        gain: 1.4,
+    },
     boostFire: { voices: [thump(190, 0.08, 0.3), bell(E5, 0.08, 0.15)] },
     boostWarn: jingle([A5, E5], 0.09),
-    boostEnd: jingle([G5, E5, C5], 0.08),
+    boostEnd: { ...jingle([G5, E5, C5], 0.08), gain: 1.3 },
     itemRespawn: jingle([C5, G5], 0.06),
-    itemRespawnBig: jingle([C5, E5, G5], 0.07),
+    itemRespawnBig: { ...jingle([C5, E5, G5], 0.07), gain: 1.5 },
     hit: {
         voices: [tone(G5, 0.053, 0.27), tone(1175, 0.043, 0.1, { delay: 0.014 })],
         vary: 0.01,
@@ -232,18 +252,18 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
         vary: 0,
         limit: 2,
     },
-    matchStart: carol([E5, E5, E5], [0, 0.17, 0.34]),
-    countdownTick: jingle([D5], 0),
-    fight: jingle([G5, C6], 0.09),
+    matchStart: { ...carol([E5, E5, E5], [0, 0.17, 0.34]), gain: 1.3 },
+    countdownTick: { ...jingle([D5], 0), gain: 1.4 },
+    fight: { ...jingle([G5, C6], 0.09), gain: 1.6 },
     clockWarn: jingle([C6, G5], 0.1),
     readyUp: jingle([C5, G5], 0.07),
-    leadTaken: jingle([C5, E5, G5, C6], 0.07),
+    leadTaken: { ...jingle([C5, E5, G5, C6], 0.07), gain: 1.1 },
     leadLost: jingle([G5, E5, D5], 0.09),
     matchEnd: carol([E5, G5, C5, D5, E5], [0, 0.17, 0.34, 0.595, 0.68]),
     teleportIn: jingle([392, D5, G5], 0.05),
     teleportOut: jingle([G5, D5, 392], 0.05),
     teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
-    jumpPad: { voices: [thump(148, 0.14, 0.42), tone(247, 0.14, 0.24, { to: E5 })] },
+    jumpPad: { gain: 1.4, voices: [thump(148, 0.14, 0.42), tone(247, 0.14, 0.24, { to: E5 })] },
     lavaLoop: bed(2.4, rumble(700, 700, 0, 0.38), crack(1040, 0, 0.12)),
     lavaSizzle: { voices: [hiss(2460, 710, 0.18, 0.36)] },
     splashIn: { voices: [thump(104, 0.11, 0.34), hiss(2800, 640, 0.22, 0.41)] },
