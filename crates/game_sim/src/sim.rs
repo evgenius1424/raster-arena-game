@@ -223,8 +223,8 @@ impl Sim {
             return Err(JoinError::RoomFull);
         }
 
-        let joined_broadcast = if let Some(slot) = self.players.slot_mut(player_id) {
-            slot.username = username;
+        let joined_broadcast = if self.players.contains(player_id) {
+            self.rename(player_id, username);
             None
         } else {
             let others = living_positions(&self.players.states);
@@ -262,6 +262,14 @@ impl Sim {
             room_state,
             joined_broadcast,
         })
+    }
+
+    pub fn rename(&mut self, player_id: PlayerId, username: String) {
+        let Some(slot) = self.players.slot_mut(player_id) else {
+            return;
+        };
+        self.game.rename_player(player_id.0, &username);
+        slot.username = username;
     }
 
     pub fn leave(&mut self, player_id: PlayerId) -> Option<Bytes> {
@@ -693,11 +701,11 @@ fn apply_loadout(state: &mut PlayerState, loadout: Loadout) {
 }
 
 fn apply_input_to_state(input: &PlayerInput, state: &mut PlayerState) {
+    state.facing_left = next_facing(input, state);
     state.key_up = input.key_up;
     state.key_down = input.key_down;
     state.key_left = input.key_left;
     state.key_right = input.key_right;
-    state.facing_left = facing_from_keys(input);
     state.aim_angle = aim_within_facing(input.aim_angle, state.facing_left);
 
     if let Some(weapon) = input.weapon_switch {
@@ -719,9 +727,14 @@ fn apply_input_to_state(input: &PlayerInput, state: &mut PlayerState) {
     }
 }
 
-fn facing_from_keys(input: &PlayerInput) -> bool {
+fn next_facing(input: &PlayerInput, state: &PlayerState) -> bool {
     if input.key_left != input.key_right {
-        input.key_left
+        return input.key_left;
+    }
+    let was_running = state.key_left != state.key_right;
+    let turns = input.facing_left != state.facing_left;
+    if state.velocity_x != 0.0 && (was_running || turns) {
+        state.velocity_x < 0.0
     } else {
         input.facing_left
     }
@@ -1037,5 +1050,46 @@ mod tests {
         apply_input_to_state(&idle, &mut state);
         assert!(state.facing_left);
         assert!((state.aim_angle - 3.0).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn a_gliding_player_cannot_turn_away_from_the_glide() {
+        let mut state = PlayerState::new(1);
+        state.velocity_x = 2.0;
+        let look_left = PlayerInput {
+            aim_angle: 3.0,
+            facing_left: true,
+            ..Default::default()
+        };
+        apply_input_to_state(&look_left, &mut state);
+        assert!(!state.facing_left);
+        assert!(state.aim_angle.cos() > 0.0);
+    }
+
+    #[test]
+    fn letting_go_mid_turn_faces_the_glide() {
+        let mut state = PlayerState::new(1);
+        state.velocity_x = 2.0;
+        let run_left = PlayerInput {
+            key_left: true,
+            facing_left: true,
+            ..Default::default()
+        };
+        apply_input_to_state(&run_left, &mut state);
+        assert!(state.facing_left);
+        let let_go = PlayerInput {
+            facing_left: true,
+            ..Default::default()
+        };
+        apply_input_to_state(&let_go, &mut state);
+        assert!(!state.facing_left);
+    }
+
+    #[test]
+    fn a_hit_from_the_front_does_not_turn_a_standing_player() {
+        let mut state = PlayerState::new(1);
+        state.velocity_x = -2.0;
+        apply_input_to_state(&PlayerInput::default(), &mut state);
+        assert!(!state.facing_left);
     }
 }

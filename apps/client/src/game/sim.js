@@ -18,6 +18,7 @@ export function createSim({ seed = Math.random() } = {}) {
             readPlayer(id, player)
             return true
         },
+        rename: (id, name) => engine.rename(id, name),
         leave(player) {
             engine.leave(player.id)
             players.delete(player.id)

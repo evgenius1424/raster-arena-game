@@ -26,12 +26,11 @@ impl BinaryWriter for bytes::BytesMut {
 }
 
 pub fn encode_hello(username: &str) -> Vec<u8> {
-    let name_bytes = username.as_bytes();
-    let len = name_bytes.len().min(MAX_USERNAME_LEN);
-    let mut out = Vec::with_capacity(2 + len);
+    let username = clip(username, MAX_USERNAME_LEN);
+    let mut out = Vec::with_capacity(2 + username.len());
     out.push(MSG_HELLO);
-    out.push(len as u8);
-    out.extend_from_slice(&name_bytes[..len]);
+    out.push(username.len() as u8);
+    out.extend_from_slice(username.as_bytes());
     out
 }
 
@@ -136,11 +135,7 @@ pub fn encode_pong(client_time_ms: u64, server_time_ms: u64) -> Vec<u8> {
 }
 
 pub fn encode_join_rejected(reason: &str) -> Vec<u8> {
-    let mut len = reason.len().min(255);
-    while len > 0 && !reason.is_char_boundary(len) {
-        len -= 1;
-    }
-    let reason = &reason[..len];
+    let reason = clip(reason, 255);
     let mut out = Vec::with_capacity(2 + reason.len());
     out.push(MSG_JOIN_REJECTED);
     out.push(reason.len() as u8);
@@ -434,4 +429,12 @@ fn write_u64<W: BinaryWriter>(out: &mut W, v: u64) {
 
 fn write_f32<W: BinaryWriter>(out: &mut W, v: f32) {
     out.put_slice(&v.to_le_bytes());
+}
+
+fn clip(text: &str, max_bytes: usize) -> &str {
+    let mut len = text.len().min(max_bytes);
+    while !text.is_char_boundary(len) {
+        len -= 1;
+    }
+    &text[..len]
 }

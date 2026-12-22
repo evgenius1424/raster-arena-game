@@ -21,6 +21,22 @@ test('remote players move between two snapshots', () => {
     assert.equal(player.x, playback.renderServerTimeMs / 2)
 })
 
+test('a remote player turns at once and never aims behind', () => {
+    const playback = started()
+    for (let tick = 0; tick <= 20; tick += 2) {
+        const left = tick > 10
+        const entry = snapshot(tick, 0)
+        Object.assign(entry.players[0], { facing_left: left, aim_angle: left ? Math.PI : 0 })
+        playback.insert(entry, TICK_MS)
+    }
+    const player = { aimAngle: 0, facingLeft: false }
+    for (let now = 0; now <= 480; now += 7) {
+        playback.apply(now, new Map([[7, player]]), TICK_MS)
+        assert.equal(Math.cos(player.aimAngle) < 0, player.facingLeft)
+    }
+    assert.equal(player.facingLeft, true)
+})
+
 test('late snapshots are kept in tick order and counted as stale', () => {
     const playback = started()
     for (const tick of [2, 6, 4]) playback.insert(snapshot(tick, 0), TICK_MS)

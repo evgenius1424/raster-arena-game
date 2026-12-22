@@ -1,6 +1,5 @@
 import { inputTicks } from './tickStream'
 import { Player } from '../game/player'
-import { pickMultiplayerSkin } from '../core/skins'
 import {
     decodeServerMessage,
     encodeHello,
@@ -9,7 +8,12 @@ import {
     encodePing,
 } from './protocol'
 import { Playback } from './playback'
-import { applyMovementState, applyPlayerState, captureMovementState } from './playerState'
+import {
+    applyMovementState,
+    applyPlayerState,
+    captureAim,
+    captureMovementState,
+} from './playerState'
 import { initWasm } from '../wasm/client'
 import { getServerUrl } from './serverUrl'
 import {
@@ -37,6 +41,7 @@ export class NetworkClient {
         this.handlers = {}
         this.localPlayer = null
         this.predictor = null
+        this.username = ''
         this.serverTickMillis = DEFAULT_SERVER_TICK_MILLIS
         this.resetConnectionState()
     }
@@ -92,19 +97,17 @@ export class NetworkClient {
     } = {}) {
         if (this.connected) return Promise.resolve()
         if (!username) return Promise.reject(new Error('Username required'))
+        this.username = username
 
         return initWasm().then(async () => {
             this.resetConnectionState()
-            if (this.localPlayer) {
-                this.localPlayer.skin = pickMultiplayerSkin(username)
-            }
             if (link) {
                 this.bindChannels(link.control, link.game)
-                this.finishOpen(username, roomId, map)
+                this.finishOpen(roomId, map)
                 return
             }
             try {
-                await this.connectWebRtc({ url, username, roomId, map, signaling })
+                await this.connectWebRtc({ url, roomId, map, signaling })
             } catch (err) {
                 this.handleTransportClosed()
                 throw err
@@ -114,6 +117,11 @@ export class NetworkClient {
 
     disconnect() {
         this.handleTransportClosed()
+    }
+
+    rename(username) {
+        this.username = username
+        if (this.connected) this.sendControl(encodeHello(username))
     }
 
     getRoute() {
@@ -151,7 +159,7 @@ export class NetworkClient {
         this.gameDataChannel.send(payload)
     }
 
-    async connectWebRtc({ url, username, roomId, map, signaling }) {
+    async connectWebRtc({ url, roomId, map, signaling }) {
         if (typeof RTCPeerConnection === 'undefined') {
             throw new Error('WebRTC not supported by this browser')
         }
@@ -192,7 +200,7 @@ export class NetworkClient {
         await this.peerConnection.setRemoteDescription({ type: 'answer', sdp: answerSdp })
 
         await channelsOpenPromise
-        this.finishOpen(username, roomId, map)
+        this.finishOpen(roomId, map)
     }
 
     bindChannels(control, game) {
@@ -226,11 +234,11 @@ export class NetworkClient {
         }
     }
 
-    finishOpen(username, roomId, map) {
+    finishOpen(roomId, map) {
         this.connected = true
         this.lastPingSentAt = -Infinity
         this.lastAckedInputSeq = 0
-        this.sendControl(encodeHello(username))
+        this.sendControl(encodeHello(this.username))
         this.sendControl(encodeJoinRoom(roomId ?? '', map))
         this.handlers.onOpen?.()
     }
@@ -339,19 +347,15 @@ export class NetworkClient {
     upsertRemotePlayer(playerInfo) {
         if (!playerInfo?.id) return
         if (playerInfo.id === this.playerId) return
-        const chosenSkin = pickMultiplayerSkin(playerInfo.username ?? playerInfo.id)
         if (this.remotePlayers.has(playerInfo.id)) {
             const player = this.remotePlayers.get(playerInfo.id)
-            if (player.skin !== chosenSkin) {
-                player.skin = chosenSkin
-            }
             if (playerInfo.state) {
                 applyPlayerState(player, playerInfo.state, true)
             }
             return
         }
 
-        const player = new Player({ skin: chosenSkin })
+        const player = new Player()
         player.id = playerInfo.id
         this.remotePlayers.set(playerInfo.id, player)
         this._remotePlayersDirty = true
@@ -370,6 +374,10 @@ export class NetworkClient {
         if (!snapshot?.players) return
         this.playback.insert(snapshot, this.serverTickMillis)
 
+        const present = new Set(snapshot.players.map((state) => state.id))
+        for (const id of [...this.remotePlayers.keys()]) {
+            if (!present.has(id)) this.removeRemotePlayer(id)
+        }
         for (const state of snapshot.players) {
             if (state.id === this.playerId && this.localPlayer) {
                 this.reconcileLocal(state, Number(snapshot.tick ?? 0))
@@ -401,6 +409,7 @@ export class NetworkClient {
         if (!this.localPlayer) return
         const savedPrevX = this.localPlayer.prevX
         const savedPrevY = this.localPlayer.prevY
+        const aim = captureAim(this.localPlayer)
         applyPlayerState(this.localPlayer, serverState, false)
 
         if (this.pendingInputs.length) {
@@ -411,6 +420,7 @@ export class NetworkClient {
         for (const entry of this.pendingInputs) {
             this.predictor(this.localPlayer, entry.input)
         }
+        Object.assign(this.localPlayer, aim)
 
         if (!predictedBefore) return
         const correctedAfter = captureMovementState(this.localPlayer)

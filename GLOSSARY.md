@@ -24,9 +24,12 @@ Paths starting with `src/` are inside `apps/client/`.
 | **Player**     | Anyone in a match, human or bot                              | `src/game/player.js`, `crates/physics_core/src/types.rs`           | character, model |
 | **Bot**        | A computer player that only presses keys, like a human       | `src/bot/bot.js`                                                   |                  |
 | **Autopilot**  | A bot brain driving the local player                         | `src/app/main.js`                                                  | autobot          |
+| **Name**       | What others call a player. They can change it mid-match      | `src/core/playerName.ts`, `Sim::rename`                            | nickname         |
+| **Name tag**   | The name drawn above a player                                | `src/render/nameTags.js`                                           | label            |
 | **Skin**       | A player's colours                                           | `src/core/skins.js`                                                | model            |
 | **Input**      | Raw keyboard and mouse state                                 | `src/core/input.js`                                                |                  |
 | **InputFrame** | What a human or bot asks for in one tick                     | `src/game/input.js`                                                | command          |
+| **Facing**     | Left or right: the run key, else the glide. Hits never turn  | `next_facing` in `crates/game_sim/src/sim.rs`, `src/game/input.js` |                  |
 | **Pitch**      | Aim up or down, relative to where the player faces           | `src/game/input.js`                                                |                  |
 | **Aim angle**  | World-space firing direction, from pitch and facing          | `src/game/player.js`                                               |                  |
 | **Projectile** | A flying shot: rocket, grenade, plasma or bfg                | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.js` | bullet, missile  |
@@ -75,6 +78,7 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | **Room**      | The place friends meet, named by a code                                                   | `src/app/roomControl.js`, `apps/server/src/room.rs`           | lobby                |
 | **Transport** | Where the match runs: `server` or `p2p`                                                   | `src/net/transport.js`                                        | lobby, connection    |
 | **Server**    | The Rust process that runs rooms                                                          | `apps/server`, `src/net/serverUrl.js`                         | backend              |
+| **LAN match** | A server room that one computer serves to its own network                                 | `scripts/lan.mjs`                                             | local host           |
 | **Host**      | The browser that runs a `p2p` match                                                       | `crates/game_sim/src/host.rs`, `src/net/host`                 | owner                |
 | **Guest**     | A player joined to a host                                                                 | `src/net/p2p/room.js`                                         | client               |
 | **Member**    | A player in a server room                                                                 | `src/net/p2p/room.js`                                         |                      |

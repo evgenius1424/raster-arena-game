@@ -181,8 +181,8 @@ impl Match {
     }
 
     pub fn add_player(&mut self, id: u64, name: &str) {
-        if let Some(entry) = self.entry_mut(id) {
-            entry.name = name.to_string();
+        if self.entry_mut(id).is_some() {
+            self.rename_player(id, name);
         } else {
             let team = self.next_team();
             self.entries.push(Entry {
@@ -201,6 +201,15 @@ impl Match {
             }
         }
         self.touch();
+    }
+
+    pub fn rename_player(&mut self, id: u64, name: &str) {
+        if let Some(entry) = self.entry_mut(id) {
+            if entry.name != name {
+                entry.name = name.to_string();
+                self.touch();
+            }
+        }
     }
 
     pub fn remove_player(&mut self, id: u64) {

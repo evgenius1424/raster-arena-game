@@ -152,6 +152,19 @@ mod tests {
     }
 
     #[test]
+    fn hello_cuts_long_names_between_characters() {
+        let fits = "Евгений Константинопольс";
+        let long = format!("a{}", "語".repeat(40));
+        let cut = format!("a{}", "語".repeat(31));
+        for (sent, expected) in [(fits, fits), (&long, &cut)] {
+            match decode_client_message(&encode_hello(sent)).unwrap() {
+                ClientMsg::Hello { username } => assert_eq!(username, expected),
+                _ => panic!("expected Hello"),
+            }
+        }
+    }
+
+    #[test]
     fn join_room_roundtrip() {
         let encoded = encode_join_room("room-1", "crucible");
         let decoded = decode_client_message(&encoded).unwrap();

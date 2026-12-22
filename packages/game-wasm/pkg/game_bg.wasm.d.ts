@@ -73,6 +73,7 @@ export const wasmsim_match_version: (a: number) => number;
 export const wasmsim_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
 export const wasmsim_place: (a: number, b: number, c: number, d: number) => void;
 export const wasmsim_read_player: (a: number, b: number, c: number) => number;
+export const wasmsim_rename: (a: number, b: number, c: number, d: number) => void;
 export const wasmsim_resets: (a: number) => number;
 export const wasmsim_restart: (a: number) => void;
 export const wasmsim_set_ready: (a: number, b: number, c: number) => void;
