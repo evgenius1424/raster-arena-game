@@ -1,3 +1,6 @@
+html {
+    background: #000;
+}
 #loader {
     --bar: rgba(255, 255, 255, 0.13);
     position: fixed;
@@ -5,7 +8,8 @@
     z-index: 100;
     overflow: hidden;
     pointer-events: none;
-    background: var(--ground);
+    /* Safari paints its bars with the background-color of a fixed element. */
+    background: #000 linear-gradient(var(--ground), var(--ground));
 }
 #loader:not([data-ready]) > * {
     visibility: hidden;
