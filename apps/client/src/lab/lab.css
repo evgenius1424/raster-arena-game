@@ -166,3 +166,7 @@ canvas.px {
     border: 0;
     border-bottom: 1px solid #161c29;
 }
+
+[data-shot='fighter-parts'] canvas {
+    background: #a3acb7;
+}

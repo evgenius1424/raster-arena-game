@@ -48,6 +48,15 @@ async function render() {
 
     if (state.scene) root.append(sceneFrame(state))
 
+    if (theme.id === 'noir') {
+        const parts = theme.character(theme.skinColor('b'), 0, 7)
+        root.append(
+            section(
+                'Fighter parts',
+                Object.entries(parts).map(([name, art]) => figure(art.canvas, 1, name)),
+            ),
+        )
+    }
     const chars = section('Characters and weapons', [])
     root.append(chars)
     await mountCharacters(chars.querySelector('.row') as HTMLElement)

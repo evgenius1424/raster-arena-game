@@ -32,6 +32,7 @@ const muzzles = new Map()
 const SMOKE_SPACING = 8
 const energyLight = { radius: 46, attack: 0, decay: 110, power: 0.32 }
 const tones = {
+    brick: 0x967975,
     steel: 0xffbc68,
     iron: 0xff994f,
     stone: 0xc2b1a3,
