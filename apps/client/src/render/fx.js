@@ -63,8 +63,7 @@ export function updateFx() {
     const now = clockNow()
     const dt = lastTime ? Math.min(50, now - lastTime) / 16.67 : 1
     lastTime = now
-    hide(pools.glow)
-    hide(pools.smoke)
+    pools.glow.cursor = pools.smoke.cursor = 0
 
     for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i]
@@ -87,6 +86,8 @@ export function updateFx() {
         p.rotation += p.spin * dt
         draw(p)
     }
+    hideTail(pools.glow)
+    hideTail(pools.smoke)
 }
 
 export function particleCount() {
@@ -120,26 +121,22 @@ function draw(p) {
 }
 
 function take(pool, layer, additive) {
-    for (let i = pool.cursor ?? 0; i < pool.length; i++) {
-        const s = pool[i]
-        if (!s.visible) {
-            s.visible = true
-            pool.cursor = i + 1
-            return s
-        }
+    const index = pool.cursor++
+    if (index < pool.length) {
+        const sprite = pool[index]
+        sprite.visible = true
+        return sprite
     }
     const s = new PIXI.Sprite(FX.glow)
     s.anchor.set(0.5)
     if (additive) s.blendMode = 'add'
     pool.push(s)
     layer.addChild(s)
-    pool.cursor = pool.length
     return s
 }
 
-function hide(pool) {
-    for (const s of pool) s.visible = false
-    pool.cursor = 0
+function hideTail(pool) {
+    for (let i = pool.cursor; i < pool.length && pool[i].visible; i++) pool[i].visible = false
 }
 
 function easeOut(t) {

@@ -1,6 +1,5 @@
 export const W = {
     ink: '#0d0814',
-    night: '#0b0a18',
     stoneTop: '#7a7488',
     stoneMid: '#5a5468',
     stoneLow: '#3e3a4c',
