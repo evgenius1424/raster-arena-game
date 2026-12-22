@@ -41,8 +41,6 @@ for (const map of ['crucible', 'spire'])
                 p.x = x + facing * pose[i][0]
                 p.y = y + pose[i][1]
             })
-            d.weapon.x = x
-            d.weapon.y = y
             startRagdoll(
                 d,
                 grid,
@@ -53,7 +51,7 @@ for (const map of ['crucible', 'spire'])
                 n % 2 ? 1 : -1,
                 [1, 4, 5][n % 3],
             )
-            const other = { ...d, weapon: { ...d.weapon }, points: structuredClone(d.points) }
+            const other = { ...d, points: structuredClone(d.points) }
             for (let i = 1; i <= 60; i++) {
                 advanceRagdoll(d, (i * 1000) / 60)
                 assert.ok(Math.abs(d.points[0].x - x) <= 128)
@@ -82,13 +80,13 @@ for (const map of ['crucible', 'spire'])
                 }
             }
             for (let i = 1; i <= 144; i++) advanceRagdoll(other, (i * 1000) / 144)
-            advanceRagdoll(d, 1300)
-            assert.deepEqual(d.weapon, other.weapon)
+            for (const body of [d, other]) advanceRagdoll(body, 1400)
+            assert.equal(advanceRagdoll(d, 1450), false)
             assert.deepEqual(d.points, other.points)
             if (!n) {
                 blastRagdoll(d, d.points[0].x - 1, d.points[0].y, 100)
                 assert.ok(d.pushed)
-                advanceRagdoll(d, 1350)
+                advanceRagdoll(d, 1500)
                 assert.notDeepEqual(d.points, other.points)
             }
         }

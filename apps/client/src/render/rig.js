@@ -150,7 +150,6 @@ export function updateRig(rig, player, pos) {
     rig.unseen = false
     rig.deadSince = null
     rig.root.ragdoll.active = false
-    if (reset) rig.weapon.alpha = 1
     rig.body.rotation = 0
     rig.body.y = 0
     rig.root.alpha = 1
@@ -366,8 +365,8 @@ function updateDead(rig, now) {
         const run = grid && findSurface(grid, rig.root.x, rig.root.y + feet)
         rig.floor = run ? run.row * grid.tileH : Infinity
         if (quality.fx.ragdoll && grid && !rig.unseen) releaseRagdoll(rig, d)
-        else rig.weapon.visible = false
     }
+    rig.weapon.visible = false
     const t = now - rig.deadSince
     rig.root.alpha = t > DEATH_FADE_MS ? Math.max(0, 1 - (t - DEATH_FADE_MS) / 600) : 1
     if (rig.unseen || grid !== rig.deathGrid || theme !== rig.deathTheme || t >= 2000) {
@@ -380,11 +379,7 @@ function updateDead(rig, now) {
     rig.root.alpha *= 1 - 0.28 * dull
     rig.body.tint = (255 - Math.round(dull * 80)) * 0x010101
     if (d.active) {
-        if (t > 0) {
-            const moving = d.steps < d.until
-            advanceRagdoll(d, t)
-            if (moving) drawRagdoll(rig, d, t)
-        }
+        if (advanceRagdoll(d, t)) drawRagdoll(rig, d, t)
         return
     }
     if (rig.settled && rig.settledY === rig.root.y) return
@@ -407,7 +402,6 @@ function updateDead(rig, now) {
     const drop = Number.isFinite(rig.floor) ? Math.max(0, rig.floor - rig.root.y - feet) * k * k : 0
     rig.body.y = feet + drop - support - 2 * Math.abs(rebound)
     placeCloth(rig, m)
-    rig.weapon.visible = false
 }
 
 function placeLimb(limb, origin, target, a, b, bendSign) {
@@ -587,9 +581,6 @@ function releaseRagdoll(rig, d) {
     seedLimb(p, 7, rig, rig.backLeg, sizes.shin)
     seedLimb(p, 9, rig, rig.frontLeg, sizes.shin)
     startRagdoll(d, grid, sizes, f, rig.vx, rig.vy, rig.fall, rig.killerWeapon)
-    seedPoint(d.weapon, rig, rig.weapon)
-    d.weaponAngle = rig.weapon.rotation
-    rig.weapon.alpha = 0.48
 }
 
 function seedPoint(p, rig, s, length = 0) {
@@ -604,7 +595,6 @@ function seedLimb(points, i, rig, limb, length) {
 
 function drawRagdoll(rig, d, t) {
     const p = d.points
-    posePart(rig, rig.weapon, d.weapon, d.weaponAngle * Math.max(0, 1 - t / 210))
     posePart(rig, rig.torso, p[0], p[1].angle + Math.PI / 2)
     posePart(rig, rig.head, p[2], p[2].angle + Math.PI / 2)
     poseLimb(rig, rig.backArm, p, 1, 3)

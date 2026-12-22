@@ -1,6 +1,9 @@
 import { blocked } from './swing.js'
 
 const dt = 1 / 120
+const REST = 108
+const LATEST_REST = 168
+const GROUND_ROWS = 3
 const parents = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9]
 const lengths = [
     '',
@@ -21,7 +24,6 @@ export function createRagdoll() {
     return {
         points: parents.map((parent, i) => ({ parent, r: radius[i], x: 0, y: 0, angle: 0 })),
         active: false,
-        weapon: { x: 0, y: 0, r: 2 },
     }
 }
 
@@ -31,10 +33,8 @@ export function startRagdoll(d, grid, sizes, facing, vx, vy, direction, weapon) 
     d.origin = d.points[0].x
     const power = weapon === 4 || weapon === 3 || weapon === 8 ? 260 : weapon === 5 ? 165 : 65
     d.direction = direction * facing
-    d.weaponX = direction * power * dt * 0.54
-    d.weaponY = -power * dt * 0.26
     d.steps = 0
-    d.until = 108
+    d.until = REST
     d.active = true
     d.pushed = false
     for (let i = 0; i < d.points.length; i++) {
@@ -63,29 +63,17 @@ export function blastRagdoll(d, x, y, r) {
 
 export function advanceRagdoll(d, ms) {
     const target = Math.floor(ms * 0.12 + 1e-7)
-    while (d.steps < target && d.steps < d.until) {
+    let moved = false
+    while (d.steps < target && (d.steps < d.until || (d.steps < LATEST_REST && falling(d)))) {
         step(d)
         d.steps++
+        moved = true
     }
     d.steps = Math.max(d.steps, target)
+    return moved
 }
 
 function step(d) {
-    const w = d.weapon
-    w.px = w.x
-    w.py = w.y
-    w.x += d.weaponX
-    d.weaponY += 1550 * dt * dt
-    w.y += d.weaponY
-    const x = w.x,
-        y = w.y
-    if (collide(d.grid, w)) {
-        if (w.x !== x) d.weaponX = 0
-        if (w.y !== y) {
-            d.weaponY = 0
-            d.weaponX *= 0.58
-        }
-    }
     const points = d.points
     const contact = d.steps > 9 && points.some((p) => solid(d.grid, p.x, p.y + p.r + 0.2))
     const damping = contact ? 0.82 : 1
@@ -197,15 +185,30 @@ function clamp(x, a, b) {
     return Math.max(a, Math.min(x, b))
 }
 
+function falling(d) {
+    return d.points.some((p) => p.y - p.py > 0.12)
+}
+
+function groundBelow(g, p) {
+    const col = Math.floor(p.x / g.tileW)
+    const row = Math.floor(p.y / g.tileH)
+    for (let r = row + 1; r <= row + GROUND_ROWS; r++) if (g.solid(col, r)) return r * g.tileH
+    return null
+}
+
 function settle(d) {
     const p = d.points
     const dx = d.direction * d.facing
     for (let i = 1; i < p.length; i++) {
         const a = p[i],
             base = p[a.parent]
-        const sign = i < 3 ? 1 : -1
+        const ground = groundBelow(d.grid, a)
+        const upper = i < 3
+        if (ground === null && !upper) continue
+        const sign = upper ? 1 : -1
+        const rest = ground === null ? base.y : ground - a.r
         const lift = i === 7 || i === 3 ? 0.3 : i === 9 || i === 5 ? 0.15 : 0
         a.x += (base.x + sign * dx * a.length - a.x) * 0.011
-        a.y += (base.y - lift * a.length - a.y) * 0.012
+        a.y += (rest - lift * a.length - a.y) * 0.012
     }
 }
