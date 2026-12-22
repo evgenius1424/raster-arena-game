@@ -94,6 +94,7 @@ export interface Beam {
 }
 
 export interface FxStyle {
+    mark: number
     projectile: Record<ProjectileKind, ProjectileFx>
     explosion: Record<ProjectileKind, ExplosionFx>
     muzzle: Record<number, LightStyle & { color: number }>

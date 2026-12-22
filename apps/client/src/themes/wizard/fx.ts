@@ -26,6 +26,7 @@ export const WIZARD_WEAPON_NAMES = [
 ]
 
 export const WIZARD_FX: FxStyle = {
+    mark: 0x22140f,
     projectile: {
         rocket: {
             light: { radius: 90, attack: 14, decay: 75, power: 0.32 },

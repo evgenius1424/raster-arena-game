@@ -19,6 +19,7 @@ test('fx flags override the profile in both directions', () => {
     assert.deepEqual(flags, { lights: false, smoke: true, shadows: true })
     assert.deepEqual(resolveQuality('high', { lights: false }).fx, {
         props: true,
+        decals: true,
         lights: false,
         smoke: true,
         rain: true,

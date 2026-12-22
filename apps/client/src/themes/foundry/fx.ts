@@ -26,6 +26,7 @@ export const FOUNDRY_WEAPON_NAMES = [
 ]
 
 export const FOUNDRY_FX: FxStyle = {
+    mark: 0x080a0f,
     projectile: {
         rocket: {
             light: { radius: 90, attack: 14, decay: 75, power: 0.32 },
