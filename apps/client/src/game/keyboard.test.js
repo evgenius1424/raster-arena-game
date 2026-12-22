@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FAST_AIM_SPEED, FINE_AIM_SPEED, createKeyboardAim } from './keyboard.js'
+import { FINE_AIM_SPEED, STEADY_AIM_SPEED, createKeyboardAim } from './keyboard.js'
 
 const FRAME_RATES = [30, 60, 120, 144]
 
@@ -15,17 +15,17 @@ test('a tap between frames still turns for as long as the key was held', () => {
     assert.equal(aim.read(500), 0)
 })
 
-test('a tap nudges the aim and a hold swings it, at any frame rate', () => {
+test('a tap nudges the aim and a hold turns it, at any frame rate', () => {
     for (const fps of FRAME_RATES) {
         assertClose(degrees(hold(80, fps)), 3.6)
         assertClose(degrees(hold(100, fps)), 4.5)
-        assertClose(degrees(hold(200, fps)), 18.75)
-        assert.ok(degrees(hold(625, fps)) > 120)
+        assertClose(degrees(hold(150, fps)), 9.35)
+        assertClose(degrees(hold(900, fps)), 149 * 0.9 - 13)
     }
 })
 
-test('a long hold settles at the fast speed', () => {
-    assertClose(hold(500, 60) - hold(400, 60), FAST_AIM_SPEED * 0.1)
+test('a long hold keeps the steady speed', () => {
+    assertClose(hold(500, 60) - hold(400, 60), STEADY_AIM_SPEED * 0.1)
 })
 
 test('every new press and every reversal starts fine again', () => {
