@@ -2,7 +2,7 @@ import { Player } from '../game/player'
 import { Match } from '../game/match'
 import { Physics, PhysicsConstants, ROLLOUT_STRIDE } from '../game/physics'
 import { Projectiles } from '../game/projectiles'
-import { aimPitch, clearInputFrame, KeyBit } from '../game/input'
+import { aimPitch, clearInputFrame, KeyBit, nextFacing } from '../game/input'
 import { createRandom } from '../core/random'
 import { SkinId } from '../core/skins'
 import { resolveParams } from './params'
@@ -273,7 +273,7 @@ export class Bot {
             keys.right = dir > 0
             return
         }
-        const facingLeft = keys.left !== keys.right ? keys.left : player.facingLeft
+        const facingLeft = nextFacing(player, keys)
         if (facingLeft === dir < 0) return
         const ready = player.fireCooldown <= this.params.turnShotLead
         if (!ready || !this.canSee(target)) return
@@ -287,7 +287,7 @@ export class Bot {
         const input = player.input
         input.fire = false
         input.pitchDelta = 0
-        const facingLeft = input.left !== input.right ? input.left : player.facingLeft
+        const facingLeft = nextFacing(player, input)
         const pitch = aimPitch(player)
 
         const ahead = target && (facingLeft ? target.x <= player.x + 4 : target.x >= player.x - 4)
