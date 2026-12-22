@@ -1,6 +1,6 @@
 import { createRandom, type Rng } from '../../core/random'
 import { createArt, disc, fill, grain, radial, rect, rgba, shade, vGradient } from '../canvas'
-import { forEachSolid, openFloors, paintContacts, surfaces, type Run } from '../grid'
+import { forEachSolid, openFloors, paintContacts, solidRuns, surfaces } from '../grid'
 import { materialAt, materials, paintPlatforms } from '../materials'
 import { addProps, furnishBays, lampPool, placeProps } from '../props'
 import { sceneryLayer } from '../scenery'
@@ -48,7 +48,7 @@ export function bakeSakuraMap(map: MapGrid, seed: number, density: number, live?
     const hung = placeProps(map, seed, lamps, HANGING)
     paintLanternStrings(ctx, map, createRandom(seed ^ 0xa47), [...lamps, ...hung], live)
     addProps(ctx, map, seed, density, live, lamps, HANGING)
-    if (live) live.flyover = craneFlight(h, density)
+    live?.flyovers.push(craneFlight(h, density))
     return canvas
 }
 
@@ -207,19 +207,6 @@ function paintStone(ctx: Ctx, x: number, y: number, width: number, rng: Rng) {
 
 function clampCol(map: MapGrid, col: number) {
     return Math.max(0, Math.min(map.cols - 1, Math.floor(col)))
-}
-
-function solidRuns(map: MapGrid) {
-    const runs: Run[] = []
-    for (let row = 0; row < map.rows; row++)
-        for (let from = 0; from < map.cols; from++) {
-            if (!map.solid(from, row)) continue
-            let to = from
-            while (to + 1 < map.cols && map.solid(to + 1, row)) to++
-            runs.push({ row, from, to })
-            from = to
-        }
-    return runs
 }
 
 function paintTeams(ctx: Ctx, map: MapGrid) {

@@ -10,7 +10,7 @@ import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
 import { mountProps, drawProps } from './props'
 import { mountGarland, drawGarland } from './garland'
-import { mountFlyover, drawFlyover } from './flyover'
+import { mountFlyovers, drawFlyovers } from './flyover'
 import { FX, emit } from './fx'
 import { setWeatherGrid } from './weather'
 import { mountScenery } from './scenery'
@@ -50,7 +50,7 @@ export function renderMap() {
     setShadowGrid(grid)
     setRigGrid(grid)
     onRigContact(contactDust)
-    const live = { props: [], lamps: [], bulbs: [] }
+    const live = { props: [], lamps: [], bulbs: [], flyovers: [] }
     if (isLargeMap()) live.scenery = []
     const canvas = theme.bakeMap(grid, seed, density, live)
     mountProps(tiles, grid, live, canvas)
@@ -60,7 +60,7 @@ export function renderMap() {
     tiles.addChildAt(sprite, 0)
     mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)
     mountTerrain(grid, density)
-    mountFlyover(tiles, grid, live.flyover, sprite.texture)
+    mountFlyovers(tiles, grid, live.flyovers, sprite.texture)
     console.info(
         `[map] baked ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
     )
@@ -101,7 +101,7 @@ export function updateItemSprites() {
     const t = clockNow() / 1000
     drawProps()
     drawGarland()
-    drawFlyover()
+    drawFlyovers()
     drawTerrain()
     for (const entry of itemSprites) {
         if (entry.item.active !== entry.active) {

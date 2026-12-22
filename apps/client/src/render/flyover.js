@@ -5,37 +5,39 @@ import { quality } from './quality'
 import { artSprite } from './textures'
 
 const spot = { alpha: 0, x: 0, y: 0 }
-let flight = null
+let flights = []
 let started = 0
 
-export function mountFlyover(layer, map, flyover, baked) {
-    if (flight) {
-        flight.sprite.destroy({ texture: true, textureSource: true })
-        for (const cover of flight.sky.removeChildren()) cover.destroy({ texture: true })
+export function mountFlyovers(layer, map, flyovers, baked) {
+    for (const { sky, sprite } of flights) {
+        sprite.destroy({ texture: true, textureSource: true })
+        for (const cover of sky.removeChildren()) cover.destroy({ texture: true })
     }
-    flight = null
-    if (!flyover) return
-    const sky = layer.addChildAt(new Container(), 1)
-    const sprite = artSprite(flyover.art)
-    sky.visible = false
-    sky.addChild(sprite, ...platformsAcross(map, flyover, baked))
     started = now()
-    flight = {
-        ...flyover,
-        sky,
-        sprite,
-        width: map.cols * map.tileW,
-        margin: flyover.art.pivot.x,
-    }
+    flights = flyovers.map((flyover) => {
+        const sky = layer.addChildAt(new Container(), 1)
+        const sprite = artSprite(flyover.art)
+        sky.visible = false
+        sky.addChild(sprite, ...platformsAcross(map, flyover, baked))
+        return {
+            ...flyover,
+            sky,
+            sprite,
+            width: map.cols * map.tileW,
+            margin: flyover.art.pivot.x,
+        }
+    })
 }
 
-export function drawFlyover() {
-    if (!flight) return
-    flightAt(now() - started, flight, flight.width, flight.margin, spot)
-    flight.sky.visible = spot.alpha > 0 && quality.fx.props
-    if (!flight.sky.visible) return
-    flight.sprite.position.set(spot.x, spot.y)
-    flight.sprite.alpha = spot.alpha
+export function drawFlyovers() {
+    const time = now() - started
+    for (const flight of flights) {
+        flightAt(time, flight, flight.width, flight.margin, spot)
+        flight.sky.visible = spot.alpha > 0 && quality.fx.props
+        if (!flight.sky.visible) continue
+        flight.sprite.position.set(spot.x, spot.y)
+        flight.sprite.alpha = spot.alpha
+    }
 }
 
 function platformsAcross(map, { art, y, bob }, baked) {

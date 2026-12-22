@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { arsenal as christmas } from './christmas/weapons'
 import { arsenal as noir } from './noir/weapons'
+import { arsenal as palekh } from './palekh/weapons'
 import { arsenal as sakura } from './sakura/weapons'
 
 const wasm = new URL('../../../../packages/game-wasm/pkg/game_bg.wasm', import.meta.url)
@@ -10,7 +11,7 @@ const wasm = new URL('../../../../packages/game-wasm/pkg/game_bg.wasm', import.m
 test('every weapon reaches the muzzle the simulation fires from, with its hands behind it', async () => {
     const { get_barrel_length, get_weapon_count, initSync } = await import('@game/game-wasm')
     initSync({ module: readFileSync(wasm) })
-    for (const arsenal of [christmas, noir, sakura]) {
+    for (const arsenal of [christmas, noir, sakura, palekh]) {
         assert.equal(arsenal.length, get_weapon_count())
         for (const [id, { width, sockets }] of arsenal.entries()) {
             const { rearGrip, frontGrip, muzzle } = sockets

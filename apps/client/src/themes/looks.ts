@@ -1,4 +1,4 @@
-import { createArt } from './canvas'
+import { createArt, hGradient, rgba, shade } from './canvas'
 import type { Art, CharacterArt, Point } from './types'
 
 type Ctx = CanvasRenderingContext2D
@@ -45,6 +45,48 @@ export function drawLook(
     }
     for (const name of LIMBS) parts[name] = widen(limbs[name], look.girth)
     return parts as CharacterArt
+}
+
+export function limb(w: number, h: number, density: number, draw: (ctx: Ctx) => void): Art {
+    const pivot = { x: w / 2 - (w > 16 ? 1.4 : 0), y: 6 }
+    const { canvas, ctx } = createArt(w, h, density)
+    ctx.translate(pivot.x, pivot.y)
+    draw(ctx)
+    return { canvas, pivot, density }
+}
+
+export function tube(ctx: Ctx, color: string, half: number) {
+    return hGradient(ctx, -half, half, [
+        [0, shade(color, -0.42)],
+        [0.55, color],
+        [1, shade(color, 0.12)],
+    ])
+}
+
+export function inkPen(ink: string) {
+    return {
+        shape(ctx: Ctx, fill: Fill, path: string, width = 1) {
+            const p = new Path2D(path)
+            ctx.fillStyle = fill
+            ctx.fill(p)
+            ctx.strokeStyle = ink
+            ctx.lineWidth = width
+            ctx.stroke(p)
+        },
+        line(ctx: Ctx, color: string, path: string, width = 0.8) {
+            ctx.strokeStyle = color
+            ctx.lineWidth = width
+            ctx.stroke(new Path2D(path))
+        },
+    }
+}
+
+export function dim({ canvas }: Art, ink: string, amount: number) {
+    const ctx = canvas.getContext('2d') as Ctx
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.fillStyle = rgba(ink, amount)
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
 }
 
 function drawPart({ size, pivot, at, draw }: PartDraw, skin: string, ink: string, density: number) {
