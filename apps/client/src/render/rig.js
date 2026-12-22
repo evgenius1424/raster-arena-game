@@ -1,7 +1,17 @@
+import { createRagdoll, startRagdoll, advanceRagdoll } from './ragdoll'
+import { quality } from './quality'
 import { nudgeProps } from './props'
 import { reflectPlayer } from './weather'
 import { registerRim } from './lights'
-import { flinch, hitDirection, createMotion, updateMotion, updateWeapon, muzzle } from './motion'
+import {
+    flinch,
+    hitDirection,
+    hitWeapon,
+    createMotion,
+    updateMotion,
+    updateWeapon,
+    muzzle,
+} from './motion'
 import { findSurface } from './surface'
 import * as PIXI from 'pixi.js'
 import { activeTheme as theme } from '../themes/active'
@@ -40,6 +50,7 @@ export function createRig(skinId, look = 0) {
     const root = new PIXI.Container()
     const body = new PIXI.Container()
     root.addChild(body)
+    root.ragdoll = createRagdoll()
     const s = () => new PIXI.Sprite()
     const rig = {
         root,
@@ -66,7 +77,7 @@ export function createRig(skinId, look = 0) {
         gear: s(),
         rear: { x: 0, y: 0 },
         front: { x: 0, y: 0 },
-        deadSince: 0,
+        deadSince: null,
         lastTime: 0,
         baseTint: 0xffffff,
         hitUntil: 0,
@@ -118,7 +129,7 @@ export function updateRig(rig, player, pos) {
     rig.lastTime = now
 
     rig.rim.visible = false
-    rig.root.position.set(pos.x, pos.y)
+    if (!player.dead || !rig.last) rig.root.position.set(pos.x, pos.y)
     if (player.dead && rig.last?.dead) {
         rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
         return updateDead(rig, now)
@@ -130,13 +141,15 @@ export function updateRig(rig, player, pos) {
     const speed = Math.abs(player.velocityX ?? 0)
     const grounded = player.isOnGround?.() ?? Math.abs(vy) < 0.05
 
-    rig.body.scale.x = facing
+    if (!player.dead) rig.body.scale.x = facing
 
     const reset = rig.last?.dead || (player.spawnProtection ?? 0) > rig.last?.spawn + 1 || gap > 150
     react(rig, player, pos, now)
     rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
     if (player.dead) return updateDead(rig, now)
-    rig.deadSince = 0
+    rig.unseen = false
+    rig.deadSince = null
+    rig.root.ragdoll.active = false
     rig.body.rotation = 0
     rig.body.y = 0
     rig.root.alpha = 1
@@ -298,15 +311,23 @@ function hang(sprite, parent, angle) {
 function react(rig, player, pos, now) {
     const state = {
         health: player.health ?? 0,
+        vy: player.velocityY ?? 0,
         vx: player.velocityX ?? 0,
         dead: !!player.dead,
         spawn: player.spawnProtection ?? 0,
     }
     const last = rig.last
     rig.last = state
-    if (!last) return
+    if (!last) {
+        rig.unseen = state.dead
+        return
+    }
+    const weapon = hitWeapon(player)
     const direction = hitDirection(player, last.vx)
     if (!last.dead && (state.dead || state.health < last.health)) {
+        rig.killerWeapon = weapon
+        rig.vx = last.vx
+        rig.vy = last.vy
         rig.hitAt = now
         rig.hitDirection = direction
         rig.damage = last.health - state.health
@@ -334,15 +355,33 @@ function updateDead(rig, now) {
     const m = rig.motion
     const { hipY, thigh, shin } = theme.sizes
     const feet = hipY + thigh + shin
-    if (!rig.deadSince) {
+    const d = rig.root.ragdoll
+    if (rig.deadSince === null) {
+        rig.deathGrid = grid
+        rig.deathTheme = theme
         rig.deadSince = now
         rig.settled = false
         rig.fall = rig.hitDirection || -m.facing
         const run = grid && findSurface(grid, rig.root.x, rig.root.y + feet)
         rig.floor = run ? run.row * grid.tileH : Infinity
+        if (quality.fx.ragdoll && grid && !rig.unseen) releaseRagdoll(rig, d)
     }
+    rig.weapon.visible = false
     const t = now - rig.deadSince
     rig.root.alpha = t > DEATH_FADE_MS ? Math.max(0, 1 - (t - DEATH_FADE_MS) / 600) : 1
+    if (rig.unseen || grid !== rig.deathGrid || theme !== rig.deathTheme || t >= 2000) {
+        rig.root.alpha = 0
+        d.active = false
+        rig.unseen = true
+        return
+    }
+    const dull = Math.min(1, t / 275)
+    rig.root.alpha *= 1 - 0.28 * dull
+    rig.body.tint = (255 - Math.round(dull * 80)) * 0x010101
+    if (d.active) {
+        if (advanceRagdoll(d, t)) drawRagdoll(rig, d, t)
+        return
+    }
     if (rig.settled && rig.settledY === rig.root.y) return
     rig.settled = t > DEATH_FALL_MS + 650
     rig.settledY = rig.root.y
@@ -362,7 +401,7 @@ function updateDead(rig, now) {
     )
     const drop = Number.isFinite(rig.floor) ? Math.max(0, rig.floor - rig.root.y - feet) * k * k : 0
     rig.body.y = feet + drop - support - 2 * Math.abs(rebound)
-    rig.weapon.visible = false
+    placeCloth(rig, m)
 }
 
 function placeLimb(limb, origin, target, a, b, bendSign) {
@@ -528,4 +567,64 @@ function clampAngle(a) {
     while (v > Math.PI) v -= Math.PI * 2
     while (v < -Math.PI) v += Math.PI * 2
     return v
+}
+
+function releaseRagdoll(rig, d) {
+    const p = d.points,
+        f = rig.body.scale.x
+    const sizes = theme.sizes
+    seedPoint(p[0], rig, rig.torso)
+    seedPoint(p[1], rig, rig.torso, -sizes.torso)
+    seedPoint(p[2], rig, rig.head)
+    seedLimb(p, 3, rig, rig.backArm, sizes.foreArm)
+    seedLimb(p, 5, rig, rig.frontArm, sizes.foreArm)
+    seedLimb(p, 7, rig, rig.backLeg, sizes.shin)
+    seedLimb(p, 9, rig, rig.frontLeg, sizes.shin)
+    startRagdoll(d, grid, sizes, f, rig.vx, rig.vy, rig.fall, rig.killerWeapon)
+}
+
+function seedPoint(p, rig, s, length = 0) {
+    p.x = rig.root.x + rig.body.scale.x * (s.x - Math.sin(s.rotation) * length)
+    p.y = rig.root.y + s.y + Math.cos(s.rotation) * length
+}
+
+function seedLimb(points, i, rig, limb, length) {
+    seedPoint(points[i], rig, limb.lower)
+    seedPoint(points[i + 1], rig, limb.lower, length * limb.stretch)
+}
+
+function drawRagdoll(rig, d, t) {
+    const p = d.points
+    posePart(rig, rig.torso, p[0], p[1].angle + Math.PI / 2)
+    posePart(rig, rig.head, p[2], p[2].angle + Math.PI / 2)
+    poseLimb(rig, rig.backArm, p, 1, 3)
+    poseLimb(rig, rig.frontArm, p, 1, 5)
+    poseLimb(rig, rig.backLeg, p, 0, 7)
+    poseLimb(rig, rig.frontLeg, p, 0, 9)
+    const { gear, hair, hairTip, torso, head } = rig
+    const tilt = clampAngle(torso.rotation)
+    const trail = tilt * Math.min(1, t / 370)
+    if (gear.visible) {
+        if (gear.at) hang(gear, torso, trail)
+        else {
+            gear.position.set(
+                torso.x - 4 * Math.cos(tilt) + 3 * Math.sin(tilt),
+                torso.y - 4 * Math.sin(tilt) - 3 * Math.cos(tilt),
+            )
+            gear.rotation = tilt
+        }
+    }
+    if (hair.visible) hang(hair, head, trail)
+    if (hairTip.visible) hang(hairTip, hair, trail * 0.93)
+}
+
+function poseLimb(rig, limb, p, base, i) {
+    if (limb.stretch !== 1) stretch(limb, 1)
+    posePart(rig, limb.upper, p[base], p[i].angle - Math.PI / 2)
+    posePart(rig, limb.lower, p[i], p[i + 1].angle - Math.PI / 2)
+}
+
+function posePart(rig, s, p, angle) {
+    s.position.set((p.x - rig.root.x) * rig.body.scale.x, p.y - rig.root.y)
+    s.rotation = angle
 }

@@ -22,7 +22,7 @@ export function swing(p, dt) {
     if (Math.abs(p.angle) + Math.abs(p.speed) < 0.0015) p.angle = p.speed = 0
 }
 
-function blocked(grid, x, y, dx, dy) {
+export function blocked(grid, x, y, dx, dy) {
     const vx = dx / grid.tileW,
         vy = dy / grid.tileH
     x /= grid.tileW

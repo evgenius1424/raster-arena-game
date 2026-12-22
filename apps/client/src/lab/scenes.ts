@@ -18,6 +18,7 @@ export const SCENES = [
     ['ceiling', 'Blast under ceiling'],
     ['wall', 'Blast beside thin wall'],
     ['shadows', 'Contact shadows'],
+    ['death', 'Ragdoll · death'],
     ['reactions', 'Hit and fall'],
     ['idle', 'Idle breathing'],
     ['walk', 'Walk'],
@@ -45,7 +46,8 @@ export function sceneFrame(state: { scene: string; seed: string; theme: string; 
         mapfile: state.map,
     })
     const params = new URLSearchParams(location.search)
-    for (const key of ['radius', 'fx']) if (params.has(key)) query.set(key, params.get(key) ?? '')
+    for (const key of ['radius', 'fx', 'look', 'weapon', 'direction', 'pose'])
+        if (params.has(key)) query.set(key, params.get(key) ?? '')
     const frame = document.createElement('iframe')
     frame.className = 'scene'
     frame.title = `Scene ${state.scene}`

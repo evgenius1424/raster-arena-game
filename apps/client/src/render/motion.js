@@ -13,8 +13,15 @@ export const RECOIL = [
 
 const TRAIL_FORWARD = -0.12
 const hits = new WeakMap()
+const weapons = new WeakMap()
+export function hitWeapon(player) {
+    const weapon = weapons.get(player)
+    weapons.delete(player)
+    return weapon
+}
 
 export function noteHit(victim, attacker) {
+    weapons.set(victim, attacker?.currentWeapon)
     if (attacker && victim !== attacker) hits.set(victim, Math.sign(victim.x - attacker.x))
 }
 

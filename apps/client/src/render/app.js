@@ -13,6 +13,7 @@ stage.addChild(backdrop, world)
 export const weather = new PIXI.Container()
 export const shadows = new PIXI.Container()
 export const tiles = new PIXI.Container()
+export const ragdolls = new PIXI.Container()
 export const items = new PIXI.Container()
 export const fxSmoke = new PIXI.Container()
 export const fxLight = new PIXI.Container()
@@ -28,6 +29,7 @@ world.addChild(
     weather,
     shadows,
     fxLight,
+    ragdolls,
     items,
     fxSmoke,
     projectiles,
