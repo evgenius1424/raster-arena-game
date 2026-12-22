@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { CHRISTMAS_SOUND } from '../themes/christmas/sound'
 import { FOUNDRY_SOUND } from '../themes/foundry/sound'
 import { NOIR_SOUND } from '../themes/noir/sound'
 import { WIZARD_SOUND } from '../themes/wizard/sound'
@@ -45,7 +46,7 @@ test('walls muffle and the path field finds the way around', () => {
 })
 
 test('every sound renders finite audio in every theme', () => {
-    for (const table of [FOUNDRY_SOUND, WIZARD_SOUND, NOIR_SOUND]) {
+    for (const table of [FOUNDRY_SOUND, WIZARD_SOUND, NOIR_SOUND, CHRISTMAS_SOUND]) {
         for (const id of SOUND_IDS) {
             assert.ok(SOUND_META[id], id)
             if (table[id].samples?.length && !table[id].voices.length) continue
@@ -77,7 +78,7 @@ test('close lateral cues stay readable without hard-panning either ear', () => {
 })
 
 test('all themes ship playable layers for every round-robin slot and retain a synth fallback', () => {
-    for (const table of [FOUNDRY_SOUND, WIZARD_SOUND, NOIR_SOUND]) {
+    for (const table of [FOUNDRY_SOUND, WIZARD_SOUND, NOIR_SOUND, CHRISTMAS_SOUND]) {
         for (const id of SOUND_IDS) {
             const { samples, voices } = table[id]
             if (!samples) continue

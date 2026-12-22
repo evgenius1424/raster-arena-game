@@ -1,18 +1,5 @@
-import type { WeaponArt } from '../types'
-import { illustration, type Pen, ink, steel, wood, brass, rim } from './draw'
-
-const cache = new Map<string, WeaponArt>()
-export function noirWeapon(id: number, density: number): WeaponArt {
-    const key = id + ':' + density
-    const hit = cache.get(key)
-    if (hit) return hit
-    const spec = arsenal[id] ?? arsenal[1]
-    const pen = illustration(spec.width, 20, density)
-    spec.draw(pen)
-    const art = { canvas: pen.canvas, density, ...spec.sockets }
-    cache.set(key, art)
-    return art
-}
+import { armory, design } from '../illustration'
+import { ink, steel, wood, brass, rim } from './draw'
 
 export const arsenal = [
     design(5, 11, null, ({ line }) => {
@@ -95,17 +82,4 @@ export const arsenal = [
     }),
 ] as const
 
-function design(rear: number, length: number, front: number | null, draw: (pen: Pen) => void) {
-    const rearGrip = { x: rear, y: front === null ? 10 : 12 }
-    const muzzle = { x: rear + length, y: 10 }
-    return {
-        width: muzzle.x + 1,
-        draw,
-        sockets: {
-            pivot: rearGrip,
-            rearGrip,
-            frontGrip: front ? { x: front, y: 12 } : null,
-            muzzle,
-        },
-    }
-}
+export const noirWeapon = armory(ink, arsenal)

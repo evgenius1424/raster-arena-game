@@ -84,6 +84,14 @@ export function rgba(hex: string, alpha: number): string {
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
 }
 
+export function hueColor(hue: number) {
+    const channel = (offset: number) => {
+        const k = (offset + hue / 60) % 6
+        return Math.round(245 - 204 * Math.max(0, Math.min(k, 4 - k, 1))).toString(16)
+    }
+    return '#' + channel(5) + channel(3) + channel(1)
+}
+
 function makeNoise() {
     const size = 160
     const canvas = document.createElement('canvas')

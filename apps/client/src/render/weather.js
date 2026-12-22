@@ -3,19 +3,22 @@ import { openFloors, surfaces } from '../themes/grid'
 import { weather, theme } from './app'
 import { now } from './clock'
 import { quality } from './quality'
-import { rainPaths, sampleDrop } from './rain'
+import { rainPaths, sampleDrop, sampleFlake } from './rain'
+import { canvasTexture } from './textures'
 import { weatherRandom } from './random'
 
 const MAX_STREAKS = 16
 const SPRAYS = 12
+const FLAKE_TEXTURE = 16
 const point = {}
-let grid, floors, paths, drips, street, sprays
+let grid, floors, paths, drips, street, sprays, flakeTexture
 let used = 0,
     next = 0,
     streaks = 0
 
 export function setWeatherGrid(map, seed) {
     for (const sprite of weather.removeChildren()) sprite.destroy()
+    weather.visible = true
     grid = floors = paths = drips = street = sprays = null
     used = next = streaks = 0
     const style = theme.weather
@@ -23,6 +26,7 @@ export function setWeatherGrid(map, seed) {
     grid = map
     floors = openFloors(map)
     paths = rainPaths(grid, seed, style)
+    if (style.snow) return addFlakes()
     drips = edgeDrips(weatherRandom(seed ^ 0x821))
     street = surfaces(grid).floors.filter((run) => run.row === grid.rows - 1)
     sprays = Array.from({ length: SPRAYS }, () => ({ start: -Infinity }))
@@ -37,11 +41,11 @@ export function setWeatherGrid(map, seed) {
 }
 
 export function reflectPlayer(x, feet, color) {
-    if (grid) streak(x, feet, color, 0.55, now())
+    if (street) streak(x, feet, color, 0.55, now())
 }
 
 export function waterSpray(face, event) {
-    if (!grid || (floors[face.col] !== face.row && face.row !== grid.rows - 1)) return false
+    if (!street || (floors[face.col] !== face.row && face.row !== grid.rows - 1)) return false
     if (quality.fx.rain) {
         const s = sprays[next]
         next = (next + 1) % SPRAYS
@@ -57,6 +61,7 @@ export function drawWeather(lights) {
     if (!grid) return
     const time = now(),
         style = theme.weather
+    if (style.snow) return drawSnow(style, time)
     for (let i = 0; i < lights?.cap && streaks < MAX_STREAKS; i++) {
         const s = lights.slots[i]
         if (s.power > 0.08) streak(s.x, s.y, s.color, Math.min(0.78, s.power * 2.7), time)
@@ -113,6 +118,41 @@ export function drawWeather(lights) {
     for (let i = used; i < weather.children.length && weather.children[i].visible; i++)
         weather.children[i].visible = false
     used = streaks = 0
+}
+
+function addFlakes() {
+    flakeTexture ??= drawFlake()
+    for (const path of paths) {
+        const sprite = new Sprite(flakeTexture)
+        sprite.anchor.set(0.5)
+        sprite.tint = path.color
+        path.size = 1.5 + path.alpha * 5
+        weather.addChild(sprite)
+    }
+}
+
+function drawSnow(style, time) {
+    weather.visible = quality.fx.rain
+    if (!weather.visible) return
+    for (let i = 0; i < paths.length; i++) {
+        const path = paths[i]
+        sampleFlake(path, time, style.snow.sway, point)
+        const melt = Math.max(0, point.age) / style.splashMs
+        const sprite = weather.children[i]
+        sprite.position.set(point.x, point.y - path.size * 0.3)
+        sprite.scale.set(path.size / FLAKE_TEXTURE)
+        sprite.alpha = melt < 1 ? (0.3 + path.alpha * 1.7) * (1 - melt) : 0
+    }
+}
+
+function drawFlake() {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = FLAKE_TEXTURE
+    const c = canvas.getContext('2d')
+    c.fillStyle = 'white'
+    c.arc(FLAKE_TEXTURE / 2, FLAKE_TEXTURE / 2, FLAKE_TEXTURE / 2 - 1, 0, Math.PI * 2)
+    c.fill()
+    return canvasTexture(canvas)
 }
 
 function bar(x, y, width, height, color, alpha, rotation = 0) {

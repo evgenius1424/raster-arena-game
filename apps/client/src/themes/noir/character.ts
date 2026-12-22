@@ -1,5 +1,5 @@
 import { hashString } from '../../core/random'
-import { createArt, hGradient, rgba, shade } from '../canvas'
+import { createArt, hGradient, hueColor, rgba, shade } from '../canvas'
 import { drawLook } from '../looks'
 import type { Art, CharacterArt, CharacterSizes } from '../types'
 
@@ -148,12 +148,4 @@ function line(c: Ctx, color: string, path: string) {
     c.strokeStyle = color
     c.lineWidth = 0.85
     c.stroke(new Path2D(path))
-}
-
-function hueColor(hue: number) {
-    const channel = (offset: number) => {
-        const k = (offset + hue / 60) % 6
-        return Math.round(245 - 204 * Math.max(0, Math.min(k, 4 - k, 1))).toString(16)
-    }
-    return '#' + channel(5) + channel(3) + channel(1)
 }

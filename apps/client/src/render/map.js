@@ -9,6 +9,8 @@ import { PhysicsConstants } from '../game/physics'
 import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
 import { mountProps, drawProps } from './props'
+import { mountGarland, drawGarland } from './garland'
+import { mountFlyover, drawFlyover } from './flyover'
 import { FX, emit } from './fx'
 import { setWeatherGrid } from './weather'
 import { setLightGrid } from './lights'
@@ -46,9 +48,11 @@ export function renderMap() {
     setShadowGrid(grid)
     setRigGrid(grid)
     onRigContact(contactDust)
-    const live = { props: [], lamps: [] }
+    const live = { props: [], lamps: [], bulbs: [] }
     const canvas = theme.bakeMap(grid, seed, density, live)
     mountProps(tiles, grid, live, canvas)
+    mountGarland(live.bulbs)
+    mountFlyover(grid, live.flyover)
     const sprite = new PIXI.Sprite(canvasTexture(canvas))
     sprite.scale.set(1 / density)
     tiles.addChildAt(sprite, 0)
@@ -91,6 +95,8 @@ export function renderMap() {
 export function updateItemSprites() {
     const t = clockNow() / 1000
     drawProps()
+    drawGarland()
+    drawFlyover()
     for (const entry of itemSprites) {
         if (entry.item.active !== entry.active) {
             entry.active = entry.item.active
