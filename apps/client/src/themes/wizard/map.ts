@@ -1,4 +1,4 @@
-import { addProps } from '../props'
+import { addProps, lampPool } from '../props'
 import { paintPlatforms } from '../materials'
 import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
@@ -48,7 +48,17 @@ export function bakeWizardMap(
     masonry(ctx, map, windows, seed)
     paintWindows(ctx, windows, rng)
     grain(ctx, 0, 0, width, height, 0.21, density)
-    paintTorchLight(ctx, torches)
+    for (const t of torches)
+        lampPool(
+            ctx,
+            map,
+            density,
+            live,
+            t,
+            Math.ceil(Math.max(46, t.reach * 0.9)) + 4,
+            true,
+            (c) => paintTorchLight(c, [t]),
+        )
     paintVines(ctx, map, ceilings, createRandom(seed ^ 0x481))
 
     paintContacts(ctx, map)
@@ -59,7 +69,6 @@ export function bakeWizardMap(
     paintMoss(ctx, map, floors, rng)
     paintCandles(ctx, map, floors, createRandom(seed ^ 0x483), density)
     paintTorches(ctx, torches, density)
-    live?.lamps.push(...torches)
     const cloth = {
         width: 16,
         length: 35,

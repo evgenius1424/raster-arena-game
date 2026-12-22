@@ -84,3 +84,29 @@ export function addProps(
         } else ctx.drawImage(art.canvas, x - width / 2, y, width, length)
     }
 }
+
+export function lampPool(
+    ctx: CanvasRenderingContext2D,
+    map: MapGrid,
+    density: number,
+    live: LiveMap | undefined,
+    source: Point,
+    radius: number,
+    add: boolean,
+    paint: (c: CanvasRenderingContext2D) => void,
+    halfWidth = radius,
+    top = radius,
+) {
+    if (!live) {
+        paint(ctx)
+        return
+    }
+    const { canvas, ctx: c } = createArt(halfWidth * 2, top + radius, density)
+    c.translate(halfWidth - source.x, top - source.y)
+    paint(c)
+    const { tileW: w, tileH: h } = map
+    for (let r = Math.floor((source.y - radius) / h); r < (source.y + radius) / h; r++)
+        for (let col = Math.floor((source.x - radius) / w); col < (source.x + radius) / w; col++)
+            if (map.solid(col, r)) c.clearRect(col * w, r * h, w, h)
+    live.lamps.push({ ...source, add, art: { canvas, density, pivot: { x: halfWidth, y: top } } })
+}

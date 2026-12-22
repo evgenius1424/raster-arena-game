@@ -50,11 +50,11 @@ export function renderMap() {
     onRigContact(contactDust)
     const live = { props: [], lamps: [] }
     const canvas = theme.bakeMap(grid, seed, density, live)
+    mountProps(tiles, grid, live, canvas)
     const bakedTexture = canvasTexture(canvas)
     const sprite = new PIXI.Sprite(bakedTexture)
     sprite.scale.set(1 / density)
-    tiles.addChild(sprite)
-    mountProps(tiles, grid, live)
+    tiles.addChildAt(sprite, 0)
     console.info(
         `[map] baked ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
     )

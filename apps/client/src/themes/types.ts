@@ -283,5 +283,5 @@ export interface Prop extends Point {
 
 export interface LiveMap {
     props: Prop[]
-    lamps: Point[]
+    lamps: (Point & { art: Art; add: boolean })[]
 }

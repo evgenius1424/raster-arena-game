@@ -1,4 +1,4 @@
-import { addProps } from '../props'
+import { addProps, lampPool } from '../props'
 import { materialAt, paintPlatforms } from '../materials'
 import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
@@ -41,7 +41,19 @@ export function bakeFoundryMap(
     paintPipes(ctx, map, width, height, rng)
     braces(ctx, map)
     grain(ctx, 0, 0, width, height, 0.25, density)
-    paintLampLight(ctx, lamps)
+    for (const lamp of lamps)
+        lampPool(
+            ctx,
+            map,
+            density,
+            live,
+            lamp,
+            Math.ceil(lamp.reach),
+            true,
+            (c) => paintLampLight(c, [lamp]),
+            Math.max(22, Math.ceil(lamp.reach * 0.75)),
+            22,
+        )
     paintContacts(ctx, map)
 
     paintTiles(ctx, map, strips, seed)

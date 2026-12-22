@@ -1,4 +1,4 @@
-import { addProps } from '../props'
+import { addProps, lampPool } from '../props'
 import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, vGradient } from '../canvas'
 import { openFloors, surfaces, forEachSolid, paintLips, paintContacts } from '../grid'
@@ -30,7 +30,7 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number, live?: 
     ctx.fillRect(0, 0, w, h)
     const sources: Source[] = []
     ironwork(ctx, map, createRandom(seed ^ 0x741))
-    lamps(ctx, map, createRandom(seed ^ 0x742), sources)
+    lamps(ctx, map, createRandom(seed ^ 0x742), sources, density, live)
 
     paintContacts(ctx, map)
     masonry(ctx, map, seed ^ 0x744)
@@ -199,17 +199,19 @@ function ironwork(c: Ctx, map: MapGrid, rng: Rng) {
     }
 }
 
-function lamps(c: Ctx, map: MapGrid, rng: Rng, sources: Source[]) {
+function lamps(c: Ctx, map: MapGrid, rng: Rng, sources: Source[], density: number, live?: LiveMap) {
     for (const { from, to, row } of surfaces(map).ceilings) {
         if (to <= from || rng() > 0.56) continue
         const x = ((from + to + 1) * map.tileW) / 2,
             y = (row + 1) * map.tileH
-        c.fillStyle = radial(c, x, y + 6, 30, [
-            [0, '#ffe5aecc'],
-            [0.45, '#ffd8994d'],
-            [1, '#ffdeaa00'],
-        ])
-        c.fillRect(x - 30, y - 24, 60, 60)
+        lampPool(c, map, density, live, { x, y: y + 6 }, 30, false, (c) => {
+            c.fillStyle = radial(c, x, y + 6, 30, [
+                [0, '#ffe5aecc'],
+                [0.45, '#ffd8994d'],
+                [1, '#ffdeaa00'],
+            ])
+            c.fillRect(x - 30, y - 24, 60, 60)
+        })
         sources.push({ x, y: y + 5, color: '#ffca79' })
         rect(c, iron, x - 4, y, 8, 5)
         rect(c, '#ffe7ba', x - 3, y + 3, 6, 2)
