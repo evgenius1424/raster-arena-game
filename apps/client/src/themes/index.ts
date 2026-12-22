@@ -1,5 +1,5 @@
-import { noir } from './noir'
 import { foundry } from './foundry'
+import { noir } from './noir'
 import { wizard } from './wizard'
 import type { ThemePack } from './types'
 

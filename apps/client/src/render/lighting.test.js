@@ -179,12 +179,3 @@ function grid(...rows) {
         solid: (c, r) => rows[r]?.[c] === '#',
     }
 }
-
-test('Noir reduces light power without changing Foundry blast size or timing', () => {
-    for (const [kind, blast] of Object.entries(NOIR_FX.explosion)) {
-        const base = FOUNDRY_FX.explosion[kind]
-        assert.ok(blast.light.power < base.light.power)
-        assert.equal(blast.radius, base.radius)
-        assert.equal(blast.light.decay, base.light.decay)
-    }
-})

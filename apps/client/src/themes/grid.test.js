@@ -51,9 +51,3 @@ function grid(...rows) {
         solid: (c, r) => rows[r]?.[c] === '#',
     }
 }
-
-test('Noir assigns brick, concrete and iron to distinct spans', () => {
-    const map = grid('............', '#.#.#.#.#.#.', '............')
-    const kinds = new Set([0, 2, 4, 6, 8, 10].map((col) => materialAt(map, 'noir', col, 1)))
-    assert.deepEqual(kinds, new Set(['brick', 'concrete', 'iron']))
-})

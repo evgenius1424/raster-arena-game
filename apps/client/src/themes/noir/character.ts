@@ -24,13 +24,12 @@ const colors: Record<string, string> = {
     bn: '#ff9d27',
     nuker: '#21e88a',
 }
-const hues = Array.from({ length: 360 }, (_, i) => hueColor(i))
 const ink = '#10121b'
 const rim = '#d4dce0'
 type Ctx = CanvasRenderingContext2D
 
 export function noirSkinColor(id: string) {
-    return Object.hasOwn(colors, id) ? colors[id] : hues[hashString(id) % 360]
+    return colors[id] ?? hueColor(hashString(id) % 360)
 }
 
 export function noirCharacter(skin: string, darken: number, density: number): CharacterArt {
