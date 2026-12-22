@@ -43,6 +43,7 @@ scripts/update-vps.sh                        # deploy the server from main
 
 - `packages/game-wasm/pkg` is generated but committed, because Vercel builds without Rust. Rebuild and commit it with the Rust change.
 - Every rule lives in `crates/game_sim`. Offline play, browser hosts and the server all run that `Sim`. JavaScript mirrors its state and never decides damage, pickups or spawns.
+- Baked nav graphs replay exact movement. If `movement_matches_the_paths_baked_into_the_nav_graphs` fails, movement changed: rebake, then update its digest.
 - Bots never write player state. They fill an `InputFrame`, like a human.
 - Art and sound never change the simulation. Visual randomness comes from `render/random.js`, not `core/random.ts`.
 - Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.

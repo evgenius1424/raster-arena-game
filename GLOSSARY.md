@@ -19,22 +19,23 @@ Paths starting with `src/` are inside `apps/client/`.
 
 ## Players and combat
 
-| Term           | Means                                                  | Where                                                              | _Not_            |
-| -------------- | ------------------------------------------------------ | ------------------------------------------------------------------ | ---------------- |
-| **Player**     | Anyone in a match, human or bot                        | `src/game/player.js`, `crates/physics_core/src/types.rs`           | character, model |
-| **Bot**        | A computer player that only presses keys, like a human | `src/bot/bot.js`                                                   |                  |
-| **Autopilot**  | A bot brain driving the local player                   | `src/app/main.js`                                                  | autobot          |
-| **Skin**       | A player's colours                                     | `src/core/skins.js`                                                | model            |
-| **Input**      | Raw keyboard and mouse state                           | `src/core/input.js`                                                |                  |
-| **InputFrame** | What a human or bot asks for in one tick               | `src/game/input.js`                                                | command          |
-| **Pitch**      | Aim up or down, relative to where the player faces     | `src/game/input.js`                                                |                  |
-| **Aim angle**  | World-space firing direction, from pitch and facing    | `src/game/player.js`                                               |                  |
-| **Projectile** | A flying shot: rocket, grenade, plasma or bfg          | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.js` | bullet, missile  |
-| **Hitscan**    | A shot that lands instantly                            | `crates/physics_core/src/weapon.rs`                                |                  |
-| **Splash**     | Area damage around an explosion                        | `crates/physics_core/src/explosion.rs`                             |                  |
-| **Knockback**  | Velocity added by a hit or explosion                   | `crates/physics_core/src/explosion.rs`                             | push             |
-| **Kill**       | The event: a victim, an attacker and a weapon          | `src/game/match.js`                                                |                  |
-| **Frag**       | The score unit. A suicide or team kill costs one       | `crates/match_rules/src/lib.rs`                                    | point            |
+| Term           | Means                                                        | Where                                                              | _Not_            |
+| -------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ | ---------------- |
+| **Player**     | Anyone in a match, human or bot                              | `src/game/player.js`, `crates/physics_core/src/types.rs`           | character, model |
+| **Bot**        | A computer player that only presses keys, like a human       | `src/bot/bot.js`                                                   |                  |
+| **Autopilot**  | A bot brain driving the local player                         | `src/app/main.js`                                                  | autobot          |
+| **Skin**       | A player's colours                                           | `src/core/skins.js`                                                | model            |
+| **Input**      | Raw keyboard and mouse state                                 | `src/core/input.js`                                                |                  |
+| **InputFrame** | What a human or bot asks for in one tick                     | `src/game/input.js`                                                | command          |
+| **Pitch**      | Aim up or down, relative to where the player faces           | `src/game/input.js`                                                |                  |
+| **Aim angle**  | World-space firing direction, from pitch and facing          | `src/game/player.js`                                               |                  |
+| **Projectile** | A flying shot: rocket, grenade, plasma or bfg                | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.js` | bullet, missile  |
+| **Hitscan**    | A shot that lands instantly                                  | `crates/physics_core/src/weapon.rs`                                |                  |
+| **Splash**     | Area damage around an explosion                              | `crates/physics_core/src/explosion.rs`                             |                  |
+| **Contacts**   | Which surfaces a player touches: floor, ceiling, low ceiling | `crates/physics_core/src/movement.rs`                              | collision flags  |
+| **Knockback**  | Velocity added by a hit or explosion                         | `crates/physics_core/src/explosion.rs`                             | push             |
+| **Kill**       | The event: a victim, an attacker and a weapon                | `src/game/match.js`                                                |                  |
+| **Frag**       | The score unit. A suicide or team kill costs one             | `crates/match_rules/src/lib.rs`                                    | point            |
 
 ## Weapons
 

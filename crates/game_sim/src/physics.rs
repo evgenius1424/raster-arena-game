@@ -1,4 +1,4 @@
-use physics_core::step::step_player as core_step_player;
+use physics_core::movement::step_player as core_step_player;
 
 use crate::map::GameMap;
 

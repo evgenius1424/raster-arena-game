@@ -4,8 +4,8 @@ mod sim;
 use wasm_bindgen::prelude::*;
 
 use physics_core::constants;
+use physics_core::movement::step_player;
 use physics_core::projectile::{calculate_bounds, step_projectile, Projectile, ProjectileKind};
-use physics_core::step::step_player;
 use physics_core::tilemap::FlatTileMap;
 use physics_core::types::{PlayerInput, PlayerState};
 use physics_core::weapon;
@@ -73,10 +73,7 @@ impl WasmPlayerState {
         dead: bool,
         map: &WasmMap,
     ) {
-        let moved =
-            (self.inner.x - x).abs() > f32::EPSILON || (self.inner.y - y).abs() > f32::EPSILON;
-        self.inner.x = x;
-        self.inner.y = y;
+        self.inner.move_to(x, y, &map.inner);
         self.inner.prev_x = prev_x;
         self.inner.prev_y = prev_y;
         self.inner.velocity_x = velocity_x;
@@ -85,9 +82,6 @@ impl WasmPlayerState {
         self.inner.doublejump_countdown = doublejump_countdown;
         self.inner.speed_jump = speed_jump;
         self.inner.dead = dead;
-        if moved {
-            self.inner.recompute_caches(&map.inner);
-        }
     }
 
     pub fn copy_from(&mut self, other: &WasmPlayerState) {
@@ -107,7 +101,7 @@ impl WasmPlayerState {
         out[6] = if self.inner.crouch { 1.0 } else { 0.0 };
         out[7] = self.inner.doublejump_countdown as f32;
         out[8] = self.inner.speed_jump as f32;
-        out[9] = if self.inner.cache_on_ground { 1.0 } else { 0.0 };
+        out[9] = if self.inner.is_on_ground() { 1.0 } else { 0.0 };
     }
 
     pub fn export_status(&self, out: &mut [i32]) {
@@ -526,7 +520,7 @@ pub fn get_mega_health() -> i32 {
 
 fn rollout_flags(p: &PlayerState) -> f32 {
     let mut flags = 0_u32;
-    if p.cache_on_ground {
+    if p.is_on_ground() {
         flags |= 1;
     }
     if p.crouch {

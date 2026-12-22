@@ -1,4 +1,5 @@
 use crate::constants::{DEFAULT_AMMO, WEAPON_COUNT};
+use crate::movement::Contacts;
 use crate::tilemap::TileMap;
 
 #[derive(Clone, Copy, Default)]
@@ -33,11 +34,7 @@ pub struct PlayerState {
     pub crouch: bool,
     pub doublejump_countdown: i32,
     pub speed_jump: i32,
-    pub cache_on_ground: bool,
-    pub cache_head_blocked: bool,
-    pub cache_crouch_head_blocked: bool,
-    pub last_cache_x: i32,
-    pub last_cache_y: i32,
+    pub contacts: Contacts,
     pub health: i32,
     pub armor: i32,
     pub dead: bool,
@@ -75,11 +72,7 @@ impl PlayerState {
             crouch: false,
             doublejump_countdown: 0,
             speed_jump: 0,
-            cache_on_ground: false,
-            cache_head_blocked: false,
-            cache_crouch_head_blocked: false,
-            last_cache_x: i32::MIN,
-            last_cache_y: i32::MIN,
+            contacts: Contacts::default(),
             health: 100,
             armor: 0,
             dead: false,
@@ -101,21 +94,17 @@ impl PlayerState {
         }
     }
 
-    pub fn set_xy<M: TileMap + ?Sized>(&mut self, x: f32, y: f32, map: &M) {
-        if (self.x - x).abs() > f32::EPSILON || (self.y - y).abs() > f32::EPSILON {
-            self.x = x;
-            self.y = y;
-            self.update_caches(map);
-        }
+    pub fn move_to<M: TileMap + ?Sized>(&mut self, x: f32, y: f32, map: &M) {
+        self.x = x;
+        self.y = y;
+        self.contacts = Contacts::at(map, x, y);
     }
 
-    pub fn recompute_caches<M: TileMap + ?Sized>(&mut self, map: &M) {
-        self.last_cache_x = i32::MIN;
-        self.last_cache_y = i32::MIN;
-        self.update_caches(map);
+    pub fn is_on_ground(&self) -> bool {
+        self.contacts.floor
     }
 
-    pub fn update(&mut self) {
+    pub fn tick_timers(&mut self) {
         if self.fire_cooldown > 0 {
             self.fire_cooldown -= 1;
         }
@@ -132,58 +121,11 @@ impl PlayerState {
             }
         }
     }
-
-    fn update_caches<M: TileMap + ?Sized>(&mut self, map: &M) {
-        let cache_x = trunc_i32(self.x);
-        let cache_y = trunc_i32(self.y);
-        if cache_x == self.last_cache_x && cache_y == self.last_cache_y {
-            return;
-        }
-        self.last_cache_x = cache_x;
-        self.last_cache_y = cache_y;
-
-        let col_l =
-            trunc_i32((self.x - crate::constants::PLAYER_HALF_W) / crate::constants::TILE_W);
-        let col_r =
-            trunc_i32((self.x + crate::constants::PLAYER_HALF_W) / crate::constants::TILE_W);
-        let col_l_narrow =
-            trunc_i32((self.x - crate::constants::PLAYER_CROUCH_HALF_W) / crate::constants::TILE_W);
-        let col_r_narrow =
-            trunc_i32((self.x + crate::constants::PLAYER_CROUCH_HALF_W) / crate::constants::TILE_W);
-
-        self.cache_on_ground = crate::step::check_ground(map, col_l, col_r, self.y);
-        self.cache_head_blocked = crate::step::check_head(map, col_l, col_r, self.y);
-        self.cache_crouch_head_blocked =
-            crate::step::check_crouch_head(map, col_l_narrow, col_r_narrow, self.y);
-    }
-
-    pub fn is_on_ground(&self) -> bool {
-        self.cache_on_ground
-    }
-
-    pub fn is_head_blocked(&self) -> bool {
-        self.cache_head_blocked
-    }
-
-    pub fn is_crouch_head_blocked(&self) -> bool {
-        self.cache_crouch_head_blocked
-    }
 }
 
 #[inline]
 pub fn trunc_i32(value: f32) -> i32 {
     value.trunc() as i32
-}
-
-#[inline]
-pub fn clamp(value: f32, min: f32, max: f32) -> f32 {
-    if value < min {
-        min
-    } else if value > max {
-        max
-    } else {
-        value
-    }
 }
 
 pub fn player_hitbox(x: f32, y: f32, crouch: bool, padding: f32) -> Aabb {
@@ -203,15 +145,6 @@ pub fn player_hitbox(x: f32, y: f32, crouch: bool, padding: f32) -> Aabb {
         max_x: x + half_w,
         min_y: y - top,
         max_y: y + bottom,
-    }
-}
-
-pub fn expand_aabb(aabb: Aabb, padding: f32) -> Aabb {
-    Aabb {
-        min_x: aabb.min_x - padding,
-        max_x: aabb.max_x + padding,
-        min_y: aabb.min_y - padding,
-        max_y: aabb.max_y + padding,
     }
 }
 

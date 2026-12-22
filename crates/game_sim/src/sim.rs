@@ -296,7 +296,7 @@ impl Sim {
     pub fn place(&mut self, player_id: PlayerId, x: f32, y: f32) {
         if let Some(idx) = self.players.index_of(player_id) {
             let state = &mut self.players.states[idx];
-            move_to(state, x, y, &self.map);
+            place_at(state, x, y, &self.map);
             state.spawn_protection = 0;
         }
     }
@@ -639,8 +639,8 @@ fn living_positions(states: &[PlayerState]) -> Positions {
     states.iter().filter(|s| !s.dead).map(position).collect()
 }
 
-fn move_to(state: &mut PlayerState, x: f32, y: f32, map: &GameMap) {
-    state.set_xy(x, y, map);
+fn place_at(state: &mut PlayerState, x: f32, y: f32, map: &GameMap) {
+    state.move_to(x, y, map);
     state.prev_x = x;
     state.prev_y = y;
     state.velocity_x = 0.0;
@@ -661,7 +661,7 @@ fn spawn(
     fresh.one_shot = state.one_shot;
     fresh.spawn_protection = SPAWN_PROTECTION;
     if let Some((x, y)) = map.pick_spawn(others, rng) {
-        move_to(&mut fresh, x, y, map);
+        place_at(&mut fresh, x, y, map);
     }
     apply_loadout(&mut fresh, loadout);
     *state = fresh;
