@@ -1,0 +1,176 @@
+import { blocked } from './swing.js'
+
+const dt = 1 / 120
+const parents = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9]
+const lengths = [
+    '',
+    'torso',
+    'neck',
+    'upperArm',
+    'foreArm',
+    'upperArm',
+    'foreArm',
+    'thigh',
+    'shin',
+    'thigh',
+    'shin',
+]
+const radius = [4, 4, 5, 2, 2, 2, 2, 3, 2, 3, 2]
+
+export function createRagdoll() {
+    return {
+        points: parents.map((parent, i) => ({ parent, r: radius[i], x: 0, y: 0, angle: 0 })),
+        active: false,
+    }
+}
+
+export function startRagdoll(d, grid, sizes, facing, vx, vy, direction, weapon) {
+    d.grid = grid
+    d.facing = facing
+    d.origin = d.points[0].x
+    d.steps = 0
+    d.until = 108
+    d.active = true
+    d.pushed = false
+    const power = weapon === 4 || weapon === 3 || weapon === 8 ? 260 : weapon === 5 ? 165 : 65
+    for (let i = 0; i < d.points.length; i++) {
+        const p = d.points[i]
+        p.length = sizes[lengths[i]] || 0
+        const weight = i === 1 || i === 2 ? 1.32 : i >= 7 ? 0.68 : 1
+        p.px = p.x - clamp(vx * 50 + direction * power * weight, -325, 325) * dt
+        p.py = p.y - clamp(vy * 50 - power * 0.63, -240, 340) * dt
+    }
+}
+
+export function blastRagdoll(d, x, y, r) {
+    if (!d.active || d.pushed || d.steps >= 168) return
+    const hip = d.points[0],
+        dx = hip.x - x,
+        dy = hip.y - y
+    const k = 1 - Math.hypot(dx, dy) / r
+    if (k <= 0 || blocked(d.grid, x, y, dx, dy)) return
+    d.pushed = true
+    d.until = d.steps + 90
+    for (const p of d.points) {
+        p.px -= Math.sign(dx) * k * 1.6
+        p.py += k * 1.5
+    }
+}
+
+export function advanceRagdoll(d, ms) {
+    const target = Math.floor(ms * 0.12 + 1e-7)
+    while (d.steps < target && d.steps < d.until) {
+        step(d)
+        d.steps++
+    }
+    d.steps = Math.max(d.steps, target)
+}
+
+function step(d) {
+    const points = d.points
+    for (const p of points) {
+        const x = p.x,
+            y = p.y
+        p.x += clamp((x - p.px) * (solid(d.grid, x, y + p.r + 0.1) ? 0.54 : 0.978), -4, 4)
+        p.y += clamp((y - p.py) * 0.99 + 1550 * dt * dt, -4, 6)
+        p.px = x
+        p.py = y
+        p.oldAngle = p.angle
+    }
+    for (let pass = 0; pass < 5; pass++) {
+        for (let i = 10; i > 0; i--) {
+            const p = points[i],
+                a = points[p.parent]
+            const x = p.x - a.x,
+                y = p.y - a.y
+            const k = 0.5 * (1 - p.length / (Math.hypot(x, y) || 1))
+            a.x += x * k
+            a.y += y * k
+            p.x -= x * k
+            p.y -= y * k
+        }
+        project(d)
+        for (const p of points) collide(d.grid, p)
+    }
+    project(d)
+    const h = points[0]
+    shift(points, clamp(h.x, d.origin - 119, d.origin + 119) - h.x, 0)
+    // Resolve the remaining contact error without changing any segment.
+    for (let pass = 0; pass < 8; pass++) {
+        let clear = true
+        for (const p of points) {
+            const x = p.x,
+                y = p.y
+            if (!collide(d.grid, p)) continue
+            const dx = p.x - x,
+                dy = p.y - y
+            p.x = x
+            p.y = y
+            shift(points, dx, dy)
+            clear = false
+        }
+        if (clear) break
+    }
+    if (
+        d.steps &&
+        (Math.abs(h.x - d.origin) > 128 || points.some((p) => solid(d.grid, p.x, p.y)))
+    ) {
+        for (const p of points) {
+            p.x = p.px
+            p.y = p.py
+            p.angle = p.oldAngle
+        }
+    }
+}
+
+function project(d) {
+    const pts = d.points
+    for (let i = 1; i < pts.length; i++) {
+        const p = pts[i],
+            a = pts[p.parent]
+        let angle = Math.atan2(p.y - a.y, (p.x - a.x) * d.facing)
+        if (i !== 1) {
+            const base = i === 7 || i === 9 ? pts[1].angle + Math.PI : a.angle
+            const v = angle - base
+            const delta = Math.atan2(Math.sin(v), Math.cos(v))
+            if (i === 2) angle = base + clamp(delta, -0.72, 0.72)
+            else if (i === 4 || i === 6) angle = base + clamp(delta, -2.62, -0.06)
+            else if (i === 8 || i === 10) angle = base + clamp(delta, 0.06, 2.52)
+            else if (i >= 7) angle = base + clamp(delta, -2.22, 0.55)
+        }
+        p.angle = angle
+        p.x = a.x + d.facing * p.length * Math.cos(angle)
+        p.y = a.y + p.length * Math.sin(angle)
+    }
+}
+function shift(points, x, y) {
+    for (const p of points) {
+        p.x += x
+        p.y += y
+    }
+}
+function solid(g, x, y) {
+    return g.solid(Math.floor(x / g.tileW), Math.floor(y / g.tileH))
+}
+function collide(g, p) {
+    const { tileW: w, tileH: h } = g
+    const x = p.x,
+        y = p.y,
+        r = p.r
+    if (solid(g, x, y)) {
+        const l = Math.floor(x / w) * w,
+            t = Math.floor(y / h) * h
+        if (p.px <= l) p.x = l - r
+        else if (p.px >= l + w) p.x = l + w + r
+        else p.y = p.py < t + h / 2 ? t - r : t + h + r
+    } else {
+        if (solid(g, x - r, y)) p.x = Math.floor(x / w) * w + r
+        else if (solid(g, x + r, y)) p.x = (Math.floor(x / w) + 1) * w - r - 0.001
+        if (solid(g, x, y - r)) p.y = Math.floor(y / h) * h + r
+        else if (solid(g, x, y + r)) p.y = (Math.floor(y / h) + 1) * h - r - 0.001
+    }
+    return x !== p.x || y !== p.y
+}
+function clamp(x, a, b) {
+    return Math.max(a, Math.min(x, b))
+}
