@@ -3,7 +3,7 @@ import { setEffectGrid, contactDust, prepareEffects } from './effects'
 import * as PIXI from 'pixi.js'
 import { hashString } from '../core/random'
 import { Map } from '../game/map'
-import { items, renderer, theme, tiles } from './app'
+import { backdrop, items, renderer, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
 import { getView, isLargeMap, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
@@ -50,6 +50,8 @@ export function renderMap() {
     setEffectGrid(grid)
     setShadowGrid(grid)
     setRigGrid(grid)
+    // The folklore backdrop is the clear colour. Avoid drawing a second full-screen quad.
+    backdrop.visible = theme.id !== 'folklore'
     if (theme.id === 'folklore') {
         prepareLight(renderer)
         prepareInventory()

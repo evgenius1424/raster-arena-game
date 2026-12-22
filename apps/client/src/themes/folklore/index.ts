@@ -10,7 +10,7 @@ import { folkloreWeapon } from './weapons'
 export const folklore: ThemePack = {
     id: 'folklore',
     name: 'Firebird Vespers',
-    clearColor: 0x0c0a10,
+    clearColor: 0x110f1b,
     bakeMap: bakeFolkloreMap,
     background: folkloreBackground,
     weather: {
