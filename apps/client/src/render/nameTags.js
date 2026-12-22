@@ -29,7 +29,7 @@ export function updateNameTags(remotes) {
     const seen = new Set()
     for (const { player } of remotes) {
         const name = Match.nameOf(player.id)
-        if (name === '?' || (player.dead && theme.id !== 'folklore')) continue
+        if (name === '?' || (player.dead && !theme.bakeCombatArt)) continue
         seen.add(player.id)
         // Keep the same text texture across deaths and release it when the player leaves.
         const tag = tagFor(player.id)

@@ -48,6 +48,7 @@ const tones = {
     gingerbread: 0xd99a62,
     lacquer: 0xe08a5c,
     bamboo: 0xc3c47e,
+    indigo: 0x8fa9c9,
     walnut: 0xc79a62,
     madder: 0xdc7954,
     malachite: 0x7fb8a6,

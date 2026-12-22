@@ -1,20 +1,18 @@
 import { createRandom, type Rng } from '../../core/random'
 import { createArt, disc, fill, grain, radial, rect, rgba, shade, vGradient } from '../canvas'
-import { forEachSolid, openFloors, paintContacts, surfaces, type Run } from '../grid'
+import { forEachSolid, openFloors, paintContacts, surfaces } from '../grid'
 import { materialAt, materials, paintPlatforms } from '../materials'
 import { addProps, furnishBays, lampPool, placeProps } from '../props'
 import { sceneryLayer } from '../scenery'
 import type { Bulb, LiveMap, MapGrid, Point } from '../types'
 import { CRANES, drawCranes } from './cranes'
-import { HANGING, bambooGrove, cherryTree, drum, foldingScreen, stoneLantern } from './decorations'
+import { HANGING, bambooGrove, drum, stoneLantern } from './decorations'
 import { blossom, paintShore, paintSky } from './landscape'
+import { PLATFORMS, paintStonework } from './masonry'
 import { S } from './palette'
 
 type Ctx = CanvasRenderingContext2D
 
-const STONES = ['#343a55', '#3c4360', '#444b68', '#2f3550', '#3f4059', '#38425a']
-const MORTAR = '#1d2136'
-const COURSE = 8
 const LANTERNS = ['#ffb066', '#ff9a86', '#ffd890', '#ffa9b9']
 const SWAG = 32
 const PER_SWAG = 2
@@ -22,7 +20,8 @@ const LONGEST_STRING = 14
 const TILE_PITCH = 8
 const EAVE = 4.4
 const PETALS = ['#f7bccb', '#fbd5de', '#e996b0', '#fff0f3']
-const FURNITURE = [cherryTree, stoneLantern, bambooGrove, foldingScreen, drum, stoneLantern]
+const CALM_BELOW = 0.67
+const FURNITURE = [stoneLantern, bambooGrove, drum, stoneLantern]
 
 export function bakeSakuraMap(map: MapGrid, seed: number, density: number, live?: LiveMap) {
     const w = map.cols * map.tileW,
@@ -39,7 +38,7 @@ export function bakeSakuraMap(map: MapGrid, seed: number, density: number, live?
     paintContacts(ctx, map)
     ctx.globalAlpha = 1
     paintStonework(ctx, map, createRandom(seed ^ 0xa45))
-    paintPlatforms(ctx, map, 'sakura')
+    paintPlatforms(ctx, map, 'sakura', PLATFORMS)
     paintTeams(ctx, map)
     grain(ctx, 0, 0, w, h, 0.09, density, !!live?.scenery)
     paintRafters(ctx, map)
@@ -118,6 +117,7 @@ function paintBranches(ctx: Ctx, map: MapGrid, rng: Rng) {
     const { tileW: w, tileH: h } = map
     const taken: Point[] = []
     for (const { x, y, dx } of surfaces(map).walls) {
+        if (y > map.rows * h * CALM_BELOW) continue
         const near = taken.some((p) => Math.abs(p.x - x) < 130 && Math.abs(p.y - y) < 96)
         if (near || rng() > 0.2) continue
         const col = Math.floor(x / w) + (dx > 0 ? 0 : -1)
@@ -162,64 +162,6 @@ function paintFlower(ctx: Ctx, x: number, y: number, r: number, turn: number) {
         disc(ctx, '#ffeaf0', x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.48)
     }
     disc(ctx, '#d4688c', x, y, r * 0.28)
-}
-
-function paintStonework(ctx: Ctx, map: MapGrid, rng: Rng) {
-    const { tileW: w, tileH: h } = map
-    const area = new Path2D()
-    for (const { row, from, to } of solidRuns(map))
-        area.rect(from * w, row * h, (to - from + 1) * w, h)
-    ctx.save()
-    ctx.fillStyle = MORTAR
-    ctx.fill(area)
-    ctx.clip(area)
-    for (let y = 0; y < map.rows * h; y += COURSE) {
-        for (let x = -rng() * 12; x < map.cols * w; ) {
-            const width = 9 + rng() * 13
-            const near = (dx: number) => map.solid(clampCol(map, (x + dx) / w), Math.floor(y / h))
-            if (near(0) || near(width)) paintStone(ctx, x, y, width, rng)
-            x += width
-        }
-    }
-    ctx.restore()
-    forEachSolid(map, (col, row) => {
-        if (!map.solid(col, row + 1)) rect(ctx, '#151829', col * w, row * h + h - 2, w, 2)
-    })
-}
-
-function paintStone(ctx: Ctx, x: number, y: number, width: number, rng: Rng) {
-    const j = () => (rng() - 0.5) * 2.2
-    const color = STONES[Math.floor(rng() * STONES.length)]!
-    const l = x + 0.6,
-        r = x + width - 0.5,
-        b = y + COURSE - 0.5
-    const top = `${l + j()} ${y + 0.6 + rng() * 0.8} L${x + width * 0.5} ${y + 0.4} L${r + j()} ${y + 0.6 + rng() * 0.8}`
-    fill(
-        ctx,
-        color,
-        `M${top} L${r + 0.3} ${y + COURSE * 0.55} L${r + j()} ${b} L${l + j()} ${b} L${l - 0.3} ${y + COURSE * 0.5}Z`,
-    )
-    ctx.strokeStyle = rgba(shade(color, 0.4), 0.42)
-    ctx.lineWidth = 0.7
-    ctx.stroke(new Path2D(`M${l + 1.4} ${y + 1.5} L${r - 1.6} ${y + 1.4}`))
-    if (rng() < 0.07) disc(ctx, '#5f7560aa', x + rng() * width, y + 2 + rng() * 5, 1 + rng() * 1.4)
-}
-
-function clampCol(map: MapGrid, col: number) {
-    return Math.max(0, Math.min(map.cols - 1, Math.floor(col)))
-}
-
-function solidRuns(map: MapGrid) {
-    const runs: Run[] = []
-    for (let row = 0; row < map.rows; row++)
-        for (let from = 0; from < map.cols; from++) {
-            if (!map.solid(from, row)) continue
-            let to = from
-            while (to + 1 < map.cols && map.solid(to + 1, row)) to++
-            runs.push({ row, from, to })
-            from = to
-        }
-    return runs
 }
 
 function paintTeams(ctx: Ctx, map: MapGrid) {

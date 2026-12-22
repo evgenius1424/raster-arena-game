@@ -1,6 +1,5 @@
 import { createRandom } from '../../core/random'
 import { disc, fill, radial, rect, shade } from '../canvas'
-import { blossom } from './landscape'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -140,28 +139,6 @@ export function stoneLantern(ctx: Ctx, x: number, y: number) {
     rect(ctx, '#8da273', x - 11, y - 1.8, 8, 1.8)
 }
 
-export function cherryTree(ctx: Ctx, x: number, y: number) {
-    const rng = createRandom(0x5a2 ^ (x * 7 + y))
-    ctx.strokeStyle = TRUNK
-    for (const [path, width] of [
-        [
-            `M${x - 2} ${y} Q${x + 5} ${y - 14} ${x - 2} ${y - 27} Q${x - 7} ${y - 36} ${x - 14} ${y - 40}`,
-            4.6,
-        ],
-        [`M${x} ${y - 20} Q${x + 8} ${y - 28} ${x + 17} ${y - 34}`, 2.8],
-        [`M${x - 3} ${y - 28} Q${x} ${y - 38} ${x + 5} ${y - 44}`, 2.2],
-    ] as const) {
-        ctx.lineWidth = width
-        ctx.stroke(new Path2D(path))
-    }
-    for (const [dx, dy, rx, ry] of [
-        [16, 38, 14, 8],
-        [-15, 42, 15, 9],
-        [2, 51, 17, 9],
-    ] as const)
-        blossom(ctx, x + dx, y - dy, rx, ry, ['#c983a4', '#e6a9c0', '#f8d4de'], rng)
-}
-
 export function bambooGrove(ctx: Ctx, x: number, y: number) {
     for (const [dx, height, color] of [
         [-15, 54, '#90a37f'],
@@ -219,33 +196,4 @@ export function drum(ctx: Ctx, x: number, y: number) {
             y - 21 + Math.sin(i * 0.449) * 10.7,
             0.8,
         )
-}
-
-export function foldingScreen(ctx: Ctx, x: number, y: number) {
-    for (let i = 0; i < 4; i++) {
-        const left = x - 30 + i * 15
-        const lean = i % 2 ? 2.4 : 0
-        const panel = `M${left} ${y - 35 + lean} L${left + 15} ${y - 35 + 2.4 - lean} V${y - 2.4 + lean} L${left} ${y - lean}Z`
-        fill(ctx, i % 2 ? '#d8bc84' : '#ead3a0', panel)
-        ctx.strokeStyle = '#6b4348'
-        ctx.lineWidth = 1.3
-        ctx.stroke(new Path2D(panel))
-    }
-    ctx.strokeStyle = '#8b6a5e'
-    ctx.lineWidth = 2
-    ctx.stroke(
-        new Path2D(
-            `M${x - 28} ${y - 8} Q${x - 14} ${y - 26} ${x + 2} ${y - 20} T${x + 27} ${y - 28}`,
-        ),
-    )
-    for (const [dx, dy, r] of [
-        [-22, 17, 3.4],
-        [-12, 24, 4],
-        [3, 22, 3.6],
-        [13, 20, 3],
-        [24, 28, 3.6],
-    ] as const) {
-        disc(ctx, '#d58ea6', x + dx, y - dy, r)
-        disc(ctx, '#f3c6d0', x + dx - 0.8, y - dy - 1, r * 0.6)
-    }
 }
