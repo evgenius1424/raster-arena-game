@@ -1,214 +1,201 @@
-import { createRandom, type Rng } from '../../core/random'
-import { createArt, disc, fill, grain, radial, rect, rgba, shade, vGradient } from '../canvas'
-import { forEachSolid, openFloors, paintContacts, surfaces, type Run } from '../grid'
-import { materialAt, materials, paintPlatforms } from '../materials'
-import { addProps, furnishBays, lampPool, placeProps } from '../props'
+import { weatherRandom } from '../../render/random'
+import { createArt, disc, fill, rect, grain, vGradient, shade } from '../canvas'
+import { forEachSolid, surfaces, type Run } from '../grid'
+import { materialAt } from '../materials'
 import { sceneryLayer } from '../scenery'
-import type { Bulb, LiveMap, MapGrid, Point } from '../types'
-import { CRANES, drawCranes } from './cranes'
-import { HANGING, bambooGrove, cherryTree, drum, foldingScreen, stoneLantern } from './decorations'
-import { blossom, paintShore, paintSky } from './landscape'
-import { S } from './palette'
+import type { LiveMap, MapGrid } from '../types'
 
 type Ctx = CanvasRenderingContext2D
-
-const STONES = ['#343a55', '#3c4360', '#444b68', '#2f3550', '#3f4059', '#38425a']
-const MORTAR = '#1d2136'
-const COURSE = 8
-const LANTERNS = ['#ffb066', '#ff9a86', '#ffd890', '#ffa9b9']
-const SWAG = 32
-const PER_SWAG = 2
-const LONGEST_STRING = 14
-const TILE_PITCH = 8
-const EAVE = 4.4
-const PETALS = ['#f7bccb', '#fbd5de', '#e996b0', '#fff0f3']
-const FURNITURE = [cherryTree, stoneLantern, bambooGrove, foldingScreen, drum, stoneLantern]
+type Rand = () => number
 
 export function bakeSakuraMap(map: MapGrid, seed: number, density: number, live?: LiveMap) {
-    const w = map.cols * map.tileW,
-        h = map.rows * map.tileH
-    const { canvas, ctx } = createArt(w, h, density)
-    sceneryLayer(ctx, map, density, live, 0.3, (c) => paintSky(c, w, h, createRandom(seed ^ 0xa40)))
-    sceneryLayer(ctx, map, density, live, 0.6, (c) =>
-        paintShore(c, w, h, createRandom(seed ^ 0xa41)),
-    )
-    const lamps = paintLamps(ctx, map, createRandom(seed ^ 0xa42), density, live)
-    furnishBays(ctx, map, createRandom(seed ^ 0xa43), FURNITURE)
-    paintBranches(ctx, map, createRandom(seed ^ 0xa44))
-    ctx.globalAlpha = 0.5
-    paintContacts(ctx, map)
-    ctx.globalAlpha = 1
-    paintStonework(ctx, map, createRandom(seed ^ 0xa45))
-    paintPlatforms(ctx, map, 'sakura')
-    paintTeams(ctx, map)
-    grain(ctx, 0, 0, w, h, 0.09, density, !!live?.scenery)
-    paintRafters(ctx, map)
-    paintRoofs(ctx, map)
-    paintFallenPetals(ctx, map, createRandom(seed ^ 0xa46))
-    const hung = placeProps(map, seed, lamps, HANGING)
-    paintLanternStrings(ctx, map, createRandom(seed ^ 0xa47), [...lamps, ...hung], live)
-    addProps(ctx, map, seed, density, live, lamps, HANGING)
-    if (live) live.flyover = craneFlight(h, density)
-    return canvas
-}
-
-export function sakuraBackground(w: number, h: number, density: number) {
-    const { ctx, canvas } = createArt(w, h, density)
-    ctx.fillStyle = vGradient(ctx, 0, h, [
-        [0, '#1b1d33'],
-        [1, '#33263f'],
-    ])
-    ctx.fillRect(0, 0, w, h)
-    return canvas
-}
-
-function craneFlight(height: number, density: number) {
-    const { canvas, ctx } = createArt(CRANES.width, CRANES.height, density)
-    drawCranes(ctx)
-    return {
-        art: { canvas, density, pivot: { x: CRANES.width / 2, y: CRANES.height / 2 } },
-        y: height * 0.22,
-        bob: 7,
-        crossMs: 32000,
-        everyMs: 64000,
-    }
-}
-
-function paintLamps(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?: LiveMap) {
-    const lamps: Point[] = []
-    for (const { from, to, row } of surfaces(map).ceilings) {
-        if (to <= from || rng() > 0.45) continue
-        const x = ((from + to + 1) * map.tileW) / 2,
-            y = (row + 1) * map.tileH + 11
-        lampPool(ctx, map, density, live, { x, y }, 38, true, (c) => {
-            c.fillStyle = radial(c, x, y, 38, [
-                [0, '#ff9c4a30'],
-                [0.2, '#ff9c4a4c'],
-                [0.5, '#ff8f4826'],
-                [1, '#ff884000'],
-            ])
-            c.fillRect(x - 38, y - 38, 76, 76)
-        })
-        lamps.push({ x, y })
-        paintLantern(ctx, x, y)
-    }
-    return lamps
-}
-
-function paintLantern(ctx: Ctx, x: number, y: number) {
-    rect(ctx, S.ink, x - 0.5, y - 11, 1, 5)
-    ctx.fillStyle = radial(ctx, x, y, 8, [
-        [0, '#fff6d8'],
-        [0.55, '#ffd58c'],
-        [1, '#ee9558'],
-    ])
-    ctx.beginPath()
-    ctx.ellipse(x, y, 5.6, 6.2, 0, 0, Math.PI * 2)
-    ctx.fill()
-    for (const dy of [-3.4, -1.1, 1.1, 3.4]) {
-        const half = 5.5 * Math.sqrt(1 - (dy / 6.4) ** 2)
-        rect(ctx, '#b3623f80', x - half, y + dy - 0.25, half * 2, 0.5)
-    }
-    rect(ctx, S.ink, x - 3, y - 7.2, 6, 1.8)
-    rect(ctx, S.ink, x - 3, y + 5.4, 6, 1.8)
-    rect(ctx, '#a8404a', x - 0.5, y + 7.2, 1, 3)
-}
-
-function paintBranches(ctx: Ctx, map: MapGrid, rng: Rng) {
-    const { tileW: w, tileH: h } = map
-    const taken: Point[] = []
-    for (const { x, y, dx } of surfaces(map).walls) {
-        const near = taken.some((p) => Math.abs(p.x - x) < 130 && Math.abs(p.y - y) < 96)
-        if (near || rng() > 0.2) continue
-        const col = Math.floor(x / w) + (dx > 0 ? 0 : -1)
-        const row = y / h
-        const clear = [0, 1].every((c) =>
-            [-1, 0, 1].every(
-                (r) => !map.solid(col + c * dx, row + r) && !map.reserved?.(col + c * dx, row + r),
-            ),
-        )
-        if (!clear) continue
-        taken.push({ x, y })
-        paintBranch(ctx, x, y + h * 0.7, dx, 38 + rng() * 14, rng)
-    }
-}
-
-function paintBranch(ctx: Ctx, x: number, y: number, dx: number, length: number, rng: Rng) {
-    const at = (t: number, lift: number) => [x + dx * length * t, y - lift] as const
-    const path = (...points: (readonly [number, number])[]) =>
-        new Path2D('M' + points.map(([a, b]) => `${a} ${b}`).join(' L'))
-    ctx.strokeStyle = '#54394b'
-    ctx.lineWidth = 3
-    ctx.stroke(path(at(-0.04, 0), at(0.3, 7), at(0.55, 6)))
-    ctx.lineWidth = 1.7
-    ctx.stroke(path(at(0.52, 6), at(0.78, 13), at(1, 12)))
-    ctx.stroke(path(at(0.3, 7), at(0.46, 17), at(0.62, 21)))
-    for (const [t, lift, r] of [
-        [0.3, 9, 4.6],
-        [0.56, 8, 5],
-        [0.6, 20, 5.6],
-        [0.8, 13, 5],
-        [0.99, 11, 4.4],
-    ] as const) {
-        const [bx, by] = at(t, lift)
-        blossom(ctx, bx, by, r * 1.35, r, ['#cb7f9f', '#eaa6bd', '#f9d3dd'], rng)
-        paintFlower(ctx, bx + (rng() - 0.5) * r, by + (rng() - 0.5) * r, 2.5, rng() * 6)
-    }
-}
-
-function paintFlower(ctx: Ctx, x: number, y: number, r: number, turn: number) {
-    for (let i = 0; i < 5; i++) {
-        const a = turn + (i * Math.PI * 2) / 5
-        disc(ctx, '#ffeaf0', x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.48)
-    }
-    disc(ctx, '#d4688c', x, y, r * 0.28)
-}
-
-function paintStonework(ctx: Ctx, map: MapGrid, rng: Rng) {
-    const { tileW: w, tileH: h } = map
-    const area = new Path2D()
-    for (const { row, from, to } of solidRuns(map))
-        area.rect(from * w, row * h, (to - from + 1) * w, h)
-    ctx.save()
-    ctx.fillStyle = MORTAR
-    ctx.fill(area)
-    ctx.clip(area)
-    for (let y = 0; y < map.rows * h; y += COURSE) {
-        for (let x = -rng() * 12; x < map.cols * w; ) {
-            const width = 9 + rng() * 13
-            const near = (dx: number) => map.solid(clampCol(map, (x + dx) / w), Math.floor(y / h))
-            if (near(0) || near(width)) paintStone(ctx, x, y, width, rng)
+    const { tileW: w, tileH: h } = map,
+        W = w * map.cols,
+        H = h * map.rows
+    const { canvas, ctx: c } = createArt(W, H, density)
+    const r = weatherRandom(seed ^ 371)
+    sceneryLayer(c, map, density, live, 0.56, (ctx) => mist(ctx, W, H, weatherRandom(seed ^ 81)))
+    cherry(c, 29, 13, 1.31, 73, 0, weatherRandom(seed ^ 51))
+    for (const { row, from, to } of solidRuns(map)) {
+        const y = row * h,
+            start = from * w,
+            end = (to + 1) * w
+        rect(c, '#202532', start, y, end - start, h)
+        for (let x = start; x < end; ) {
+            const width = end - x < 44 ? end - x : Math.floor(18 + r() * 20)
+            stone(c, x, y, width, h, r)
             x += width
         }
     }
-    ctx.restore()
-    forEachSolid(map, (col, row) => {
-        if (!map.solid(col, row + 1)) rect(ctx, '#151829', col * w, row * h + h - 2, w, 2)
-    })
+    for (const { from, to, row } of surfaces(map).platforms) {
+        const kind = materialAt(map, 'sakura', from, row)
+        if (kind !== 'stone') panel(c, from * w, row * h, (to - from + 1) * w, kind === 'lacquer')
+    }
+    for (const { from, to, row } of surfaces(map).floors) {
+        const x = from * w,
+            y = row * h,
+            width = (to + 1 - from) * w
+        rect(c, '#202233', x, y, width, 3)
+        rect(c, '#f3d9a1', x, y, width, 0.9)
+        for (let i = 4; i < width; i += 8) {
+            disc(c, '#212738', x + i, y + 2, 2.4)
+            stroke(c, `M${x + i - 1.6} ${y + 2}a1.6 1.6 0 1 0 3.2 0`, '#a4a4a1', 0.58)
+            rect(c, '#e4d6b2', x + i - 1, y + 0.6, 2, 0.75)
+        }
+    }
+    for (const x of [0, W - 32]) screen(c, x, H)
+    paintTeams(c, map)
+    grain(c, 0, 0, W, H, 0.13, density, !!live?.scenery)
+    return canvas
 }
-
-function paintStone(ctx: Ctx, x: number, y: number, width: number, rng: Rng) {
-    const j = () => (rng() - 0.5) * 2.2
-    const color = STONES[Math.floor(rng() * STONES.length)]!
-    const l = x + 0.6,
-        r = x + width - 0.5,
-        b = y + COURSE - 0.5
-    const top = `${l + j()} ${y + 0.6 + rng() * 0.8} L${x + width * 0.5} ${y + 0.4} L${r + j()} ${y + 0.6 + rng() * 0.8}`
-    fill(
-        ctx,
-        color,
-        `M${top} L${r + 0.3} ${y + COURSE * 0.55} L${r + j()} ${b} L${l + j()} ${b} L${l - 0.3} ${y + COURSE * 0.5}Z`,
-    )
-    ctx.strokeStyle = rgba(shade(color, 0.4), 0.42)
-    ctx.lineWidth = 0.7
-    ctx.stroke(new Path2D(`M${l + 1.4} ${y + 1.5} L${r - 1.6} ${y + 1.4}`))
-    if (rng() < 0.07) disc(ctx, '#5f7560aa', x + rng() * width, y + 2 + rng() * 5, 1 + rng() * 1.4)
+export function sakuraBackground(w: number, h: number, density: number) {
+    const { canvas, ctx } = createArt(w, h, density)
+    rect(ctx, '#262836', 0, 0, w, h)
+    return canvas
 }
-
-function clampCol(map: MapGrid, col: number) {
-    return Math.max(0, Math.min(map.cols - 1, Math.floor(col)))
+function stroke(c: Ctx, d: string, color: string, width = 0.6) {
+    c.strokeStyle = color
+    c.lineWidth = width
+    c.stroke(new Path2D(d))
 }
-
+function stone(c: Ctx, x: number, y: number, w: number, h: number, r: Rand) {
+    c.save()
+    c.translate(x, y)
+    const t = shade(r() < 0.3 ? '#685856' : '#465462', r() * 0.24 - 0.11)
+    const a = 1 + r() * 4,
+        b = 1 + r() * 4
+    const d = `M.6 ${a}L${a} .5H${w - b}L${w - 0.5} ${b}L${w - 1} 12L${w - a} 15L${b} 15.4L.6 13Z`
+    c.fillStyle = vGradient(c, 0, h, [
+        [0, shade(t, 0.25)],
+        [0.24, t],
+        [1, shade(t, -0.42)],
+    ])
+    c.fill(new Path2D(d))
+    c.clip(new Path2D(d))
+    stroke(c, `M.9 13V${a}L${a} .9H${w - b}`, '#ead2a876', 0.85)
+    for (let i = 0; i < 35; i++) {
+        const u = r() * w,
+            v = r() * h
+        stroke(
+            c,
+            `M${u} ${v}l${r() * 6} ${-r() * 1.7}`,
+            r() < 0.5 ? '#131a292e' : '#d7e6da21',
+            0.24 + r() * 0.7,
+        )
+    }
+    if (r() < 0.055)
+        stroke(c, `M${w * 0.35} 0l4 4 -2 2 6 3 -2 5 5 3m-3 -10l4 -3 8 1`, '#deb270', 0.74)
+    c.restore()
+}
+function panel(c: Ctx, x: number, y: number, w: number, red: boolean) {
+    c.save()
+    c.translate(x, y)
+    rect(c, red ? '#732f32' : '#274653', 0, 0, w, 16)
+    c.beginPath()
+    c.rect(1, 3, w - 2, 10)
+    c.clip()
+    for (let j = 0; j < 3; j++)
+        for (let i = j % 2 ? 0 : 8; i < w + 8; i += 16)
+            for (const radius of [3, 5, 7, 9]) {
+                c.beginPath()
+                c.arc(i, 10 + j * 5, radius, Math.PI, 2 * Math.PI)
+                c.fillStyle = red ? '#752f30' : '#234555'
+                c.fill()
+                c.strokeStyle = red ? '#d99263' : '#94b4ac'
+                c.lineWidth = 0.6
+                c.stroke()
+            }
+    c.restore()
+    for (const a of [x + 1, x + w - 5]) {
+        rect(c, '#322430', a, y + 2, 4, 13)
+        rect(c, '#ce9959', a + 1, y + 2, 1.5, 12)
+    }
+}
+function mist(c: Ctx, w: number, h: number, r: Rand) {
+    c.fillStyle = vGradient(c, 0, h, [
+        [0, '#8baebb'],
+        [0.32, '#f5e8d1'],
+        [0.49, '#ffd3b3'],
+        [0.72, '#b8cbd0'],
+        [1, '#93b3bf'],
+    ])
+    c.fillRect(0, 0, w, h)
+    disc(c, '#dc8060', w * 0.685, h * 0.255, 12)
+    for (let i = 0; i < 95; i++)
+        rect(c, '#fff6df70', r() * w, r() * h * 0.46, 10 + r() * 108, 0.3 + r() * 0.69)
+    for (let j = 0; j < 4; j++) {
+        let drift = 0
+        for (let x = 0; x < w; x++) {
+            drift = drift * 0.95 + (r() - 0.5) * 2
+            const y =
+                h *
+                    (0.41 +
+                        j * 0.095 +
+                        0.057 * Math.sin(x * 0.013 + j * 3) +
+                        0.025 * Math.cos(x * 0.033 + j * 1.6)) +
+                drift
+            const color = ['#9c98a6', '#8093a1', '#557386', '#39566a'][j]!
+            c.fillStyle = vGradient(c, y, y + 75, [
+                [0, color],
+                [1, color + '00'],
+            ])
+            c.fillRect(x, y, 1.05, 75)
+            if (j > 1 && r() < 0.32) {
+                const tall = r() * r() * j * 6
+                fill(c, color, `M${x - 1.6} ${y}l1.6 ${-tall} 1.6 ${tall}`)
+            }
+        }
+    }
+    for (let i = 0; i < 560; i++) {
+        const y = h * (0.8 + 0.2 * r()),
+            x = r() * w
+        rect(c, r() < 0.57 ? '#fbf2da77' : '#57778c44', x, y, r() * 32, 0.3 + r() * 0.56)
+    }
+}
+function cherry(c: Ctx, x: number, y: number, angle: number, len: number, depth: number, r: Rand) {
+    const X = x + Math.sin(angle) * len,
+        Y = y + Math.cos(angle) * len
+    const d = `M${x} ${y}l${(X - x) * 0.47} ${(Y - y) * 0.47 + len * 0.09} L${X} ${Y}`
+    stroke(c, d, '#45313a', len * 0.093)
+    stroke(c, d, '#915f53', len * 0.019)
+    if (depth < 4) {
+        const u = x + (X - x) * 0.47,
+            v = y + (Y - y) * 0.47 + len * 0.09
+        stroke(c, `M${u} ${v}q5 -10 15 -13l4 -6m-5 7l9 -2`, '#4c323a', 1)
+        for (let i = 0; i < 9; i++)
+            disc(
+                c,
+                i % 2 ? '#d97183' : '#ffe6dc',
+                u + 16 + r() * 10,
+                v - 12 - r() * 8,
+                1 + r() * 1.75,
+            )
+    }
+    if (depth < 5) {
+        cherry(c, X, Y, angle + r() * 0.52 - 0.31, len * 0.78, depth + 1, r)
+        cherry(c, X, Y, angle - r() * 0.69 - 0.15, len * 0.63, depth + 1, r)
+    }
+    if (depth >= 3)
+        for (let k = 0; k < 4; k++) {
+            const u = X + r() * 20 - 10,
+                v = Y + r() * 14 - 7,
+                size = 1 + r() * 2.4
+            stroke(c, `M${X} ${Y}L${u} ${v}`, '#814451', 0.65)
+            const color = ['#fbe5da', '#e7929b', '#ffd4ca'][k % 3]!
+            for (let j = 0; j < 5; j++) {
+                const t = j * 1.257 + u
+                disc(
+                    c,
+                    color,
+                    u + Math.cos(t) * size * 0.75,
+                    v + Math.sin(t) * size * 0.75,
+                    size * 0.63,
+                )
+            }
+            disc(c, '#b74b62', u, v, size * 0.42)
+            disc(c, '#f5c27e', u - 0.5, v, size * 0.2)
+        }
+}
 function solidRuns(map: MapGrid) {
     const runs: Run[] = []
     for (let row = 0; row < map.rows; row++)
@@ -232,112 +219,34 @@ function paintTeams(ctx: Ctx, map: MapGrid) {
     })
 }
 
-function paintRafters(ctx: Ctx, map: MapGrid) {
-    const { tileW: w, tileH: h } = map
-    for (const { from, to, row } of surfaces(map).ceilings) {
-        if (row === 0 || materialAt(map, 'sakura', from, row) === 'bamboo') continue
-        const y = (row + 1) * h
-        rect(ctx, '#4d3440', from * w, y - 2.4, (to - from + 1) * w, 2.4)
-        for (let x = from * w + 4; x < (to + 1) * w; x += TILE_PITCH) {
-            rect(ctx, '#6d4849', x - 1.7, y - 1, 3.4, 3.8)
-            rect(ctx, '#d9c3a6', x - 1.1, y + 0.3, 2.2, 1.9)
-        }
-    }
-}
-
-function paintRoofs(ctx: Ctx, map: MapGrid) {
-    const { tileW: w, tileH: h } = map
-    for (const { from, to, row } of surfaces(map).floors) {
-        const y = row * h
-        const width = (to - from + 1) * w
-        if (materialAt(map, 'sakura', from, row) === materials.sakura[0]) {
-            rect(ctx, '#232843', from * w, y, width, EAVE)
-            rect(ctx, '#0f122455', from * w, y + EAVE, width, 3.4)
-            for (let x = from * w + TILE_PITCH / 2; x < (to + 1) * w; x += TILE_PITCH) {
-                rect(ctx, '#5a6488', x - 1.9, y + 1, 3.8, EAVE - 1)
-                disc(ctx, '#232843', x, y + EAVE + 0.5, 3)
-                disc(ctx, '#7a86ac', x, y + EAVE + 0.4, 2.2)
-                disc(ctx, '#3d4568', x, y + EAVE + 0.5, 1.1)
-            }
-        } else rect(ctx, S.ink, from * w, y, width, 2.6)
-        rect(ctx, '#f4e9ea', from * w, y, width, 1.4)
-    }
-}
-
-function paintFallenPetals(ctx: Ctx, map: MapGrid, rng: Rng) {
-    const { tileW: w, tileH: h } = map
-    const open = openFloors(map)
-    for (const { from, to, row } of surfaces(map).floors) {
-        for (let col = from; col <= to; col++) {
-            const y = row * h
-            const lies = open[col] === row
-            if (lies) {
-                rect(ctx, '#fbd3dd', col * w, y, w, 1.6)
-                paintDrift(ctx, col * w, y, w, rng)
-            }
-            for (let i = 0; i < (lies ? 9 : 2); i++)
-                paintPetal(ctx, (col + rng()) * w, y + 1 + rng() ** 2 * 9, 1.5, rng)
-        }
-    }
-}
-
-function paintDrift(ctx: Ctx, x: number, y: number, w: number, rng: Rng) {
-    let path = `M${x} ${y} V${y + 1.6}`
-    for (let i = 1; i <= 4; i++) {
-        const right = x + (i * w) / 4
-        path += ` Q${right - w / 8} ${y + 1.8 + rng() * 4.6} ${right} ${y + 1.6}`
-    }
-    fill(ctx, '#f4b4c6', `${path} V${y}Z`)
-}
-
-function paintPetal(ctx: Ctx, x: number, y: number, size: number, rng: Rng) {
-    ctx.fillStyle = PETALS[Math.floor(rng() * PETALS.length)]!
-    ctx.beginPath()
-    ctx.ellipse(x, y, size, size * 0.58, rng() * Math.PI, 0, Math.PI * 2)
-    ctx.fill()
-}
-
-function paintLanternStrings(ctx: Ctx, map: MapGrid, rng: Rng, taken: Point[], live?: LiveMap) {
-    const { tileW: w, tileH: h } = map
-    let next = 0
-    for (const { from, to, row } of surfaces(map).ceilings) {
-        const y = (row + 1) * h
-        const near = (from: number, to: number) =>
-            taken.some((p) => p.y >= y && p.y < y + h && p.x > from && p.x < to)
-        const [left, right] = [from * w, (to + 1) * w]
-        const short = to - from < LONGEST_STRING
-        if ((short && near(left, right)) || rng() > 0.4) continue
-        for (let x = left; x < right; x += SWAG) {
-            if (near(x - SWAG / 2, x + SWAG * 1.5)) continue
-            ctx.strokeStyle = '#3b2b3f'
-            ctx.lineWidth = 0.9
-            ctx.stroke(new Path2D(`M${x} ${y} Q${x + SWAG / 2} ${y + 10} ${x + SWAG} ${y}`))
-            for (let i = 0; i < PER_SWAG; i++) {
-                const t = (i + 0.5) / PER_SWAG
-                const bulb = {
-                    x: x + t * SWAG,
-                    y: y + 20 * t * (1 - t) + 3.4,
-                    color: LANTERNS[next++ % LANTERNS.length]!,
-                }
-                paintPaperBulb(ctx, bulb, !live)
-                live?.bulbs.push(bulb)
-            }
-        }
-    }
-}
-
-function paintPaperBulb(ctx: Ctx, { x, y, color }: Bulb, lit: boolean) {
-    if (lit) {
-        ctx.fillStyle = radial(ctx, x, y, 7, [
-            [0, rgba(color, 0.55)],
-            [1, rgba(color, 0)],
+function screen(c: Ctx, x: number, h: number) {
+    c.save()
+    c.translate(x, 0)
+    rect(c, '#2c2025', 0, 0, 32, h)
+    for (let y = 0; y < h; y += 80) {
+        c.fillStyle = vGradient(c, y, y + 80, [
+            [0, '#493338'],
+            [0.46, '#be8155'],
+            [1, '#674445'],
         ])
-        ctx.fillRect(x - 7, y - 7, 14, 14)
+        c.fillRect(6, y, 20, 80)
+        for (let i = 0; i < 80; i += 8) {
+            rect(c, '#452730', 6, y + i, 20, 1.3)
+            rect(c, '#f3d09a', 6, y + i + 1.3, 20, 0.4)
+        }
+        for (let i = 10; i < 26; i += 6) rect(c, '#42242a', i, y, 1.1, 80)
+        for (const i of [1, 5, 26, 30]) rect(c, i % 2 ? '#9c6443' : '#d3a46b', i, y, 0.65, 80)
+        rect(c, '#241e28', 0, y, 32, 8)
+        rect(c, '#ae7949', 0, y + 7, 32, 0.75)
+        for (const i of [4, 28]) disc(c, '#d7ad72', i, y + 4, 1.3)
+        for (const s of [-1, 1]) {
+            c.save()
+            c.translate(16, y + 4)
+            c.scale(s, 1)
+            fill(c, '#29212a', 'M0 0H14L0 21Z')
+            stroke(c, 'M1 17L11 2H1ZM1 9L6 2M2 3L6 9', '#c59862', 0.62)
+            c.restore()
+        }
     }
-    ctx.fillStyle = shade(color, lit ? 0.15 : -0.12)
-    ctx.beginPath()
-    ctx.ellipse(x, y, 2.5, 3, 0, 0, Math.PI * 2)
-    ctx.fill()
-    rect(ctx, S.ink, x - 1.4, y - 3.5, 2.8, 1)
-    rect(ctx, S.ink, x - 1.4, y + 2.5, 2.8, 1)
+    c.restore()
 }

@@ -75,9 +75,9 @@ export const SAKURA_FX: FxStyle = {
         },
     },
     explosion: {
-        rocket: blast(38, 20, 140, 390, 0xfff0c9, flame, 0xa82c2c),
-        grenade: blast(38, 18, 128, 350, 0xfff3d8, 0xffa63a, 0xb0432c),
-        plasma: blast(12, 6, 70, 175, 0xffffff, 0x5f86dc, 0x34468f),
+        rocket: blast(38, 20, 140, 390, 0xfff0c9, flame, 0x741d32),
+        grenade: blast(38, 18, 128, 350, 0xfff3d8, 0xffa63a, 0x872729),
+        plasma: blast(12, 6, 70, 175, 0xffffff, 0x3650b5, 0x34468f),
         bfg: blast(60, 30, 165, 460, 0xfff4ff, 0xb45cff, 0x5b2fb0),
     },
     muzzle: {
@@ -134,7 +134,7 @@ function blast(
         core,
         fire,
         edge,
-        smoke: 0x8f8799,
-        light: { radius: reach, decay, attack: 0, power: 0.26 },
+        smoke: 0x49405a,
+        light: { radius: reach, decay, attack: 0, power: 0.135 },
     }
 }

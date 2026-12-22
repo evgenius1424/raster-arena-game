@@ -7,8 +7,8 @@ import { particleCount } from './fx'
 import { canvasTexture } from './textures'
 
 let ui = theme.ui
-const VESPERS_FONT = 'Vespers'
-let vespersReady = false
+const HUD_FONT = 'ArenaSerif'
+let atlasReady = false
 const MARGIN = 20
 const PANEL_W = 236
 const PANEL_H = 100
@@ -26,10 +26,10 @@ export function prepareInventory() {
 
 export function createHUD() {
     ui = theme.ui
-    if (theme.id === 'folklore' && !vespersReady) {
+    if (theme.bakeCombatArt && !atlasReady) {
         // Scores, inventory and ammo change during a fight. Bake their alphabet once.
         PIXI.BitmapFont.install({
-            name: VESPERS_FONT,
+            name: HUD_FONT,
             style: {
                 fontFamily: 'Georgia, serif',
                 fontSize: 46,
@@ -40,7 +40,7 @@ export function createHUD() {
             resolution: 2,
             skipKerning: true,
         })
-        vespersReady = true
+        atlasReady = true
     }
     const container = new PIXI.Container()
     const left = panelGroup()
@@ -264,11 +264,11 @@ function shieldIcon(color) {
 }
 
 function text(value, size, color, { weight = '600', spacing = 0, family = ui.font } = {}) {
-    if (theme.id === 'folklore' && family === ui.font)
+    if (theme.bakeCombatArt && family === ui.font)
         return new PIXI.BitmapText({
             text: value,
             style: {
-                fontFamily: VESPERS_FONT,
+                fontFamily: HUD_FONT,
                 fontSize: size,
                 fill: color,
                 letterSpacing: spacing,

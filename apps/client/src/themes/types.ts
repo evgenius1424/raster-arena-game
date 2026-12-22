@@ -280,6 +280,8 @@ export interface ThemePack {
     id: string
     name: string
     clearColor: number
+    bakeCombatArt?: boolean
+    solidBackdrop?: boolean
     bakeMap(map: MapGrid, seed: number, density: number, live?: LiveMap): HTMLCanvasElement
     background(width: number, height: number, density: number): HTMLCanvasElement
     sizes: CharacterSizes

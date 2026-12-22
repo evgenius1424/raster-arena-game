@@ -11,6 +11,8 @@ export const folklore: ThemePack = {
     id: 'folklore',
     name: 'Firebird Vespers',
     clearColor: 0x110f1b,
+    bakeCombatArt: true,
+    solidBackdrop: true,
     bakeMap: bakeFolkloreMap,
     background: folkloreBackground,
     weather: {
