@@ -36,6 +36,16 @@ npm run play
 
 Then open http://localhost:8080.
 
+## Play on your network
+
+```sh
+npm run lan
+```
+
+This builds the game, starts a server on your computer and prints a link such as `http://192.168.1.23:8080/play`. Anyone on the same network can open it and join. It needs [Rust](https://rustup.rs).
+
+Pick the match with the same words as the menu: `npm run lan team spire 3 bots`. If the link does not open for others, allow incoming connections in your firewall, and avoid guest Wi-Fi, which often keeps devices apart.
+
 ## Under the hood
 
 One Rust physics core runs natively on the server and as WebAssembly in the browser, with client-side prediction over WebRTC data channels. [PixiJS](https://pixijs.com) draws it. All the art is generated in code, and so is most of the sound.
