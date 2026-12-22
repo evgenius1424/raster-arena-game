@@ -1,8 +1,59 @@
 <div id="loader" data-theme="foundry" role="status" aria-label="Loading Raster Arena">
     <div class="loader-glow"></div>
-    <div class="loader-shade"></div>
-    <div class="loader-title" aria-hidden="true">
-        <div><span>Raster</span> <span>Arena</span></div>
+    <div class="menu-root" aria-hidden="true" inert>
+        <div class="title">
+            <h1>Raster Arena</h1>
+            <div class="title-dock">
+                <button class="title-play"><b>Play</b> <kbd>↵</kbd></button>
+                <button><b>Invite friends</b> <kbd>I</kbd></button>
+                <i></i>
+                <button>
+                    <span class="title-pick"
+                        ><small><b>Theme</b></small
+                        ><b data-name="theme"></b
+                    ></span>
+                    <kbd>T</kbd>
+                </button>
+                <button>
+                    <span class="title-pick"
+                        ><small><b>Map</b></small
+                        ><b data-name="map"></b
+                    ></span>
+                    <kbd>M</kbd>
+                </button>
+                <i></i>
+                <button><b>Menu</b> <kbd data-name="menuKey"></kbd></button>
+            </div>
+            <p>
+                <b
+                    >Or just move. <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> and you take
+                    over.</b
+                >
+            </p>
+        </div>
+        <div class="title touch">
+            <h1><span>Raster</span> <span>Arena</span></h1>
+            <div class="touch-panel">
+                <div class="touch-cards">
+                    <button class="touch-card">
+                        <i></i>
+                        <span class="title-pick"
+                            ><small><b>Theme</b></small
+                            ><b data-name="theme"></b
+                        ></span>
+                    </button>
+                    <button class="touch-card">
+                        <i></i>
+                        <span class="title-pick"
+                            ><small><b>Map</b></small
+                            ><b data-name="map"></b
+                        ></span>
+                    </button>
+                </div>
+                <button class="touch-send"><b>Send to my computer</b></button>
+            </div>
+            <p><b>You need a keyboard to play. Tap a card for a new look.</b></p>
+        </div>
     </div>
-    <p></p>
+    <p class="loader-error"></p>
 </div>
