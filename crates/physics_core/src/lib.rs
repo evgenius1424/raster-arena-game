@@ -3,13 +3,13 @@
 
 pub mod constants;
 pub mod explosion;
+pub mod movement;
 pub mod projectile;
-pub mod step;
 pub mod tilemap;
 pub mod types;
 pub mod weapon;
 
 pub use explosion::apply_knockback;
+pub use movement::{step_player, Contacts};
 pub use projectile::{calculate_bounds, step_projectile, Explosion, Projectile, ProjectileKind};
-pub use step::step_player;
-pub use types::{expand_aabb, player_hitbox, segment_aabb_t};
+pub use types::{player_hitbox, segment_aabb_t};

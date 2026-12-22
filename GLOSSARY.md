@@ -10,31 +10,32 @@ Paths starting with `src/` are inside `apps/client/`.
 | ---------- | ------------------------------------------------------ | -------------------------------------------------------------------------- | ------------- |
 | **Map**    | A text grid of tiles, spawns and items                 | `apps/client/public/maps`, `src/game/map.js`, `crates/game_sim/src/map.rs` | level         |
 | **Tile**   | One 32×16 px grid cell. It is **solid** or open        | `crates/physics_core/src/tilemap.rs`                                       | brick, block  |
-| **Spawn**  | A grid cell where players appear (`R` in the map file) | `src/game/map.js`                                                          | respawn point |
+| **Spawn**  | A grid cell where players appear (`R` in the map file) | `crates/game_sim/src/map.rs`                                               | respawn point |
 | **Item**   | A thing on the map: weapon, health, armor or boost     | `crates/game_sim/src/map.rs`                                               | powerup       |
-| **Pickup** | The event of a player taking an item                   | `src/game/map.js`                                                          |               |
+| **Pickup** | The event of a player taking an item                   | `crates/game_sim/src/game.rs`                                              |               |
 | **Boost**  | The timed damage multiplier item                       | `crates/physics_core/src/constants.rs`                                     | quad, power   |
 | **Tick**   | One 20 ms simulation step, 50 per second               | `crates/physics_core/src/constants.rs`                                     | frame         |
 | **Frame**  | One drawn picture, at the display's rate               | `src/render/index.js`                                                      | tick          |
 
 ## Players and combat
 
-| Term           | Means                                                  | Where                                                              | _Not_            |
-| -------------- | ------------------------------------------------------ | ------------------------------------------------------------------ | ---------------- |
-| **Player**     | Anyone in a match, human or bot                        | `src/game/player.js`, `crates/physics_core/src/types.rs`           | character, model |
-| **Bot**        | A computer player that only presses keys, like a human | `src/bot/bot.js`                                                   |                  |
-| **Autopilot**  | A bot brain driving the local player                   | `src/app/main.js`                                                  | autobot          |
-| **Skin**       | A player's colours                                     | `src/core/skins.js`                                                | model            |
-| **Input**      | Raw keyboard and mouse state                           | `src/core/input.js`                                                |                  |
-| **InputFrame** | What a human or bot asks for in one tick               | `src/game/input.js`                                                | command          |
-| **Pitch**      | Aim up or down, relative to where the player faces     | `src/game/input.js`                                                |                  |
-| **Aim angle**  | World-space firing direction, from pitch and facing    | `src/game/player.js`                                               |                  |
-| **Projectile** | A flying shot: rocket, grenade, plasma or bfg          | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.js` | bullet, missile  |
-| **Hitscan**    | A shot that lands instantly                            | `crates/physics_core/src/weapon.rs`                                |                  |
-| **Splash**     | Area damage around an explosion                        | `crates/physics_core/src/explosion.rs`                             |                  |
-| **Knockback**  | Velocity added by a hit or explosion                   | `crates/physics_core/src/explosion.rs`                             | push             |
-| **Kill**       | The event: a victim, an attacker and a weapon          | `src/game/match.js`                                                |                  |
-| **Frag**       | The score unit. A suicide or team kill costs one       | `crates/match_rules/src/lib.rs`                                    | point            |
+| Term           | Means                                                        | Where                                                              | _Not_            |
+| -------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ | ---------------- |
+| **Player**     | Anyone in a match, human or bot                              | `src/game/player.js`, `crates/physics_core/src/types.rs`           | character, model |
+| **Bot**        | A computer player that only presses keys, like a human       | `src/bot/bot.js`                                                   |                  |
+| **Autopilot**  | A bot brain driving the local player                         | `src/app/main.js`                                                  | autobot          |
+| **Skin**       | A player's colours                                           | `src/core/skins.js`                                                | model            |
+| **Input**      | Raw keyboard and mouse state                                 | `src/core/input.js`                                                |                  |
+| **InputFrame** | What a human or bot asks for in one tick                     | `src/game/input.js`                                                | command          |
+| **Pitch**      | Aim up or down, relative to where the player faces           | `src/game/input.js`                                                |                  |
+| **Aim angle**  | World-space firing direction, from pitch and facing          | `src/game/player.js`                                               |                  |
+| **Projectile** | A flying shot: rocket, grenade, plasma or bfg                | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.js` | bullet, missile  |
+| **Hitscan**    | A shot that lands instantly                                  | `crates/physics_core/src/weapon.rs`                                |                  |
+| **Splash**     | Area damage around an explosion                              | `crates/physics_core/src/explosion.rs`                             |                  |
+| **Contacts**   | Which surfaces a player touches: floor, ceiling, low ceiling | `crates/physics_core/src/movement.rs`                              | collision flags  |
+| **Knockback**  | Velocity added by a hit or explosion                         | `crates/physics_core/src/explosion.rs`                             | push             |
+| **Kill**       | The event: a victim, an attacker and a weapon                | `src/game/match.js`                                                |                  |
+| **Frag**       | The score unit. A suicide or team kill costs one             | `crates/match_rules/src/lib.rs`                                    | point            |
 
 ## Weapons
 
@@ -69,21 +70,21 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Online
 
-| Term          | Means                                                               | Where                                               | _Not_                |
-| ------------- | ------------------------------------------------------------------- | --------------------------------------------------- | -------------------- |
-| **Room**      | The place friends meet, named by a code                             | `src/app/roomControl.js`, `apps/server/src/room.rs` | lobby                |
-| **Transport** | Where the match runs: `server` or `p2p`                             | `src/net/transport.js`                              | lobby, connection    |
-| **Server**    | The Rust process that runs rooms                                    | `apps/server`, `src/net/serverUrl.js`               | backend              |
-| **Host**      | The browser that runs a `p2p` match                                 | `crates/game_sim/src/host.rs`, `src/net/host`       | owner                |
-| **Guest**     | A player joined to a host                                           | `src/net/p2p/room.js`                               | client               |
-| **Member**    | A player in a server room                                           | `src/net/p2p/room.js`                               |                      |
-| **Owner**     | The first player still in the room. Only they set the recipe        | `crates/game_sim/src/host.rs`                       | admin, host          |
-| **Peer**      | One connection, as seen by the host                                 | `crates/game_sim/src/host.rs`                       |                      |
-| **Signaling** | Swapping WebRTC offers before a connection exists                   | `src/net/p2p/signaling.js`                          |                      |
-| **Snapshot**  | The world state sent after a tick                                   | `crates/game_sim/src/snapshot.rs`                   | update, state        |
-| **Playback**  | Drawing remote players slightly in the past, between two snapshots  | `src/net/playback.js`                               | interpolation buffer |
-| **Sim**       | The authoritative rules. Runs in the server and in a host's browser | `crates/game_sim/src/sim.rs`                        | world, engine        |
-| **World**     | The JavaScript mirror for offline play and prediction               | `src/game/world.js`                                 | sim                  |
+| Term          | Means                                                                                     | Where                                                         | _Not_                |
+| ------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------- |
+| **Room**      | The place friends meet, named by a code                                                   | `src/app/roomControl.js`, `apps/server/src/room.rs`           | lobby                |
+| **Transport** | Where the match runs: `server` or `p2p`                                                   | `src/net/transport.js`                                        | lobby, connection    |
+| **Server**    | The Rust process that runs rooms                                                          | `apps/server`, `src/net/serverUrl.js`                         | backend              |
+| **Host**      | The browser that runs a `p2p` match                                                       | `crates/game_sim/src/host.rs`, `src/net/host`                 | owner                |
+| **Guest**     | A player joined to a host                                                                 | `src/net/p2p/room.js`                                         | client               |
+| **Member**    | A player in a server room                                                                 | `src/net/p2p/room.js`                                         |                      |
+| **Owner**     | The first player still in the room. Only they set the recipe                              | `crates/game_sim/src/host.rs`                                 | admin, host          |
+| **Peer**      | One connection, as seen by the host                                                       | `crates/game_sim/src/host.rs`                                 |                      |
+| **Signaling** | Swapping WebRTC offers before a connection exists                                         | `src/net/p2p/signaling.js`                                    |                      |
+| **Snapshot**  | The world state sent after a tick                                                         | `crates/game_sim/src/snapshot.rs`                             | update, state        |
+| **Playback**  | Drawing remote players slightly in the past, between two snapshots                        | `src/net/playback.js`                                         | interpolation buffer |
+| **Sim**       | The only copy of the rules. Runs offline, in a host's browser and in the server           | `crates/game_sim/src/sim.rs`, `src/game/sim.js`               | world, engine        |
+| **Sim event** | Something the sim did in a tick: a shot, hit, explosion or kill. Drives sound and effects | `crates/binary_protocol/src/types.rs`, `src/app/simEvents.js` | server event         |
 
 ## Bots
 

@@ -1,4 +1,4 @@
-import initHostWasm, { WasmHost, host_tick_millis } from '@game/host-wasm'
+import initWasm, { WasmHost, get_tick_millis } from '@game/game-wasm'
 
 const MAX_CATCH_UP_TICKS = 5
 
@@ -33,8 +33,8 @@ self.onmessage = async (event) => {
 }
 
 async function start({ mapText, mapName, recipe, roomId, maxPlayers }) {
-    await initHostWasm()
-    tickMillis = host_tick_millis()
+    await initWasm()
+    tickMillis = get_tick_millis()
     host = new WasmHost(mapText, mapName, roomId, maxPlayers)
     host.set_recipe(recipe?.mode ?? 'ffa', recipe?.timeLimitS ?? 0, recipe?.fragLimit ?? 0)
     startedAt = performance.now()

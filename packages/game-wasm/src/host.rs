@@ -1,5 +1,4 @@
-use game_sim::sim::{PlayerId, SimConfig};
-use game_sim::{GameMap, Host};
+use game_sim::{GameMap, Host, PlayerId, SimConfig};
 use wasm_bindgen::prelude::*;
 
 const FRAME_HEADER_LEN: usize = 9;
@@ -61,9 +60,4 @@ impl WasmHost {
         }
         frames
     }
-}
-
-#[wasm_bindgen]
-pub fn host_tick_millis() -> u32 {
-    physics_core::constants::TICK_MILLIS as u32
 }

@@ -75,8 +75,6 @@ export function setEffectGrid(map) {
         }
 }
 
-Projectiles.onExplosion(addExplosion)
-
 export function addExplosion(x, y, type, proj) {
     const style = fx.explosion[type] ?? fx.explosion.rocket
     const plasma = type === 'plasma',

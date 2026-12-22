@@ -1,6 +1,6 @@
 import { Map } from '../game/map'
 import { PhysicsConstants } from '../game/physics'
-import { itemPosition, ITEM_DEFS } from '../game/world'
+import { itemPosition, ITEM_DEFS } from '../game/items'
 import { WEAPON_PROFILE, lineClear } from './combat'
 
 const HORIZON_TICKS = 900

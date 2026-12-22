@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::game::WeaponId;
-use physics_core::constants::{BFG_INITIAL_DELAY, WEAPON_RESPAWN};
+use physics_core::constants::{BFG_INITIAL_DELAY, PLAYER_HALF_H, TILE_H, TILE_W, WEAPON_RESPAWN};
 use rand::Rng;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -118,12 +118,31 @@ impl GameMap {
         row as usize * self.cols as usize + col as usize
     }
 
-    pub fn random_spawn<R: Rng + ?Sized>(&self, rng: &mut R) -> Option<(i32, i32)> {
-        if self.spawns.is_empty() {
-            return None;
-        }
-        let idx = rng.gen_range(0..self.spawns.len());
-        self.spawns.get(idx).copied()
+    pub fn pick_spawn<R: Rng + ?Sized>(
+        &self,
+        others: &[(f32, f32)],
+        rng: &mut R,
+    ) -> Option<(f32, f32)> {
+        let mut ranked: Vec<(f32, (f32, f32))> = self
+            .spawns
+            .iter()
+            .map(|&(row, col)| {
+                let x = col as f32 * TILE_W + TILE_W / 2.0;
+                let y = (row + 1) as f32 * TILE_H - PLAYER_HALF_H;
+                let nearest = others
+                    .iter()
+                    .map(|(ox, oy)| (ox - x).hypot(oy - y))
+                    .fold(f32::MAX, f32::min);
+                (nearest, (x, y))
+            })
+            .collect();
+        ranked.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let choices = if others.is_empty() {
+            ranked.len()
+        } else {
+            ranked.len().div_ceil(2)
+        };
+        (choices > 0).then(|| ranked[rng.gen_range(0..choices)].1)
     }
 
     pub fn take_items(&mut self) -> Vec<MapItem> {
@@ -198,12 +217,28 @@ mod tests {
     use super::parse_map;
     use physics_core::tilemap::TileMap;
 
+    const STOCK_MAPS: [&str; 2] = [
+        include_str!("../../../apps/client/public/maps/crucible.txt"),
+        include_str!("../../../apps/client/public/maps/spire.txt"),
+    ];
+
+    #[test]
+    fn stock_map_spawns_stand_on_solid_ground_with_headroom() {
+        for text in STOCK_MAPS {
+            let map = parse_map(text, "test");
+            assert!(map.spawns.len() >= 8);
+            for &(row, col) in &map.spawns {
+                assert!(map.is_solid(col, row + 1), "no floor under {row},{col}");
+                for above in 0..3 {
+                    assert!(!map.is_solid(col, row - above), "no room at {row},{col}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn stock_maps_have_each_pickup_and_delayed_power_weapon() {
-        for text in [
-            include_str!("../../../apps/client/public/maps/crucible.txt"),
-            include_str!("../../../apps/client/public/maps/spire.txt"),
-        ] {
+        for text in STOCK_MAPS {
             let map = parse_map(text, "test");
             for weapon in 1..9 {
                 let matching: Vec<_> = map

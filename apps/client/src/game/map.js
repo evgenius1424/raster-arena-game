@@ -1,6 +1,3 @@
-import { PhysicsConstants } from './physics'
-import { random } from '../core/random'
-
 const TEAM_COLORS = { neutral: null, red: 0xff4444, blue: 0x4444ff }
 
 const TILE_CHARS = { 0: 'neutral', 1: 'red', 2: 'blue' }
@@ -23,7 +20,7 @@ const ITEM_TOKENS = {
     B: 'weapon_bfg',
 }
 
-const state = { rows: 0, cols: 0, tiles: [], solidFlat: [], colors: [], spawns: [], items: [] }
+const state = { text: '', rows: 0, cols: 0, tiles: [], solidFlat: [], colors: [], items: [] }
 
 export const Map = {
     async loadFromQuery() {
@@ -64,11 +61,13 @@ export const Map = {
     getCols: () => state.cols,
     getSolidFlat: () => state.solidFlat,
     getItems: () => state.items,
-    resetItems: () => state.items.forEach(resetItem),
+    getText: () => state.text,
 
-    getRandomSpawn() {
-        const { spawns } = state
-        return spawns[(random() * spawns.length) | 0]
+    setItemTimers(timers) {
+        state.items.forEach((item, i) => {
+            item.active = timers[i] === 0
+            item.respawnTimer = timers[i]
+        })
     },
     setItemStates(itemStates) {
         if (!Array.isArray(itemStates) || itemStates.length !== state.items.length) return
@@ -93,12 +92,8 @@ async function loadFromFile(mapFile) {
     return response.text()
 }
 
-function resetItem(item) {
-    item.respawnTimer = item.type === 'weapon_bfg' ? PhysicsConstants.BFG_INITIAL_DELAY : 0
-    item.active = item.respawnTimer === 0
-}
-
 function parseMapText(mapText) {
+    state.text = mapText
     const lines = mapText.replaceAll('\r', '').replace(/\n+$/, '').split('\n')
 
     state.rows = lines.length
@@ -106,7 +101,6 @@ function parseMapText(mapText) {
     state.tiles = []
     state.solidFlat = Array(state.rows * state.cols).fill(0)
     state.colors = []
-    state.spawns = []
     state.items = []
 
     for (let row = 0; row < state.rows; row++) {
@@ -122,15 +116,9 @@ function parseMapText(mapText) {
             state.solidFlat[row * state.cols + col] = team ? 1 : 0
             state.colors[row][col] = team ? TEAM_COLORS[team] : null
 
-            if (char === 'R') {
-                state.spawns.push({ row, col })
-            }
-
             const itemType = ITEM_TOKENS[char]
             if (itemType) {
-                const item = { type: itemType, row, col, active: true, respawnTimer: 0 }
-                resetItem(item)
-                state.items.push(item)
+                state.items.push({ type: itemType, row, col, active: true, respawnTimer: 0 })
             }
         }
     }

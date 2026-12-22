@@ -4,7 +4,10 @@ use js_sys::{Array, Object, Reflect};
 use wasm_bindgen::prelude::*;
 
 use crate::constants::*;
-use crate::encode::{encode_hello, encode_input, encode_join_room, encode_ping, kind_u8_to_str};
+use crate::encode::{
+    encode_hello, encode_input, encode_join_room, encode_ping, kind_u8_to_str, write_event,
+};
+use crate::types::EffectEvent;
 
 #[wasm_bindgen]
 pub fn wasm_encode_hello(username: &str) -> Vec<u8> {
@@ -62,6 +65,14 @@ pub fn wasm_decode_server_message(buffer: &[u8]) -> JsValue {
         MSG_PONG => decode_pong_js(buffer),
         _ => JsValue::NULL,
     }
+}
+
+pub fn events_to_js(events: &[EffectEvent]) -> Array {
+    let mut bytes = Vec::new();
+    for event in events {
+        write_event(&mut bytes, event);
+    }
+    decode_events_js(&bytes, 0, events.len())
 }
 
 fn decode_welcome_js(bytes: &[u8]) -> JsValue {
@@ -200,17 +211,7 @@ fn decode_snapshot_js(bytes: &[u8]) -> JsValue {
         projectiles.push(&proj);
     }
 
-    let events = Array::new();
-    for _ in 0..event_count {
-        let (event, size) = decode_event_js(bytes, offset);
-        if size == 0 {
-            break;
-        }
-        offset += size;
-        if !event.is_null() {
-            events.push(&event);
-        }
-    }
+    let events = decode_events_js(bytes, offset, event_count);
 
     let obj = Object::new();
     set_str(&obj, "type", "snapshot");
@@ -280,6 +281,21 @@ fn decode_player_record_js(bytes: &[u8], offset: usize) -> JsValue {
     set_bool(&obj, "key_up", (flags & 0x20) != 0);
     set_bool(&obj, "key_down", (flags & 0x40) != 0);
     obj.into()
+}
+
+fn decode_events_js(bytes: &[u8], mut offset: usize, count: usize) -> Array {
+    let events = Array::new();
+    for _ in 0..count {
+        let (event, size) = decode_event_js(bytes, offset);
+        if size == 0 {
+            break;
+        }
+        offset += size;
+        if !event.is_null() {
+            events.push(&event);
+        }
+    }
+    events
 }
 
 fn decode_event_js(bytes: &[u8], offset: usize) -> (JsValue, usize) {

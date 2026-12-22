@@ -17,13 +17,12 @@
         "bots:pursuit": "node botlab/pursuit.mjs",
         "bots:duel": "node botlab/duel.mjs",
         "bots:tune": "node botlab/tune.mjs",
-        "test": "node --import tsx --test 'src/**/*.test.{js,ts}'",
+        "test": "node --import tsx --test 'src/**/*.test.{js,ts}' 'botlab/*.test.mjs'",
         "typecheck": "tsc -p .",
         "sound:report": "tsx scripts/sound-report.ts"
     },
     "dependencies": {
         "@game/game-wasm": "*",
-        "@game/host-wasm": "*",
         "@supabase/realtime-js": "^2.120.1",
         "cmdk": "^1.1.1",
         "pixi.js": "^8.17.1",

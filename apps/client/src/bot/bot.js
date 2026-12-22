@@ -57,6 +57,7 @@ export class Bot {
     }
 
     reset() {
+        this.wasDead = false
         this.tick = 0
         this.nextThink = 0
         this.targetId = null
@@ -85,10 +86,6 @@ export class Bot {
         clearInputFrame(this.player.input)
     }
 
-    onRespawn() {
-        this.reset()
-    }
-
     onDamaged(attacker) {
         if (attacker && attacker !== this.player) this.targetId = attacker.id
     }
@@ -105,8 +102,10 @@ export class Bot {
             this.motor.reset()
             this.executor.reset()
             this.evasion = null
+            this.wasDead = true
             return
         }
+        if (this.wasDead) this.reset()
         this.tick++
         this.perception.record(allPlayers, player)
         const graph = getNavGraph()

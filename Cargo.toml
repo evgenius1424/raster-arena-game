@@ -1,7 +1,6 @@
 [workspace]
 members = [
   "packages/game-wasm",
-  "packages/host-wasm",
   "apps/server",
   "crates/binary_protocol",
   "crates/game_sim",
@@ -12,3 +11,5 @@ resolver = "2"
 
 [profile.release]
 opt-level = 3
+lto = true
+codegen-units = 1
