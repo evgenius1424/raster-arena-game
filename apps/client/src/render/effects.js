@@ -22,6 +22,7 @@ const CROUCH_Y_OFFSET = 4
 const RETICLE_RADIUS = 3
 const MUZZLE_SNAP = 10
 const RETICLE_REACH = 64
+const WEAPONS_WITHOUT_RETICLE = new Set([WeaponId.GAUNTLET, WeaponId.SHAFT])
 const PELLET_SPARK_BUDGET = 5
 
 const state = { rails: [], shafts: [], melee: [], focus: null, pellets: 0 }
@@ -786,7 +787,8 @@ function renderAimLine(player) {
     aimLine.clear()
     const glow = reticle.glow ?? createReticleGlow()
     glow.visible = false
-    if (!aimLine.visible || !player || player.dead || player.currentWeapon === 0) return
+    if (!aimLine.visible || !player || player.dead) return
+    if (WEAPONS_WITHOUT_RETICLE.has(player.currentWeapon)) return
     const now = clockNow()
     const dt = reticle.last ? Math.min(50, now - reticle.last) / 16.67 : 1
     reticle.last = now
