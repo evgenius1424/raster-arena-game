@@ -1,13 +1,13 @@
 import { loadBundle } from './load.mjs'
 import { readFileSync } from 'node:fs'
 
-const [map = 'crucible', ticks = '3000', a = 'medium', b = 'medium', seed = '1'] =
+const [map = 'crucible', ticks = '3000', a = 'veteran', b = 'veteran', seed = '1'] =
     process.argv.slice(2)
 const lab = await loadBundle('arena.js')
 const mapText = readFileSync(new URL(`../public/maps/${map}.txt`, import.meta.url), 'utf8')
 const arena = lab.createArena({ mapText, seed: Number(seed) })
-const botA = arena.addBot({ difficulty: a })
-const botB = arena.addBot({ difficulty: b })
+const botA = arena.addBot({ level: a })
+const botB = arena.addBot({ level: b })
 const t0 = performance.now()
 let failures = 0
 let hops = 0

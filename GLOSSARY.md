@@ -98,12 +98,13 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Bots
 
-| Term          | Means                                                            | Where                                              | _Not_     |
-| ------------- | ---------------------------------------------------------------- | -------------------------------------------------- | --------- |
-| **Nav graph** | Where a player can stand and how to get between those places     | `src/bot/nav/graph.js`                             | waypoints |
-| **Script**    | The key presses that carry a player along one edge               | `src/bot/nav/climb.js`                             | macro     |
-| **Bake**      | Computing something slow ahead of time: nav graphs, map textures | `apps/client/botlab/bake.mjs`, `src/render/map.js` |           |
-| **Bot lab**   | Headless matches that test and tune bots                         | `apps/client/botlab`                               |           |
+| Term          | Means                                                                                                | Where                                              | _Not_             |
+| ------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------- |
+| **Bot level** | How well a bot plays: `potato`, `rookie`, `regular`, `veteran`, `nightmare`. Its name starts with it | `src/bot/levels.ts`                                | difficulty, skill |
+| **Nav graph** | Where a player can stand and how to get between those places                                         | `src/bot/nav/graph.js`                             | waypoints         |
+| **Script**    | The key presses that carry a player along one edge                                                   | `src/bot/nav/climb.js`                             | macro             |
+| **Bake**      | Computing something slow ahead of time: nav graphs, map textures                                     | `apps/client/botlab/bake.mjs`, `src/render/map.js` |                   |
+| **Bot lab**   | Headless matches that test and tune bots                                                             | `apps/client/botlab`                               |                   |
 
 ## Look and sound
 

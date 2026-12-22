@@ -12,7 +12,7 @@ No install, no account, no download screen. The page opens on a live match, and 
 - **Real movement.** Double jumps, speed jumps and knockback reward practice.
 - **Play friends with one link.** Up to 8 players over WebRTC. Your browser hosts the match, or a server does.
 - **Six modes.** Free-for-all, duel, team deathmatch, one-hit rail, round-based arena and endless practice.
-- **Bots that press keys.** They run, jump and aim through the same controls you use, with no wall hacks and no free turns.
+- **Bots that press keys.** They run, jump and aim through the same controls you use, with no wall hacks and no free turns. Five levels, from Potato to Nightmare.
 - **Themes that change everything.** Press `T` to turn soldiers and rockets into wizards and fireballs, mid-fight.
 - **Keyboard first.** `Ctrl`/`Cmd` + `K` opens a command menu. Type `duel spire 3 bots` and press Enter.
 
@@ -45,7 +45,7 @@ npm run lan
 
 This builds the game, starts a server on your computer and prints a link such as `http://192.168.1.23:8080/play`. Anyone on the same network can open it and join. It needs [Rust](https://rustup.rs).
 
-Pick the match with the same words as the menu: `npm run lan team spire 3 bots`. If the link does not open for others, allow incoming connections in your firewall, and avoid guest Wi-Fi, which often keeps devices apart.
+Pick the match with the same words as the menu: `npm run lan team spire 3 rookie bots`. If the link does not open for others, allow incoming connections in your firewall, and avoid guest Wi-Fi, which often keeps devices apart.
 
 ## Under the hood
 

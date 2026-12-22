@@ -34,6 +34,18 @@ test('one plain word is a search, a bot count is a match', () => {
     assert.deepEqual(parse('no bots'), { bots: 0 })
 })
 
+test('reads a bot level by name or by plain difficulty', () => {
+    assert.deepEqual(parse('duel spire 3 rookie bots'), {
+        mode: 'duel',
+        map: 'spire',
+        bots: 3,
+        level: 'rookie',
+    })
+    assert.deepEqual(parse('4 potatoes'), { bots: 4, level: 'potato' })
+    assert.deepEqual(parse('hard bots on spire'), { map: 'spire', level: 'veteran' })
+    assert.equal(parse('nightmare'), null)
+})
+
 test('friends makes it online', () => {
     assert.deepEqual(parse('duel friends'), { mode: 'duel', online: true })
 })

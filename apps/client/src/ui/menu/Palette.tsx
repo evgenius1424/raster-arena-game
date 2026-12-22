@@ -20,6 +20,7 @@ const TITLES: Record<Page, string> = {
     theme: 'Theme',
     map: 'Map',
     mode: 'Mode',
+    level: 'Bot level',
     settings: 'Settings',
     controls: 'Controls',
     name: 'Player name',
@@ -30,6 +31,7 @@ const PLACEHOLDERS: Partial<Record<Page, string>> = {
     theme: 'Search themes',
     map: 'Search maps',
     mode: 'Search modes',
+    level: 'Search levels',
     settings: 'Search settings',
     name: 'Type a name',
 }

@@ -1,3 +1,4 @@
+import { LEVELS } from '../../bot/levels'
 import { MAX_BOTS } from '../../bot/params'
 
 export type QuickStart = {
@@ -5,6 +6,7 @@ export type QuickStart = {
     map?: string
     theme?: string
     bots?: number
+    level?: string
     online?: boolean
 }
 
@@ -106,8 +108,15 @@ const FILLER = [
     'and',
     'map',
     'mode',
+    'bot',
+    'bots',
 ]
 const MIN_PREFIX = 3
+const LEVEL_WORDS = LEVELS.flatMap(({ id, words }) => [id, ...words])
+const COUNTED_LEVEL = new RegExp(
+    `(\\d+)\\s*(${LEVEL_WORDS.join('|')})(?:e?s)?(?:\\s+bots?)?\\b`,
+    'g',
+)
 
 export function modeOf(id: string) {
     return MODES.find((mode) => mode.id === id) ?? MODES[0]!
@@ -132,6 +141,7 @@ export function parseQuickStart(
     const quickStart: QuickStart = {}
     const words = query
         .toLowerCase()
+        .replace(COUNTED_LEVEL, '$1bots $2')
         .replace(/(\d+)\s*bots?\b/g, '$1bots')
         .replace(/\bno bots?\b/g, '0bots')
         .split(/[\s,+]+/)
@@ -180,6 +190,11 @@ function assign(quickStart: QuickStart, word: string, themes: { id: string; name
     }
     if (quickStart.mode && hits(word, split(modeOf(quickStart.mode).name.toLowerCase())))
         return true
+    const level = LEVELS.find((l) => hits(word, [l.id, ...l.words]))
+    if (level) {
+        quickStart.level = level.id
+        return true
+    }
     const map = MAPS.find((m) => hits(word, [m.id]))
     if (map) quickStart.map = map.id
     const theme = map

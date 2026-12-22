@@ -8,7 +8,7 @@ const REACH = 24
 
 const lab = await loadBundle('arena.js')
 const only = process.argv[2]?.split(',')
-const difficulty = process.argv[3] ?? 'medium'
+const level = process.argv[3] ?? 'veteran'
 const results = []
 
 for (const name of FIXTURES.filter((f) => !only || only.includes(f))) {
@@ -34,7 +34,7 @@ function runPursuit(mapText, spec, seed) {
     const arena = lab.createArena({ mapText, seed })
     const target = arena.addDummy(at(lab, spec.target))
     const bot = arena.addBot({
-        difficulty,
+        level,
         passive: true,
         at: at(lab, spec.start),
         goalOverride: (graph) => lab.nearestNode(graph, target.x, target.y),

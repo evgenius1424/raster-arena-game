@@ -114,10 +114,10 @@ function addActors(ctx, count) {
 
 function addBots(ctx, count) {
     const local = new Player()
-    ctx.autopilot = new Bot({ difficulty: 'medium', player: local, seed: ctx.seed })
+    ctx.autopilot = new Bot({ level: 'veteran', player: local, seed: ctx.seed })
     Match.register(local, { name: 'P1', local: true })
     BotManager.init(local)
-    for (let i = 1; i < count; i++) BotManager.spawnBot('medium', { seed: ctx.seed + i })
+    for (let i = 1; i < count; i++) BotManager.spawnBot({ level: 'veteran', seed: ctx.seed + i })
     ctx.players = BotManager.getAllPlayers()
     ctx.remotes = BotManager.getBots()
 }

@@ -19,9 +19,9 @@ const BOT_FILL_CHECK_MS = 1000
 const CREATED_KEY = 'ra-created'
 const MAX_ROOM_PLAYERS = 8
 
-export function createRoomControl({ network, predict }) {
+export function createRoomControl({ network, predict, botLevel }) {
     const active = { room: null, session: null, moved: false, mapName: null }
-    const botPeers = createBotPeers({ openLink: openBotLink, predict })
+    const botPeers = createBotPeers({ openLink: openBotLink, predict, level: botLevel })
     const botFill = { target: readBotFill(), adding: false }
     let pendingRecipe = null
     setInterval(syncBotFill, BOT_FILL_CHECK_MS)
@@ -35,6 +35,7 @@ export function createRoomControl({ network, predict }) {
         setBotFill,
         botFill: () => botFill.target,
         stepBots: botPeers.step,
+        applyBotLevel: botPeers.applyLevel,
         info,
         host,
         leave,

@@ -1,4 +1,6 @@
+import { isLevel } from '../bot/levels'
 import { MAX_BOTS } from '../bot/params'
+import { Settings } from '../core/settings'
 
 const DEFAULT_BOTS = 2
 
@@ -18,6 +20,11 @@ export function readMatchParams() {
         params.get('mode') ?? 'practice',
         { timeLimitS: number('time'), fragLimit: number('frags') },
     ]
+}
+
+export function readBotLevel() {
+    const level = new URLSearchParams(location.search).get('level')
+    return isLevel(level) ? level : Settings.botLevel
 }
 
 export function readBotCount() {

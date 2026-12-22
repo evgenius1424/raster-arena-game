@@ -5,6 +5,7 @@ import { Physics, PhysicsConstants, ROLLOUT_STRIDE } from '../game/physics'
 import { Projectiles } from '../game/projectiles'
 import { aimPitch, clearInputFrame, KeyBit, nextFacing } from '../game/input'
 import { createRandom } from '../core/random'
+import { DEFAULT_LEVEL } from './levels'
 import { resolveParams } from './params'
 import { Perception } from './perception'
 import { AimMotor, gaussian } from './aim'
@@ -36,24 +37,29 @@ const HOP_MIN_EDGES = 3
 const JUKE_MAX_COST = 45
 const FIGHT_RANGE = 1.15
 const FIGHT_LINGER = 40
+const WANDER_RETURN = 0.04
 
 let nextSeed = 1
 
 export class Bot {
-    constructor(options = 'medium') {
-        const config = typeof options === 'string' ? { difficulty: options } : (options ?? {})
-        this.difficulty = config.difficulty ?? 'medium'
-        this.player = config.player ?? new Player()
-        this.random = createRandom(config.seed ?? nextSeed++ * 7919)
-        this.params = resolveParams(this.difficulty, config.params)
+    constructor(options = {}) {
+        this.player = options.player ?? new Player()
+        this.random = createRandom(options.seed ?? nextSeed++ * 7919)
         this.perception = new Perception()
-        this.motor = new AimMotor(this.params, this.random)
+        this.motor = new AimMotor(this.random)
         this.executor = new Executor(this.player)
         this.noiseSeed = Math.floor(this.random() * 1e9)
-        this.trace = config.trace ?? null
-        this.goalOverride = config.goalOverride ?? null
-        this.passive = !!config.passive
+        this.trace = options.trace ?? null
+        this.goalOverride = options.goalOverride ?? null
+        this.passive = !!options.passive
+        this.setLevel(options.level ?? DEFAULT_LEVEL, options.params)
         this.reset()
+    }
+
+    setLevel(level, overrides) {
+        this.level = level
+        this.params = resolveParams(level, overrides)
+        this.motor.params = this.params
     }
 
     reset() {
@@ -72,6 +78,9 @@ export class Bot {
         this.weaponTimer = 0
         this.triggerTimer = 0
         this.holdTimer = 0
+        this.burst = 0
+        this.restTimer = 0
+        this.wander = 0
         this.evasion = null
         this.evadedProjectiles = new Set()
         this.nextJuke = 0
@@ -311,6 +320,7 @@ export class Bot {
         } else {
             targetPitch = Math.atan2(aim.y - origin.y, Math.abs(aim.x - origin.x))
         }
+        targetPitch += this.stepWander()
         const targetSpeed = this.lastTargetPitch == null ? 0 : targetPitch - this.lastTargetPitch
         this.lastTargetPitch = targetPitch
         const delta = this.motor.step(pitch, targetPitch, clamp(targetSpeed, -0.1, 0.1))
@@ -346,7 +356,30 @@ export class Bot {
             if (this.holdTimer > 0) this.holdTimer--
         }
         const holding = this.holdTimer > 0 && inFront && CONTINUOUS_WEAPONS.has(weapon)
-        input.fire = !this.passive && ((open && this.triggerTimer > p.triggerDelay) || holding)
+        const wantsFire = (open && this.triggerTimer > p.triggerDelay) || holding
+        input.fire = !this.passive && wantsFire && !this.resting()
+    }
+
+    stepWander() {
+        const { aimWander } = this.params
+        if (!aimWander) return 0
+        const drift = gaussian(this.random) * aimWander * Math.sqrt(2 * WANDER_RETURN)
+        this.wander += drift - this.wander * WANDER_RETURN
+        return this.wander
+    }
+
+    resting() {
+        const { fireBurst, fireRest } = this.params
+        if (!fireRest) return false
+        if (this.restTimer > 0) {
+            this.restTimer--
+            return true
+        }
+        if (++this.burst >= fireBurst) {
+            this.burst = 0
+            this.restTimer = Math.round(fireRest * (0.6 + this.random() * 0.8))
+        }
+        return false
     }
 
     leadFor(target) {
