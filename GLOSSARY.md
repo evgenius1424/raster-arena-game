@@ -46,17 +46,17 @@ Paths starting with `src/` are inside `apps/client/`.
 
 Code uses the core id. Theme names are display text and belong only in `src/themes` and `src/ui`.
 
-| Id  | Core id    | Kind       | Neon Foundry | Wizard Duel | Rain Noir  |
-| --- | ---------- | ---------- | ------------ | ----------- | ---------- |
-| 0   | `gauntlet` | melee      | Breaker      | Staff       | Cane       |
-| 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter |
-| 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   |
-| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   |
-| 4   | `rocket`   | projectile | Hornet       | Fireball    | Stovepipe  |
-| 5   | `rail`     | hitscan    | Lance        | Bolt        | Longshot   |
-| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  |
-| 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   |
-| 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   |
+| Id  | Core id    | Kind       | Neon Foundry | Wizard Duel | Rain Noir  | Christmas Eve |
+| --- | ---------- | ---------- | ------------ | ----------- | ---------- | ------------- |
+| 0   | `gauntlet` | melee      | Breaker      | Staff       | Cane       | Candy Cane    |
+| 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter | Nutcracker    |
+| 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   | Cracker       |
+| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   | Gift          |
+| 4   | `rocket`   | projectile | Hornet       | Fireball    | Stovepipe  | Firework      |
+| 5   | `rail`     | hitscan    | Lance        | Bolt        | Longshot   | Icicle        |
+| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  | Snowballs     |
+| 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   | Tinsel        |
+| 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   | North Star    |
 
 `src/core/weaponId.js` and `WeaponId` in `crates/game_sim/src/game.rs` hold the ids.
 
@@ -103,18 +103,23 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Look and sound
 
-| Term           | Means                                                              | Where                         | _Not_             |
-| -------------- | ------------------------------------------------------------------ | ----------------------------- | ----------------- |
-| **Theme**      | All art, sound and names for one look: `foundry`, `wizard`, `noir` | `src/themes`                  | skin, style       |
-| **Character**  | A theme's body art for one look                                    | `src/themes/types.ts`         | model, player     |
-| **Rig**        | The jointed sprites that animate a character                       | `src/render/rig.js`           | skeleton          |
-| **Ragdoll**    | A defeated player’s jointed fall against the map                   | `src/render/ragdoll.js`       |                   |
-| **Prop**       | Hanging art that can swing without affecting play                  | `src/render/props.js`         |                   |
-| **Open floor** | First floor below a column’s solid top border                      | `src/themes/grid.ts`          |                   |
-| **Street**     | Bottom-row floors with a baked city reflection                     | `src/themes/noir/map.ts`      |                   |
-| **Effect**     | A short visual such as sparks, trails or smoke                     | `src/render/effects.js`       |                   |
-| **Quality**    | The `low`, `high` or `ultra` set of effects                        | `src/render/quality.js`       | graphics settings |
-| **Preset**     | The data a sound is generated from                                 | `src/themes/foundry/sound.ts` |                   |
-| **Voice**      | One playing or synthesised layer of a sound                        | `src/audio/synth.ts`          | channel           |
-| **Lab**        | The page for judging art and sound, `/lab.html`                    | `src/lab`                     | sandbox           |
-| **Demo**       | The live bot fight behind the opening menu                         | `src/app/main.js`             | attract mode      |
+| Term           | Means                                                                           | Where                         | _Not_             |
+| -------------- | ------------------------------------------------------------------------------- | ----------------------------- | ----------------- |
+| **Theme**      | All art, sound and names for one look: `foundry`, `wizard`, `noir`, `christmas` | `src/themes`                  | skin, style       |
+| **Character**  | A theme's body art for one look                                                 | `src/themes/types.ts`         | model, player     |
+| **Rig**        | The jointed sprites that animate a character                                    | `src/render/rig.js`           | skeleton          |
+| **Ragdoll**    | A defeated player’s jointed fall against the map                                | `src/render/ragdoll.js`       |                   |
+| **Prop**       | Hanging art that can swing without affecting play                               | `src/render/props.js`         |                   |
+| **Open floor** | First floor below a column’s solid top border                                   | `src/themes/grid.ts`          |                   |
+| **Garland**    | String of lights that twinkle and go dark after a blast                         | `src/render/garland.js`       |                   |
+| **Bulb**       | One light on a garland                                                          | `src/themes/types.ts`         | lamp              |
+| **Flyover**    | Art that crosses the sky behind the platforms now and then                      | `src/render/flyover.js`       |                   |
+| **Weather**    | Slow rain or snow that lands on open floors                                     | `src/render/weather.js`       |                   |
+| **Scraps**     | Paper confetti thrown by a theme's explosions                                   | `src/render/effects.js`       |                   |
+| **Street**     | Bottom-row floors with a baked city reflection                                  | `src/themes/noir/map.ts`      |                   |
+| **Effect**     | A short visual such as sparks, trails or smoke                                  | `src/render/effects.js`       |                   |
+| **Quality**    | The `low`, `high` or `ultra` set of effects                                     | `src/render/quality.js`       | graphics settings |
+| **Preset**     | The data a sound is generated from                                              | `src/themes/foundry/sound.ts` |                   |
+| **Voice**      | One playing or synthesised layer of a sound                                     | `src/audio/synth.ts`          | channel           |
+| **Lab**        | The page for judging art and sound, `/lab.html`                                 | `src/lab`                     | sandbox           |
+| **Demo**       | The live bot fight behind the opening menu                                      | `src/app/main.js`             | attract mode      |

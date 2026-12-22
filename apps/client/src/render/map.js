@@ -52,10 +52,10 @@ export function renderMap() {
     const canvas = theme.bakeMap(grid, seed, density, live)
     mountProps(tiles, grid, live, canvas)
     mountGarland(live.bulbs)
-    mountFlyover(grid, live.flyover)
     const sprite = new PIXI.Sprite(canvasTexture(canvas))
     sprite.scale.set(1 / density)
     tiles.addChildAt(sprite, 0)
+    mountFlyover(tiles, grid, live.flyover, sprite.texture)
     console.info(
         `[map] baked ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
     )

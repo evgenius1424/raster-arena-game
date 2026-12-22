@@ -48,13 +48,17 @@ test('bulbs twinkle slowly, go dark after a blast and come back', () => {
     }
 })
 
-test('the sleigh crosses the whole map, then leaves the sky empty', () => {
+test('the sleigh stays inside the map, fades at both ends and then rests', () => {
     const out = {}
-    assert.equal(flightAt(0, flyover, 640, 50, out).visible, false)
-    assert.equal(flightAt(9000, flyover, 640, 50, out).x, -50)
-    assert.ok(flightAt(32999, flyover, 640, 50, out).x > 689)
-    assert.equal(flightAt(33001, flyover, 640, 50, out).visible, false)
-    assert.equal(flightAt(9000 + 58000, flyover, 640, 50, out).x, -50)
+    assert.equal(flightAt(0, flyover, 640, 50, out).alpha, 0)
+    for (let t = 9000; t < 33000; t += 100) {
+        flightAt(t, flyover, 640, 50, out)
+        assert.ok(out.x >= 50 && out.x <= 590)
+    }
+    assert.ok(out.alpha > 0 && out.alpha < 0.1)
+    assert.equal(flightAt(21000, flyover, 640, 50, out).alpha, 1)
+    assert.equal(flightAt(33001, flyover, 640, 50, out).alpha, 0)
+    assert.equal(flightAt(9000 + 58000, flyover, 640, 50, out).x, 50)
 })
 
 function load(name) {
