@@ -34,11 +34,11 @@ export function clearInputFrame(frame) {
 }
 
 export function applyMovementInput(player, frame) {
+    face(player, nextFacing(player, frame))
     player.keyUp = frame.up
     player.keyDown = frame.down
     player.keyLeft = frame.left
     player.keyRight = frame.right
-    updateFacing(player, frame.lookLeft, frame.lookRight)
     if (frame.pitchDelta) setAimPitch(player, aimPitch(player) + frame.pitchDelta)
 }
 
@@ -51,14 +51,13 @@ export function applyInput(player) {
     input.weaponScroll = 0
 }
 
-function updateFacing(player, lookLeft = false, lookRight = false) {
-    const left = facingFromKeys(player, lookLeft, lookRight)
-    if (left === null) return
-    if (left !== player.facingLeft) {
-        player.aimAngle = normalizeAngle(Math.PI - player.aimAngle)
-        player.prevAimAngle = player.aimAngle
-    }
-    player.facingLeft = left
+export function nextFacing(player, { left, right, lookLeft, lookRight }) {
+    if (left !== right) return left
+    const wasRunning = player.keyLeft !== player.keyRight
+    const wanted = !!lookLeft === !!lookRight ? player.facingLeft : !!lookLeft
+    const glides = player.velocityX !== 0
+    if (glides && (wasRunning || wanted !== player.facingLeft)) return player.velocityX < 0
+    return wanted
 }
 
 export function applyWeaponInput(player, weaponSwitch, weaponScroll) {
@@ -91,10 +90,12 @@ export function frameKeyMask(frame) {
     )
 }
 
-function facingFromKeys(player, lookLeft, lookRight) {
-    if (player.keyLeft !== player.keyRight) return player.keyLeft
-    if (lookLeft !== lookRight) return lookLeft
-    return null
+function face(player, left) {
+    player.facingLeft = left
+    const cos = Math.cos(player.aimAngle)
+    if (Math.abs(cos) < 1e-6 || cos < 0 === left) return
+    player.aimAngle = normalizeAngle(Math.PI - player.aimAngle)
+    player.prevAimAngle = player.aimAngle
 }
 
 function normalizeAngle(angle) {

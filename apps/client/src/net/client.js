@@ -8,7 +8,12 @@ import {
     encodePing,
 } from './protocol'
 import { Playback } from './playback'
-import { applyMovementState, applyPlayerState, captureMovementState } from './playerState'
+import {
+    applyMovementState,
+    applyPlayerState,
+    captureAim,
+    captureMovementState,
+} from './playerState'
 import { initWasm } from '../wasm/client'
 import { getServerUrl } from './serverUrl'
 import {
@@ -404,6 +409,7 @@ export class NetworkClient {
         if (!this.localPlayer) return
         const savedPrevX = this.localPlayer.prevX
         const savedPrevY = this.localPlayer.prevY
+        const aim = captureAim(this.localPlayer)
         applyPlayerState(this.localPlayer, serverState, false)
 
         if (this.pendingInputs.length) {
@@ -414,6 +420,7 @@ export class NetworkClient {
         for (const entry of this.pendingInputs) {
             this.predictor(this.localPlayer, entry.input)
         }
+        Object.assign(this.localPlayer, aim)
 
         if (!predictedBefore) return
         const correctedAfter = captureMovementState(this.localPlayer)

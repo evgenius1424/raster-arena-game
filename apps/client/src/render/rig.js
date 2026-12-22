@@ -117,7 +117,7 @@ export function updateRig(rig, player, pos) {
         return updateDead(rig, now)
     }
     const sizes = theme.sizes
-    const facing = facingOf(pos.aimAngle, player.facingLeft)
+    const facing = player.facingLeft ? -1 : 1
     const localAim = clampAngle(facing === 1 ? pos.aimAngle : Math.PI - pos.aimAngle)
     const vy = player.velocityY ?? 0
     const speed = Math.abs(player.velocityX ?? 0)
@@ -370,12 +370,6 @@ function stretch(limb, scale) {
     limb.stretch = scale
     limb.upper.scale.y = limb.upper.scale.x * scale
     limb.lower.scale.y = limb.lower.scale.x * scale
-}
-
-function facingOf(aim, facingLeft) {
-    const c = Math.cos(aim)
-    if (Math.abs(c) < 1e-3) return facingLeft ? -1 : 1
-    return c < 0 ? -1 : 1
 }
 
 function wallRoom(pos, facing, grip, aim, barrel) {

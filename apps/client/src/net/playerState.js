@@ -1,5 +1,3 @@
-const REMOTE_FACING_CONFIRM_FRAMES = 3
-
 export function applyPlayerState(player, state, isRemote) {
     if (!player || !state) return
     player.prevX = player.x
@@ -40,8 +38,9 @@ export function applyInterpolatedState(player, a, b, t) {
     player.y = lerp(a.y, b.y, t)
     player.velocityX = lerp(a.vx ?? player.velocityX, b.vx ?? player.velocityX, t)
     player.velocityY = lerp(a.vy ?? player.velocityY, b.vy ?? player.velocityY, t)
-    player.aimAngle = lerpAngle(a.aim_angle ?? 0, b.aim_angle ?? 0, t)
-    applyFacingMicroSmoothing(player, b.facing_left)
+    const turned = a.facing_left !== b.facing_left
+    player.aimAngle = lerpAngle(a.aim_angle ?? 0, b.aim_angle ?? 0, turned ? 1 : t)
+    faceRemote(player, b.facing_left)
     player.crouch = b.crouch ?? player.crouch
     player.dead = b.dead ?? player.dead
     player.health = b.health ?? player.health
@@ -63,7 +62,7 @@ export function applyExtrapolatedState(player, state, extrapolationMs, serverTic
     if (Number.isFinite(state.aim_angle)) {
         player.aimAngle = state.aim_angle
     }
-    applyFacingMicroSmoothing(player, state.facing_left)
+    faceRemote(player, state.facing_left)
     player.crouch = state.crouch ?? player.crouch
     player.dead = state.dead ?? player.dead
     player.health = state.health ?? player.health
@@ -71,6 +70,14 @@ export function applyExtrapolatedState(player, state, extrapolationMs, serverTic
     player.currentWeapon = state.current_weapon ?? player.currentWeapon
     if (Array.isArray(state.weapons)) player.weapons = state.weapons
     if (Array.isArray(state.ammo)) player.ammo = state.ammo
+}
+
+export function captureAim(player) {
+    return {
+        aimAngle: player.aimAngle,
+        prevAimAngle: player.prevAimAngle,
+        facingLeft: player.facingLeft,
+    }
 }
 
 export function captureMovementState(player) {
@@ -81,8 +88,6 @@ export function captureMovementState(player) {
         prevY: player.prevY,
         velocityX: player.velocityX,
         velocityY: player.velocityY,
-        aimAngle: player.aimAngle,
-        prevAimAngle: player.prevAimAngle,
     }
 }
 
@@ -93,27 +98,12 @@ export function applyMovementState(player, movementState) {
     player.prevY = movementState.prevY
     player.velocityX = movementState.velocityX
     player.velocityY = movementState.velocityY
-    player.aimAngle = movementState.aimAngle
-    player.prevAimAngle = movementState.prevAimAngle
 }
 
-function applyFacingMicroSmoothing(player, nextFacing) {
-    if (typeof nextFacing !== 'boolean') return
-    if (player.facingLeft === nextFacing) {
-        player._pendingFacingLeft = nextFacing
-        player._pendingFacingFrames = 0
-        return
-    }
-    if (player._pendingFacingLeft !== nextFacing) {
-        player._pendingFacingLeft = nextFacing
-        player._pendingFacingFrames = 1
-        return
-    }
-    player._pendingFacingFrames = (player._pendingFacingFrames ?? 1) + 1
-    if (player._pendingFacingFrames >= REMOTE_FACING_CONFIRM_FRAMES) {
-        player.facingLeft = nextFacing
-        player._pendingFacingFrames = 0
-    }
+function faceRemote(player, left) {
+    if (typeof left !== 'boolean' || player.facingLeft === left) return
+    player.facingLeft = left
+    player.prevAimAngle = player.aimAngle
 }
 
 function lerp(a, b, t) {

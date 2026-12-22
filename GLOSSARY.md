@@ -29,6 +29,7 @@ Paths starting with `src/` are inside `apps/client/`.
 | **Skin**       | A player's colours                                           | `src/core/skins.js`                                                | model            |
 | **Input**      | Raw keyboard and mouse state                                 | `src/core/input.js`                                                |                  |
 | **InputFrame** | What a human or bot asks for in one tick                     | `src/game/input.js`                                                | command          |
+| **Facing**     | Left or right: the run key, else the glide. Hits never turn  | `next_facing` in `crates/game_sim/src/sim.rs`, `src/game/input.js` |                  |
 | **Pitch**      | Aim up or down, relative to where the player faces           | `src/game/input.js`                                                |                  |
 | **Aim angle**  | World-space firing direction, from pitch and facing          | `src/game/player.js`                                               |                  |
 | **Projectile** | A flying shot: rocket, grenade, plasma or bfg                | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.js` | bullet, missile  |
