@@ -1,3 +1,4 @@
+import { reflectPlayer } from './weather'
 import { registerRim } from './lights'
 import { flinch, hitDirection, createMotion, updateMotion, updateWeapon, muzzle } from './motion'
 import { findSurface } from './surface'
@@ -136,6 +137,7 @@ export function updateRig(rig, player, pos) {
     const m = rig.motion
     const floor = sizes.hipY + sizes.thigh + sizes.shin
     const feetY = pos.y + floor
+    if (theme.weather) reflectPlayer(pos.x, feetY, rig.coatColor)
     const run = (rig.surface =
         !grounded && vy > 0 && grid ? findSurface(grid, pos.x, feetY) : undefined)
     updateMotion(
@@ -448,6 +450,7 @@ function weaponTexture(weaponId, art) {
 function applyParts(rig) {
     rig.backLeg.stretch = rig.frontLeg.stretch = rig.backArm.stretch = rig.frontArm.stretch = 1
     rig.density = getView().density
+    if (theme.weather) rig.coatColor = skinTint(rig)
     const front = getParts(rig.skinId, rig.density, 0)
     const back = getParts(rig.skinId, rig.density, BACK_SHADE)
     setPart(rig.gear, front.gear)

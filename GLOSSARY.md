@@ -97,14 +97,17 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Look and sound
 
-| Term          | Means                                                              | Where                         | _Not_             |
-| ------------- | ------------------------------------------------------------------ | ----------------------------- | ----------------- |
-| **Theme**     | All art, sound and names for one look: `foundry`, `wizard`, `noir` | `src/themes`                  | skin, style       |
-| **Character** | A theme's body art for a player                                    | `src/themes/types.ts`         | model, player     |
-| **Rig**       | The jointed sprites that animate a character                       | `src/render/rig.js`           | skeleton          |
-| **Effect**    | A short visual such as sparks, trails or smoke                     | `src/render/effects.js`       |                   |
-| **Quality**   | The `low`, `high` or `ultra` set of effects                        | `src/render/quality.js`       | graphics settings |
-| **Preset**    | The data a sound is generated from                                 | `src/themes/foundry/sound.ts` |                   |
-| **Voice**     | One playing or synthesised layer of a sound                        | `src/audio/synth.ts`          | channel           |
-| **Lab**       | The page for judging art and sound, `/lab.html`                    | `src/lab`                     | sandbox           |
-| **Demo**      | The live bot fight behind the opening menu                         | `src/app/main.js`             | attract mode      |
+| Term            | Means                                                              | Where                         | _Not_             |
+| --------------- | ------------------------------------------------------------------ | ----------------------------- | ----------------- |
+| **Theme**       | All art, sound and names for one look: `foundry`, `wizard`, `noir` | `src/themes`                  | skin, style       |
+| **Character**   | A theme's body art for a player                                    | `src/themes/types.ts`         | model, player     |
+| **Rig**         | The jointed sprites that animate a character                       | `src/render/rig.js`           | skeleton          |
+| **Open floor**  | First floor below a column’s solid top border                      | `src/themes/grid.ts`          |                   |
+| **Street**      | Bottom-row floors with a baked city reflection                     | `src/themes/noir/map.ts`      |                   |
+| **Water spray** | Droplets kicked up by rain or a player's feet                      | `src/render/weather.js`       |                   |
+| **Effect**      | A short visual such as sparks, trails or smoke                     | `src/render/effects.js`       |                   |
+| **Quality**     | The `low`, `high` or `ultra` set of effects                        | `src/render/quality.js`       | graphics settings |
+| **Preset**      | The data a sound is generated from                                 | `src/themes/foundry/sound.ts` |                   |
+| **Voice**       | One playing or synthesised layer of a sound                        | `src/audio/synth.ts`          | channel           |
+| **Lab**         | The page for judging art and sound, `/lab.html`                    | `src/lab`                     | sandbox           |
+| **Demo**        | The live bot fight behind the opening menu                         | `src/app/main.js`             | attract mode      |

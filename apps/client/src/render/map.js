@@ -11,6 +11,7 @@ import { artSprite, canvasTexture } from './textures'
 import { quality } from './quality'
 import { visualRandom } from './random'
 import { FX, emit } from './fx'
+import { setWeatherGrid } from './weather'
 import { setLightGrid } from './lights'
 import { setShadowGrid } from './shadows'
 import { onRigContact, setRigGrid, weaponSprite } from './rig'
@@ -42,13 +43,15 @@ export function renderMap() {
     bakedTexture?.destroy(true)
     const started = performance.now()
     const grid = createMapGrid()
+    const seed = mapSeed()
+    setWeatherGrid(grid, seed)
     setLightGrid(grid)
     setEffectGrid(grid)
     setShadowGrid(grid)
     setRigGrid(grid)
     onRigContact(contactDust)
     torchCount = 0
-    const canvas = theme.bakeMap(grid, mapSeed(), density, registerTorch)
+    const canvas = theme.bakeMap(grid, seed, density, registerTorch)
     bakedTexture = canvasTexture(canvas)
     const sprite = new PIXI.Sprite(bakedTexture)
     sprite.scale.set(1 / density)

@@ -241,6 +241,14 @@ export const SOUND_IDS = [
 ] as const
 
 export interface ThemePack {
+    weather?: {
+        color: number
+        shade: number
+        slant: number
+        amount: number
+        splashColor: number
+        splashMs: number
+    }
     id: string
     name: string
     clearColor: number

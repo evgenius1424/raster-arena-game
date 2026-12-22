@@ -1,9 +1,10 @@
 import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, vGradient } from '../canvas'
-import { surfaces, forEachSolid, paintLips, paintContacts } from '../grid'
+import { openFloors, surfaces, forEachSolid, paintLips, paintContacts } from '../grid'
 import { paintPlatforms } from '../materials'
 import type { MapGrid } from '../types'
 
+type Source = { x: number; y: number; color: string }
 type Ctx = CanvasRenderingContext2D
 const brick = ['#232630', '#292c34', '#2d3039', '#222630', '#33353b']
 const iron = '#383d46'
@@ -25,12 +26,15 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number) {
         [1, '#111a3238'],
     ])
     ctx.fillRect(0, 0, w, h)
+    const water = streetReflection(canvas, w, h, map.tileH, density, createRandom(seed ^ 0x745))
+    const sources: Source[] = []
     ironwork(ctx, map, createRandom(seed ^ 0x741))
-    lamps(ctx, map, createRandom(seed ^ 0x742))
-    signs(ctx, map, createRandom(seed ^ 0x743))
+    lamps(ctx, map, createRandom(seed ^ 0x742), sources)
+    signs(ctx, map, createRandom(seed ^ 0x743), sources)
     paintContacts(ctx, map)
     masonry(ctx, map, seed ^ 0x744)
     paintPlatforms(ctx, map, 'noir')
+    wetFaces(ctx, map, water, sources, density, createRandom(seed ^ 0x746))
     forEachSolid(map, (col, row) => {
         const team = map.team(col, row)
         if (team !== 'red' && team !== 'blue') return
@@ -167,7 +171,7 @@ function ironwork(c: Ctx, map: MapGrid, rng: Rng) {
     }
 }
 
-function lamps(c: Ctx, map: MapGrid, rng: Rng) {
+function lamps(c: Ctx, map: MapGrid, rng: Rng, sources: Source[]) {
     for (const { from, to, row } of surfaces(map).ceilings) {
         if (to <= from || rng() > 0.56) continue
         const x = ((from + to + 1) * map.tileW) / 2,
@@ -178,12 +182,13 @@ function lamps(c: Ctx, map: MapGrid, rng: Rng) {
             [1, '#ffdeaa00'],
         ])
         c.fillRect(x - 30, y - 24, 60, 60)
+        sources.push({ x, y: y + 5, color: '#ffca79' })
         rect(c, iron, x - 4, y, 8, 5)
         rect(c, '#ffe7ba', x - 3, y + 3, 6, 2)
     }
 }
 
-function signs(c: Ctx, map: MapGrid, rng: Rng) {
+function signs(c: Ctx, map: MapGrid, rng: Rng, sources: Source[]) {
     const candidates = surfaces(map).walls.filter(({ x, y, dx }) => {
         if (y < map.tileH * 3 || y > map.rows * map.tileH * 0.47) return false
         const col = Math.floor((x + dx) / map.tileW)
@@ -199,6 +204,7 @@ function signs(c: Ctx, map: MapGrid, rng: Rng) {
     c.fillStyle = '#a59585'
     c.font = 'bold 10px monospace'
     c.textAlign = 'center'
+    sources.push({ x, y: y + 14, color: '#efae92' })
     c.fillText('HOTEL', x, y + 10.5)
 }
 
@@ -214,4 +220,96 @@ function strut(c: Ctx, x: number, y: number, a: number, b: number, width: number
 function rect(c: Ctx, color: string, x: number, y: number, w: number, h: number) {
     c.fillStyle = color
     c.fillRect(x, y, w, h)
+}
+
+function streetReflection(
+    city: HTMLCanvasElement,
+    w: number,
+    h: number,
+    depth: number,
+    density: number,
+    rng: Rng,
+) {
+    const { canvas, ctx } = createArt(w, depth, density)
+    ctx.fillStyle = '#192332'
+    ctx.fillRect(0, 0, w, depth)
+    ctx.globalAlpha = 0.54
+    for (let y = 0; y < depth; y++) {
+        const sy = ((depth - y - 1) * h) / depth
+        const dx = Math.round((rng() - 0.5) * 7)
+        ctx.drawImage(city, 0, sy * density, w * density, (h * density) / depth, dx, y, w, 1)
+    }
+    ctx.globalAlpha = 1
+    ctx.fillStyle = vGradient(ctx, 0, depth, [
+        [0, '#0d162acc'],
+        [0.65, '#1117283a'],
+        [1, '#0a111f9c'],
+    ])
+    ctx.fillRect(0, 0, w, depth)
+    for (let i = 0; i < w / 6; i++)
+        rect(
+            ctx,
+            rng() < 0.13 ? '#ffde9380' : '#b8def33b',
+            rng() * w,
+            3 + rng() * (depth - 4),
+            2 + rng() * 10,
+            0.7,
+        )
+    return canvas
+}
+
+function wetFaces(
+    c: Ctx,
+    map: MapGrid,
+    water: HTMLCanvasElement,
+    sources: Source[],
+    density: number,
+    rng: Rng,
+) {
+    const floors = openFloors(map)
+    const { tileW: w, tileH: h } = map
+    for (const { from, to, row } of surfaces(map).floors) {
+        const street = row === map.rows - 1
+        const y = row * h
+        if (street) {
+            const width = (to - from + 1) * w
+            c.drawImage(
+                water,
+                from * w * density,
+                0,
+                width * density,
+                h * density,
+                from * w,
+                y,
+                width,
+                h,
+            )
+        }
+        for (let col = from; col <= to; col++) {
+            if (!street && floors[col] !== row) continue
+            const x = col * w
+            c.fillStyle = vGradient(c, y + 3, y + h, [
+                [0, '#c7e4ff63'],
+                [0.35, '#93bbdd26'],
+                [1, '#6d8bc000'],
+            ])
+            c.fillRect(x, y + 3, w, h - 3)
+            for (let j = 0; j < 4; j++)
+                rect(c, '#d7efff85', x + rng() * (w - 9), y + 3 + rng() * 2, 2 + rng() * 7, 0.65)
+            for (const source of sources) {
+                const distance = y - source.y
+                if (distance < 0 || distance > 185 || source.x < x - 10 || source.x > x + w + 10)
+                    continue
+                if (map.solid(col, row - 1)) continue
+                for (let k = 0; k < 6; k++) {
+                    const mid = source.x + rng() * 5 - 2.5
+                    const a = Math.max(x, mid - 6 + k * 0.55),
+                        b = Math.min(x + w, mid + 6 - k * 0.55)
+                    c.globalAlpha = (0.57 - 0.07 * k) * (1 - distance / 240)
+                    if (b > a) rect(c, source.color, a, y + 3 + k * 2, b - a, 1.5)
+                }
+                c.globalAlpha = 1
+            }
+        }
+    }
 }

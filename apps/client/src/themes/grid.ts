@@ -51,6 +51,22 @@ interface Corner {
     dy: number
 }
 
+const shelter = new WeakMap<MapGrid, Int32Array>()
+
+export function openFloors(map: MapGrid) {
+    const cached = shelter.get(map)
+    if (cached) return cached
+    const floors = new Int32Array(map.cols).fill(-1)
+    for (let col = 0; col < map.cols; col++) {
+        let row = 0
+        while (row < map.rows && map.solid(col, row)) row++
+        while (row < map.rows && !map.solid(col, row)) row++
+        if (row < map.rows) floors[col] = row
+    }
+    shelter.set(map, floors)
+    return floors
+}
+
 const analyses = new WeakMap<MapGrid, ReturnType<typeof analyze>>()
 
 // Each bake gets a new grid, shared by the theme and the character layer.

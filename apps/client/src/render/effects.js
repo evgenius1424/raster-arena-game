@@ -1,7 +1,8 @@
 import { advance, acquire, releaseMissing, profiles } from './trails'
 import { quality } from './quality'
 import { hitFace, ringDiameter, createMarks, clearMarks, mark } from './combat'
-import { flash, drawLights, trackLight } from './lights'
+import { drawWeather, waterSpray } from './weather'
+import { activeLights, flash, drawLights, trackLight } from './lights'
 import * as PIXI from 'pixi.js'
 import { Settings } from '../core/settings'
 import { WeaponId } from '../core/weaponId'
@@ -388,6 +389,7 @@ export function contactDust(event, id, x, y, value, direction) {
     if (event === 'plant' && !direction) return
     const f = hitFace(grid, theme.id, x, y, 0, 1, 6)
     if (!f || f.ny !== -1) return
+    if (waterSpray(f, event)) return
     const strength =
         event === 'landing' ? Math.min(1.6, value * 0.55) : event === 'stop' ? 1.1 : 0.85
     const metal = f.material === 'steel' || f.material === 'iron'
@@ -420,6 +422,7 @@ export function renderEffects(player) {
     drawMarks()
     renderProjectiles()
     drawLights()
+    if (theme.weather) drawWeather(activeLights())
     beams.clear()
     age(state.rails, drawRail)
     age(state.shafts, drawShaft)
