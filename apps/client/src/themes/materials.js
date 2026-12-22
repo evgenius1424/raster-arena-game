@@ -4,6 +4,7 @@ export const materials = {
     foundry: ['steel', 'concrete', 'glass', 'rubber'],
     wizard: ['stone', 'wood', 'iron'],
     noir: ['brick', 'concrete', 'iron'],
+    christmas: ['brick', 'gingerbread', 'ice'],
 }
 
 const cache = new WeakMap()
@@ -37,6 +38,28 @@ const paint = {
         for (let x = 21; x < w - 8; x += 27) fill(ctx, '#4a3027', x, 2 + ((x * 5) % 2) * 5, 1, 5)
         for (let x = 8; x < w - 13; x += 19) fill(ctx, '#97674a', x, 4 + (x % 8), 6, 1)
         bands(ctx, w, h, '#363746', '#92909a')
+    },
+    gingerbread(ctx, w, h) {
+        fill(ctx, '#8f5636', 1, 2, w - 2, h - 3)
+        fill(ctx, '#6d3d2b', 1, h - 4, w - 2, 2)
+        for (let i = 0; i < w / 5; i++)
+            fill(ctx, '#a96d45', 3 + ((i * 29) % (w - 6)), 5 + ((i * 7) % (h - 9)), 1, 1)
+        for (let x = 6; x < w - 5; x += 8) {
+            const y = (x >> 3) % 2 ? h - 6 : h - 8
+            fill(ctx, '#f3e3cf', x - 4, y, 4, 1.3)
+            fill(ctx, '#f3e3cf', x, (x >> 3) % 2 ? h - 7 : h - 7, 4, 1.3)
+        }
+    },
+    ice(ctx, w, h) {
+        fill(ctx, '#3f7fb4', 1, 2, w - 2, h - 3)
+        fill(ctx, '#5b9ccb', 1, 2, w - 2, h / 3)
+        fill(ctx, '#2f6596', 1, h - 4, w - 2, 2)
+        for (let x = 9; x < w - 12; x += 31) {
+            for (let y = 6; y < h - 4; y++) {
+                fill(ctx, '#9ed2ec', x + h - y, y, 3, 1)
+                fill(ctx, '#7fbadd', x + h - y + 6, y, 1, 1)
+            }
+        }
     },
     iron(ctx, w, h) {
         fill(ctx, '#363746', 1, 2, w - 2, h - 3)

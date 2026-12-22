@@ -1,7 +1,8 @@
 import type { ItemId } from '../types'
-import { collection, ink, steel, rim, wood, brass, type Pen } from './draw'
+import { collection, type Pen } from '../illustration'
+import { ink, steel, rim, wood, brass } from './draw'
 
-export const noirItem = collection<ItemId>({
+export const noirItem = collection<ItemId>(ink, {
     health5: [
         11,
         10,

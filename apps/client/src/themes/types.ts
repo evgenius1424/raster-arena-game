@@ -109,6 +109,7 @@ export interface FxStyle {
     death?: number
     dust: number
     debris: number
+    scraps?: number[]
     item: Record<ItemId, number>
 }
 
@@ -254,6 +255,13 @@ export interface WeatherStyle {
     amount: number
     splashColor: number
     splashMs: number
+    snow?: SnowStyle
+}
+
+export interface SnowStyle {
+    sway: number
+    minSpeed: number
+    maxSpeed: number
 }
 
 export interface ThemePack {
@@ -265,6 +273,8 @@ export interface ThemePack {
     sizes: CharacterSizes
     skinColor(skinId: string): string
     character(skin: string, look: number, shade: number, density: number): CharacterArt
+    lookNames?: string[]
+    deathPowder?(look: number): number | undefined
     weapon(weaponId: number, density: number): WeaponArt
     weaponName(weaponId: number): string
     boostName: string
@@ -285,7 +295,21 @@ export interface Prop extends Point {
     chains?: Art
 }
 
+export interface Bulb extends Point {
+    color: string
+}
+
+export interface Flyover {
+    art: Art
+    y: number
+    bob: number
+    crossMs: number
+    everyMs: number
+}
+
 export interface LiveMap {
     props: Prop[]
     lamps: (Point & { art: Art; add: boolean })[]
+    bulbs: Bulb[]
+    flyover?: Flyover
 }

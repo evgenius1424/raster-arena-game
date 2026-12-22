@@ -1,5 +1,6 @@
 import { blastRagdoll } from './ragdoll'
 import { blastProps, nudgeProps } from './props'
+import { blastGarland } from './garland'
 import { advance, acquire, releaseMissing, profiles } from './trails'
 import { quality } from './quality'
 import { hitFace, ringDiameter, createMarks, clearMarks, mark } from './combat'
@@ -43,6 +44,8 @@ const tones = {
     wood: 0xd49758,
     glass: 0x9feaff,
     rubber: 0x696b76,
+    ice: 0xbfeaff,
+    gingerbread: 0xd99a62,
 }
 const marks = createMarks()
 const markLayer = new PIXI.Container()
@@ -93,6 +96,8 @@ export function addExplosion(x, y, type, proj) {
               grenade ? WeaponId.GRENADE : bfg ? WeaponId.BFG : WeaponId.ROCKET,
           )
     blastProps(x, y, r)
+    blastGarland(x, y, r)
+    if (!energy) throwScraps(x, y, r, 11)
     for (const root of ragdolls.children) blastRagdoll(root.ragdoll, x, y, r)
     const face = hitFace(grid, theme.id, x, y, proj?.velocityX, proj?.velocityY, plasma ? 4 : 8)
     if (face) {
@@ -319,8 +324,10 @@ export function playerHit(x, y) {
     })
 }
 
-export function playerDeath(x, y, color) {
+export function playerDeath(x, y, color, powder) {
     color = fx.death ?? color
+    throwScraps(x, y, 46, 9)
+    if (powder != null) burstPowder(x, y, powder)
     emit({ x, y, size0: 30, size1: 50, color, alpha: 0.8, life: 10 })
     emit({ x, y, tex: 'ring', size0: 10, size1: 60, color, alpha: 0.6, life: 14 })
     burst(14, () => {
@@ -397,6 +404,7 @@ export function contactDust(event, id, x, y, value, direction) {
     const f = hitFace(grid, theme.id, x, y, 0, 1, 6)
     if (!f || f.ny !== -1) return
     if (waterSpray(f, event)) return
+    if (theme.weather?.snow) return kickSnow(event, x, f.y, value, direction)
     const strength =
         event === 'landing' ? Math.min(1.6, value * 0.55) : event === 'stop' ? 1.1 : 0.85
     const metal = f.material === 'steel' || f.material === 'iron'
@@ -436,6 +444,87 @@ export function renderEffects(player) {
     age(state.melee, drawMelee)
     updateFx()
     renderAimLine(player)
+}
+
+function kickSnow(event, x, y, value, direction) {
+    const strength = event === 'landing' ? Math.min(1.6, value * 0.55) : 0.85
+    burst(Math.ceil(strength * 6), (i) => {
+        const side = direction || (i % 2 ? 1 : -1)
+        const clump = i % 3 === 0
+        return {
+            low: true,
+            x: x + side * rand(1, 5),
+            y: y - 1,
+            vx: side * rand(0.5, 1.7) * strength,
+            vy: -rand(0.6, 1.7) * strength,
+            gravity: clump ? 0.12 : 0.03,
+            drag: 0.93,
+            tex: 'puff',
+            layer: 'smoke',
+            size0: clump ? 4 : 9,
+            size1: clump ? 3 : 19,
+            color: fx.dust,
+            alpha: clump ? 1 : 0.7,
+            life: rand(15, 24),
+        }
+    })
+}
+
+function throwScraps(x, y, reach, count) {
+    const colors = fx.scraps
+    if (!colors) return
+    burst(count, (i) => {
+        const a = rand(-Math.PI, 0)
+        const speed = reach * rand(0.03, 0.085)
+        return {
+            low: true,
+            x: x + rand(-6, 6),
+            y: y + rand(-6, 6),
+            vx: Math.cos(a) * speed,
+            vy: Math.sin(a) * speed - 0.5,
+            gravity: 0.055,
+            drag: 0.945,
+            tex: 'spark',
+            layer: 'smoke',
+            size0: rand(5, 8),
+            size1: 5,
+            color: colors[i % colors.length],
+            spin: rand(-0.24, 0.24),
+            delay: 2,
+            life: rand(36, 64),
+        }
+    })
+}
+
+function burstPowder(x, y, color) {
+    burst(12, () => ({
+        x: x + rand(-7, 7),
+        y: y + rand(-16, 14),
+        vx: rand(-2.6, 2.6),
+        vy: rand(-3.8, -0.6),
+        gravity: 0.17,
+        drag: 0.98,
+        tex: 'puff',
+        layer: 'smoke',
+        size0: rand(8, 14),
+        size1: 6,
+        color,
+        life: rand(26, 42),
+    }))
+    burst(6, () => ({
+        x: x + rand(-10, 10),
+        y: y + rand(-14, 14),
+        vx: rand(-0.7, 0.7),
+        vy: rand(-0.6, 0),
+        drag: 0.95,
+        tex: 'puff',
+        layer: 'smoke',
+        size0: 22,
+        size1: 46,
+        color,
+        alpha: 0.8,
+        life: rand(24, 38),
+    }))
 }
 
 function drawMarks() {
@@ -570,7 +659,7 @@ function impactSparks(x, y, color, count, scale, dx = 0, dy = 0, energy = false,
     const f = hitFace(grid, theme.id, x, y, dx, dy)
     const kind = f?.material
     const metal = kind === 'steel' || kind === 'iron'
-    const bright = metal || kind === 'glass' || energy || !f
+    const bright = metal || kind === 'glass' || kind === 'ice' || energy || !f
     const tint = energy || !f ? color : tones[kind]
     if (f) {
         x = f.x + f.nx

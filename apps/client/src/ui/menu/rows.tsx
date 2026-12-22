@@ -326,11 +326,11 @@ function lookRow({ actions: a, go }: RowContext): Row {
     return {
         id: 'look',
         label: 'Character',
-        value: look === null ? 'Automatic' : LOOK_NAMES[look],
+        value: look === null ? 'Automatic' : lookNames()[look],
         thumb: lookThumb(look ?? wornLook(), wornSkin(), activeTheme.id),
         keywords: ['look', 'skin', 'outfit', 'hero'],
         opens: true,
-        step: (direction) => changeOutfit(a, { look: stepChoice(look, LOOK_NAMES, direction) }),
+        step: (direction) => changeOutfit(a, { look: stepChoice(look, lookNames(), direction) }),
         run: () => go('look'),
     }
 }
@@ -351,6 +351,10 @@ function colorRow(a: MenuActions): Row {
     }
 }
 
+function lookNames() {
+    return activeTheme.lookNames ?? LOOK_NAMES
+}
+
 function lookRows({ actions: a, close }: RowContext): Row[] {
     const saved = a.playerOutfit().look
     const skin = wornSkin()
@@ -359,7 +363,7 @@ function lookRows({ actions: a, close }: RowContext): Row[] {
         close()
     }
     return [
-        ...LOOK_NAMES.map((name, look) => ({
+        ...lookNames().map((name, look) => ({
             id: `look:${look}`,
             label: name,
             thumb: lookThumb(look, skin, activeTheme.id),
