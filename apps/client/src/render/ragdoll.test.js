@@ -23,6 +23,7 @@ for (const map of ['crucible', 'spire'])
             const x = c * 32 + 11 + random() * 10,
                 y = r * 16
             const d = createRagdoll()
+            const facing = n % 4 < 2 ? 1 : -1
             const pose = [
                 [0, 0],
                 [0, -13],
@@ -37,20 +38,22 @@ for (const map of ['crucible', 'spire'])
                 [4, 20],
             ]
             d.points.forEach((p, i) => {
-                p.x = x + pose[i][0]
+                p.x = x + facing * pose[i][0]
                 p.y = y + pose[i][1]
             })
+            d.weapon.x = x
+            d.weapon.y = y
             startRagdoll(
                 d,
                 grid,
                 { torso: 13, neck: 1.5, thigh: 11, shin: 11, upperArm: 7.5, foreArm: 7 },
-                1,
+                facing,
                 random() * 20 - 10,
                 random() * 16 - 8,
                 n % 2 ? 1 : -1,
                 [1, 4, 5][n % 3],
             )
-            const other = { ...d, points: structuredClone(d.points) }
+            const other = { ...d, weapon: { ...d.weapon }, points: structuredClone(d.points) }
             for (let i = 1; i <= 60; i++) {
                 advanceRagdoll(d, (i * 1000) / 60)
                 assert.ok(Math.abs(d.points[0].x - x) <= 128)
@@ -64,7 +67,7 @@ for (const map of ['crucible', 'spire'])
                     assert.ok(Math.abs(Math.hypot(p.x - a.x, p.y - a.y) / p.length - 1) < 0.03)
                     if (j === 1 || j === 3 || j === 5) continue
                     const delta =
-                        Math.atan2(p.y - a.y, p.x - a.x) -
+                        Math.atan2(p.y - a.y, facing * (p.x - a.x)) -
                         (p.parent ? a.angle : d.points[1].angle + Math.PI)
                     const bend = Math.atan2(Math.sin(delta), Math.cos(delta))
                     const [lo, hi] =
@@ -80,6 +83,7 @@ for (const map of ['crucible', 'spire'])
             }
             for (let i = 1; i <= 144; i++) advanceRagdoll(other, (i * 1000) / 144)
             advanceRagdoll(d, 1300)
+            assert.deepEqual(d.weapon, other.weapon)
             assert.deepEqual(d.points, other.points)
             if (!n) {
                 blastRagdoll(d, d.points[0].x - 1, d.points[0].y, 100)

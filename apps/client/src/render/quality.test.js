@@ -19,6 +19,7 @@ test('fx flags override the profile in both directions', () => {
     assert.deepEqual(flags, { lights: false, smoke: true, shadows: true })
     assert.deepEqual(resolveQuality('high', { lights: false }).fx, {
         props: true,
+        ragdoll: true,
         decals: true,
         lights: false,
         smoke: true,
@@ -33,6 +34,7 @@ test('switching the profile updates the live object render code reads', () => {
     setQuality('low')
     assert.equal(live.profile, 'low')
     assert.equal(live.fx.lights, false)
+    assert.equal(live.fx.ragdoll, false)
     assert.equal(live.fx.shadows, 'simple')
     setQuality('nonsense')
     assert.equal(live.profile, 'low')

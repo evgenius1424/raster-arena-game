@@ -1,3 +1,4 @@
+import { noteHit } from '../render/motion'
 import { Graphics } from 'pixi.js'
 import { theme, world } from '../render/app'
 import { materials, materialAt } from '../themes/materials'
@@ -31,6 +32,7 @@ export const SCENARIOS = {
     rocket: { label: 'Rocket flight', frames: 540, actors: 1, pose: lighting },
     ceiling: { label: 'Blast under ceiling', frames: 540, actors: 1, pose: lighting },
     wall: { label: 'Blast beside thin wall', frames: 540, actors: 1, pose: lighting },
+    death: { label: 'Ragdoll', frames: 540, actors: 5, pose: death },
     reactions: { label: 'Hit and fall', frames: 540, actors: 1, pose: motion },
     idle: { label: 'Idle breathing', frames: 540, actors: 1, pose: motion },
     walk: { label: 'Walk', frames: 540, actors: 1, pose: motion },
@@ -378,4 +380,66 @@ function strike(point, id) {
     else if (id === WeaponId.MACHINE || id === WeaponId.SHOTGUN)
         Render.addBulletImpact(x, y, { radius: id === WeaponId.MACHINE ? 2.5 : 1 })
     else Render.addExplosion(x, y, FILL_KINDS[LAUNCHERS.indexOf(id)])
+}
+
+function death({ players, memo, remotes }, frame) {
+    const params = (memo.params ??= new URLSearchParams(location.search))
+    const pose = params.get('pose'),
+        fight = pose === 'fight',
+        spire = params.get('mapfile') === 'spire'
+    const t = frame % 162
+    const dir = Number(params.get('direction')) === -1 ? -1 : 1
+    const choice = Number(params.get('weapon'))
+    const weapon =
+        choice === WeaponId.RAIL || choice === WeaponId.ROCKET ? choice : WeaponId.MACHINE
+    const edge = pose === 'edge',
+        ceiling = pose === 'ceiling',
+        corner = pose === 'corner'
+    if (!frame) Render.setHudVisible(false)
+    if (!fight) remotes.length = 1
+    const row = edge || ceiling ? (spire ? 4 : 13) : 29
+    const x = (edge || ceiling ? (spire ? 4 : 14) : spire ? 5.5 : 11.5) * 32
+    for (let i = 0; i <= remotes.length; i++) {
+        const p = players[i]
+        const victim = i === 0 || (fight && i < 3)
+        const side = i === 4 ? -1 : 1
+        p.x = p.prevX = victim
+            ? x + (edge ? dir * 57 : corner ? (spire ? 100 : 68) : 0)
+            : x - dir * side * 53
+        p.y = p.prevY =
+            row * 16 - 24 - (pose === 'air' && victim ? 38 + Math.max(0, 30 - t) * 0.55 : 0)
+        if (fight && i === 1) {
+            p.x = p.prevX = spire ? 320 : 144
+            p.y = p.prevY = (spire ? 6 : 25) * 16 - 24
+        }
+        if (fight && i === 2) {
+            p.x = p.prevX = spire ? 192 : 184
+            p.y = p.prevY = (spire ? 17 : 16) * 16 - 24
+        }
+        if (!victim && !spire && row === 29 && p.x < 352) p.y = p.prevY = 28 * 16 - 24
+        if (!victim && corner) {
+            p.x = p.prevX = x - 20
+        }
+        p.look = (Number(params.get('look')) + i) % 4
+        p.facingLeft = victim ? dir > 0 : p.x > x
+        p.aimAngle = p.prevAimAngle = p.facingLeft ? Math.PI : 0
+        p.currentWeapon = victim ? WeaponId.SHOTGUN : weapon
+        p.dead = victim && t >= 30
+        p.health = p.dead ? 0 : 100
+        p.crouch = victim && pose === 'crouch'
+        p.cacheOnGround = !victim || pose !== 'air'
+        p.velocityX = 0
+        p.velocityY = p.cacheOnGround ? 0 : 1.5
+        p.fireCooldown = !victim && (t === 30 || (fight && t % 24 === 0)) ? 12 : 0
+        if (victim && t === 30) {
+            noteHit(p, { x: p.x - dir, currentWeapon: weapon })
+            if (weapon === WeaponId.RAIL)
+                Render.addRailShot({
+                    startX: p.x - dir * 45,
+                    startY: p.y - 10,
+                    trace: { x: p.x + dir * 25, y: p.y - 10 },
+                })
+            else strike({ x: p.x - dir * 7, y: p.y }, weapon)
+        }
+    }
 }

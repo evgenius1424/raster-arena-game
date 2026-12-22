@@ -32,6 +32,10 @@ const state = {
     map: params.get('map') ?? 'crucible',
     seed: params.get('seed') ?? '',
     zoom: Number(params.get('zoom') ?? 3),
+    look: params.get('look') ?? '0',
+    weapon: params.get('weapon') ?? '1',
+    direction: params.get('direction') ?? '1',
+    pose: params.get('pose') ?? 'standing',
     scene: params.get('scene') ?? '',
 }
 
@@ -108,6 +112,43 @@ function header() {
         select('scene', SCENES, state.scene, (v) => (state.scene = v)),
         timeControls(),
     )
+    if (state.scene === 'death')
+        el.append(
+            select(
+                'look',
+                ['0', '1', '2', '3'].map((v) => [v, String(+v + 1)]),
+                state.look,
+                (v) => (state.look = v),
+            ),
+            select(
+                'weapon',
+                [
+                    ['1', 'Bullet'],
+                    ['5', 'Rail'],
+                    ['4', 'Rocket'],
+                ],
+                state.weapon,
+                (v) => (state.weapon = v),
+            ),
+            select(
+                'direction',
+                [
+                    ['1', 'Right'],
+                    ['-1', 'Left'],
+                ],
+                state.direction,
+                (v) => (state.direction = v),
+            ),
+            select(
+                'pose',
+                ['standing', 'edge', 'air', 'corner', 'ceiling', 'crouch', 'fight'].map((v) => [
+                    v,
+                    v,
+                ]),
+                state.pose,
+                (v) => (state.pose = v),
+            ),
+        )
     return el
 }
 
@@ -202,6 +243,8 @@ function parseMap(text: string): MapGrid {
 function syncUrl() {
     const p = new URLSearchParams({ theme: state.theme, map: state.map, zoom: String(state.zoom) })
     if (state.seed) p.set('seed', state.seed)
+    if (state.scene === 'death')
+        for (const key of ['look', 'weapon', 'direction', 'pose'] as const) p.set(key, state[key])
     if (state.scene) p.set('scene', state.scene)
     history.replaceState(null, '', `?${p}`)
 }

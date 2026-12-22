@@ -21,6 +21,7 @@ export function createRagdoll() {
     return {
         points: parents.map((parent, i) => ({ parent, r: radius[i], x: 0, y: 0, angle: 0 })),
         active: false,
+        weapon: { x: 0, y: 0, r: 2 },
     }
 }
 
@@ -28,11 +29,14 @@ export function startRagdoll(d, grid, sizes, facing, vx, vy, direction, weapon) 
     d.grid = grid
     d.facing = facing
     d.origin = d.points[0].x
+    const power = weapon === 4 || weapon === 3 || weapon === 8 ? 260 : weapon === 5 ? 165 : 65
+    d.direction = direction * facing
+    d.weaponX = direction * power * dt * 0.54
+    d.weaponY = -power * dt * 0.26
     d.steps = 0
     d.until = 108
     d.active = true
     d.pushed = false
-    const power = weapon === 4 || weapon === 3 || weapon === 8 ? 260 : weapon === 5 ? 165 : 65
     for (let i = 0; i < d.points.length; i++) {
         const p = d.points[i]
         p.length = sizes[lengths[i]] || 0
@@ -43,7 +47,7 @@ export function startRagdoll(d, grid, sizes, facing, vx, vy, direction, weapon) 
 }
 
 export function blastRagdoll(d, x, y, r) {
-    if (!d.active || d.pushed || d.steps >= 168) return
+    if (!d.active || d.pushed || d.steps >= 240) return
     const hip = d.points[0],
         dx = hip.x - x,
         dy = hip.y - y
@@ -67,12 +71,29 @@ export function advanceRagdoll(d, ms) {
 }
 
 function step(d) {
+    const w = d.weapon
+    w.px = w.x
+    w.py = w.y
+    w.x += d.weaponX
+    d.weaponY += 1550 * dt * dt
+    w.y += d.weaponY
+    const x = w.x,
+        y = w.y
+    if (collide(d.grid, w)) {
+        if (w.x !== x) d.weaponX = 0
+        if (w.y !== y) {
+            d.weaponY = 0
+            d.weaponX *= 0.58
+        }
+    }
     const points = d.points
+    const contact = d.steps > 9 && points.some((p) => solid(d.grid, p.x, p.y + p.r + 0.2))
+    const damping = contact ? 0.82 : 1
     for (const p of points) {
         const x = p.x,
             y = p.y
-        p.x += clamp((x - p.px) * (solid(d.grid, x, y + p.r + 0.1) ? 0.54 : 0.978), -4, 4)
-        p.y += clamp((y - p.py) * 0.99 + 1550 * dt * dt, -4, 6)
+        p.x += clamp((x - p.px) * damping * (solid(d.grid, x, y + p.r + 0.1) ? 0.54 : 0.978), -4, 4)
+        p.y += clamp((y - p.py) * damping * 0.99 + 1550 * dt * dt, -4, 6)
         p.px = x
         p.py = y
         p.oldAngle = p.angle
@@ -89,6 +110,7 @@ function step(d) {
             p.x -= x * k
             p.y -= y * k
         }
+        if (contact) settle(d)
         project(d)
         for (const p of points) collide(d.grid, p)
     }
@@ -173,4 +195,17 @@ function collide(g, p) {
 }
 function clamp(x, a, b) {
     return Math.max(a, Math.min(x, b))
+}
+
+function settle(d) {
+    const p = d.points
+    const dx = d.direction * d.facing
+    for (let i = 1; i < p.length; i++) {
+        const a = p[i],
+            base = p[a.parent]
+        const sign = i < 3 ? 1 : -1
+        const lift = i === 7 || i === 3 ? 0.3 : i === 9 || i === 5 ? 0.15 : 0
+        a.x += (base.x + sign * dx * a.length - a.x) * 0.011
+        a.y += (base.y - lift * a.length - a.y) * 0.012
+    }
 }
