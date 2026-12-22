@@ -6,7 +6,7 @@ export const materials = {
     noir: ['brick', 'concrete', 'iron'],
     christmas: ['brick', 'gingerbread', 'ice'],
     sakura: ['stone', 'lacquer', 'bamboo'],
-    folklore: ['timber', 'carved', 'khokhloma', 'gzhel', 'embroidery', 'glazed'],
+    folklore: ['stone', 'madder', 'malachite', 'walnut'],
 }
 
 const cache = new WeakMap()

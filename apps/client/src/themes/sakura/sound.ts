@@ -3,16 +3,13 @@ import {
     blast,
     boom,
     crack,
-    drum,
     grunt,
     hiss,
     loopVoice,
     metal,
-    pluck,
     rumble,
     thump,
     tone,
-    wood,
 } from '../../audio/kit'
 import { layer } from '../../audio/layers'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
@@ -318,6 +315,19 @@ export const SAKURA_SOUND: Record<SoundId, SoundPreset> = {
     uiTick: { voices: [wood(1240, 0.03, 0.3)], vary: 0, limit: 2 },
 }
 
+function pluck(freq: number, release: number, volume: number, extra: Partial<Voice> = {}): Voice {
+    return {
+        wave: 'triangle',
+        freq,
+        snap: [1.04, 0.02],
+        fm: [2, 1.1, release * 0.18],
+        attack: 0.001,
+        release,
+        volume,
+        ...extra,
+    }
+}
+
 function plucks(pitches: number[], gap: number, release: number, volume: number) {
     return pitches.flatMap((pitch, i) => [
         pluck(pitch, release, volume, { delay: i * gap }),
@@ -327,6 +337,30 @@ function plucks(pitches: number[], gap: number, release: number, volume: number)
 
 function koto(pitches: number[], gap: number): SoundPreset {
     return { voices: plucks(pitches, gap, 0.2, 0.27), vary: 0 }
+}
+
+function drum(freq: number, release: number, volume: number, extra: Partial<Voice> = {}): Voice {
+    return {
+        wave: 'sine',
+        freq,
+        snap: [1.7, 0.03],
+        fm: [1.6, 0.7, 0.04],
+        release,
+        volume,
+        ...extra,
+    }
+}
+
+function wood(freq: number, release: number, volume: number, extra: Partial<Voice> = {}): Voice {
+    return {
+        wave: 'triangle',
+        freq,
+        fm: [2.7, 1.2, 0.012],
+        attack: 0.0008,
+        release,
+        volume,
+        ...extra,
+    }
 }
 
 function flute(freq: number, seconds: number, volume: number, delay: number): Voice[] {

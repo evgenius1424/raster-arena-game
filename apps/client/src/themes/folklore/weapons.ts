@@ -27,22 +27,19 @@ export const arsenal = [
         { reach: 13 },
     ),
     design(10, 20, 22, ({ shape, line, disc }) => {
-        shape('M1 9L9 7.6L11 13L8 17.4H5L6 13L1 14Z', P.vermilion)
-        line('M3 10.4L8.4 9.6', P.goldHi, 1)
-        shape('M7 8H29V12.4H7Z', P.wood)
-        line('M8 9.2H28', P.woodHi, 0.9)
-        for (const [i, x] of [11, 14.2, 17.4, 20.6, 23.8].entries()) {
-            const lift = i % 2 ? 1 : 0
-            shape(
-                `M${x} ${3.4 - lift}Q${x + 1.4} ${1.8 - lift} ${x + 2.8} ${3.4 - lift}V${15 + lift}H${x}Z`,
-                i % 2 ? P.gold : P.vermilion,
-                P.ink,
-                0.8,
-            )
-            disc(x + 1.4, 5.2, 0.6, P.goldHi, P.goldHi)
+        shape('M1 11Q9 11 11 7H26V12H12L7 16Q2 16 1 11Z', P.woodDark)
+        line('M2 12Q8 12 11 8H26', P.goldHi, 0.95)
+        shape('M9 10Q12 1 21 5L25 10Q22 16 14 14Z', P.crimson)
+        for (const x of [12, 16, 20]) {
+            line(`M${x} 6.5q-1 3 0 6`, P.gold, 2)
+            line(`M${x} 7v2`, P.goldHi, 0.8)
         }
-        shape('M27.4 7.4H30.4V12.8H27.4Z', P.gold)
-        line('M30 10.1H30.6', P.goldHi, 1.4)
+        shape('M22 7L30 6V14L22 12Z', P.steelDark)
+        line('M22 8H29', P.steelHi, 0.85)
+        line('M28 6V14', P.gold, 1.4)
+        line('M2 11Q5 6 9 10Q5 8 5 13', P.gold, 1)
+        disc(16, 10, 2.4, P.teal, P.goldHi)
+        disc(15.6, 9.5, 0.58, P.cream, P.cream)
     }),
     design(9, 21, 21, ({ shape, line, disc }) => {
         shape('M2 9H8L7 17.6H3.4Z', P.wood)
@@ -95,7 +92,7 @@ export const arsenal = [
     design(13, 28, 26, ({ shape, line, disc }) => {
         shape('M1 9.4L10 8.4L13 13L10 17.6H7.4L8.4 13.4L1 15Z', P.wood)
         line('M3 10.8L9.4 10', P.woodHi, 0.9)
-        line('M14 10H41', P.ink, 3)
+        line('M14 10H41', P.ink, 3.6)
         line('M14 10H41', P.steelHi, 1.6)
         line('M20 10.6H36', '#8fe4ff', 0.6)
         shape('M12 9Q13 4 20 4Q29 5 30 10Q29 15 20 16Q13 16 12 11Z', '#1f8f96')
@@ -108,6 +105,8 @@ export const arsenal = [
             shape(`M${x} ${y - 1.8}l1.8 1.8l-1.8 1.8l-1.8 -1.8Z`, P.goldHi, P.goldDark, 0.6)
         disc(20.6, 10, 1.4, P.vermilion)
         shape('M29 7.8H31.4V12.2H29Z', P.gold)
+        shape('M41 10L33 6L35 10L33 14Z', '#80eaff', P.ink, 0.65)
+        line('M35 9L40 10H35', P.steelHi, 0.8)
     }),
     design(6, 21, null, ({ shape, line, disc }) => {
         shape('M3 11H8L7 17.4H3.6Z', P.wood)

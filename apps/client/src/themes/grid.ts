@@ -11,10 +11,6 @@ export function forEachSolid(map: MapGrid, fn: (col: number, row: number) => voi
         for (let col = 0; col < map.cols; col++) if (map.solid(col, row)) fn(col, row)
 }
 
-export function solidRuns(map: MapGrid) {
-    return findRuns(map, (col, row) => map.solid(col, row))
-}
-
 function findRuns(map: MapGrid, test: (col: number, row: number) => boolean): Run[] {
     const runs: Run[] = []
     for (let row = 0; row < map.rows; row++) {

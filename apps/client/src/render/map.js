@@ -1,8 +1,9 @@
-import { setEffectGrid, contactDust } from './effects'
+import { prepareInventory } from './hud'
+import { setEffectGrid, contactDust, prepareEffects } from './effects'
 import * as PIXI from 'pixi.js'
 import { hashString } from '../core/random'
 import { Map } from '../game/map'
-import { items, theme, tiles } from './app'
+import { items, renderer, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
 import { getView, isLargeMap, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
@@ -10,14 +11,14 @@ import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
 import { mountProps, drawProps } from './props'
 import { mountGarland, drawGarland } from './garland'
-import { mountFlyovers, drawFlyovers } from './flyover'
+import { mountFlyover, drawFlyover } from './flyover'
 import { FX, emit } from './fx'
 import { setWeatherGrid } from './weather'
 import { mountScenery } from './scenery'
 import { drawTerrain, mountTerrain } from './terrain'
-import { setLightGrid } from './lights'
+import { prepareLight, setLightGrid } from './lights'
 import { setShadowGrid } from './shadows'
-import { onRigContact, setRigGrid, weaponSprite } from './rig'
+import { onRigContact, prepareWeapons, setRigGrid, weaponSprite } from './rig'
 
 const TEAM_BY_COLOR = { 0xff4444: 'red', 0x4444ff: 'blue' }
 
@@ -49,8 +50,14 @@ export function renderMap() {
     setEffectGrid(grid)
     setShadowGrid(grid)
     setRigGrid(grid)
+    if (theme.id === 'folklore') {
+        prepareLight(renderer)
+        prepareInventory()
+        prepareEffects()
+        prepareWeapons(renderer, density)
+    }
     onRigContact(contactDust)
-    const live = { props: [], lamps: [], bulbs: [], flyovers: [] }
+    const live = { props: [], lamps: [], bulbs: [] }
     if (isLargeMap()) live.scenery = []
     const canvas = theme.bakeMap(grid, seed, density, live)
     mountProps(tiles, grid, live, canvas)
@@ -60,7 +67,7 @@ export function renderMap() {
     tiles.addChildAt(sprite, 0)
     mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)
     mountTerrain(grid, density)
-    mountFlyovers(tiles, grid, live.flyovers, sprite.texture)
+    mountFlyover(tiles, grid, live.flyover, sprite.texture)
     console.info(
         `[map] baked ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
     )
@@ -101,7 +108,7 @@ export function updateItemSprites() {
     const t = clockNow() / 1000
     drawProps()
     drawGarland()
-    drawFlyovers()
+    drawFlyover()
     drawTerrain()
     for (const entry of itemSprites) {
         if (entry.item.active !== entry.active) {

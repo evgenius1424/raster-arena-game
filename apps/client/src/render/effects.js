@@ -11,7 +11,7 @@ import { Settings } from '../core/settings'
 import { WeaponId } from '../core/weaponId'
 import { Projectiles } from '../game/projectiles'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { aimLine, beams, projectiles, ragdolls, theme } from './app'
+import { aimLine, beams, projectiles, ragdolls, renderer, theme } from './app'
 import { getRenderPosition, getView, shake } from './camera'
 import { now as clockNow, drawTimed } from './clock'
 import { visualRandom } from './random'
@@ -47,12 +47,9 @@ const tones = {
     gingerbread: 0xd99a62,
     lacquer: 0xe08a5c,
     bamboo: 0xc3c47e,
-    timber: 0xc79a62,
-    carved: 0xc79a62,
-    khokhloma: 0xe8b44a,
-    gzhel: 0xc8d8e8,
-    embroidery: 0xe6d8b4,
-    glazed: 0x7fb89a,
+    walnut: 0xc79a62,
+    madder: 0xdc7954,
+    malachite: 0x7fb8a6,
 }
 const marks = createMarks()
 const markLayer = new PIXI.Container()
@@ -88,6 +85,12 @@ export function setEffectGrid(map) {
             projectiles.addChild(sprite)
             strips.push({ sprite, id: null, time: 0, length: 0, x: 0, y: 0, live: false })
         }
+}
+
+export function prepareEffects() {
+    for (const texture of Object.values(art)) renderer.texture.bind(texture)
+    for (const texture of Object.values(FX)) if (texture) renderer.texture.bind(texture)
+    renderer.texture.bind(marks.slots[0].sprite.texture)
 }
 
 export function addExplosion(x, y, type, proj) {

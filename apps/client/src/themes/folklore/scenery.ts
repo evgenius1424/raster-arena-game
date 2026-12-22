@@ -1,274 +1,197 @@
-import type { Rng } from '../../core/random'
-import { disc, fill, hGradient, radial, rect, rgba, shade, vGradient } from '../canvas'
+import { disc, fill, rect, radial, vGradient, hGradient } from '../canvas'
+import type { MapGrid } from '../types'
+import { stroke, type Ctx } from './ornament'
 
-type Ctx = CanvasRenderingContext2D
-type Ridge = (x: number) => number
+type Random = () => number
 
-const LINE = '#f0d9a0'
-const FARTHEST = '#5d8488'
-const FAR = '#527679'
-const MIDDLE = '#486a6d'
-const NEAR = '#456469'
-const WINDOW = '#ffdc94'
-const LARGEST = 620
-const WALL = '#7d8884'
-const DOMES = {
-    gold: { color: '#c39a4e', pattern: 'ribs' },
-    blue: { color: '#41679a', pattern: 'stars' },
-    green: { color: '#4b8468', pattern: 'swirl' },
-    red: { color: '#a5584a', pattern: 'swirl' },
-} as const
-
-type Dome = (typeof DOMES)[keyof typeof DOMES]
-
-export function paintSky(ctx: Ctx, w: number, h: number, rng: Rng) {
-    ctx.fillStyle = vGradient(ctx, 0, h, [
-        [0, '#223f58'],
-        [0.38, '#3d6878'],
-        [0.7, '#a3a98c'],
-        [0.86, '#b5ab8a'],
-        [1, '#8fa08f'],
+export function landscape(c: Ctx, map: MapGrid, r: Random) {
+    const w = map.cols * map.tileW,
+        h = map.rows * map.tileH
+    const town = opening(map, 0.69, Math.floor(map.rows * 0.54), Math.floor(map.rows * 0.69))
+    c.fillStyle = vGradient(c, 0, h, [
+        [0, '#0e1222'],
+        [0.28, '#22223a'],
+        [0.53, '#573446'],
+        [0.66, '#884548'],
+        [1, '#291d31'],
     ])
-    ctx.fillRect(0, 0, w, h)
-    const size = Math.min(h, LARGEST)
-    paintStars(ctx, w, h, rng)
-    paintMoon(ctx, w * 0.47, h * 0.14, size * 0.018)
-    const across = Math.max(2, Math.round(w / 420))
-    for (let i = 0; i < across; i++) {
-        const x = ((i + 0.25 + rng() * 0.5) * w) / across
-        paintCloud(ctx, x, h * (0.16 + rng() * 0.3), size * (0.02 + rng() * 0.01), rng() < 0.5)
-    }
-    paintRidge(ctx, w, h, wave(rng, h * 0.68, size * 0.05, size * 0.8), FARTHEST)
-    const far = wave(rng, h * 0.75, size * 0.04, size * 0.65)
-    paintTrees(ctx, w, far, size * 0.018, FAR, rng)
-    paintRidge(ctx, w, h, far, FAR)
-}
-
-export function paintLand(ctx: Ctx, w: number, h: number, rng: Rng) {
-    const size = Math.min(h, LARGEST)
-    const middle = wave(rng, h * 0.82, size * 0.03, size * 0.75)
-    paintTown(ctx, w * 0.53, middle(w * 0.53) + size * 0.006, size * 0.115)
-    paintTrees(ctx, w, middle, size * 0.026, MIDDLE, rng, w * 0.53, size * 0.11)
-    paintRidge(ctx, w, h, middle, MIDDLE)
-    const near = wave(rng, h * 0.9, size * 0.025, size * 0.9)
-    paintHut(ctx, w * 0.68, near(w * 0.68) + 1, size * 0.062)
-    paintTrees(ctx, w, near, size * 0.036, NEAR, rng, w * 0.68, size * 0.05)
-    paintRidge(ctx, w, h, near, NEAR)
-}
-
-function wave(rng: Rng, y: number, height: number, length: number): Ridge {
-    const [a, b] = [rng() * 7, rng() * 7]
-    return (x) =>
-        y +
-        height *
-            (Math.sin((x / length) * Math.PI * 2 + a) * 0.65 +
-                Math.sin((x / length) * Math.PI * 4.6 + b) * 0.35)
-}
-
-function paintRidge(ctx: Ctx, w: number, h: number, ridge: Ridge, color: string) {
-    let edge = ''
-    for (let x = 0; x <= w + 8; x += 8) edge += `${x ? 'L' : 'M'}${x} ${ridge(x)}`
-    ctx.fillStyle = vGradient(ctx, ridge(w / 2), h, [
-        [0, color],
-        [1, shade(color, 0.14)],
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = radial(c, town, h * 0.57, h * 0.48, [
+        [0, '#fdac6550'],
+        [1, '#b0382500'],
     ])
-    ctx.fill(new Path2D(`${edge} V${h} H0Z`))
-    ctx.strokeStyle = rgba(LINE, 0.22)
-    ctx.lineWidth = 0.7
-    ctx.stroke(new Path2D(edge))
-}
-
-function paintTrees(
-    ctx: Ctx,
-    w: number,
-    ridge: Ridge,
-    size: number,
-    color: string,
-    rng: Rng,
-    clearing = 0,
-    room = 0,
-) {
-    for (let x = rng() * size; x < w; x += size * (rng() < 0.16 ? 7 : 0.55 + rng() * 0.8)) {
-        if (Math.abs(x - clearing) < room) continue
-        const height = size * (0.7 + rng() * 0.6)
-        const y = ridge(x) + 1
-        if (rng() < 0.7) paintFir(ctx, x, y, height, color)
-        else paintBirch(ctx, x, y, height, color)
+    c.fillRect(0, 0, w, h)
+    for (let i = 0; i < 420; i++) {
+        const x = w * r(),
+            y = r() * h * 0.54
+        disc(c, '#f8ce8566', x, y, 0.15 + r() * 0.45)
+        if (i % 26 === 0) stroke(c, `M${x - 1.6} ${y}h3.2m-1.6 -2v4`, '#ffdb9566', 0.4)
     }
-}
-
-function paintFir(ctx: Ctx, x: number, y: number, height: number, color: string) {
-    const half = height * 0.24
-    fill(
-        ctx,
-        color,
-        `M${x} ${y - height} L${x + half * 0.6} ${y - height * 0.55} H${x + half * 0.3} L${x + half} ${y} H${x - half} L${x - half * 0.3} ${y - height * 0.55} H${x - half * 0.6}Z`,
-    )
-}
-
-function paintBirch(ctx: Ctx, x: number, y: number, height: number, color: string) {
-    rect(ctx, rgba(LINE, 0.4), x - 0.4, y - height * 0.6, 0.8, height * 0.6)
-    ctx.fillStyle = color
-    ctx.beginPath()
-    ctx.ellipse(x, y - height * 0.7, height * 0.2, height * 0.32, 0, 0, Math.PI * 2)
-    ctx.fill()
-}
-
-function paintStars(ctx: Ctx, w: number, h: number, rng: Rng) {
-    for (let i = 0; i < (w * h) / 9000; i++) {
-        const height = rng()
-        disc(ctx, rgba(LINE, 0.6 * (1 - height)), rng() * w, height * h * 0.42, 0.4 + rng() * 0.5)
-    }
-}
-
-function paintMoon(ctx: Ctx, x: number, y: number, r: number) {
-    ctx.fillStyle = radial(ctx, x, y, r * 7, [
-        [0, '#ffe9b448'],
-        [0.35, '#ffe0a01c'],
-        [1, '#ffe0a000'],
-    ])
-    ctx.fillRect(x - r * 7, y - r * 7, r * 14, r * 14)
-    disc(ctx, '#f3dfae', x, y, r)
-    ctx.strokeStyle = rgba(LINE, 0.55)
-    ctx.lineWidth = 0.7
-    for (let i = 0; i < 24; i++) {
-        const angle = (i * Math.PI) / 12
-        const [dx, dy] = [Math.cos(angle), Math.sin(angle)]
-        const reach = r * (i % 2 ? 1.5 : 1.75)
-        ctx.stroke(
-            new Path2D(
-                `M${x + dx * r * 1.28} ${y + dy * r * 1.28} L${x + dx * reach} ${y + dy * reach}`,
-            ),
+    for (let i = 0; i < 9; i++) {
+        c.save()
+        c.translate(r() * w, h * (0.05 + 0.49 * r()))
+        c.scale(0.65 + r(), 0.5 + r() * 0.6)
+        stroke(
+            c,
+            'M-63 2Q-44 4 -33 -3C-24 -10 -21 -1 -26 0C-30 1 -29 -4 -26 -3M-34 -2C-29 -17 -16 -12 -15 -6C-11 -31 17 -24 12 -11C10 -4 -2 -5 1 -12Q4 -17 7 -12Q7 -10 5 -10M13 -12 Q19 -14 22 -6Q32 -8 34 -3 Q47 2 72 -1 M-48 5Q-16 0 0 3T52 4',
+            '#ffcb792d',
         )
+        c.restore()
+    }
+    for (let i = 0; i < 4; i++) {
+        const color = ['#70404a', '#473040', '#282639', '#111c29'][i]!
+        const ridge = (x: number) =>
+            h *
+            (0.56 +
+                i * 0.087 +
+                0.04 * Math.sin(x * 0.014 + i * 2) +
+                0.018 * Math.cos(0.029 * x + i))
+        if (i === 2) city(c, town, ridge(town) + 9)
+        for (let x = 0; x < w; x++) {
+            const y = ridge(x)
+            rect(c, color, x, y, 1.1, h - y)
+            if (r() < 0.27) fir(c, x, y + 2, 3 + r() * (6 + i * i * 4), color, r)
+        }
+    }
+    for (let i = 0; i < 2; i++) {
+        c.save()
+        c.translate(i ? w : 0, h)
+        c.scale(i ? -1 : 1, 1)
+        for (let x = 7; x < 224; x += 9 + r() * 12)
+            fir(c, x, 0, (250 - x) * (0.38 + r() * 0.42), '#0c141e', r)
+        c.restore()
     }
 }
 
-function paintCloud(ctx: Ctx, x: number, y: number, size: number, flip: boolean) {
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(flip ? -size : size, size)
-    ctx.strokeStyle = rgba(LINE, 0.34)
-    ctx.lineWidth = 0.8 / size
-    ctx.lineCap = 'round'
-    ctx.stroke(
-        new Path2D(
-            'M-5 .5 Q-2.6 -.3 -1 .1 C.6 .4 1.5 -.4 1.1 -1.1 C.7 -1.8 -.4 -1.5 -.3 -.8 C-.2 -.4 .4 -.4 .5 -.8 M1.2 -.5 C1.9 -1.1 2.9 -.7 2.7 0 Q4 -.2 5.4 .4 M-3.2 1 Q0 .5 3.6 1',
-        ),
-    )
-    ctx.restore()
+// Keep the plume in a gap even when the distant hills move with the camera.
+export function paintBird(c: Ctx, map: MapGrid) {
+    firebird(c, opening(map, 0.46, 1, 5), 50)
 }
 
-function paintTown(ctx: Ctx, x: number, foot: number, height: number) {
-    ctx.save()
-    ctx.translate(x, foot)
-    ctx.scale(height / 100, height / 100)
-    rect(ctx, WALL, -88, -15, 176, 21)
-    for (let i = -88; i < 88; i += 8) rect(ctx, WALL, i, -19, 4.6, 5)
-    rect(ctx, rgba(LINE, 0.4), -88, -13, 176, 1)
-    for (const [at, width, top, dome] of [
-        [-70, 17, 27, DOMES.green],
-        [-22, 15, 50, DOMES.blue],
-        [22, 15, 50, DOMES.red],
-        [70, 17, 27, DOMES.blue],
-        [-45, 20, 38, DOMES.red],
-        [45, 20, 38, DOMES.green],
-        [0, 27, 62, DOMES.gold],
-    ] as const)
-        paintTower(ctx, at, width, top, dome)
-    ctx.restore()
+function fir(c: Ctx, x: number, y: number, h: number, color: string, r: Random) {
+    c.save()
+    c.translate(x, y)
+    c.scale(h, h)
+    c.fillStyle = color
+    c.beginPath()
+    c.moveTo(0, -1)
+    for (const s of [-1, 1]) {
+        c.moveTo(0, -1)
+        for (let j = 1; j <= 10; j++) {
+            const a = j * 0.1 - 1,
+                b = s * (0.038 + j * 0.014) * (0.55 + 0.55 * r())
+            c.lineTo(b, a)
+            c.lineTo(b * 0.32, a - 0.033)
+        }
+        c.lineTo(0, 0.1)
+    }
+    c.fill()
+    c.restore()
 }
 
-function paintTower(ctx: Ctx, x: number, width: number, height: number, dome: Dome) {
-    const half = width / 2
-    ctx.fillStyle = hGradient(ctx, x - half, x + half, [
-        [0, shade(WALL, 0.22)],
-        [1, shade(WALL, -0.12)],
+function city(c: Ctx, x: number, y: number) {
+    c.save()
+    c.translate(x, y)
+    for (const [a, b, k] of [
+        [-60, -14, 0.57],
+        [43, -12, 0.74],
+        [-25, -28, 0.86],
+        [7, -44, 1.18],
+        [26, -20, 0.72],
+        [-9, -11, 0.66],
+    ] as const) {
+        c.save()
+        c.translate(a, b)
+        c.scale(k, k)
+        c.fillStyle = hGradient(c, -10, 10, [
+            [0, '#90534a'],
+            [0.37, '#70404a'],
+            [1, '#3a2739'],
+        ])
+        c.fillRect(-10, 0, 20, 68)
+        for (const v of [-7, -2, 3]) {
+            rect(c, '#362433', v, 5, 2.4, 8)
+            rect(c, '#f49b5b', v + 0.5, 6, 1, 6)
+        }
+        for (const v of [0, 2, 16, 19]) rect(c, '#b7734f', -11, v, 22, 0.95)
+        const d = 'M-8 0C-24 -16 -3 -20 0 -33C3 -20 24 -16 8 0Z'
+        c.fillStyle = hGradient(c, -14, 14, [
+            [0, '#583041'],
+            [0.28, '#d78b50'],
+            [0.55, '#ac5841'],
+            [1, '#482337'],
+        ])
+        c.fill(new Path2D(d))
+        stroke(c, d, '#e5a056', 0.8)
+        for (let i = -2; i <= 2; i++)
+            stroke(c, `M0 -32 C${i} -19 ${i * 8} -12 ${i * 3} 0`, '#e8ad64', 0.55)
+        stroke(c, 'M0 -32V-44M-3 -41H3M-2 -37L2 -35', '#f4bd6f', 0.8)
+        c.restore()
+    }
+    c.restore()
+}
+
+function opening(map: MapGrid, preferred: number, first: number, last: number) {
+    const target = preferred * map.cols
+    let best = target,
+        cost = Infinity
+    for (let i = 3; i < map.cols - 2; i++) {
+        let score = Math.abs(target - i)
+        for (let col = i - 2; col <= i + 1; col++)
+            for (let row = first; row <= last; row++)
+                if (map.solid(col, row) || map.reserved?.(col, row)) score += col === i ? 6 : 2
+        if (score < cost) {
+            best = i
+            cost = score
+        }
+    }
+    return (best + 0.5) * map.tileW
+}
+
+function firebird(c: Ctx, x: number, y: number) {
+    c.save()
+    c.translate(x, y)
+    c.fillStyle = radial(c, -9, 0, 52, [
+        [0, '#ef5c2040'],
+        [1, '#e6451800'],
     ])
-    ctx.fillRect(x - half, -height, width, height)
-    for (const y of [-height + 12, -height + 27]) {
-        if (y > -16) continue
-        fill(
-            ctx,
-            WINDOW,
-            `M${x - 1.8} ${y + 6} V${y + 1} Q${x} ${y - 2.4} ${x + 1.8} ${y + 1} V${y + 6}Z`,
-        )
+    c.fillRect(-62, -52, 106, 104)
+    c.globalAlpha = 0.56
+    const rim = '#e6984e'
+    for (let i = 0; i < 5; i++) {
+        c.save()
+        c.rotate(0.19 * i - 0.32)
+        c.scale(1.05 - 0.12 * Math.abs(i - 2), 1)
+        const d = 'M1 1 C-39 -2 -36 38 -78 19 C-39 49 -24 9 1 4'
+        fill(c, i % 2 ? '#7b3230' : '#a4492b', d)
+        stroke(c, d, rim, 0.6)
+        stroke(c, 'M-3 3C-37 5 -34 39 -71 23', '#f7a43a', 0.6)
+        fill(c, '#eeaa4d', 'M-44 25Q-57 32 -64 26Q-57 23 -44 25')
+        fill(c, '#803228', 'M-48 26Q-58 29 -61 26Q-55 25 -48 26')
+        stroke(c, 'M-18 6C-30 6 -29 17 -38 16C-45 14 -37 8 -36 13', rim)
+        c.restore()
     }
-    const gable = width / 3
-    for (let i = 0; i < 3; i++) {
-        const left = x - half + i * gable
-        const arch = `M${left} ${-height + 3} Q${left} ${-height - 2.4} ${left + gable / 2} ${-height - 5} Q${left + gable} ${-height - 2.4} ${left + gable} ${-height + 3}Z`
-        fill(ctx, shade(WALL, 0.3), arch)
-        ctx.strokeStyle = rgba(LINE, 0.55)
-        ctx.lineWidth = 0.7
-        ctx.stroke(new Path2D(arch))
+    for (const s of [-1, 1]) {
+        c.save()
+        c.scale(s, 1)
+        c.rotate(s === 1 ? 0.36 : -0.06)
+        for (let i = 0; i < 8; i++) {
+            const a = 29 - i * 1.6,
+                b = -26 + i * 4
+            const d = `M0 0 Q11 ${b + 6} ${a} ${b} Q${a - 4} ${b + 8} 1 5Z`
+            fill(c, i % 2 ? '#b45328' : '#983727', d)
+            stroke(c, d, rim, 0.75)
+            stroke(c, `M4 1Q11 ${b + 8} ${a - 4} ${b + 3}`, '#e7802e', 0.7)
+        }
+        for (let i = 0; i < 4; i++)
+            stroke(c, `M2 3q${4 + i * 3} -12 ${7 + i * 2} -8q1 3 -3 2`, '#f3bf5e', 0.85)
+        c.restore()
     }
-    const drum = half * 0.52
-    const neck = -height - 3 - half * 0.7
-    rect(ctx, shade(WALL, 0.16), x - drum, neck, drum * 2, half * 0.7 + 1)
-    rect(ctx, rgba(LINE, 0.7), x - drum - 0.8, neck, drum * 2 + 1.6, 1.2)
-    paintDome(ctx, x, neck, half * 0.92, dome)
-}
-
-function paintDome(ctx: Ctx, x: number, foot: number, r: number, { color, pattern }: Dome) {
-    const tip = foot - r * 2.9
-    const outline = new Path2D(
-        `M${x - r * 0.56} ${foot} C${x - r * 1.2} ${foot - r * 0.4} ${x - r * 1.25} ${foot - r * 1.15} ${x - r * 0.62} ${foot - r * 1.65} C${x - r * 0.25} ${foot - r * 1.95} ${x - r * 0.08} ${foot - r * 2.3} ${x} ${tip} C${x + r * 0.08} ${foot - r * 2.3} ${x + r * 0.25} ${foot - r * 1.95} ${x + r * 0.62} ${foot - r * 1.65} C${x + r * 1.25} ${foot - r * 1.15} ${x + r * 1.2} ${foot - r * 0.4} ${x + r * 0.56} ${foot}Z`,
-    )
-    ctx.save()
-    ctx.clip(outline)
-    ctx.fillStyle = hGradient(ctx, x - r, x + r, [
-        [0, shade(color, -0.16)],
-        [0.35, shade(color, 0.24)],
-        [1, shade(color, -0.3)],
-    ])
-    ctx.fillRect(x - r * 1.3, tip, r * 2.6, r * 3)
-    ctx.strokeStyle = rgba(LINE, 0.62)
-    ctx.lineWidth = 0.8
-    if (pattern === 'ribs')
-        for (const k of [-0.8, -0.35, 0.1, 0.55])
-            ctx.stroke(
-                new Path2D(
-                    `M${x + k * r * 0.6} ${foot} Q${x + k * r * 1.9} ${foot - r} ${x} ${tip}`,
-                ),
-            )
-    if (pattern === 'swirl')
-        for (let i = -3; i < 4; i++)
-            ctx.stroke(
-                new Path2D(
-                    `M${x - r * 1.2} ${foot + i * r * 0.55} Q${x} ${foot + i * r * 0.55 - r * 0.2} ${x + r * 1.2} ${foot + i * r * 0.55 - r * 1.3}`,
-                ),
-            )
-    if (pattern === 'stars')
-        for (const [dx, dy] of [
-            [-0.5, 0.5],
-            [0.2, 0.45],
-            [-0.15, 0.95],
-            [0.6, 0.95],
-            [-0.65, 1.15],
-            [0.1, 1.5],
-        ] as const)
-            disc(ctx, '#f6dc98', x + dx * r, foot - dy * r, 0.95)
-    ctx.restore()
-    ctx.strokeStyle = rgba(LINE, 0.5)
-    ctx.lineWidth = 0.8
-    ctx.stroke(outline)
-    rect(ctx, LINE, x - 0.4, tip - r * 0.55, 0.8, r * 0.6)
-    disc(ctx, LINE, x, tip - r * 0.6, 1.3)
-}
-
-function paintHut(ctx: Ctx, x: number, foot: number, height: number) {
-    const wood = '#34494d'
-    ctx.save()
-    ctx.translate(x, foot)
-    ctx.scale(height / 100, height / 100)
-    ctx.strokeStyle = wood
-    ctx.lineWidth = 5
-    ctx.stroke(new Path2D('M-12 -40 L-17 -22 L-11 0 M-19 0 H-3 M12 -40 L17 -22 L11 0 M3 0 H19'))
-    rect(ctx, wood, -26, -70, 52, 32)
-    fill(ctx, wood, 'M-38 -66 L0 -104 L38 -66Z')
-    ctx.strokeStyle = rgba(LINE, 0.5)
-    ctx.lineWidth = 2
-    ctx.stroke(new Path2D('M-38 -66 L0 -104 L38 -66'))
-    rect(ctx, WINDOW, -6, -62, 12, 13)
-    ctx.restore()
+    const neck = 'M-10 7Q5 9 5 -5C5 -11 9 -10 12 -11Q9 -12 8 -14Q1 -18 0 -7Q-2 0 -10 7'
+    fill(c, '#da6127', neck)
+    stroke(c, neck, '#ffd472', 1)
+    stroke(c, 'M2 -13Q3 -18 -3 -20 M4 -14Q6 -21 3 -22 M5 -14Q10 -17 9 -20', '#edab50', 0.7)
+    disc(c, '#331824', 5.5, -12, 1)
+    stroke(c, 'M-7 6Q3 3 2 -6', '#ffce63', 1)
+    c.restore()
 }

@@ -15,6 +15,7 @@ import {
 import { findSurface } from './surface'
 import * as PIXI from 'pixi.js'
 import { activeTheme as theme } from '../themes/active'
+import { WeaponId } from '../core/weaponId'
 import { getView } from './camera'
 import { now as clockNow } from './clock'
 import { canvasTexture } from './textures'
@@ -111,6 +112,16 @@ export function createRig(skinId, look = 0) {
 
 export function destroyRig(rig) {
     rig.root.destroy({ children: true })
+}
+
+// Half-pixel cuts share the base source. Prepare their frames before the first wall contact.
+export function prepareWeapons(renderer, density) {
+    for (const id of Object.values(WeaponId)) {
+        const art = theme.weapon(id, density)
+        renderer.texture.bind(weaponTexture(id, art))
+        for (let step = -(art.reach ?? 0); step <= art.muzzle.x; step += 0.5)
+            croppedTexture(id, art, step)
+    }
 }
 
 export function weaponSprite(weaponId) {
@@ -461,10 +472,20 @@ function cropWeapon(rig, art, cut) {
     if (rig.weaponCut === step && rig.weaponCutArt === art) return
     rig.weaponCut = step
     rig.weaponCutArt = art
-    const key = `${theme.id}:${rig.weaponId}:${art.density}:${step}`
+    const tex = croppedTexture(rig.weaponId, art, step)
+    rig.weapon.texture = tex
+    rig.weapon.anchor.set(
+        (art.muzzle.x * art.density) / tex.frame.width,
+        (art.muzzle.y * art.density) / tex.frame.height,
+    )
+}
+
+function croppedTexture(weaponId, art, step) {
+    const reach = art.reach ?? 0
+    const key = `${theme.id}:${weaponId}:${art.density}:${step}`
     let tex = weaponCache.get(key)
     if (!tex) {
-        const base = weaponTexture(rig.weaponId, art)
+        const base = weaponTexture(weaponId, art)
         const width =
             step > -reach
                 ? Math.max(1, Math.round((art.muzzle.x - step) * art.density))
@@ -475,11 +496,7 @@ function cropWeapon(rig, art, cut) {
         })
         weaponCache.set(key, tex)
     }
-    rig.weapon.texture = tex
-    rig.weapon.anchor.set(
-        (art.muzzle.x * art.density) / tex.frame.width,
-        (art.muzzle.y * art.density) / tex.frame.height,
-    )
+    return tex
 }
 
 function socket(pivot, dir, point, origin) {

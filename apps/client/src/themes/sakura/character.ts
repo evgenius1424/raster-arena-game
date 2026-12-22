@@ -1,7 +1,7 @@
 import { hashString } from '../../core/random'
-import { hueColor, rgba, shade } from '../canvas'
-import { dim, drawLook, inkPen, limb, tube } from '../looks'
-import type { CharacterArt, CharacterSizes } from '../types'
+import { createArt, hGradient, hueColor, rgba, shade } from '../canvas'
+import { drawLook } from '../looks'
+import type { Art, CharacterArt, CharacterSizes } from '../types'
 import { NINJA, SAKURA_LOOKS, type Dress } from './looks'
 import { S } from './palette'
 
@@ -20,8 +20,6 @@ export const SAKURA_SIZES: CharacterSizes = {
     stride: 9,
     stepLift: 6,
 }
-
-const { shape, line } = inkPen(S.ink)
 
 const COLORS: Record<string, string> = {
     b: '#2f78f0',
@@ -48,7 +46,7 @@ export function sakuraCharacter(
 ): CharacterArt {
     const { dress, ...parts } = (SAKURA_LOOKS[look] ?? SAKURA_LOOKS[0])!
     const out = drawLook(parts, limbs(dress(skin), density), skin, S.ink, density)
-    if (darken > 0) for (const art of Object.values(out)) dim(art, S.ink, darken)
+    if (darken > 0) for (const art of Object.values(out)) dim(art, darken)
     return out
 }
 
@@ -110,4 +108,43 @@ function shin(ctx: Ctx, { leg, cloth, trim }: Dress) {
         shape(ctx, S.cloth, 'M-1 -2.8 L3.6 -2.4 L3.4 7.4 L-1 7.8Z')
         line(ctx, S.gold, 'M0.4 -1.4 V6.6 M2.2 -1.4 V6.4', 0.8)
     } else line(ctx, trim, 'M-2.4 1 L2.4 2.2 M-2.4 3.4 L2.4 4.6 M-2.4 5.8 L2.4 7', 0.9)
+}
+
+function limb(w: number, h: number, density: number, draw: (ctx: Ctx) => void): Art {
+    const pivot = { x: w / 2 - (w > 16 ? 1.4 : 0), y: 6 }
+    const { canvas, ctx } = createArt(w, h, density)
+    ctx.translate(pivot.x, pivot.y)
+    draw(ctx)
+    return { canvas, pivot, density }
+}
+
+function tube(ctx: Ctx, color: string, half: number) {
+    return hGradient(ctx, -half, half, [
+        [0, shade(color, -0.42)],
+        [0.55, color],
+        [1, shade(color, 0.12)],
+    ])
+}
+
+function shape(ctx: Ctx, fill: string | CanvasGradient, path: string, width = 1) {
+    const p = new Path2D(path)
+    ctx.fillStyle = fill
+    ctx.fill(p)
+    ctx.strokeStyle = S.ink
+    ctx.lineWidth = width
+    ctx.stroke(p)
+}
+
+function line(ctx: Ctx, color: string, path: string, width = 0.8) {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.stroke(new Path2D(path))
+}
+
+function dim({ canvas }: Art, amount: number) {
+    const ctx = canvas.getContext('2d') as Ctx
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.fillStyle = rgba(S.ink, amount)
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
 }

@@ -58,8 +58,12 @@ const bogatyr: FolkloreLook = {
             line('M-3 -9.6 Q-3 -14 0 -18 M3.6 -9.6 Q4 -14 1.4 -18', P.steelDark, 0.7)
             shape('M-7 -10.4 Q0.4 -11.8 7.8 -10 L7.6 -7.4 Q0.4 -9 -7 -7.6Z', P.gold)
             line('M-6 -9.2 Q0.4 -10.4 6.8 -8.8', P.goldHi, 0.8)
-            shape('M0.4 -23 Q-4 -27 -9 -25 L-6.4 -22.6 L-9.4 -19.8 Q-3.6 -20 0.6 -21Z', skin, 0.7)
-            disc(0.6, -22.6, 1.3, P.goldHi, 0.6)
+            shape('M1 -21 Q-4 -29 -12 -24 Q-7 -24 -11 -19 Q-4 -19 1 -21Z', skin, 0.7)
+            line('M-10 -24 Q-5 -26 0 -22 M-8 -21 Q-6 -23 -4 -22', P.goldHi, 0.63)
+            disc(0.6, -22, 1.35, P.gold, 0.48)
+            line('M1 -18Q-1 -14 0 -10 L2 -9 M-5 -11Q-2 -12 -2 -15', P.goldHi, 0.74)
+            shape('M-1 -3Q2 -5 5 -3Q8 -2 8 0L4 -1Q0 1 -2 -1Z', '#703526', 0.5)
+            line('M-1 -2Q1 -1 4 -3L7 -1', '#f6bc61', 0.58)
         },
     },
     hair: {
@@ -149,13 +153,20 @@ const vasilisa: FolkloreLook = {
                 ]),
             )
             line('M-4.8 -6.6 Q-11 -10.6 -8.2 -16 Q-5 -21.4 0.4 -22 Q4.6 -19.8 5.2 -14', P.gold, 1.4)
-            for (const [x, y] of [
-                [-6.8, -11.4],
-                [-4.6, -15.6],
-                [-1, -18],
-                [2.4, -16.6],
-            ] as const)
-                disc(x, y, 1.15, P.goldHi, 0.5)
+            line(
+                'M-7 -9Q-6 -15 0 -19 Q3 -18 5 -13 M-8 -14 Q-3 -14 -2 -10 M-5 -19Q-1 -18 1 -13',
+                P.goldHi,
+                0.66,
+            )
+            for (let i = 0; i < 9; i++) {
+                const t = i * 0.32
+                disc(-1.6 - 6.1 * Math.cos(t), -12 - 8 * Math.sin(t), 0.67, P.cream, 0.2)
+            }
+            shape('M-2 -19L.4 -16L-2 -13L-4.4 -16Z', P.gold, 0.4)
+            disc(-2, -16, 1.2, P.teal, 0.4)
+            line('M-6 -9L-6 0M-4 -8L-4 2', P.goldHi, 0.72)
+            for (const x of [-6, -4])
+                for (let i = 0; i < 4; i++) disc(x, -6 + i * 2.4, 0.9, P.cream, 0.32)
             shape(
                 'M-2.6 -8 Q-1 -11.4 5 -10.8 L5.4 -6.6 L6.8 -4.4 L5.4 -3.6 L4.6 0 Q1 1.8 -1.8 0Z',
                 P.skin,
@@ -215,6 +226,8 @@ const vasilisa: FolkloreLook = {
                 [4, 6],
             ] as const)
                 disc(x, y, 0.8, P.vermilion, 0)
+            for (let i = -6; i <= 6; i += 3)
+                line(`M${i - 1.5} ${7 - i * i * 0.032}l1.5 -1.7 1.5 1.7`, P.goldHi, 0.62)
             line('M-9 8.6 Q0 11.2 9 8.6', P.gold, 1.5)
             line('M-2.6 -4 Q-4 3 -5.2 8.6 M-0.4 -4 Q-0.8 3 -1 9', shade(skin, -0.34), 0.8)
             line('M-4.6 -5.4 H4.8', P.goldHi, 1.5)
@@ -248,6 +261,11 @@ const bear: FolkloreLook = {
                     [1, P.furHi],
                 ]),
             )
+            for (let i = 0; i < 5; i++) {
+                const x = -8 + i * 2
+                shape(`M${x} -10 q-3 4 -2 8 l-1 3 q5 -2 6 -7`, i % 2 ? P.fur : P.furDark, 0.38)
+                line(`M${x} -8q-2 2 -1 5`, P.furHi, 0.6)
+            }
             disc(1.2, -14.6, 3.6, P.fur)
             disc(1.6, -14.2, 1.8, '#e0ac78', 0)
             shape('M6 -7.4 L13.4 -6.6 Q15.4 -3.4 13.4 -1 L6.4 0.6 Q3.4 -3 6 -7.4Z', '#dcab78', 0.6)
@@ -355,7 +373,11 @@ const ivan: FolkloreLook = {
                 ]),
             )
             shape('M-7.6 -12.4 Q0 -14 8 -12.2 L8 -9 Q0 -11 -7.6 -9.4Z', '#6b4128')
-            line('M-6.6 -11 Q0 -12.6 7 -10.8', '#9c6a42', 0.9)
+            for (let x = -6; x < 7; x += 1.35)
+                line(`M${x} ${-10.7 + Math.abs(x) * 0.13}l-.75 -1.6`, P.woodHi, 0.62)
+            line('M-4 -14 Q-4 -19 0 -20 M0 -14Q1 -16 0 -20', P.goldHi, 0.64)
+            disc(-4, -13, 1.65, P.gold, 0.42)
+            disc(-4, -13, 0.8, P.vermilion, 0)
         },
     },
     torso: {

@@ -42,7 +42,7 @@ export function bakeChristmasMap(map: MapGrid, seed: number, density: number, li
     paintGarlands(ctx, map, createRandom(seed ^ 0x946), lamps, live)
     paintSnow(ctx, map, createRandom(seed ^ 0x947))
     addProps(ctx, map, seed, density, live, lamps, HANGING)
-    live?.flyovers.push(sleighFlight(h, density))
+    if (live) live.flyover = sleighFlight(h, density)
     return canvas
 }
 

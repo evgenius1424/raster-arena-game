@@ -318,7 +318,6 @@ export interface Flyover {
     bob: number
     crossMs: number
     everyMs: number
-    firstMs?: number
 }
 
 export interface SceneryLayer {
@@ -332,5 +331,5 @@ export interface LiveMap {
     props: Prop[]
     lamps: (Point & { art: Art; add: boolean })[]
     bulbs: Bulb[]
-    flyovers: Flyover[]
+    flyover?: Flyover
 }

@@ -120,19 +120,15 @@ export function furnishBays(
 ) {
     const bays = surfaces(map).bays.map((bay) => ({ ...bay, rank: rng() }))
     bays.sort((a, b) => b.to - b.from - (a.to - a.from) || a.rank - b.rank)
-    const placed: Point[] = []
     for (const [i, paint] of pieces.entries()) {
         const bay = bays[i]
-        if (!bay) break
+        if (!bay) return
         for (let col = bay.from; col <= bay.to; col++) {
             if (nearItem(map, col, bay.row)) continue
-            const spot = { x: (col + 0.5) * map.tileW, y: bay.row * map.tileH }
-            paint(ctx, spot.x, spot.y)
-            placed.push(spot)
+            paint(ctx, (col + 0.5) * map.tileW, bay.row * map.tileH)
             break
         }
     }
-    return placed
 }
 
 function nearItem(map: MapGrid, col: number, row: number) {
