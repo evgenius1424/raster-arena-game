@@ -1,12 +1,11 @@
 use rand::Rng;
 
 use crate::constants::{
-    ARMOR_ABSORPTION, BOOST_DURATION, BOOST_MULTIPLIER, DAMAGE, DEFAULT_AMMO, FIRE_RATE,
-    GAUNTLET_PLAYER_RADIUS, GAUNTLET_RANGE, GRENADE_HIT_GRACE, HITSCAN_AABB_PADDING, MACHINE_RANGE,
-    MAX_ARMOR, MAX_HEALTH, MEGA_HEALTH, PICKUP_AMMO, PICKUP_RADIUS, PLAYER_HALF_H,
-    PROJECTILE_AABB_RADIUS_SCALE, RESPAWN_TIME, SELF_DAMAGE_REDUCTION, SELF_HIT_GRACE,
-    SHOTGUN_BONUS_BASE, SHOTGUN_BONUS_MAX, SHOTGUN_PELLETS, SHOTGUN_RANGE, SHOTGUN_SPREAD,
-    SPAWN_OFFSET_X, SPAWN_PROTECTION, TILE_H, TILE_W, WEAPON_KNOCKBACK,
+    ARMOR_ABSORPTION, BOOST_DURATION, BOOST_MULTIPLIER, DAMAGE, FIRE_RATE, GAUNTLET_PLAYER_RADIUS,
+    GAUNTLET_RANGE, GRENADE_HIT_GRACE, HITSCAN_AABB_PADDING, MACHINE_RANGE, MAX_ARMOR, MAX_HEALTH,
+    MEGA_HEALTH, PICKUP_AMMO, PICKUP_RADIUS, PROJECTILE_AABB_RADIUS_SCALE, RESPAWN_TIME,
+    SELF_DAMAGE_REDUCTION, SELF_HIT_GRACE, SHOTGUN_BONUS_BASE, SHOTGUN_BONUS_MAX, SHOTGUN_PELLETS,
+    SHOTGUN_RANGE, SHOTGUN_SPREAD, TILE_H, TILE_W, WEAPON_KNOCKBACK,
 };
 use crate::map::GameMap;
 use crate::physics::PlayerState;
@@ -438,32 +437,6 @@ pub fn process_item_pickups(players: &mut [PlayerState], items: &mut [crate::map
             break;
         }
     }
-}
-
-pub fn respawn_if_ready_with_rng(player: &mut PlayerState, map: &GameMap, rng: &mut impl Rng) {
-    if !player.dead || player.respawn_timer > 0 {
-        return;
-    }
-    let Some((row, col)) = map.random_spawn(rng) else {
-        return;
-    };
-    let x = col as f32 * TILE_W + SPAWN_OFFSET_X;
-    let y = row as f32 * TILE_H - PLAYER_HALF_H;
-    player.set_xy(x, y, map);
-    player.prev_x = player.x;
-    player.prev_y = player.y;
-    player.health = MAX_HEALTH;
-    player.armor = 0;
-    player.dead = false;
-    player.velocity_x = 0.0;
-    player.velocity_y = 0.0;
-    player.weapons = DEFAULT_AMMO.map(|ammo| ammo != 0);
-    player.ammo = DEFAULT_AMMO;
-    player.current_weapon = WeaponId::Machine as i32;
-    player.fire_cooldown = 0;
-    player.boosted = false;
-    player.boost_timer = 0;
-    player.spawn_protection = SPAWN_PROTECTION;
 }
 
 fn apply_damage(

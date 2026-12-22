@@ -1,9 +1,11 @@
+mod host;
+mod sim;
+
 use wasm_bindgen::prelude::*;
 
 use physics_core::constants;
-use physics_core::explosion::apply_knockback;
+use physics_core::movement::step_player;
 use physics_core::projectile::{calculate_bounds, step_projectile, Projectile, ProjectileKind};
-use physics_core::step::step_player;
 use physics_core::tilemap::FlatTileMap;
 use physics_core::types::{PlayerInput, PlayerState};
 use physics_core::weapon;
@@ -14,6 +16,7 @@ pub use binary_protocol::wasm::{
 };
 
 const PLAYER_EXPORT_LEN: usize = 10;
+const STATUS_EXPORT_LEN: usize = 8 + 2 * constants::WEAPON_COUNT;
 const ROLLOUT_STRIDE: usize = 5;
 const KEY_UP: u8 = 1;
 const KEY_DOWN: u8 = 2;
@@ -44,7 +47,7 @@ impl WasmMap {
 
 #[wasm_bindgen]
 pub struct WasmPlayerState {
-    inner: PlayerState,
+    pub(crate) inner: PlayerState,
 }
 
 #[wasm_bindgen]
@@ -70,10 +73,7 @@ impl WasmPlayerState {
         dead: bool,
         map: &WasmMap,
     ) {
-        let moved =
-            (self.inner.x - x).abs() > f32::EPSILON || (self.inner.y - y).abs() > f32::EPSILON;
-        self.inner.x = x;
-        self.inner.y = y;
+        self.inner.move_to(x, y, &map.inner);
         self.inner.prev_x = prev_x;
         self.inner.prev_y = prev_y;
         self.inner.velocity_x = velocity_x;
@@ -82,9 +82,6 @@ impl WasmPlayerState {
         self.inner.doublejump_countdown = doublejump_countdown;
         self.inner.speed_jump = speed_jump;
         self.inner.dead = dead;
-        if moved {
-            self.inner.recompute_caches(&map.inner);
-        }
     }
 
     pub fn copy_from(&mut self, other: &WasmPlayerState) {
@@ -104,7 +101,26 @@ impl WasmPlayerState {
         out[6] = if self.inner.crouch { 1.0 } else { 0.0 };
         out[7] = self.inner.doublejump_countdown as f32;
         out[8] = self.inner.speed_jump as f32;
-        out[9] = if self.inner.cache_on_ground { 1.0 } else { 0.0 };
+        out[9] = if self.inner.is_on_ground() { 1.0 } else { 0.0 };
+    }
+
+    pub fn export_status(&self, out: &mut [i32]) {
+        if out.len() < STATUS_EXPORT_LEN {
+            return;
+        }
+        let p = &self.inner;
+        out[0] = p.health;
+        out[1] = p.armor;
+        out[2] = p.respawn_timer;
+        out[3] = p.spawn_protection;
+        out[4] = p.current_weapon;
+        out[5] = p.fire_cooldown;
+        out[6] = if p.boosted { p.boost_timer } else { 0 };
+        out[7] = p.dead as i32;
+        for weapon in 0..constants::WEAPON_COUNT {
+            out[8 + weapon] = p.ammo[weapon];
+            out[8 + constants::WEAPON_COUNT + weapon] = p.weapons[weapon] as i32;
+        }
     }
 }
 
@@ -227,12 +243,6 @@ impl WasmRayTracer {
 pub struct WasmWeaponKernel {
     origin_x: f32,
     origin_y: f32,
-    has_spawn: bool,
-    spawn_kind: u8,
-    spawn_x: f32,
-    spawn_y: f32,
-    spawn_velocity_x: f32,
-    spawn_velocity_y: f32,
 }
 
 #[wasm_bindgen]
@@ -242,12 +252,6 @@ impl WasmWeaponKernel {
         Self {
             origin_x: 0.0,
             origin_y: 0.0,
-            has_spawn: false,
-            spawn_kind: 0,
-            spawn_x: 0.0,
-            spawn_y: 0.0,
-            spawn_velocity_x: 0.0,
-            spawn_velocity_y: 0.0,
         }
     }
 
@@ -271,52 +275,6 @@ impl WasmWeaponKernel {
 
     pub fn origin_y(&self) -> f32 {
         self.origin_y
-    }
-
-    pub fn compute_projectile_spawn(
-        &mut self,
-        weapon_id: i32,
-        origin_x: f32,
-        origin_y: f32,
-        aim_angle: f32,
-    ) -> bool {
-        if let Some(spawn) =
-            weapon::compute_projectile_spawn(weapon_id, origin_x, origin_y, aim_angle)
-        {
-            self.has_spawn = true;
-            self.spawn_kind = spawn.kind.as_u8();
-            self.spawn_x = spawn.x;
-            self.spawn_y = spawn.y;
-            self.spawn_velocity_x = spawn.velocity_x;
-            self.spawn_velocity_y = spawn.velocity_y;
-            return true;
-        }
-        self.has_spawn = false;
-        false
-    }
-
-    pub fn hitscan_range(&self, weapon_id: i32) -> f32 {
-        weapon::hitscan_range(weapon_id).unwrap_or(-1.0)
-    }
-
-    pub fn spawn_kind(&self) -> u8 {
-        self.spawn_kind
-    }
-
-    pub fn spawn_x(&self) -> f32 {
-        self.spawn_x
-    }
-
-    pub fn spawn_y(&self) -> f32 {
-        self.spawn_y
-    }
-
-    pub fn spawn_velocity_x(&self) -> f32 {
-        self.spawn_velocity_x
-    }
-
-    pub fn spawn_velocity_y(&self) -> f32 {
-        self.spawn_velocity_y
     }
 }
 
@@ -412,30 +370,6 @@ impl WasmProjectile {
 }
 
 #[wasm_bindgen]
-pub fn wasm_apply_knockback(
-    player: &mut WasmPlayerState,
-    explosion_x: f32,
-    explosion_y: f32,
-    explosion_kind: u8,
-    owner_id: u64,
-    knockback_scale: f32,
-) -> f32 {
-    let kind = ProjectileKind::from_u8(explosion_kind).unwrap_or(ProjectileKind::Rocket);
-    let explosion = physics_core::projectile::Explosion {
-        x: explosion_x,
-        y: explosion_y,
-        kind,
-        owner_id,
-    };
-    apply_knockback(&mut player.inner, &explosion, knockback_scale).unwrap_or(-1.0)
-}
-
-#[wasm_bindgen]
-pub fn get_explosion_base_damage(explosion_kind: u8) -> f32 {
-    let kind = ProjectileKind::from_u8(explosion_kind).unwrap_or(ProjectileKind::Rocket);
-    physics_core::explosion::base_damage(kind)
-}
-#[wasm_bindgen]
 pub fn get_tick_millis() -> u32 {
     constants::TICK_MILLIS as u32
 }
@@ -477,16 +411,6 @@ pub fn get_grenade_max_fall_speed() -> f32 {
 }
 
 #[wasm_bindgen]
-pub fn get_self_hit_grace() -> i32 {
-    constants::SELF_HIT_GRACE
-}
-
-#[wasm_bindgen]
-pub fn get_grenade_hit_grace() -> i32 {
-    constants::GRENADE_HIT_GRACE
-}
-
-#[wasm_bindgen]
 #[inline(never)]
 pub fn get_plasma_splash_radius() -> f32 {
     constants::PLASMA_SPLASH_RADIUS
@@ -503,21 +427,6 @@ pub fn get_shotgun_pellets() -> u32 {
 }
 
 #[wasm_bindgen]
-pub fn get_shotgun_spread() -> f32 {
-    constants::SHOTGUN_SPREAD
-}
-
-#[wasm_bindgen]
-pub fn get_shotgun_bonus_base() -> f32 {
-    constants::SHOTGUN_BONUS_BASE
-}
-
-#[wasm_bindgen]
-pub fn get_shotgun_bonus_max() -> f32 {
-    constants::SHOTGUN_BONUS_MAX
-}
-
-#[wasm_bindgen]
 pub fn get_gauntlet_range() -> f32 {
     constants::GAUNTLET_RANGE
 }
@@ -525,37 +434,6 @@ pub fn get_gauntlet_range() -> f32 {
 #[wasm_bindgen]
 pub fn get_shaft_range() -> f32 {
     constants::SHAFT_RANGE
-}
-
-#[wasm_bindgen]
-pub fn get_machine_range() -> f32 {
-    constants::MACHINE_RANGE
-}
-
-#[wasm_bindgen]
-#[inline(never)]
-pub fn get_hit_radius_rocket() -> f32 {
-    constants::HIT_RADIUS_ROCKET
-}
-
-#[wasm_bindgen]
-pub fn get_hit_radius_bfg() -> f32 {
-    constants::HIT_RADIUS_BFG
-}
-
-#[wasm_bindgen]
-pub fn get_hit_radius_grenade() -> f32 {
-    constants::HIT_RADIUS_GRENADE
-}
-
-#[wasm_bindgen]
-pub fn get_hit_radius_plasma() -> f32 {
-    constants::HIT_RADIUS_PLASMA
-}
-
-#[wasm_bindgen]
-pub fn get_projectile_aabb_radius_scale() -> f32 {
-    constants::PROJECTILE_AABB_RADIUS_SCALE
 }
 
 #[wasm_bindgen]
@@ -569,43 +447,6 @@ pub fn get_damage(weapon_id: u8) -> f32 {
 #[wasm_bindgen]
 pub fn get_default_ammo(weapon_id: u8) -> i32 {
     constants::DEFAULT_AMMO
-        .get(weapon_id as usize)
-        .copied()
-        .unwrap_or(0)
-}
-
-#[wasm_bindgen]
-pub fn get_full_ammo(weapon_id: u8) -> i32 {
-    constants::FULL_AMMO
-        .get(weapon_id as usize)
-        .copied()
-        .unwrap_or(0)
-}
-
-#[wasm_bindgen]
-pub fn get_max_ammo(weapon_id: u8) -> i32 {
-    constants::MAX_AMMO
-        .get(weapon_id as usize)
-        .copied()
-        .unwrap_or(0)
-}
-
-#[wasm_bindgen]
-pub fn get_weapon_respawn(weapon_id: u8) -> i32 {
-    constants::WEAPON_RESPAWN
-        .get(weapon_id as usize)
-        .copied()
-        .unwrap_or(0)
-}
-
-#[wasm_bindgen]
-pub fn get_bfg_initial_delay() -> i32 {
-    constants::BFG_INITIAL_DELAY
-}
-
-#[wasm_bindgen]
-pub fn get_pickup_ammo(weapon_id: u8) -> i32 {
-    constants::PICKUP_AMMO
         .get(weapon_id as usize)
         .copied()
         .unwrap_or(0)
@@ -651,23 +492,8 @@ pub fn get_tile_h() -> f32 {
 }
 
 #[wasm_bindgen]
-pub fn get_spawn_offset_x() -> f32 {
-    constants::SPAWN_OFFSET_X
-}
-
-#[wasm_bindgen]
 pub fn get_player_half_h() -> f32 {
     constants::PLAYER_HALF_H
-}
-
-#[wasm_bindgen]
-pub fn get_hitscan_aabb_padding() -> f32 {
-    constants::HITSCAN_AABB_PADDING
-}
-
-#[wasm_bindgen]
-pub fn get_gauntlet_player_radius() -> f32 {
-    constants::GAUNTLET_PLAYER_RADIUS
 }
 
 #[wasm_bindgen]
@@ -692,69 +518,9 @@ pub fn get_mega_health() -> i32 {
     constants::MEGA_HEALTH
 }
 
-#[wasm_bindgen]
-pub fn get_armor_absorption() -> f32 {
-    constants::ARMOR_ABSORPTION
-}
-
-#[wasm_bindgen]
-#[inline(never)]
-pub fn get_self_damage_reduction() -> f32 {
-    constants::SELF_DAMAGE_REDUCTION
-}
-
-#[wasm_bindgen]
-pub fn get_boost_multiplier() -> f32 {
-    constants::BOOST_MULTIPLIER
-}
-
-#[wasm_bindgen]
-pub fn get_boost_duration() -> i32 {
-    constants::BOOST_DURATION
-}
-
-#[wasm_bindgen]
-pub fn get_respawn_time() -> i32 {
-    constants::RESPAWN_TIME
-}
-
-#[wasm_bindgen]
-pub fn get_spawn_protection() -> i32 {
-    constants::SPAWN_PROTECTION
-}
-#[wasm_bindgen]
-pub fn wasm_player_hitbox(x: f32, y: f32, crouch: bool, padding: f32, out: &mut [f32]) {
-    let aabb = physics_core::player_hitbox(x, y, crouch, padding);
-    if out.len() >= 4 {
-        out[0] = aabb.min_x;
-        out[1] = aabb.max_x;
-        out[2] = aabb.min_y;
-        out[3] = aabb.max_y;
-    }
-}
-#[wasm_bindgen]
-pub fn wasm_segment_aabb_t(
-    x0: f32,
-    y0: f32,
-    x1: f32,
-    y1: f32,
-    min_x: f32,
-    max_x: f32,
-    min_y: f32,
-    max_y: f32,
-) -> f32 {
-    let aabb = physics_core::types::Aabb {
-        min_x,
-        max_x,
-        min_y,
-        max_y,
-    };
-    physics_core::segment_aabb_t(x0, y0, x1, y1, aabb).unwrap_or(-1.0)
-}
-
 fn rollout_flags(p: &PlayerState) -> f32 {
     let mut flags = 0_u32;
-    if p.cache_on_ground {
+    if p.is_on_ground() {
         flags |= 1;
     }
     if p.crouch {
@@ -765,74 +531,4 @@ fn rollout_flags(p: &PlayerState) -> f32 {
     }
     flags |= (p.speed_jump.clamp(0, 7) as u32) << 3;
     flags as f32
-}
-
-#[wasm_bindgen]
-pub struct WasmMatch {
-    inner: match_rules::Match,
-}
-
-#[wasm_bindgen]
-impl WasmMatch {
-    #[wasm_bindgen(constructor)]
-    pub fn new(mode: &str, time_limit_s: u32, frag_limit: u32, now_ms: f64) -> Self {
-        let recipe = match_rules::Recipe::parse(mode, time_limit_s, frag_limit);
-        Self {
-            inner: match_rules::Match::new(recipe, now_ms as u64),
-        }
-    }
-
-    pub fn set_recipe(&mut self, mode: &str, time_limit_s: u32, frag_limit: u32, now_ms: f64) {
-        let recipe = match_rules::Recipe::parse(mode, time_limit_s, frag_limit);
-        self.inner.set_recipe(recipe, now_ms as u64);
-    }
-
-    pub fn restart(&mut self, now_ms: f64) {
-        self.inner.restart(now_ms as u64);
-    }
-
-    pub fn add_player(&mut self, id: f64, name: &str) {
-        self.inner.add_player(id as u64, name);
-    }
-
-    pub fn remove_player(&mut self, id: f64) {
-        self.inner.remove_player(id as u64);
-    }
-
-    pub fn set_ready(&mut self, id: f64, ready: bool) {
-        self.inner.set_ready(id as u64, ready);
-    }
-
-    pub fn record_shot(&mut self, id: f64) {
-        self.inner.record_shot(id as u64);
-    }
-
-    pub fn record_hit(&mut self, id: f64) {
-        self.inner.record_hit(id as u64);
-    }
-
-    pub fn record_kill(&mut self, victim: f64, attacker: f64) -> bool {
-        let attacker = (attacker >= 0.0).then_some(attacker as u64);
-        self.inner.record_kill(victim as u64, attacker)
-    }
-
-    pub fn step(&mut self, now_ms: f64) {
-        self.inner.step(now_ms as u64);
-    }
-
-    pub fn frozen(&self) -> bool {
-        self.inner.frozen()
-    }
-
-    pub fn take_reset(&mut self) -> bool {
-        self.inner.take_reset()
-    }
-
-    pub fn version(&self) -> f64 {
-        self.inner.version() as f64
-    }
-
-    pub fn state_json(&self) -> String {
-        self.inner.to_json()
-    }
 }

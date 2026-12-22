@@ -1,4 +1,4 @@
-import { inputTicks, playbackTime } from './tickStream'
+import { inputTicks } from './tickStream'
 import { Player } from '../game/player'
 import { pickMultiplayerSkin } from '../core/skins'
 import {
@@ -8,6 +8,8 @@ import {
     encodeJoinRoom,
     encodePing,
 } from './protocol'
+import { Playback } from './playback'
+import { applyMovementState, applyPlayerState, captureMovementState } from './playerState'
 import { initWasm } from '../wasm/client'
 import { getServerUrl } from './serverUrl'
 import {
@@ -20,110 +22,23 @@ import {
 const DEFAULT_MAP = 'crucible'
 const MSG_JOIN_REJECTED = 0x87
 const MSG_MATCH = 0x8a
-const textDecoder = new TextDecoder()
 const DEFAULT_SERVER_TICK_MILLIS = 20
-const SNAPSHOT_SEND_RATE_HZ = 25
-const SNAPSHOT_INTERVAL_MS = 1000 / SNAPSHOT_SEND_RATE_HZ
-const SNAPSHOT_BUFFER_MAX = 90
-const SNAPSHOT_INTERVAL_MIN_MS = 12
-const SNAPSHOT_INTERVAL_MAX_MS = 80
 const PING_INTERVAL_MS = 1000
-const DEFAULT_CLOCK_OFFSET_MS = 0
-const DEFAULT_RTT_MS = 80
-const DEFAULT_JITTER_MS = 5
-const MIN_INTERP_DELAY_MS = 40
-const MAX_INTERP_DELAY_MS = 180
 const PENDING_INPUT_MAX = 240
-const REMOTE_FACING_CONFIRM_FRAMES = 3
 const TELEPORT_THRESHOLD_UNITS = 40
-const DEFAULT_TUNING = Object.freeze({
-    interpBaseSnapshots: 2.25,
-    interpRttFactor: 0.25,
-    interpJitterFactor: 2.0,
-    interpMinMs: MIN_INTERP_DELAY_MS,
-    interpMaxMs: MAX_INTERP_DELAY_MS,
-    reconcileSmoothMaxUnits: 18,
-    reconcileDeadzoneUnits: 0.35,
-    reconcileMinBlend: 0.14,
-    reconcileMaxBlend: 0.48,
-    maxExtrapolationMs: 90,
-    interpUnderrunBoostMaxMs: 70,
-    interpUnderrunGain: 0.35,
-    interpUnderrunDecay: 0.9,
-})
-const TUNING_PROFILES = Object.freeze({
-    stable: {
-        interpBaseSnapshots: 2.9,
-        interpRttFactor: 0.33,
-        interpJitterFactor: 3.2,
-        interpMinMs: 55,
-        interpMaxMs: 230,
-        maxExtrapolationMs: 70,
-        interpUnderrunBoostMaxMs: 110,
-        interpUnderrunGain: 0.45,
-        interpUnderrunDecay: 0.94,
-    },
-    balanced: {
-        ...DEFAULT_TUNING,
-    },
-    aggressive: {
-        interpBaseSnapshots: 1.7,
-        interpRttFactor: 0.17,
-        interpJitterFactor: 1.35,
-        interpMinMs: 28,
-        interpMaxMs: 130,
-        maxExtrapolationMs: 120,
-        interpUnderrunBoostMaxMs: 45,
-        interpUnderrunGain: 0.28,
-        interpUnderrunDecay: 0.86,
-    },
-})
-const DEFAULT_TUNING_PROFILE = 'balanced'
-const AUTO_TUNE_INTERVAL_MS = 1000
+const textDecoder = new TextDecoder()
 
 export class NetworkClient {
     constructor() {
+        this.playback = new Playback()
         this.peerConnection = null
         this.controlDataChannel = null
         this.gameDataChannel = null
-        this.playerId = null
-        this.roomId = null
-        this.inputSeq = 0
-        this.connected = false
         this.handlers = {}
-        this.remotePlayers = new Map()
-        this._remotePlayerCache = []
-        this._remotePlayersDirty = true
         this.localPlayer = null
-        this.pendingInputs = []
-        this.pendingSnapshots = []
-        this.snapshotBuffer = []
-        this.lastReconciledServerTick = -1
-        this.lastCorrectionErrorUnits = 0
-        this.lastCorrectionBlend = 1
-        this.lastExtrapolationMs = 0
-        this.lastPlaybackAt = null
-        this.lastRenderServerTimeMs = 0
-        this.lastSnapshotTick = 0
-        this.estimatedSnapshotIntervalMs = SNAPSHOT_INTERVAL_MS
-        this.interpUnderrunBoostMs = 0
-        this.staleSnapshotCount = 0
-        this.clockOffsetMs = DEFAULT_CLOCK_OFFSET_MS
-        this.clockOffsetInitialized = false
-        this.rttMs = DEFAULT_RTT_MS
-        this.rttJitterMs = DEFAULT_JITTER_MS
-        this.lastPingSentAt = -Infinity
-        this.lastAckedInputSeq = 0
-        this.serverTickMillis = DEFAULT_SERVER_TICK_MILLIS
-        this.interpDelayMs = MIN_INTERP_DELAY_MS
-        this.tuning = { ...DEFAULT_TUNING }
-        this.tuningProfile = DEFAULT_TUNING_PROFILE
-        this.applyTuningProfile(DEFAULT_TUNING_PROFILE)
         this.predictor = null
-        this.connectOptions = null
-        this.autoTuneEnabled = true
-        this.autoTuneProfile = 'balanced'
-        this.lastAutoTuneAt = -Infinity
+        this.serverTickMillis = DEFAULT_SERVER_TICK_MILLIS
+        this.resetConnectionState()
     }
 
     setHandlers(handlers) {
@@ -158,116 +73,13 @@ export class NetworkClient {
 
     getNetStats() {
         return {
-            rttMs: this.rttMs,
-            jitterMs: this.rttJitterMs,
-            clockOffsetMs: this.clockOffsetMs,
-            interpDelayMs: this.interpDelayMs,
-            snapshotBufferDepth: this.snapshotBuffer.length,
-            latestSnapshotTick: this.lastSnapshotTick,
-            renderServerTimeMs: this.lastRenderServerTimeMs,
+            ...this.playback.stats(),
             correctionErrorUnits: this.lastCorrectionErrorUnits,
             correctionBlend: this.lastCorrectionBlend,
-            extrapolationMs: this.lastExtrapolationMs,
-            underrunBoostMs: this.interpUnderrunBoostMs,
-            staleSnapshots: this.staleSnapshotCount,
             inputSendHz: 1000 / this.serverTickMillis,
-            unackedInputs: Math.max(0, this.inputSeq - this.lastAckedInputSeq),
+            unackedInputs: this.unackedInputs(),
             pendingInputCount: this.pendingInputs.length,
-            autoTuneEnabled: this.autoTuneEnabled,
-            autoTuneProfile: this.autoTuneProfile,
         }
-    }
-
-    getTuningProfiles() {
-        return Object.keys(TUNING_PROFILES)
-    }
-
-    getCurrentTuningProfile() {
-        return this.tuningProfile
-    }
-
-    isAutoTuneEnabled() {
-        return this.autoTuneEnabled
-    }
-
-    setAutoTuneEnabled(enabled) {
-        this.autoTuneEnabled = !!enabled
-        this.autoTuneProfile = this.autoTuneEnabled ? 'balanced' : 'off'
-        this.lastAutoTuneAt = -Infinity
-    }
-
-    setTuningValue(name, value) {
-        if (!(name in this.tuning)) return false
-        if (!Number.isFinite(value)) return false
-
-        const next = Number(value)
-        this.tuningProfile = 'custom'
-        switch (name) {
-            case 'interpBaseSnapshots':
-                this.tuning[name] = clamp(next, 1.0, 5.0)
-                return true
-            case 'interpRttFactor':
-                this.tuning[name] = clamp(next, 0, 1.0)
-                return true
-            case 'interpJitterFactor':
-                this.tuning[name] = clamp(next, 0, 6.0)
-                return true
-            case 'interpMinMs':
-                this.tuning[name] = clamp(next, 10, 250)
-                this.tuning.interpMaxMs = Math.max(this.tuning.interpMaxMs, this.tuning.interpMinMs)
-                return true
-            case 'interpMaxMs':
-                this.tuning[name] = clamp(next, 20, 500)
-                this.tuning.interpMinMs = Math.min(this.tuning.interpMinMs, this.tuning.interpMaxMs)
-                return true
-            case 'reconcileSmoothMaxUnits':
-                this.tuning[name] = clamp(next, 1, 80)
-                return true
-            case 'reconcileDeadzoneUnits':
-                this.tuning[name] = clamp(next, 0, 6)
-                return true
-            case 'reconcileMinBlend':
-                this.tuning[name] = clamp(next, 0.01, 1)
-                this.tuning.reconcileMaxBlend = Math.max(
-                    this.tuning.reconcileMaxBlend,
-                    this.tuning.reconcileMinBlend,
-                )
-                return true
-            case 'reconcileMaxBlend':
-                this.tuning[name] = clamp(next, 0.01, 1)
-                this.tuning.reconcileMinBlend = Math.min(
-                    this.tuning.reconcileMinBlend,
-                    this.tuning.reconcileMaxBlend,
-                )
-                return true
-            case 'maxExtrapolationMs':
-                this.tuning[name] = clamp(next, 0, 200)
-                return true
-            case 'interpUnderrunBoostMaxMs':
-                this.tuning[name] = clamp(next, 0, 250)
-                return true
-            case 'interpUnderrunGain':
-                this.tuning[name] = clamp(next, 0, 2)
-                return true
-            case 'interpUnderrunDecay':
-                this.tuning[name] = clamp(next, 0.5, 0.999)
-                return true
-            default:
-                return false
-        }
-    }
-
-    applyTuningProfile(name) {
-        const key = String(name ?? '').toLowerCase()
-        const profile = TUNING_PROFILES[key]
-        if (!profile) return false
-
-        this.tuning = { ...DEFAULT_TUNING }
-        for (const [k, v] of Object.entries(profile)) {
-            this.setTuningValue(k, v)
-        }
-        this.tuningProfile = key
-        return true
     }
 
     connect({
@@ -426,32 +238,18 @@ export class NetworkClient {
     resetConnectionState() {
         this.connected = false
         this.playerId = null
-        this.roomId = null
-        this.lastPingSentAt = -Infinity
-        this.clockOffsetMs = DEFAULT_CLOCK_OFFSET_MS
-        this.clockOffsetInitialized = false
-        this.rttMs = DEFAULT_RTT_MS
-        this.rttJitterMs = DEFAULT_JITTER_MS
-        this.snapshotBuffer.length = 0
         this.inputSeq = 0
-        this.pendingInputs.length = 0
-        this.pendingSnapshots.length = 0
+        this.lastAckedInputSeq = 0
+        this.pendingInputs = []
+        this.pendingSnapshots = []
+        this.lastPingSentAt = -Infinity
         this.lastReconciledServerTick = -1
         this.lastCorrectionErrorUnits = 0
         this.lastCorrectionBlend = 1
-        this.lastExtrapolationMs = 0
-        this.lastPlaybackAt = null
-        this.lastRenderServerTimeMs = 0
-        this.lastSnapshotTick = 0
-        this.estimatedSnapshotIntervalMs = SNAPSHOT_INTERVAL_MS
-        this.interpUnderrunBoostMs = 0
-        this.staleSnapshotCount = 0
-        this.lastAckedInputSeq = 0
-        this.remotePlayers.clear()
+        this.remotePlayers = new Map()
         this._remotePlayerCache = []
         this._remotePlayersDirty = true
-        this.lastAutoTuneAt = -Infinity
-        this.autoTuneProfile = this.autoTuneEnabled ? 'balanced' : 'off'
+        this.playback.reset()
     }
 
     handleTransportClosed() {
@@ -489,7 +287,6 @@ export class NetworkClient {
                 }
                 break
             case 'room_state':
-                this.roomId = msg.room_id
                 this.setServerTickRateHz(msg.tick_rate)
                 this.hydrateRoom(msg)
                 this.handlers.onRoomState?.(msg)
@@ -507,7 +304,7 @@ export class NetworkClient {
                 this.pendingSnapshots.push(msg)
                 break
             case 'pong':
-                this.handlePong(msg)
+                this.playback.handlePong(msg)
                 break
             default:
                 break
@@ -517,8 +314,6 @@ export class NetworkClient {
     hydrateRoom(roomState) {
         for (const player of roomState.players ?? []) {
             if (player.id === this.playerId) {
-                // Apply the server-assigned spawn position to the local player so it
-                // starts at the right spot instead of jumping on the first snapshot.
                 if (this.localPlayer && player.state) {
                     applyPlayerState(this.localPlayer, player.state, false)
                     this.localPlayer.prevX = this.localPlayer.x
@@ -532,11 +327,7 @@ export class NetworkClient {
 
     flushSnapshots() {
         if (!this.pendingSnapshots.length) return
-        // Sort by tick before processing so events are always applied in tick order.
-        // Critical for WebRTC (unordered channel): without this, a late-arriving
-        // snapshot at tick N+1 advances lastAppliedWorldSnapshotTick, then the earlier
-        // tick N snapshot hits the monotonic guard and all of its events (kills, damage,
-        // sounds, rail shots) are silently discarded.
+        // The game channel is unordered, and a newer snapshot makes the client skip older ones.
         this.pendingSnapshots.sort((a, b) => Number(a.tick ?? 0) - Number(b.tick ?? 0))
         for (const snapshot of this.pendingSnapshots) {
             this.applySnapshot(snapshot)
@@ -577,7 +368,7 @@ export class NetworkClient {
 
     applySnapshot(snapshot) {
         if (!snapshot?.players) return
-        this.insertSnapshot(snapshot)
+        this.playback.insert(snapshot, this.serverTickMillis)
 
         for (const state of snapshot.players) {
             if (state.id === this.playerId && this.localPlayer) {
@@ -600,7 +391,6 @@ export class NetworkClient {
             return
         }
         this.lastReconciledServerTick = serverTick
-        this.lastSnapshotTick = Math.max(this.lastSnapshotTick, serverTick)
         const lastSeq = Number(serverState.last_input_seq ?? 0)
         if (lastSeq > this.lastAckedInputSeq) {
             this.lastAckedInputSeq = lastSeq
@@ -631,9 +421,8 @@ export class NetworkClient {
         this.lastCorrectionErrorUnits = correctionError
         this.lastCorrectionBlend = 0
 
-        if (correctionError <= this.tuning.reconcileDeadzoneUnits) {
+        if (correctionError <= this.playback.tuning.reconcileDeadzoneUnits) {
             applyMovementState(this.localPlayer, predictedBefore)
-            this.lastCorrectionBlend = 0
         } else if (correctionError >= TELEPORT_THRESHOLD_UNITS) {
             this.localPlayer.visualCorrectionX = 0
             this.localPlayer.visualCorrectionY = 0
@@ -653,405 +442,28 @@ export class NetworkClient {
 
     updateInterpolation(now = performance.now()) {
         this.maybeSendPing(now)
-        this.maybeAutoTune(now)
-        if (!this.snapshotBuffer.length) return
-
-        const latest = this.snapshotBuffer.at(-1)
-        const serverNow = this.clockOffsetInitialized
-            ? this.estimateServerNowMs(now)
-            : latest.serverTimeMs + (now - latest.receivedAt)
-        const targetServerTime = playbackTime(
-            serverNow - this.computeInterpDelayMs(),
-            this.lastRenderServerTimeMs,
-            this.lastPlaybackAt === null ? Infinity : now - this.lastPlaybackAt,
-        )
-        this.lastPlaybackAt = now
-        this.lastRenderServerTimeMs = targetServerTime
-        let older = null
-        let newer = null
-
-        for (let i = 0; i < this.snapshotBuffer.length; i++) {
-            const snap = this.snapshotBuffer[i]
-            if (snap.serverTimeMs > targetServerTime) {
-                newer = snap
-                older = this.snapshotBuffer[i - 1] ?? snap
-                break
-            }
-        }
-
-        if (!newer) {
-            older = this.snapshotBuffer[this.snapshotBuffer.length - 1]
-            newer = older
-        }
-
-        const lastSnapshot = this.snapshotBuffer[this.snapshotBuffer.length - 1]
-        const extrapolationMs = Math.max(0, targetServerTime - lastSnapshot.serverTimeMs)
-        this.lastExtrapolationMs = clamp(extrapolationMs, 0, this.tuning.maxExtrapolationMs)
-        this.updateUnderrunBoost(extrapolationMs)
-        const blendTargetServerTime =
-            extrapolationMs > 0
-                ? lastSnapshot.serverTimeMs + this.lastExtrapolationMs
-                : targetServerTime
-
-        const span = Math.max(1, newer.serverTimeMs - older.serverTimeMs)
-        const t = Math.min(1, Math.max(0, (blendTargetServerTime - older.serverTimeMs) / span))
-
-        const olderMap = older.playerMap
-        const newerMap = newer.playerMap
-
-        for (const [id, player] of this.remotePlayers.entries()) {
-            const a = olderMap.get(id)
-            const b = newerMap.get(id) ?? a
-            if (!a || !b) continue
-            if (extrapolationMs > 0 && a === b) {
-                applyExtrapolatedState(player, a, this.lastExtrapolationMs, this.serverTickMillis)
-                continue
-            }
-            applyInterpolatedState(player, a, b, t)
-        }
+        this.playback.tune(now, {
+            unackedInputs: this.unackedInputs(),
+            correctionErrorUnits: this.lastCorrectionErrorUnits,
+        })
+        this.playback.apply(now, this.remotePlayers, this.serverTickMillis)
     }
 
-    insertSnapshot(snapshot) {
-        const tick = Number(snapshot.tick ?? 0)
-        if (!Number.isFinite(tick) || tick < 0) return
-        const serverTimeMsFromSnapshot = Number(snapshot.server_time_ms)
-        const serverTimeMs = Number.isFinite(serverTimeMsFromSnapshot)
-            ? serverTimeMsFromSnapshot
-            : tick * this.serverTickMillis
-        if (tick <= this.lastSnapshotTick) {
-            this.staleSnapshotCount++
-        }
-        this.lastSnapshotTick = Math.max(this.lastSnapshotTick, tick)
-        const prevLast = this.snapshotBuffer[this.snapshotBuffer.length - 1]
-        if (prevLast) {
-            const sample = serverTimeMs - prevLast.serverTimeMs
-            if (sample > 0) {
-                const clampedSample = clamp(
-                    sample,
-                    SNAPSHOT_INTERVAL_MIN_MS,
-                    SNAPSHOT_INTERVAL_MAX_MS,
-                )
-                this.estimatedSnapshotIntervalMs +=
-                    (clampedSample - this.estimatedSnapshotIntervalMs) * 0.15
-            }
-        }
-        const entry = {
-            tick,
-            serverTimeMs,
-            receivedAt: performance.now(),
-            players: snapshot.players,
-            playerMap: toPlayerMap(snapshot.players),
-        }
-        // Binary search: find the insertion point (first index whose tick >= entry.tick).
-        // Search drops from O(n) (findIndex) to O(log n); insertion via splice still shifts
-        // tail elements, so the overall insertion path remains O(n) in the worst case.
-        const idx = snapshotBinarySearch(this.snapshotBuffer, tick)
-        if (idx < this.snapshotBuffer.length && this.snapshotBuffer[idx].tick === tick) {
-            this.snapshotBuffer[idx] = entry
-            return
-        }
-        this.snapshotBuffer.splice(idx, 0, entry)
-        while (this.snapshotBuffer.length > SNAPSHOT_BUFFER_MAX) {
-            this.snapshotBuffer.shift()
-        }
+    unackedInputs() {
+        return Math.max(0, this.inputSeq - this.lastAckedInputSeq)
     }
 
-    maybeSendPing(now = performance.now()) {
+    maybeSendPing(now) {
         if (!this.connected) return
         if (now - this.lastPingSentAt < PING_INTERVAL_MS) return
         this.lastPingSentAt = now
         this.sendGame(encodePing(Math.floor(now)))
     }
-
-    handlePong(msg, now = performance.now()) {
-        const clientSentAt = Number(msg.client_time_ms)
-        const serverTimeMs = Number(msg.server_time_ms)
-        if (!Number.isFinite(clientSentAt) || !Number.isFinite(serverTimeMs)) {
-            return
-        }
-
-        const rttSample = Math.max(0, now - clientSentAt)
-        const offsetSample = serverTimeMs - (clientSentAt + rttSample * 0.5)
-        const alpha = 0.12
-        const beta = 0.2
-
-        if (!this.clockOffsetInitialized) {
-            // Cold-start: trust the first pong directly instead of EMA-ing from 0.
-            // The server reports time as elapsed-ms-since-boot (e.g. 600 000 ms for a
-            // 10-minute-old server). With alpha=0.12 and one ping per second the EMA
-            // would need ~24 seconds to converge, during which every snapshot's
-            // serverTimeMs >> targetServerTime, making remote players frozen at the
-            // oldest buffered snapshot (~3 s stale once the 90-entry buffer is full).
-            this.clockOffsetMs = offsetSample
-            this.rttMs = rttSample
-            this.clockOffsetInitialized = true
-        } else {
-            this.rttMs += (rttSample - this.rttMs) * alpha
-            this.clockOffsetMs += (offsetSample - this.clockOffsetMs) * alpha
-        }
-        this.rttJitterMs += (Math.abs(rttSample - this.rttMs) - this.rttJitterMs) * beta
-    }
-
-    estimateServerNowMs(now = performance.now()) {
-        return now + this.clockOffsetMs
-    }
-
-    computeInterpDelayMs() {
-        const dynamicDelay =
-            this.estimatedSnapshotIntervalMs * this.tuning.interpBaseSnapshots +
-            this.rttMs * this.tuning.interpRttFactor +
-            this.rttJitterMs * this.tuning.interpJitterFactor +
-            this.interpUnderrunBoostMs
-        this.interpDelayMs = clamp(dynamicDelay, this.tuning.interpMinMs, this.tuning.interpMaxMs)
-        return this.interpDelayMs
-    }
-
-    updateUnderrunBoost(extrapolationMs) {
-        if (extrapolationMs > 0.1) {
-            const gain = extrapolationMs * this.tuning.interpUnderrunGain
-            this.interpUnderrunBoostMs = clamp(
-                this.interpUnderrunBoostMs + gain,
-                0,
-                this.tuning.interpUnderrunBoostMaxMs,
-            )
-            return
-        }
-        this.interpUnderrunBoostMs *= this.tuning.interpUnderrunDecay
-        if (this.interpUnderrunBoostMs < 0.05) {
-            this.interpUnderrunBoostMs = 0
-        }
-    }
-
-    maybeAutoTune(now = performance.now()) {
-        if (!this.autoTuneEnabled) return
-        if (now - this.lastAutoTuneAt < AUTO_TUNE_INTERVAL_MS) return
-        this.lastAutoTuneAt = now
-
-        const unackedInputs = Math.max(0, this.inputSeq - this.lastAckedInputSeq)
-        const severe =
-            this.lastExtrapolationMs > 12 ||
-            this.rttJitterMs > 18 ||
-            this.interpUnderrunBoostMs > 18 ||
-            this.staleSnapshotCount > 2 ||
-            unackedInputs > 6
-        const mild =
-            this.lastExtrapolationMs > 2 ||
-            this.rttJitterMs > 8 ||
-            this.interpUnderrunBoostMs > 6 ||
-            this.lastCorrectionErrorUnits > 8 ||
-            unackedInputs > 3
-
-        let profile = 'aggressive'
-        if (severe) {
-            profile = 'stable'
-        } else if (mild) {
-            profile = 'balanced'
-        }
-
-        this.autoTuneProfile = profile
-
-        const target = {
-            ...(profile === 'stable'
-                ? TUNING_PROFILES.stable
-                : profile === 'balanced'
-                  ? TUNING_PROFILES.balanced
-                  : TUNING_PROFILES.aggressive),
-        }
-
-        target.reconcileDeadzoneUnits = clamp(
-            0.35 + this.rttJitterMs * 0.02 + this.lastCorrectionErrorUnits * 0.015,
-            0.3,
-            profile === 'stable' ? 1.2 : 0.8,
-        )
-        target.reconcileSmoothMaxUnits = clamp(
-            18 + this.rttJitterMs * 0.6 + this.lastCorrectionErrorUnits * 0.8,
-            12,
-            profile === 'stable' ? 40 : 28,
-        )
-        target.reconcileMinBlend = clamp(
-            profile === 'stable' ? 0.1 : profile === 'balanced' ? 0.12 : 0.16,
-            0.08,
-            0.2,
-        )
-        target.reconcileMaxBlend = clamp(
-            profile === 'stable' ? 0.3 : profile === 'balanced' ? 0.4 : 0.5,
-            target.reconcileMinBlend,
-            0.6,
-        )
-        target.interpBaseSnapshots = clamp(
-            target.interpBaseSnapshots + this.rttJitterMs / 25 + this.lastExtrapolationMs / 40,
-            1.5,
-            3.5,
-        )
-        target.interpMinMs = clamp(
-            target.interpMinMs + this.rttJitterMs * 0.6 + this.lastExtrapolationMs * 0.5,
-            25,
-            120,
-        )
-        for (const [key, value] of Object.entries(target)) {
-            const current = this.tuning[key]
-            const next = typeof current === 'number' ? current + (value - current) * 0.35 : value
-            this.setTuningValue(key, next)
-        }
-        this.tuningProfile = 'adaptive'
-    }
-}
-
-function applyPlayerState(player, state, isRemote) {
-    if (!player || !state) return
-    player.prevX = player.x
-    player.prevY = player.y
-    player.x = state.x ?? player.x
-    player.y = state.y ?? player.y
-    player.velocityX = state.vx ?? player.velocityX
-    player.velocityY = state.vy ?? player.velocityY
-    player.aimAngle = state.aim_angle ?? player.aimAngle
-    if (isRemote) {
-        player.prevAimAngle = player.aimAngle
-    }
-    player.facingLeft = state.facing_left ?? player.facingLeft
-    player.crouch = state.crouch ?? player.crouch
-    player.keyLeft = state.key_left ?? player.keyLeft
-    player.keyRight = state.key_right ?? player.keyRight
-    player.keyUp = state.key_up ?? player.keyUp
-    player.keyDown = state.key_down ?? player.keyDown
-    player.dead = state.dead ?? player.dead
-    player.health = state.health ?? player.health
-    player.armor = state.armor ?? player.armor
-    player.currentWeapon = state.current_weapon ?? player.currentWeapon
-    player.fireCooldown = state.fire_cooldown ?? player.fireCooldown
-    if (Array.isArray(state.weapons)) {
-        player.weapons = state.weapons
-    }
-    if (Array.isArray(state.ammo)) {
-        player.ammo = state.ammo
-    }
-}
-
-function applyInterpolatedState(player, a, b, t) {
-    player.prevX = player.x
-    player.prevY = player.y
-    player.prevAimAngle = player.aimAngle
-
-    player.x = lerp(a.x, b.x, t)
-    player.y = lerp(a.y, b.y, t)
-    player.velocityX = lerp(a.vx ?? player.velocityX, b.vx ?? player.velocityX, t)
-    player.velocityY = lerp(a.vy ?? player.velocityY, b.vy ?? player.velocityY, t)
-    player.aimAngle = lerpAngle(a.aim_angle ?? 0, b.aim_angle ?? 0, t)
-    applyFacingMicroSmoothing(player, b.facing_left)
-    player.crouch = b.crouch ?? player.crouch
-    player.dead = b.dead ?? player.dead
-    player.health = b.health ?? player.health
-    player.armor = b.armor ?? player.armor
-    player.currentWeapon = b.current_weapon ?? player.currentWeapon
-    if (Array.isArray(b.weapons)) player.weapons = b.weapons
-    if (Array.isArray(b.ammo)) player.ammo = b.ammo
-}
-
-function applyExtrapolatedState(player, state, extrapolationMs, serverTickMillis) {
-    const dt = extrapolationMs / serverTickMillis
-    player.prevX = player.x
-    player.prevY = player.y
-    player.prevAimAngle = player.aimAngle
-    player.x = state.x + (state.vx ?? 0) * dt
-    player.y = state.y + (state.vy ?? 0) * dt
-    player.velocityX = state.vx ?? player.velocityX
-    player.velocityY = state.vy ?? player.velocityY
-    if (Number.isFinite(state.aim_angle)) {
-        player.aimAngle = state.aim_angle
-    }
-    applyFacingMicroSmoothing(player, state.facing_left)
-    player.crouch = state.crouch ?? player.crouch
-    player.dead = state.dead ?? player.dead
-    player.health = state.health ?? player.health
-    player.armor = state.armor ?? player.armor
-    player.currentWeapon = state.current_weapon ?? player.currentWeapon
-    if (Array.isArray(state.weapons)) player.weapons = state.weapons
-    if (Array.isArray(state.ammo)) player.ammo = state.ammo
-}
-
-// Binary search: returns the first index i where buffer[i].tick >= tick.
-// Used by insertSnapshot to avoid O(n log n) full re-sort on every arrival.
-function snapshotBinarySearch(buffer, tick) {
-    let lo = 0
-    let hi = buffer.length
-    while (lo < hi) {
-        const mid = (lo + hi) >>> 1
-        if (buffer[mid].tick < tick) lo = mid + 1
-        else hi = mid
-    }
-    return lo
-}
-
-function toPlayerMap(players = []) {
-    const map = new Map()
-    for (const p of players) {
-        map.set(p.id, p)
-    }
-    return map
-}
-
-function lerp(a, b, t) {
-    return a + (b - a) * t
-}
-
-function lerpAngle(a, b, t) {
-    let diff = b - a
-    while (diff > Math.PI) diff -= Math.PI * 2
-    while (diff < -Math.PI) diff += Math.PI * 2
-    return a + diff * t
-}
-
-function captureMovementState(player) {
-    return {
-        x: player.x,
-        y: player.y,
-        prevX: player.prevX,
-        prevY: player.prevY,
-        velocityX: player.velocityX,
-        velocityY: player.velocityY,
-        aimAngle: player.aimAngle,
-        prevAimAngle: player.prevAimAngle,
-    }
-}
-
-function applyMovementState(player, movementState) {
-    player.x = movementState.x
-    player.y = movementState.y
-    player.prevX = movementState.prevX
-    player.prevY = movementState.prevY
-    player.velocityX = movementState.velocityX
-    player.velocityY = movementState.velocityY
-    player.aimAngle = movementState.aimAngle
-    player.prevAimAngle = movementState.prevAimAngle
-}
-
-function applyFacingMicroSmoothing(player, nextFacing) {
-    if (typeof nextFacing !== 'boolean') return
-    if (player.facingLeft === nextFacing) {
-        player._pendingFacingLeft = nextFacing
-        player._pendingFacingFrames = 0
-        return
-    }
-    if (player._pendingFacingLeft !== nextFacing) {
-        player._pendingFacingLeft = nextFacing
-        player._pendingFacingFrames = 1
-        return
-    }
-    player._pendingFacingFrames = (player._pendingFacingFrames ?? 1) + 1
-    if (player._pendingFacingFrames >= REMOTE_FACING_CONFIRM_FRAMES) {
-        player.facingLeft = nextFacing
-        player._pendingFacingFrames = 0
-    }
-}
-
-function clamp(value, min, max) {
-    return Math.max(min, Math.min(max, value))
 }
 
 function decodeReason(buffer) {
     const bytes = new Uint8Array(buffer)
-    return new TextDecoder().decode(bytes.subarray(2, 2 + bytes[1]))
+    return textDecoder.decode(bytes.subarray(2, 2 + bytes[1]))
 }
 
 async function exchangeWithServer(serverUrl, offerSdp) {

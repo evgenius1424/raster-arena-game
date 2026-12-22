@@ -1,15 +1,15 @@
 import { MULTIPLAYER_SKINS } from '../core/skins'
 import { hashString, seedRandom } from '../core/random'
 import { Bot } from '../bot/bot'
-import { noteHit } from '../render/motion'
 import { BotManager } from '../bot/manager'
 import { getNavGraph, preloadNavGraph } from '../bot/nav/graph'
 import { Map } from '../game/map'
 import { Match } from '../game/match'
-import { Physics, PhysicsConstants } from '../game/physics'
+import { Physics } from '../game/physics'
 import { Player } from '../game/player'
 import { Projectiles } from '../game/projectiles'
-import { World } from '../game/world'
+import { createSim } from '../game/sim'
+import { createSimEvents } from '../app/simEvents'
 import { Render, frameTimings } from '../render'
 import { renderer, stage, theme } from '../render/app'
 import { createMapGrid } from '../render/map'
@@ -72,10 +72,13 @@ async function createScene(scenario) {
     await preloadNavGraph(params.get('mapfile') ?? 'crucible')
     await document.fonts?.ready
     Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
-    Match.init('practice')
+    const sim = createSim({ seed })
+    Match.init(sim, 'practice')
+    sim.takeReset()
 
     const ctx = {
         seed,
+        sim,
         scenario,
         memo: {},
         players: [],
@@ -89,13 +92,10 @@ async function createScene(scenario) {
     }
     if (scenario.bots) addBots(ctx, scenario.bots)
     else addActors(ctx, scenario.actors)
-    World.configure({
+    ctx.events = createSimEvents({
         getPlayers: () => ctx.players,
-        onDamage: (victim, attacker) => {
-            noteHit(victim, attacker)
-            BotManager.notifyDamage(victim, attacker)
-        },
         localPlayer: ctx.players[0],
+        onDamage: (victim, attacker) => BotManager.notifyDamage(victim, attacker),
     })
     Render.initSprites(ctx.players[0])
     renderMap(ctx)
@@ -109,7 +109,7 @@ function addActors(ctx, count) {
         ctx.players.push(player)
     }
     ctx.remotes = ctx.players.slice(1).map((player) => ({ player }))
-    spreadOut(ctx.players)
+    spreadOut(ctx)
 }
 
 function addBots(ctx, count) {
@@ -117,19 +117,16 @@ function addBots(ctx, count) {
     ctx.autopilot = new Bot({ difficulty: 'medium', player: local, seed: ctx.seed })
     Match.register(local, { name: 'P1', local: true })
     BotManager.init(local)
-    BotManager.initializePlayerAtSpawn(local, BotManager.findSafeSpawn())
     for (let i = 1; i < count; i++) BotManager.spawnBot('medium', { seed: ctx.seed + i })
     ctx.players = BotManager.getAllPlayers()
     ctx.remotes = BotManager.getBots()
 }
 
-function spreadOut(players) {
+function spreadOut({ sim, players }) {
     const nodes = getNavGraph().nodes.filter((node) => !node.crouch)
     players.forEach((player, i) => {
         const node = nodes[Math.floor(((i + 0.5) / players.length) * nodes.length)]
-        player.setXY(node.x, node.y)
-        player.prevX = player.x
-        player.prevY = player.y
+        sim.place(player, node.x, node.y)
     })
 }
 
@@ -139,8 +136,9 @@ async function loadMap(ctx, name) {
     Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
     Projectiles.clear()
     renderMap(ctx)
-    for (const player of ctx.players) player.respawn()
-    spreadOut(ctx.players)
+    ctx.sim.loadMap()
+    ctx.sim.takeReset()
+    spreadOut(ctx)
 }
 
 function renderMap(ctx) {
@@ -165,16 +163,9 @@ function tick(ctx) {
         ctx.autopilot.update(ctx.players)
     }
     ctx.scenario.tick?.(ctx)
-    for (const p of ctx.players) {
-        World.applyInput(p)
-        if (p.input.fire) World.fire(p)
-    }
-    for (const p of ctx.players) p.update()
-    if (ctx.autopilot) ctx.players[0].checkRespawn()
-    else for (const p of ctx.players) p.checkRespawn()
-    Physics.stepPlayers(ctx.players, 1)
-    World.stepProjectiles()
-    World.stepItems()
+    ctx.events.apply(ctx.sim.step())
+    Projectiles.update(1)
+    ctx.events.watchItems(() => Map.setItemTimers(ctx.sim.itemTimers()))
     Match.advance(Physics.getTickMs())
 }
 

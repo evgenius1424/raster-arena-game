@@ -12,11 +12,10 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 | `crates/match_rules`     | Modes, phases, scoring                                   |
 | `crates/game_sim`        | The authoritative simulation and the browser host        |
 | `crates/binary_protocol` | Wire format                                              |
-| `packages/game-wasm`     | Physics, match rules and protocol for every client       |
-| `packages/host-wasm`     | `game_sim` for a browser that hosts, loaded on demand    |
+| `packages/game-wasm`     | `game_sim`, physics and protocol for the browser         |
 | `apps/server`            | Rust server: WebRTC rooms around `game_sim`              |
-| `apps/client/src/app`    | Game loop and wiring                                     |
-| `apps/client/src/game`   | Offline rules and prediction                             |
+| `apps/client/src/app`    | Game loop, input and room control                        |
+| `apps/client/src/game`   | Match state, input, prediction, link to `game_sim`       |
 | `apps/client/src/net`    | Online play                                              |
 | `apps/client/src/bot`    | Bots                                                     |
 | `apps/client/src/render` | Pixi rendering                                           |
@@ -32,8 +31,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 npm run play                                 # client on :8080, no server needed
 npm run lan                                  # client and server for the local network
 cargo run -p raster-arena-server             # server on :3001, from the repo root
-npm test -w @game/client && cargo test       # tests
-cd apps/client && npx tsc -p .               # types
+npm run check                                # lint, types and every test; run before a PR
 npm run build:wasm                           # after any change in crates/ or packages/
 npm run bots:bake -w @game/client            # after a map or movement change
 npm run bench -w @game/client                # rendering cost
@@ -44,8 +42,9 @@ scripts/update-vps.sh                        # deploy the server from main
 
 ## Rules
 
-- `packages/*/pkg` is generated but committed, because Vercel builds without Rust. Rebuild and commit it with the Rust change.
-- Offline play runs `World` in JavaScript, online play runs `Sim` in Rust. A gameplay change needs both.
+- `packages/game-wasm/pkg` is generated but committed, because Vercel builds without Rust. Rebuild and commit it with the Rust change.
+- Every rule lives in `crates/game_sim`. Offline play, browser hosts and the server all run that `Sim`. JavaScript mirrors its state and never decides damage, pickups or spawns.
+- Baked nav graphs replay exact movement. If `movement_matches_the_paths_baked_into_the_nav_graphs` fails, movement changed: rebake, then update its digest.
 - Bots never write player state. They fill an `InputFrame`, like a human.
 - Art and sound never change the simulation. Visual randomness comes from `render/random.js`, not `core/random.ts`.
 - Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.

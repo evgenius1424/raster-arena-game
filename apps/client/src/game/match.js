@@ -1,9 +1,19 @@
 import { encodeReady, encodeRecipe } from '../net/protocol'
-import { getWasmModuleSync } from '../wasm/client'
 
 const MODES = ['practice', 'ffa', 'duel', 'team', 'rail', 'arena']
 
-const BOT_NAMES = ['Vex', 'Rook', 'Nyx', 'Kade', 'Juno', 'Orin', 'Sable', 'Wren', 'Pike', 'Lux']
+export const BOT_NAMES = [
+    'Vex',
+    'Rook',
+    'Nyx',
+    'Kade',
+    'Juno',
+    'Orin',
+    'Sable',
+    'Wren',
+    'Pike',
+    'Lux',
+]
 const EMPTY_STATE = Object.freeze({
     v: 0,
     mode: 'practice',
@@ -26,18 +36,17 @@ const EMPTY_STATE = Object.freeze({
     eliminated: [],
 })
 
-const hitsThisTick = new Map()
 const roster = new Map()
 const killListeners = new Set()
 const changeListeners = new Set()
-const resetListeners = new Set()
 const state = {
     paused: false,
     actions: {},
     botIndex: 0,
-    engine: null,
+    sim: null,
     remote: false,
     localId: null,
+    offlineId: null,
     snapshot: EMPTY_STATE,
     receivedAt: 0,
     clockMs: 0,
@@ -45,10 +54,10 @@ const state = {
 }
 
 export const Match = {
-    init(mode = 'practice', { timeLimitS = 0, fragLimit = 0 } = {}) {
-        const { WasmMatch } = getWasmModuleSync()
+    init(sim, mode = 'practice', { timeLimitS = 0, fragLimit = 0 } = {}) {
+        state.sim = sim
         state.limits = { timeLimitS, fragLimit }
-        state.engine = new WasmMatch(normalizeMode(mode), timeLimitS, fragLimit, state.clockMs)
+        sim.setRecipe(normalizeMode(mode), timeLimitS, fragLimit)
         refresh()
     },
     register(player, { name, local = false } = {}) {
@@ -60,52 +69,25 @@ export const Match = {
             player,
         }
         roster.set(player.id, entry)
-        if (local) state.localId = player.id
-        state.engine?.add_player(player.id, entry.name)
+        if (local) state.localId = state.offlineId = player.id
+        state.sim.join(player, entry.name)
         refresh()
-        if (!this.canRespawn(player.id)) {
-            player.dead = true
-            player.health = 0
-        }
         return entry
     },
     unregister(player) {
         if (!roster.delete(player.id)) return
-        state.engine?.remove_player(player.id)
+        state.sim.leave(player)
         refresh()
     },
-    recordShot(id) {
-        if (state.remote) return
-        state.engine?.record_shot(id)
-    },
-    recordHit(id) {
-        if (state.remote || hitsThisTick.get(id) === state.clockMs) return
-        hitsThisTick.set(id, state.clockMs)
-        state.engine?.record_hit(id)
-    },
-    recordKill(victim, attackerId) {
-        if (state.remote) return
-        const attacker = roster.get(attackerId)
-        const suicide = !attacker || attackerId === victim.id
-        emitKill(
-            victim.id,
-            suicide ? null : attackerId,
-            suicide ? null : attacker.player.currentWeapon,
-        )
-        state.engine?.record_kill(victim.id, suicide ? -1 : attackerId)
-        refresh()
-    },
-    remoteKill(victimId, attackerId) {
+    announceKill(victimId, attackerId, weapon) {
         const suicide = !attackerId || attackerId === victimId
-        emitKill(victimId, suicide ? null : attackerId, null)
+        emitKill(victimId, suicide ? null : attackerId, suicide ? null : weapon)
     },
     advance(ms) {
-        if (state.remote || !state.engine) return
+        if (state.remote) return
         state.clockMs += ms
-        readyBots()
-        state.engine.step(state.clockMs)
-        if (state.engine.take_reset()) for (const fn of resetListeners) fn()
         refresh()
+        readyBots()
     },
     applyRemote(json, localId) {
         let parsed
@@ -123,6 +105,7 @@ export const Match = {
     },
     leaveRemote() {
         state.remote = false
+        state.localId = state.offlineId
         refresh(true)
     },
     setSender(fn) {
@@ -134,10 +117,8 @@ export const Match = {
             state.send?.(encodeRecipe(normalizeMode(mode), timeLimitS, fragLimit))
             return
         }
-        state.engine?.set_recipe(normalizeMode(mode), timeLimitS, fragLimit, state.clockMs)
-        const reset = state.engine?.take_reset()
+        state.sim.setRecipe(normalizeMode(mode), timeLimitS, fragLimit)
         refresh(true)
-        if (reset) for (const fn of resetListeners) fn()
     },
     setReady(ready) {
         if (state.localId === null) return
@@ -145,7 +126,7 @@ export const Match = {
             state.send?.(encodeReady(ready))
             return
         }
-        state.engine?.set_ready(state.localId, ready)
+        state.sim.setReady(state.localId, ready)
         refresh()
     },
     standings() {
@@ -185,19 +166,8 @@ export const Match = {
             drain: !!s.drain,
         }
     },
-    get draining() {
-        return !!state.snapshot.drain
-    },
-    get rules() {
-        return state.snapshot.rules ?? EMPTY_STATE.rules
-    },
     teamOf(id) {
         return state.snapshot.players.find((p) => p.id === id)?.team ?? 0
-    },
-    canRespawn(id) {
-        const s = state.snapshot
-        const scoring = s.phase === 'live' || s.phase === 'overtime'
-        return !(s.rules?.rounds && scoring && s.eliminated?.includes(id))
     },
     get frozen() {
         const phase = state.snapshot.phase
@@ -215,8 +185,7 @@ export const Match = {
         return roster.get(id)?.name ?? remote ?? '?'
     },
     reset() {
-        state.engine?.restart(state.clockMs)
-        state.engine?.take_reset()
+        state.sim.restart()
         refresh(true)
     },
     onKill(fn) {
@@ -226,10 +195,6 @@ export const Match = {
     onChange(fn) {
         changeListeners.add(fn)
         return () => changeListeners.delete(fn)
-    },
-    onReset(fn) {
-        resetListeners.add(fn)
-        return () => resetListeners.delete(fn)
     },
     get paused() {
         return state.paused
@@ -249,16 +214,15 @@ function readyBots() {
     const phase = state.snapshot.phase
     if (phase !== 'warmup' && phase !== 'ended') return
     for (const p of state.snapshot.players) {
-        if (!p.ready && roster.has(p.id) && !roster.get(p.id).local)
-            state.engine.set_ready(p.id, true)
+        if (!p.ready && roster.has(p.id) && !roster.get(p.id).local) state.sim.setReady(p.id, true)
     }
 }
 
 function refresh(force = false) {
-    if (state.remote || !state.engine) return
-    const version = state.engine.version()
+    if (state.remote || !state.sim) return
+    const version = state.sim.matchVersion()
     if (!force && version === state.snapshot.v) return
-    state.snapshot = JSON.parse(state.engine.state_json())
+    state.snapshot = state.sim.matchState()
     state.receivedAt = state.clockMs
     emitChange()
 }

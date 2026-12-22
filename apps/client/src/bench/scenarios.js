@@ -73,7 +73,7 @@ const stations = {
     ],
 }
 
-function grounding({ players, memo }) {
+function grounding({ sim, players, memo }) {
     const { TILE_W, TILE_H, PLAYER_HALF_H } = PhysicsConstants
     if (!memo.stations) {
         memo.stations =
@@ -84,9 +84,7 @@ function grounding({ players, memo }) {
         memo.right = true
         players.forEach((p, i) => {
             const [x, row] = memo.stations[i]
-            p.setXY(x * TILE_W, row * TILE_H - PLAYER_HALF_H)
-            p.prevX = p.x
-            p.prevY = p.y
+            sim.place(p, x * TILE_W, row * TILE_H - PLAYER_HALF_H)
         })
     }
     for (let i = 0; i < 3; i++) {
@@ -129,12 +127,18 @@ function fireEveryWeapon(ctx) {
 function fillWithProjectiles(ctx) {
     hold(ctx, (i) => LAUNCHERS[i % LAUNCHERS.length])
     const random = (ctx.memo.random ??= createRandom(ctx.seed))
+    const shots = (ctx.memo.shots ??= new Set())
+    for (const shot of shots) {
+        if (shot.active) continue
+        shots.delete(shot)
+        Render.addExplosion(shot.x, shot.y, shot.type, shot)
+    }
     const live = Projectiles.getAll().filter((p) => p.active).length
     for (let n = live, made = 0; n < LIVE_PROJECTILES && made < SPAWNS_PER_TICK; n++, made++) {
         const at = openPoint(random)
         const angle = random() * Math.PI * 2
         const kind = FILL_KINDS[Math.floor(random() * FILL_KINDS.length)]
-        Projectiles.create(kind, at.x, at.y, Math.cos(angle) * 4, Math.sin(angle) * 4, -1)
+        shots.add(Projectiles.create(kind, at.x, at.y, Math.cos(angle) * 4, Math.sin(angle) * 4, 0))
     }
 }
 
@@ -158,14 +162,11 @@ async function changeMap(ctx, frame) {
     return true
 }
 
-function hold({ players, memo }, weaponOf) {
+function hold({ sim, players, memo }, weaponOf) {
     memo.tick = (memo.tick ?? 0) + 1
     players.forEach((player, i) => {
         const weapon = weaponOf(i)
-        player.weapons[weapon] = true
-        player.ammo[weapon] = PhysicsConstants.MAX_AMMO[weapon]
-        player.currentWeapon = weapon
-        player.health = PhysicsConstants.MEGA_HEALTH
+        sim.equip(player, weapon)
         player.input.fire = true
         player.input.lookLeft = i % 2 === 1
         player.input.lookRight = i % 2 === 0

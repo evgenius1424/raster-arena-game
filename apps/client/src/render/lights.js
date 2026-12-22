@@ -79,6 +79,10 @@ export function trackLight(id, x, y, color, style) {
     if (pool?.cap) castLight(pool, x, y, color, style, now(), 1, id)
 }
 
+export function activeLights() {
+    return pool
+}
+
 export function drawLights() {
     if (!pool?.cap) return
     illuminate(pool, now())

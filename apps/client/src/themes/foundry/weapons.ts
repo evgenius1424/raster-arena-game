@@ -3,7 +3,6 @@ import type { Point, WeaponArt } from '../types'
 import { C } from './palette'
 
 const BODY = '#3a4356'
-const DARK = '#1b202b'
 const LIGHT = '#7c8aa3'
 const ORANGE = '#ff7a2e'
 const GREEN = '#7dff6a'

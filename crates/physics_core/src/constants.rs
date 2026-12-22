@@ -1,15 +1,13 @@
+use std::ops::RangeInclusive;
+
 pub const TICK_MILLIS: u64 = 20;
 pub const TICK_RATE_HZ: u64 = 1000 / TICK_MILLIS;
 pub const WEAPON_COUNT: usize = 9;
 
 pub const TILE_W: f32 = 32.0;
 pub const TILE_H: f32 = 16.0;
-pub const SPAWN_OFFSET_X: f32 = 10.0;
 
-pub const PLAYER_HALF_W: f32 = 9.0;
 pub const PLAYER_HALF_H: f32 = 24.0;
-pub const PLAYER_CROUCH_HALF_W: f32 = 8.0;
-pub const PLAYER_CROUCH_HALF_H: f32 = 8.0;
 pub const PLAYER_HITBOX_HALF_W: f32 = 12.0;
 pub const PLAYER_HITBOX_TOP_STAND: f32 = 24.0;
 pub const PLAYER_HITBOX_TOP_CROUCH: f32 = 8.0;
@@ -19,16 +17,27 @@ pub const HITSCAN_AABB_PADDING: f32 = 2.0;
 pub const PLAYER_MAX_VELOCITY_X: f32 = 3.0;
 pub const PLAYER_VELOCITY_CLAMP: f32 = 5.0;
 
-pub const GROUND_PROBE: f32 = 25.0;
-pub const HEAD_PROBE: f32 = 25.0;
-pub const CROUCH_HEAD_PROBE: f32 = 9.0;
-pub const WALL_PROBE_X_LEFT: f32 = -11.0;
-pub const WALL_PROBE_X_RIGHT: f32 = 11.0;
-pub const WALL_SNAP_LEFT: f32 = 9.0;
-pub const WALL_SNAP_RIGHT: f32 = 22.0;
-pub const CROUCH_HEAD_OFFSET: f32 = 8.0;
-pub const STAND_HEAD_OFFSET: f32 = 16.0;
+pub const BODY_HALF_W: f32 = 9.0;
+pub const CROUCH_BODY_HALF_W: f32 = 8.0;
+pub const WALL_REACH: f32 = 11.0;
+pub const WALL_REST_LEFT: f32 = 9.0;
+pub const WALL_REST_RIGHT: f32 = 22.0;
 
+pub const GRAVITY: f32 = 0.056;
+pub const RISE_DRAG: f32 = 1.11;
+pub const FALL_GAIN: f32 = 1.1;
+pub const GROUND_DRAG: f32 = 1.14;
+pub const AIR_DRAG: f32 = 1.025;
+pub const STOP_SPEED: f32 = 0.2;
+pub const RUN_ACCELERATION: f32 = 0.35;
+pub const TURN_ACCELERATION: f32 = 0.8;
+pub const CROUCH_SPEED_PENALTY: f32 = 1.0;
+
+pub const JUMP_SPEED: f32 = 2.9;
+pub const DOUBLE_JUMP_SPEED: f32 = 3.0;
+pub const JUMP_DELAY: i32 = 14;
+pub const HEAD_BUMP_DELAY: i32 = 3;
+pub const DOUBLE_JUMP_WINDOW: RangeInclusive<i32> = 5..=10;
 pub const SPEED_JUMP_Y: [f32; 7] = [0.0, 0.0, 0.4, 0.8, 1.0, 1.2, 1.4];
 pub const SPEED_JUMP_X: [f32; 7] = [0.0, 0.33, 0.8, 1.1, 1.4, 1.8, 2.2];
 
@@ -65,7 +74,6 @@ pub const BFG_LIFETIME_TICKS: i32 = 750;
 pub const BOUNDS_MARGIN: f32 = 100.0;
 pub const SELF_HIT_GRACE: i32 = 8;
 pub const GRENADE_HIT_GRACE: i32 = 12;
-pub const EXPLOSION_RADIUS: f32 = 90.0;
 
 pub const GRENADE_GRAVITY: f32 = 0.12;
 pub const GRENADE_LOFT: f32 = 1.5;
@@ -90,7 +98,6 @@ pub const GAUNTLET_RANGE: f32 = 3.0;
 pub const SHAFT_RANGE: f32 = TILE_W * 2.5;
 pub const MACHINE_RANGE: f32 = 1000.0;
 pub const RAIL_RANGE: f32 = 2000.0;
-pub const HITSCAN_PLAYER_RADIUS: f32 = 14.0;
 pub const GAUNTLET_PLAYER_RADIUS: f32 = 10.0;
 pub const PICKUP_RADIUS: f32 = 16.0;
 

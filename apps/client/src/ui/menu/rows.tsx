@@ -1,3 +1,4 @@
+import { MAX_BOTS } from '../../bot/params'
 import { Settings } from '../../core/settings'
 import { Sound } from '../../audio/sound'
 import { Match } from '../../game/match'
@@ -15,7 +16,6 @@ import { copyText } from '../clipboard'
 import { isFullscreen, toggleFullscreen } from '../fullscreen'
 import {
     MAPS,
-    MAX_BOTS,
     MODES,
     THEME_NOTES,
     cycle,

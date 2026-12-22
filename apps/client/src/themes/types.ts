@@ -240,6 +240,15 @@ export const SOUND_IDS = [
     'uiTick',
 ] as const
 
+export interface WeatherStyle {
+    color: number
+    shade: number
+    slant: number
+    amount: number
+    splashColor: number
+    splashMs: number
+}
+
 export interface ThemePack {
     id: string
     name: string
@@ -256,10 +265,12 @@ export interface ThemePack {
     character(skin: string, shade: number, density: number): CharacterArt
     weapon(weaponId: number, density: number): WeaponArt
     weaponName(weaponId: number): string
+    boostName: string
     item(id: ItemId, density: number): Art
     projectile(kind: ProjectileKind, density: number): Art
     fx: FxStyle
     ui: UiTokens
     sound: Record<SoundId, SoundPreset>
     room: RoomStyle
+    weather?: WeatherStyle
 }

@@ -139,7 +139,3 @@ export function blast(base: number, decay: number, volume = 1): Voice[] {
         thump(base * 1.7, 0.12, volume * 0.6),
     ]
 }
-
-function tick(release: number, volume = 1, extra: Extra = {}): Voice {
-    return hiss(1500, 400, release, volume, { attack: 0.002, ...extra })
-}

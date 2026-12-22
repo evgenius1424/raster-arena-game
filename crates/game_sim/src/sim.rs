@@ -3,17 +3,16 @@ use std::collections::{BTreeMap, HashMap};
 use binary_protocol::MatchCmd;
 use bytes::Bytes;
 use match_rules::{Loadout, Match, Mode, Recipe, DRAIN_HP_PER_S};
-use rand::SeedableRng;
+use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 use smallvec::SmallVec;
 
 use crate::constants::{
-    PLAYER_HALF_H, RESPAWN_TIME, SNAPSHOT_INTERVAL_TICKS, SPAWN_OFFSET_X, TILE_H, TILE_W,
+    MAX_AMMO, MEGA_HEALTH, RESPAWN_TIME, SNAPSHOT_INTERVAL_TICKS, SPAWN_PROTECTION,
 };
 use crate::game::{
-    apply_explosions, apply_hit_actions, apply_projectile_hits, process_item_pickups,
-    respawn_if_ready_with_rng, try_fire, update_projectiles, EventVec, Explosion, HitAction, IdGen,
-    Projectile, WeaponId,
+    apply_explosions, apply_hit_actions, apply_projectile_hits, process_item_pickups, try_fire,
+    update_projectiles, EventVec, Explosion, HitAction, IdGen, Projectile, WeaponId,
 };
 use crate::map::{GameMap, MapItem};
 use crate::physics::{step_player, PlayerState};
@@ -86,6 +85,7 @@ pub struct Sim {
     game: Match,
     match_sent_version: u64,
     match_sent_tick: u64,
+    resets: u64,
 }
 
 impl Sim {
@@ -93,6 +93,9 @@ impl Sim {
         let seed = config.room_id.bytes().fold(0_u64, |acc, byte| {
             acc.wrapping_mul(31).wrapping_add(byte as u64)
         });
+
+        let mut game = Match::new(Recipe::preset(Mode::Ffa), 0);
+        game.take_reset();
 
         Self {
             items: map.take_items(),
@@ -112,9 +115,10 @@ impl Sim {
             scratch_hit_actions: Vec::new(),
             scratch_explosions: Vec::new(),
             scratch_pending_hits: Vec::new(),
-            game: Match::new(Recipe::preset(Mode::Ffa), 0),
+            game,
             match_sent_version: 0,
             match_sent_tick: 0,
+            resets: 0,
         }
     }
 
@@ -126,6 +130,31 @@ impl Sim {
         let now = self.clock_ms();
         self.game.set_recipe(recipe, now);
         self.apply_match_reset();
+    }
+
+    pub fn restart(&mut self) {
+        let now = self.clock_ms();
+        self.game.restart(now);
+        self.apply_match_reset();
+    }
+
+    pub fn load_map(&mut self, mut map: GameMap) {
+        self.items = map.take_items();
+        self.map = map;
+        self.restart();
+    }
+
+    pub fn resets(&self) -> u64 {
+        self.resets
+    }
+
+    pub fn items(&self) -> &[MapItem] {
+        &self.items
+    }
+
+    pub fn player_state(&self, player_id: PlayerId) -> Option<&PlayerState> {
+        let idx = self.players.index_of(player_id)?;
+        Some(&self.players.states[idx])
     }
 
     pub fn owner(&self) -> Option<PlayerId> {
@@ -198,7 +227,8 @@ impl Sim {
             slot.username = username;
             None
         } else {
-            let mut state = self.spawn_state(player_id);
+            let others = living_positions(&self.players.states);
+            let mut state = self.spawn_state(player_id, &others);
             let broadcast = Bytes::from(encode_player_joined(player_id.0, &username));
             self.game.add_player(player_id.0, &username);
             if !self.game.can_respawn(player_id.0) {
@@ -257,18 +287,48 @@ impl Sim {
         }
     }
 
-    pub fn step(&mut self, server_time_ms: u64) -> Option<Bytes> {
-        if self.players.is_empty() || !self.running {
-            return None;
+    pub fn drive(&mut self, player_id: PlayerId, input: PlayerInput) {
+        if let Some(slot) = self.players.slot_mut(player_id) {
+            slot.input = input;
         }
+    }
 
+    pub fn place(&mut self, player_id: PlayerId, x: f32, y: f32) {
+        if let Some(idx) = self.players.index_of(player_id) {
+            let state = &mut self.players.states[idx];
+            place_at(state, x, y, &self.map);
+            state.spawn_protection = 0;
+        }
+    }
+
+    pub fn equip(&mut self, player_id: PlayerId, weapon: WeaponId) {
+        if let Some(idx) = self.players.index_of(player_id) {
+            let state = &mut self.players.states[idx];
+            state.weapons[weapon as usize] = true;
+            state.ammo[weapon as usize] = MAX_AMMO[weapon as usize];
+            state.current_weapon = weapon as i32;
+            state.health = MEGA_HEALTH;
+        }
+    }
+
+    pub fn advance(&mut self) -> bool {
+        if self.players.is_empty() || !self.running {
+            return false;
+        }
         self.tick = self.tick.wrapping_add(1);
         self.simulate();
         let now = self.clock_ms();
         self.game.step(now);
         self.apply_match_reset();
+        true
+    }
 
-        if self.tick % SNAPSHOT_INTERVAL_TICKS != 0 {
+    pub fn take_events(&mut self) -> EventVec {
+        std::mem::take(&mut self.pending_snapshot_events)
+    }
+
+    pub fn step(&mut self, server_time_ms: u64) -> Option<Bytes> {
+        if !self.advance() || self.tick % SNAPSHOT_INTERVAL_TICKS != 0 {
             return None;
         }
 
@@ -285,16 +345,15 @@ impl Sim {
         Some(payload)
     }
 
-    fn spawn_state(&mut self, player_id: PlayerId) -> PlayerState {
+    fn spawn_state(&mut self, player_id: PlayerId, others: &[(f32, f32)]) -> PlayerState {
         let mut state = PlayerState::new(player_id.0);
-        if let Some((row, col)) = self.map.random_spawn(&mut self.rng) {
-            let x = col as f32 * TILE_W + SPAWN_OFFSET_X;
-            let y = row as f32 * TILE_H - PLAYER_HALF_H;
-            state.set_xy(x, y, &self.map);
-            state.prev_x = state.x;
-            state.prev_y = state.y;
-        }
-        apply_loadout(&mut state, self.game.rules().loadout);
+        spawn(
+            &mut state,
+            &self.map,
+            others,
+            self.game.rules().loadout,
+            &mut self.rng,
+        );
         state
     }
 
@@ -311,9 +370,12 @@ impl Sim {
             item.reset();
         }
         let ids: Vec<PlayerId> = self.players.slots.iter().map(|slot| slot.id).collect();
+        let mut placed: Positions = SmallVec::new();
         for (idx, id) in ids.into_iter().enumerate() {
-            self.players.states[idx] = self.spawn_state(id);
+            self.players.states[idx] = self.spawn_state(id, &placed);
+            placed.push(position(&self.players.states[idx]));
         }
+        self.resets += 1;
     }
 
     fn record_kills(&mut self) {
@@ -348,6 +410,7 @@ impl Sim {
         self.scratch_events.clear();
         self.scratch_hit_actions.clear();
         self.scratch_explosions.clear();
+        let mut living = living_positions(&self.players.states);
 
         for (slot, state) in self
             .players
@@ -384,11 +447,9 @@ impl Sim {
             step_player(state, map);
             state.team = game.team_of(slot.id.0);
             state.one_shot = rules.instakill;
-            if state.dead && game.can_respawn(slot.id.0) {
-                respawn_if_ready_with_rng(state, map, &mut self.rng);
-                if !state.dead {
-                    apply_loadout(state, rules.loadout);
-                }
+            if state.dead && state.respawn_timer <= 0 && game.can_respawn(slot.id.0) {
+                spawn(state, map, &living, rules.loadout, &mut self.rng);
+                living.push(position(state));
             }
         }
 
@@ -539,8 +600,12 @@ impl PlayerStore {
         self.index.contains_key(&player_id)
     }
 
+    fn index_of(&self, player_id: PlayerId) -> Option<usize> {
+        self.index.get(&player_id).copied()
+    }
+
     fn slot_mut(&mut self, player_id: PlayerId) -> Option<&mut PlayerSlot> {
-        let idx = self.index.get(&player_id).copied()?;
+        let idx = self.index_of(player_id)?;
         Some(&mut self.slots[idx])
     }
 
@@ -562,6 +627,44 @@ impl PlayerStore {
         }
         true
     }
+}
+
+type Positions = SmallVec<[(f32, f32); 8]>;
+
+fn position(state: &PlayerState) -> (f32, f32) {
+    (state.x, state.y)
+}
+
+fn living_positions(states: &[PlayerState]) -> Positions {
+    states.iter().filter(|s| !s.dead).map(position).collect()
+}
+
+fn place_at(state: &mut PlayerState, x: f32, y: f32, map: &GameMap) {
+    state.move_to(x, y, map);
+    state.prev_x = x;
+    state.prev_y = y;
+    state.velocity_x = 0.0;
+    state.velocity_y = 0.0;
+}
+
+fn spawn(
+    state: &mut PlayerState,
+    map: &GameMap,
+    others: &[(f32, f32)],
+    loadout: Loadout,
+    rng: &mut impl Rng,
+) {
+    let mut fresh = PlayerState::new(state.id);
+    fresh.aim_angle = state.aim_angle;
+    fresh.facing_left = state.facing_left;
+    fresh.team = state.team;
+    fresh.one_shot = state.one_shot;
+    fresh.spawn_protection = SPAWN_PROTECTION;
+    if let Some((x, y)) = map.pick_spawn(others, rng) {
+        place_at(&mut fresh, x, y, map);
+    }
+    apply_loadout(&mut fresh, loadout);
+    *state = fresh;
 }
 
 fn apply_loadout(state: &mut PlayerState, loadout: Loadout) {
@@ -707,14 +810,51 @@ mod tests {
         assert_eq!(state.ammo[5], -1);
         assert_eq!(state.weapons.iter().filter(|&&owned| owned).count(), 1);
         state.dead = true;
-        state.respawn_timer = 0;
         state.fire_cooldown = 25;
-        respawn_if_ready_with_rng(state, &sim.map, &mut sim.rng);
-        apply_loadout(state, Loadout::Default);
+        spawn(state, &sim.map, &[], Loadout::Default, &mut sim.rng);
         assert!(!state.dead);
         assert_eq!(state.fire_cooldown, 0);
         assert_eq!(state.ammo, physics_core::constants::DEFAULT_AMMO);
         assert_eq!(state.current_weapon, WeaponId::Machine as i32);
+    }
+
+    #[test]
+    fn players_spawn_protected_and_away_from_each_other() {
+        let mut sim = sim(2);
+        sim.join(PlayerId(1), "a".to_string()).ok().unwrap();
+        sim.join(PlayerId(2), "b".to_string()).ok().unwrap();
+        for _ in 0..20 {
+            sim.restart();
+            let states = &sim.players.states;
+            assert!((states[0].x - states[1].x).abs() > 32.0);
+            assert!(states
+                .iter()
+                .all(|s| s.spawn_protection == SPAWN_PROTECTION));
+        }
+        assert_eq!(sim.resets(), 20);
+    }
+
+    #[test]
+    fn driven_input_applies_on_the_next_tick() {
+        let mut sim = sim(1);
+        let id = PlayerId(1);
+        sim.join(id, "a".to_string()).ok().unwrap();
+        let input = PlayerInput {
+            mouse_down: true,
+            weapon_switch: Some(WeaponId::Rocket),
+            ..Default::default()
+        };
+        sim.drive(id, input);
+        assert!(sim.advance());
+        assert!(matches!(
+            sim.take_events()[..],
+            [
+                EffectEvent::WeaponFired { weapon_id: 4, .. },
+                EffectEvent::ProjectileSpawn { .. },
+                ..
+            ]
+        ));
+        assert_eq!(sim.player_state(id).unwrap().ammo[4], 4);
     }
 
     #[test]

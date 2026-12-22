@@ -1,3 +1,5 @@
+import { MAX_BOTS } from '../../bot/params'
+
 export type QuickStart = {
     mode?: string
     map?: string
@@ -5,8 +7,6 @@ export type QuickStart = {
     bots?: number
     online?: boolean
 }
-
-export const MAX_BOTS = 7
 
 export const MODES = [
     {
@@ -61,6 +61,7 @@ export const MAPS = [
 export const THEME_NOTES: Record<string, string> = {
     foundry: 'Soldiers, steel and rockets',
     wizard: 'Robes, stone and fireballs',
+    noir: 'Trench coats, brick and city lights',
 }
 
 const ONLINE_WORDS = ['friends', 'friend', 'online', 'invite', 'host', 'multiplayer']
