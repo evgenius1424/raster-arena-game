@@ -34,6 +34,7 @@ cargo run -p raster-arena-server             # server on :3001, from the repo ro
 npm run check                                # lint, types and every test; run before a PR
 npm run build:wasm                           # after any change in crates/ or packages/
 npm run bots:bake -w @game/client            # after a map or movement change
+npm run bots:ladder -w @game/client          # how the bot levels score against each other
 npm run bench -w @game/client                # rendering cost
 scripts/update-vps.sh                        # deploy the server from main
 ```

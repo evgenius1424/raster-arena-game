@@ -17,6 +17,7 @@
         "bots:pursuit": "node botlab/pursuit.mjs",
         "bots:duel": "node botlab/duel.mjs",
         "bots:tune": "node botlab/tune.mjs",
+        "bots:ladder": "node botlab/ladder.mjs",
         "test": "node --import tsx --test 'src/**/*.test.{js,ts}' 'botlab/*.test.mjs'",
         "typecheck": "tsc -p .",
         "sound:report": "node --import tsx scripts/sound-report.ts"

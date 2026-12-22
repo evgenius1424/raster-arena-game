@@ -1,4 +1,5 @@
 import { Sound } from '../audio/sound'
+import { Settings } from '../core/settings'
 import { playerName, savePlayerName } from '../core/playerName'
 import { playerOutfit, savePlayerOutfit } from '../core/playerOutfit'
 import { Map } from '../game/map'
@@ -30,8 +31,9 @@ import { createNetStats } from './netStats'
 import { createRoomControl } from './roomControl'
 import { createSimEvents } from './simEvents'
 import { slowMotionTime, watchFinalFrag } from './slowMotion'
-import { readBotCount, readMatchParams, syncUrl } from './url'
+import { readBotCount, readBotLevel, readMatchParams, syncUrl } from './url'
 
+const AUTOPILOT_LEVEL = 'veteran'
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
 const AUTOPILOT_MAX_CATCHUP = 3
@@ -59,13 +61,18 @@ const simEvents = createSimEvents({
     localPlayer,
     onDamage: (victim, attacker) => BotManager.notifyDamage(victim, attacker),
 })
-const room = createRoomControl({ network, predict: predictNetworkInput })
+let botLevel = readBotLevel()
+const room = createRoomControl({
+    network,
+    predict: predictNetworkInput,
+    botLevel: () => botLevel,
+})
 let remoteBotWrappers = []
 let remoteBotWrapperSource = null
 const autopilot = {
     enabled: false,
-    difficulty: 'medium',
-    controller: new Bot({ difficulty: 'medium', player: localPlayer }),
+    level: AUTOPILOT_LEVEL,
+    controller: new Bot({ level: AUTOPILOT_LEVEL, player: localPlayer }),
 }
 
 Render.initSprites(localPlayer)
@@ -75,15 +82,16 @@ Match.init(sim, ...readMatchParams())
 watchFinalFrag(() => network.isActive())
 Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
+BotManager.setLevel(botLevel)
 Match.register(localPlayer, { name: playerName(), local: true })
 Match.setOutfit(playerOutfit())
-for (let i = readBotCount(); i > 0; i--) BotManager.spawnBot('medium')
+for (let i = readBotCount(); i > 0; i--) BotManager.spawnBot()
 afterReset()
 setupPointerLock()
 mountDevPanel(
     devSections({
         network,
-        autopilot: () => (autopilot.enabled ? autopilot.difficulty : 'off'),
+        autopilot: () => (autopilot.enabled ? autopilot.level : 'off'),
         setAutopilot: (level) =>
             level === 'off' ? setAutopilotEnabled(false) : setAutopilotEnabled(true, level),
         netStats: netStats.isEnabled,
@@ -95,6 +103,8 @@ room.connect()
 Match.setActions({
     setBots,
     botCount: () => BotManager.getBots().length,
+    botLevel: () => botLevel,
+    setBotLevel,
     setMode,
     loadMap,
     restartMatch,
@@ -134,9 +144,16 @@ requestAnimationFrame((ts) => {
 
 function setBots(count) {
     const target = Math.max(0, Math.min(MAX_BOTS, Math.floor(count)))
-    while (BotManager.getBots().length < target) BotManager.spawnBot('medium')
+    while (BotManager.getBots().length < target) BotManager.spawnBot()
     while (BotManager.getBots().length > target) BotManager.removeBot(BotManager.getBots().at(-1))
     syncUrl({ bots: String(target) })
+}
+
+function setBotLevel(level) {
+    botLevel = Settings.setBotLevel(level)
+    BotManager.setLevel(level)
+    room.applyBotLevel()
+    syncUrl({ level })
 }
 
 async function loadMap(name) {
@@ -160,7 +177,7 @@ function setTheme(id) {
 
 function startDemo() {
     demo.active = true
-    setAutopilotEnabled(true, 'medium')
+    setAutopilotEnabled(true, AUTOPILOT_LEVEL)
     Render.setHudVisible(false)
     Render.setCameraFollow(isTouch)
 }
@@ -449,9 +466,9 @@ function applyPredictedInput(player, input) {
     applyWeaponInput(player, input.weapon_switch, input.weapon_scroll)
 }
 
-function setAutopilotEnabled(enabled, difficulty = autopilot.difficulty) {
+function setAutopilotEnabled(enabled, level = autopilot.level) {
     autopilot.enabled = enabled
-    autopilot.difficulty = difficulty
-    autopilot.controller = new Bot({ difficulty, player: localPlayer })
+    autopilot.level = level
+    autopilot.controller = new Bot({ level, player: localPlayer })
     if (!enabled) autopilot.controller.clearInputs()
 }

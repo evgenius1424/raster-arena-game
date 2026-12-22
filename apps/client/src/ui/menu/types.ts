@@ -1,7 +1,16 @@
 import type { ReactNode } from 'react'
 import type { Outfit } from '../../core/playerOutfit'
 
-export type Page = 'root' | 'look' | 'theme' | 'map' | 'mode' | 'settings' | 'controls' | 'name'
+export type Page =
+    | 'root'
+    | 'look'
+    | 'theme'
+    | 'map'
+    | 'mode'
+    | 'level'
+    | 'settings'
+    | 'controls'
+    | 'name'
 
 export type RoomInfo = {
     role: 'host' | 'guest' | 'member'
@@ -21,6 +30,8 @@ export type RoomInfo = {
 export type MenuActions = {
     setBots(count: number): void
     botCount(): number
+    botLevel(): string
+    setBotLevel(level: string): void
     setMode(mode: string): void
     loadMap(name: string): Promise<boolean>
     restartMatch(): void

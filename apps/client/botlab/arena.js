@@ -11,6 +11,7 @@ export { Bot, getNavGraph, nearestNode, setTunedParams, PhysicsConstants }
 export { Match } from '../src/game/match'
 export { WeaponId } from '../src/core/weaponId'
 export { registerBakedGraph } from '../src/bot/nav/graph'
+export { LEVELS } from '../src/bot/levels'
 
 export function createArena({ mapText, seed = 1 }) {
     Map.loadFromText(mapText)
@@ -29,7 +30,11 @@ export function createArena({ mapText, seed = 1 }) {
     }
 
     arena.addBot = (options = {}) => {
-        const bot = new Bot({ seed: seed * 101 + arena.bots.length + 1, ...options })
+        const bot = new Bot({
+            level: 'veteran',
+            seed: seed * 101 + arena.bots.length + 1,
+            ...options,
+        })
         arena.bots.push(bot)
         arena.players.push(bot.player)
         sim.join(bot.player, `bot${arena.bots.length}`)

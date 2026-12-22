@@ -2,8 +2,7 @@ const MIN_DURATION = 2
 const MAX_DURATION = 16
 
 export class AimMotor {
-    constructor(params, random) {
-        this.params = params
+    constructor(random) {
         this.random = random
         this.move = null
         this.dwell = 0

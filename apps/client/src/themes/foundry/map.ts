@@ -192,6 +192,15 @@ function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, strip: bool
           ])
     ctx.fillRect(x, y, tw, th)
 
+    if (top || bottom) {
+        const start = top ? y + 1 : y
+        ctx.fillStyle = vGradient(ctx, start, y + th, [
+            [0, top ? '#afceff40' : '#0a122000'],
+            [1, bottom ? '#02061266' : '#afceff00'],
+        ])
+        ctx.fillRect(x, start, tw, y + th - start)
+    }
+
     if (x % PANEL_W === 0 && !left) {
         ctx.fillStyle = C.seam
         ctx.fillRect(x, y, 1, th)
@@ -219,10 +228,14 @@ function paintTile(ctx: Ctx, map: MapGrid, col: number, row: number, strip: bool
     if (left) {
         ctx.fillStyle = rgba(C.edgeMid, 0.55)
         ctx.fillRect(x, y, 1, th)
+        ctx.fillStyle = rgba(C.edgeLight, 0.48)
+        ctx.fillRect(x, y + Number(top), 1, th - Number(top))
     }
     if (right) {
         ctx.fillStyle = rgba(C.edgeDark, 0.9)
         ctx.fillRect(x + tw - 1.2, y, 1.2, th)
+        ctx.fillStyle = '#07091255'
+        ctx.fillRect(x + tw - 2, y + Number(top), 1, th - Number(top))
     }
     if (
         top &&
