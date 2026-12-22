@@ -47,9 +47,12 @@ const tones = {
     gingerbread: 0xd99a62,
     lacquer: 0xe08a5c,
     bamboo: 0xc3c47e,
-    inlay: 0xd9a852,
-    painted: 0xe8b44a,
-    glazed: 0x7fd6d0,
+    timber: 0xc79a62,
+    carved: 0xc79a62,
+    khokhloma: 0xe8b44a,
+    gzhel: 0xc8d8e8,
+    embroidery: 0xe6d8b4,
+    glazed: 0x7fb89a,
 }
 const marks = createMarks()
 const markLayer = new PIXI.Container()

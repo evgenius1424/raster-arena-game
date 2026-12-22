@@ -6,6 +6,10 @@ type Ctx = CanvasRenderingContext2D
 
 const CORD = '#8d6a45'
 const MOSS = '#56793d'
+const CLAY = '#e9e1d2'
+const CLAY_SHADE = '#c4b9a6'
+const GLAZE = '#dbe2e2'
+const COBALT = '#2f5a9c'
 
 interface Leaves {
     dark: string
@@ -166,6 +170,110 @@ export function leshy(ctx: Ctx, x: number, y: number) {
     toadstool(ctx, x + 15, y, 0.6)
 }
 
+export function toyHorse(ctx: Ctx, x: number, y: number) {
+    shadow(ctx, x, y, 17)
+    fill(
+        ctx,
+        CLAY,
+        `M${x - 13} ${y} L${x - 12} ${y - 16} Q${x - 12} ${y - 24} ${x - 3} ${y - 23} Q${x + 3} ${y - 23} ${x + 4} ${y - 32} Q${x + 5} ${y - 41} ${x + 11} ${y - 42} L${x + 12} ${y - 45} L${x + 14.6} ${y - 41} L${x + 20} ${y - 36} Q${x + 20} ${y - 32.6} ${x + 16} ${y - 33} L${x + 12.6} ${y - 34} Q${x + 13} ${y - 24} ${x + 11} ${y - 16} L${x + 12} ${y} H${x + 5} L${x + 4} ${y - 12} H${x - 5} L${x - 6} ${y}Z`,
+    )
+    fill(
+        ctx,
+        CLAY_SHADE,
+        `M${x - 6} ${y} L${x - 5} ${y - 12} H${x + 4} L${x + 5} ${y} L${x + 3} ${y - 9} H${x - 4}Z`,
+    )
+    ctx.strokeStyle = '#e0922e'
+    ctx.lineWidth = 3
+    ctx.stroke(
+        new Path2D(
+            `M${x + 10} ${y - 42} Q${x + 3} ${y - 38} ${x + 2} ${y - 26} M${x - 11} ${y - 21} Q${x - 18} ${y - 19} ${x - 17} ${y - 8}`,
+        ),
+    )
+    for (const [dx, dy, color] of [
+        [-8, 17, '#c8402f'],
+        [-1, 18, '#2f6fae'],
+        [6, 19, '#c8402f'],
+        [8.6, 28, '#3f8a5a'],
+    ] as const)
+        spot(ctx, x + dx, y - dy, 2.4, color)
+    for (const [from, to] of [
+        [-12.6, -6],
+        [5, 11.8],
+    ] as const)
+        for (const dy of [4, 8]) rect(ctx, '#c8402f', x + from, y - dy, to - from, 1.4)
+    disc(ctx, P.ink, x + 14, y - 38, 0.9)
+}
+
+export function toyLady(ctx: Ctx, x: number, y: number) {
+    shadow(ctx, x, y, 15)
+    fill(
+        ctx,
+        CLAY,
+        `M${x - 14} ${y} Q${x - 12} ${y - 18} ${x - 4} ${y - 25} H${x + 4} Q${x + 12} ${y - 18} ${x + 14} ${y}Z`,
+    )
+    for (const [row, color] of ['#c8402f', '#2f6fae', '#e0922e'].entries())
+        for (let i = -1; i <= 1; i++)
+            spot(ctx, x + i * (8 - row * 2.2), y - 5 - row * 6.4, 2.1 - row * 0.3, color)
+    rect(ctx, '#3f8a5a', x - 13.6, y - 1.8, 27.2, 1.8)
+    fill(
+        ctx,
+        '#c8402f',
+        `M${x - 5} ${y - 24} Q${x - 6} ${y - 34} ${x} ${y - 35} Q${x + 6} ${y - 34} ${x + 5} ${y - 24}Z`,
+    )
+    ctx.strokeStyle = '#c8402f'
+    ctx.lineWidth = 3
+    ctx.stroke(
+        new Path2D(
+            `M${x - 4} ${y - 32} Q${x - 13} ${y - 29} ${x - 7} ${y - 23} M${x + 4} ${y - 32} Q${x + 13} ${y - 29} ${x + 7} ${y - 23}`,
+        ),
+    )
+    disc(ctx, CLAY, x, y - 39, 5)
+    fill(
+        ctx,
+        '#e0922e',
+        `M${x - 7} ${y - 41} Q${x - 6} ${y - 50} ${x} ${y - 50.6} Q${x + 6} ${y - 50} ${x + 7} ${y - 41} Q${x} ${y - 45} ${x - 7} ${y - 41}Z`,
+    )
+    for (const side of [-1, 1]) {
+        disc(ctx, '#e58a72', x + side * 2.6, y - 37.4, 1.2)
+        disc(ctx, P.ink, x + side * 1.8, y - 39.6, 0.6)
+    }
+}
+
+export function gzhelTeapot(ctx: Ctx, x: number, y: number) {
+    shadow(ctx, x, y, 14)
+    ctx.strokeStyle = GLAZE
+    ctx.lineWidth = 3
+    ctx.stroke(new Path2D(`M${x + 9} ${y - 18} Q${x + 21} ${y - 20} ${x + 11} ${y - 6}`))
+    fill(
+        ctx,
+        GLAZE,
+        `M${x - 9} ${y - 9} Q${x - 15} ${y - 12} ${x - 16} ${y - 22} L${x - 20} ${y - 23} Q${x - 20} ${y - 8} ${x - 8} ${y - 4}Z`,
+    )
+    fill(
+        ctx,
+        GLAZE,
+        `M${x - 7} ${y} L${x - 6} ${y - 2} Q${x - 14} ${y - 8} ${x - 9} ${y - 17} Q${x - 5} ${y - 22} ${x} ${y - 22} Q${x + 5} ${y - 22} ${x + 9} ${y - 17} Q${x + 14} ${y - 8} ${x + 6} ${y - 2} L${x + 7} ${y}Z`,
+    )
+    fill(
+        ctx,
+        COBALT,
+        `M${x - 7} ${y - 20} Q${x} ${y - 27} ${x + 7} ${y - 20} Q${x} ${y - 22} ${x - 7} ${y - 20}Z`,
+    )
+    disc(ctx, COBALT, x, y - 26, 1.7)
+    for (let i = 0; i < 5; i++) {
+        const angle = (i * Math.PI * 2) / 5 - Math.PI / 2
+        disc(ctx, COBALT, x + Math.cos(angle) * 2.6, y - 11 + Math.sin(angle) * 2.6, 1.9)
+    }
+    disc(ctx, GLAZE, x, y - 11, 1.3)
+    for (const side of [-1, 1])
+        fill(
+            ctx,
+            '#7297c4',
+            `M${x + side * 5} ${y - 10} Q${x + side * 7} ${y - 15} ${x + side * 10} ${y - 13} Q${x + side * 9} ${y - 9} ${x + side * 5} ${y - 10}Z`,
+        )
+    rect(ctx, COBALT, x - 7, y - 1.4, 14, 1.4)
+}
+
 export function toadstools(ctx: Ctx, x: number, y: number) {
     ctx.fillStyle = radial(ctx, x, y - 14, 26, [
         [0, '#ff7a4830'],
@@ -231,4 +339,17 @@ function toadstool(ctx: Ctx, x: number, y: number, k: number) {
         [-0.6, 13, 0.9],
     ] as const)
         disc(ctx, '#f0e2c8', x + dx * k, y - dy * k, r * k)
+}
+
+function shadow(ctx: Ctx, x: number, y: number, half: number) {
+    ctx.fillStyle = '#10181c40'
+    ctx.beginPath()
+    ctx.ellipse(x, y, half, 1.6, 0, 0, Math.PI * 2)
+    ctx.fill()
+}
+
+function spot(ctx: Ctx, x: number, y: number, r: number, color: string) {
+    disc(ctx, color, x, y, r)
+    disc(ctx, CLAY, x, y, r * 0.5)
+    disc(ctx, '#e0a83c', x, y, r * 0.3)
 }

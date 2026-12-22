@@ -1,5 +1,5 @@
 import { hGradient, shade } from '../canvas'
-import { tube, type LookDraw } from '../looks'
+import { tube, type LookDraw, type PartDraw } from '../looks'
 import { P } from './palette'
 
 export interface Dress {
@@ -11,12 +11,12 @@ export interface Dress {
     cloth: string
 }
 
-interface PalekhLook extends LookDraw {
+interface FolkloreLook extends LookDraw {
     dress(skin: string): Dress
 }
 
-const bogatyr: PalekhLook = {
-    girth: 1.14,
+const bogatyr: FolkloreLook = {
+    girth: 0.98,
     dress: (skin) => ({
         arm: 'mail',
         leg: 'boot',
@@ -125,8 +125,8 @@ const bogatyr: PalekhLook = {
     },
 }
 
-const vasilisa: PalekhLook = {
-    girth: 0.95,
+const vasilisa: FolkloreLook = {
+    girth: 0.84,
     dress: (skin) => ({
         arm: 'puff',
         leg: 'skirt',
@@ -224,8 +224,8 @@ const vasilisa: PalekhLook = {
     },
 }
 
-const bear: PalekhLook = {
-    girth: 1.26,
+const bear: FolkloreLook = {
+    girth: 1.12,
     dress: (skin) => ({
         arm: 'fur',
         leg: 'fur',
@@ -309,8 +309,8 @@ const bear: PalekhLook = {
     },
 }
 
-const ivan: PalekhLook = {
-    girth: 1,
+const ivan: FolkloreLook = {
+    girth: 0.88,
     dress: (skin) => ({
         arm: 'shirt',
         leg: 'lapti',
@@ -399,4 +399,32 @@ const ivan: PalekhLook = {
     },
 }
 
-export const PALEKH_LOOKS = [bogatyr, vasilisa, bear, ivan]
+export const FOLKLORE_LOOKS = [
+    resize(bogatyr, 0.82, 0.86, 0.74),
+    resize(vasilisa, 0.84, 0.84),
+    resize(bear, 0.87, 0.94, 0.8),
+    resize(ivan, 0.84, 0.88, 0.76),
+]
+
+function resize(look: FolkloreLook, head: number, torso: number, gear = 1): FolkloreLook {
+    return {
+        ...look,
+        head: scale(look.head, head, head),
+        hair: look.hair && scale(look.hair, head, head),
+        hairTip: look.hairTip && scale(look.hairTip, head, head),
+        torso: scale(look.torso, torso, 1),
+        gear: look.gear && scale(look.gear, gear, gear),
+    }
+}
+
+function scale({ size, pivot, at, draw }: PartDraw, x: number, y: number): PartDraw {
+    return {
+        size: [size[0] * x, size[1] * y],
+        pivot: { x: pivot.x * x, y: pivot.y * y },
+        at: at && { x: at.x * x, y: at.y * y },
+        draw(pen) {
+            pen.ctx.scale(x, y)
+            draw(pen)
+        },
+    }
+}

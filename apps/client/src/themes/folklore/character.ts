@@ -2,12 +2,12 @@ import { hashString } from '../../core/random'
 import { hueColor, shade } from '../canvas'
 import { dim, drawLook, inkPen, limb, tube } from '../looks'
 import type { CharacterArt, CharacterSizes } from '../types'
-import { PALEKH_LOOKS, type Dress } from './looks'
+import { FOLKLORE_LOOKS, type Dress } from './looks'
 import { P } from './palette'
 
 type Ctx = CanvasRenderingContext2D
 
-export const PALEKH_SIZES: CharacterSizes = {
+export const FOLKLORE_SIZES: CharacterSizes = {
     thigh: 11,
     shin: 11,
     torso: 13,
@@ -32,17 +32,17 @@ const COLORS: Record<string, string> = {
     nuker: '#22c268',
 }
 
-export function palekhSkinColor(id: string) {
+export function folkloreSkinColor(id: string) {
     return COLORS[id] ?? hueColor(hashString(id) % 360)
 }
 
-export function palekhCharacter(
+export function folkloreCharacter(
     skin: string,
     look: number,
     darken: number,
     density: number,
 ): CharacterArt {
-    const { dress, ...parts } = (PALEKH_LOOKS[look] ?? PALEKH_LOOKS[0])!
+    const { dress, ...parts } = (FOLKLORE_LOOKS[look] ?? FOLKLORE_LOOKS[0])!
     const out = drawLook(parts, limbs(dress(skin), density), skin, P.ink, density)
     if (darken > 0) for (const art of Object.values(out)) dim(art, P.ink, darken)
     return out

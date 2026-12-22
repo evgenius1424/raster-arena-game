@@ -1,6 +1,6 @@
 import type { FxStyle, TerrainStyle, UiTokens } from '../types'
 
-export const PALEKH_WEAPON_NAMES = [
+export const FOLKLORE_WEAPON_NAMES = [
     'Mace',
     'Rattle',
     'Samovar',
@@ -12,7 +12,7 @@ export const PALEKH_WEAPON_NAMES = [
     'Firebird',
 ]
 
-export const PALEKH_UI: UiTokens = {
+export const FOLKLORE_UI: UiTokens = {
     font: '"Rajdhani", "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif',
     health: 0x7fd87a,
     armor: 0xffcf5a,
@@ -33,7 +33,7 @@ const flame = 0xff7a2a,
     skull = 0x4dff9c,
     ember = 0xff5a38
 
-export const PALEKH_TERRAIN: TerrainStyle = {
+export const FOLKLORE_TERRAIN: TerrainStyle = {
     lava: {
         crest: '#ffe28a',
         top: '#ec5a24',
@@ -47,7 +47,7 @@ export const PALEKH_TERRAIN: TerrainStyle = {
     padBase: '#8e2a24',
 }
 
-export const PALEKH_FX: FxStyle = {
+export const FOLKLORE_FX: FxStyle = {
     mark: 0x120a0c,
     projectile: {
         rocket: {

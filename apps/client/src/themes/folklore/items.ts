@@ -3,7 +3,7 @@ import { collection, type Pen } from '../illustration'
 import type { ItemId } from '../types'
 import { P } from './palette'
 
-export const palekhItem = collection<ItemId>(P.ink, {
+export const folkloreItem = collection<ItemId>(P.ink, {
     health5: [10, 12, (pen) => matryoshka(pen, 10, 12, '#5cc866')],
     health25: [14, 17, (pen) => matryoshka(pen, 14, 17, '#ffcf3f')],
     health50: [17, 21, (pen) => matryoshka(pen, 17, 21, '#ff8a34')],

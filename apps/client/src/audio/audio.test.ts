@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { CHRISTMAS_SOUND } from '../themes/christmas/sound'
 import { FOUNDRY_SOUND } from '../themes/foundry/sound'
 import { NOIR_SOUND } from '../themes/noir/sound'
-import { PALEKH_SOUND } from '../themes/palekh/sound'
+import { FOLKLORE_SOUND } from '../themes/folklore/sound'
 import { SAKURA_SOUND } from '../themes/sakura/sound'
 import { WIZARD_SOUND } from '../themes/wizard/sound'
 import { SOUND_IDS } from '../themes/types'
@@ -18,7 +18,7 @@ const TABLES = [
     NOIR_SOUND,
     CHRISTMAS_SOUND,
     SAKURA_SOUND,
-    PALEKH_SOUND,
+    FOLKLORE_SOUND,
 ]
 const WALL = ['..........', '....#.....', '....#.....', '....#.....', '..........']
 

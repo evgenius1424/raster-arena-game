@@ -155,7 +155,7 @@ export const arsenal = [
     }),
 ]
 
-export const palekhWeapon = armory(P.ink, arsenal)
+export const folkloreWeapon = armory(P.ink, arsenal)
 
 export function bun({ disc, line }: Pick<Pen, 'disc' | 'line'>, x: number, y: number, r: number) {
     disc(x, y, r, '#e79a35')

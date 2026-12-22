@@ -3,7 +3,7 @@ import type { ProjectileKind } from '../types'
 import { P } from './palette'
 import { bun } from './weapons'
 
-export const palekhProjectile = collection<ProjectileKind>(P.ink, {
+export const folkloreProjectile = collection<ProjectileKind>(P.ink, {
     grenade: [15, 15, (pen) => bun(pen, 7.5, 7.5, 6.6)],
     rocket: [
         28,

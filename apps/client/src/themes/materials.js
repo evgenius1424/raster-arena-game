@@ -6,7 +6,7 @@ export const materials = {
     noir: ['brick', 'concrete', 'iron'],
     christmas: ['brick', 'gingerbread', 'ice'],
     sakura: ['stone', 'lacquer', 'bamboo'],
-    palekh: ['inlay', 'painted', 'glazed'],
+    folklore: ['timber', 'carved', 'khokhloma', 'gzhel', 'embroidery', 'glazed'],
 }
 
 const cache = new WeakMap()
@@ -19,14 +19,15 @@ export function materialAt(map, theme, col, row) {
     return tiles.get(row * map.cols + col) ?? materials[theme][0]
 }
 
-export function paintPlatforms(ctx, map, theme) {
+export function paintPlatforms(ctx, map, theme, painters) {
+    const brushes = painters ?? paint
     const { tileW: w, tileH: h } = map
     for (const run of surfaces(map).platforms) {
         const kind = materialAt(map, theme, run.from, run.row)
         if (kind === materials[theme][0]) continue
         ctx.save()
         ctx.translate(run.from * w, run.row * h)
-        paint[kind](ctx, (run.to - run.from + 1) * w, h)
+        brushes[kind](ctx, (run.to - run.from + 1) * w, h)
         const width = (run.to - run.from + 1) * w
         fill(ctx, 'rgba(8,10,19,.32)', 1, h - 3, width - 2, 2)
         ctx.restore()
@@ -91,27 +92,6 @@ const paint = {
             fill(ctx, '#4a3a34', x - 2.4, 2, 4.8, h - 3)
             fill(ctx, '#8d6f55', x - 1.4, 2, 0.9, h - 3)
             fill(ctx, '#8d6f55', x + 0.6, 2, 0.9, h - 3)
-        }
-    },
-    painted(ctx, w, h) {
-        fill(ctx, '#4a1f27', 1, 1, w - 2, h - 2)
-        for (let x = 6; x < w - 6; x += 0.5)
-            fill(ctx, '#c4934a', x, h / 2 + Math.sin((x * Math.PI) / 16) * 1.8, 0.6, 0.7)
-        for (let x = 16; x < w - 6; x += 32) {
-            fill(ctx, '#e0a85a', x - 1.2, h / 2 - 1, 2.4, 2.4)
-            fill(ctx, '#7f9a5c', x + 6, h / 2 - 2.6, 2.6, 1.2)
-            fill(ctx, '#7f9a5c', x - 9, h / 2 + 2, 2.6, 1.2)
-        }
-    },
-    glazed(ctx, w, h) {
-        fill(ctx, '#1f4650', 1, 1, w - 2, h - 2)
-        fill(ctx, '#2f606a', 1, 2, w - 2, 1)
-        for (let x = 8; x < w - 4; x += 16) {
-            const reach = x % 32 === 8 ? 2.4 : 1.2
-            for (let i = -reach; i <= reach; i += 0.4) {
-                const half = reach - Math.abs(i)
-                fill(ctx, '#d8c79a', x - half, h / 2 + 0.6 + i, half * 2, 0.4)
-            }
         }
     },
     iron(ctx, w, h) {

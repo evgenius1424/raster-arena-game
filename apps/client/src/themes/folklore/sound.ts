@@ -33,9 +33,9 @@ const D4 = 294,
     BB5 = 932,
     D6 = 1175
 
-export const PALEKH_ROOM: RoomStyle = { seconds: 0.6, tone: 0.5, early: 0.5, level: 0.12 }
+export const FOLKLORE_ROOM: RoomStyle = { seconds: 0.6, tone: 0.5, early: 0.5, level: 0.12 }
 
-export const PALEKH_SOUND: Record<SoundId, SoundPreset> = {
+export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
     melee: {
         voices: [
             hiss(700, 2800, 0.13, 0.52, { attack: 0.025 }),
