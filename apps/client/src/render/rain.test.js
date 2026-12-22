@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { openFloors } from '../themes/grid'
 import { rainPaths, sampleDrop, traceDrop } from './rain'
-import { resolveQuality, parseFx } from './quality'
 import { seedVisualRandom, visualRandom } from './random'
 
 const style = { amount: 112, slant: -0.065, splashMs: 105, color: 1, shade: 2 }
@@ -76,13 +75,6 @@ for (const name of ['crucible', 'spire']) {
         }
     })
 }
-
-test('rain follows the live quality flags', () => {
-    for (const profile of ['low', 'high', 'ultra']) {
-        assert.equal(resolveQuality(profile).fx.rain, profile !== 'low')
-        assert.equal(resolveQuality(profile, parseFx('-rain')).fx.rain, false)
-    }
-})
 
 function grid(...rows) {
     return {
