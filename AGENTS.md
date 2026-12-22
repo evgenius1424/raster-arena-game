@@ -12,11 +12,10 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 | `crates/match_rules`     | Modes, phases, scoring                                   |
 | `crates/game_sim`        | The authoritative simulation and the browser host        |
 | `crates/binary_protocol` | Wire format                                              |
-| `packages/game-wasm`     | Physics, match rules and protocol for every client       |
-| `packages/host-wasm`     | `game_sim` for a browser that hosts, loaded on demand    |
+| `packages/game-wasm`     | `game_sim`, physics and protocol for the browser         |
 | `apps/server`            | Rust server: WebRTC rooms around `game_sim`              |
 | `apps/client/src/app`    | Game loop, input and room control                        |
-| `apps/client/src/game`   | Offline rules and prediction                             |
+| `apps/client/src/game`   | Match state, input, prediction, link to `game_sim`       |
 | `apps/client/src/net`    | Online play                                              |
 | `apps/client/src/bot`    | Bots                                                     |
 | `apps/client/src/render` | Pixi rendering                                           |
@@ -42,8 +41,8 @@ scripts/update-vps.sh                        # deploy the server from main
 
 ## Rules
 
-- `packages/*/pkg` is generated but committed, because Vercel builds without Rust. Rebuild and commit it with the Rust change.
-- Offline play runs `World` in JavaScript, online play runs `Sim` in Rust. A gameplay change needs both.
+- `packages/game-wasm/pkg` is generated but committed, because Vercel builds without Rust. Rebuild and commit it with the Rust change.
+- Every rule lives in `crates/game_sim`. Offline play, browser hosts and the server all run that `Sim`. JavaScript mirrors its state and never decides damage, pickups or spawns.
 - Bots never write player state. They fill an `InputFrame`, like a human.
 - Art and sound never change the simulation. Visual randomness comes from `render/random.js`, not `core/random.ts`.
 - Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.

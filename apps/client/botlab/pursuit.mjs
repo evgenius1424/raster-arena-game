@@ -33,7 +33,6 @@ console.table(results)
 function runPursuit(mapText, spec, seed) {
     const arena = lab.createArena({ mapText, seed })
     const target = arena.addDummy(at(lab, spec.target))
-    target.spawnProtection = 1e9
     const bot = arena.addBot({
         difficulty,
         passive: true,

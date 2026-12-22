@@ -4,7 +4,7 @@ import { encodeReady } from './protocol'
 import { BOT_NAMES } from '../game/match'
 import { Player } from '../game/player'
 import { Physics } from '../game/physics'
-import { World } from '../game/world'
+import { applyInput } from '../game/input'
 import { Bot } from '../bot/bot'
 
 const BOT_TAG = ' (bot)'
@@ -90,7 +90,7 @@ function stepPeer(peer, timestamp, tick, ticks) {
     for (let i = 0; i < due; i++) bot.update([player, ...others])
 
     sender.collect()
-    World.applyInput(player)
+    applyInput(player)
     sender.send(ticks)
     for (let i = 0; i < ticks; i++) {
         Physics.stepPlayers([player], 1)

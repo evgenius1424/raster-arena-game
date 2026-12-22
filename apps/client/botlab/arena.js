@@ -1,23 +1,25 @@
 import { Map } from '../src/game/map'
 import { Physics, PhysicsConstants } from '../src/game/physics'
 import { Player } from '../src/game/player'
-import { World } from '../src/game/world'
+import { createSim } from '../src/game/sim'
 import { Projectiles } from '../src/game/projectiles'
 import { Bot } from '../src/bot/bot'
-import { seedRandom } from '../src/core/random'
 import { getNavGraph, nearestNode } from '../src/bot/nav/graph'
 import { setTunedParams } from '../src/bot/params'
 
-export { getNavGraph, nearestNode, setTunedParams, PhysicsConstants }
+export { Bot, getNavGraph, nearestNode, setTunedParams, PhysicsConstants }
+export { Match } from '../src/game/match'
+export { WeaponId } from '../src/core/weaponId'
 export { registerBakedGraph } from '../src/bot/nav/graph'
 
 export function createArena({ mapText, seed = 1 }) {
-    seedRandom(seed)
     Map.loadFromText(mapText)
     Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
     Projectiles.clear()
-    Map.resetItems()
+    const sim = createSim({ seed })
+    sim.setRecipe('practice', 0, 0)
     const arena = {
+        sim,
         tick: 0,
         players: [],
         bots: [],
@@ -25,31 +27,13 @@ export function createArena({ mapText, seed = 1 }) {
         kills: [],
         damage: [],
     }
-    World.configure({
-        getPlayers: () => arena.players,
-        onDamage: (victim, attacker) => {
-            arena.damage.push({
-                tick: arena.tick,
-                victim: victim.id,
-                attacker: attacker?.id ?? null,
-            })
-            const bot = arena.bots.find((b) => b.player === victim)
-            bot?.onDamaged(attacker)
-            if (victim.dead)
-                arena.kills.push({
-                    tick: arena.tick,
-                    victim: victim.id,
-                    attacker: attacker?.id ?? null,
-                })
-        },
-        localPlayer: null,
-    })
 
     arena.addBot = (options = {}) => {
         const bot = new Bot({ seed: seed * 101 + arena.bots.length + 1, ...options })
         arena.bots.push(bot)
         arena.players.push(bot.player)
-        place(bot.player, options.at ?? spawnPoint(arena, arena.bots.length))
+        sim.join(bot.player, `bot${arena.bots.length}`)
+        if (options.at) sim.place(bot.player, options.at.x, options.at.y)
         return bot
     }
 
@@ -57,59 +41,35 @@ export function createArena({ mapText, seed = 1 }) {
         const player = new Player()
         arena.players.push(player)
         arena.scripted.push({ player, script })
-        place(player, at)
+        sim.join(player, 'dummy')
+        sim.place(player, at.x, at.y)
         return player
     }
 
     arena.step = () => {
         arena.tick++
-        for (const bot of arena.bots) {
-            if (bot.player.dead && bot.player.respawnTimer <= 0) {
-                bot.player.respawn()
-                place(bot.player, spawnPoint(arena, arena.tick))
-                bot.onRespawn()
-            }
-            bot.update(arena.players)
-        }
+        for (const bot of arena.bots) bot.update(arena.players)
         for (const entry of arena.scripted) entry.script?.(entry.player, arena.tick)
-        for (const p of arena.players) {
-            World.applyInput(p)
-            if (p.input.fire) World.fire(p)
-        }
-        for (const p of arena.players) p.update()
-        Physics.stepPlayers(arena.players, 1)
-        World.stepProjectiles()
-        World.stepItems()
+        for (const event of sim.step()) record(event)
+        Projectiles.update(1)
+        Map.setItemTimers(sim.itemTimers())
     }
 
     return arena
-}
 
-function place(player, at) {
-    player.setXY(at.x, at.y)
-    player.prevX = at.x
-    player.prevY = at.y
-    player.velocityX = 0
-    player.velocityY = 0
-    player.spawnProtection = 0
-}
-
-function spawnPoint(arena, salt) {
-    const nodes = getNavGraph().nodes.filter((n) => !n.crouch)
-    let best = nodes[0]
-    let bestScore = -Infinity
-    for (let i = 0; i < nodes.length; i++) {
-        const node = nodes[(i + salt * 7) % nodes.length]
-        const dist = arena.players
-            .filter((p) => !p.dead)
-            .reduce((m, p) => Math.min(m, Math.hypot(p.x - node.x, p.y - node.y)), 1000)
-        const score = dist + ((i * 7919 + salt * 31) % 97)
-        if (score > bestScore) {
-            bestScore = score
-            best = node
-        }
+    function record(event) {
+        if (event.type === 'projectile_spawn') Projectiles.spawnFromEvent(event)
+        else if (event.type === 'projectile_remove') Projectiles.remove(event.id)
+        else if (event.type === 'damage') recordDamage(event)
     }
-    return { x: best.x, y: best.y }
+
+    function recordDamage({ target_id: victim, attacker_id: attacker, killed }) {
+        const hit = { tick: arena.tick, victim, attacker }
+        arena.damage.push(hit)
+        if (killed) arena.kills.push(hit)
+        const source = arena.players.find((p) => p.id === attacker)
+        arena.bots.find((bot) => bot.player.id === victim)?.onDamaged(source)
+    }
 }
 
 export { DEFAULT_PARAMS } from '../src/bot/params'

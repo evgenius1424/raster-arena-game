@@ -4,7 +4,6 @@ pub const WEAPON_COUNT: usize = 9;
 
 pub const TILE_W: f32 = 32.0;
 pub const TILE_H: f32 = 16.0;
-pub const SPAWN_OFFSET_X: f32 = 10.0;
 
 pub const PLAYER_HALF_W: f32 = 9.0;
 pub const PLAYER_HALF_H: f32 = 24.0;

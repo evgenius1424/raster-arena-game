@@ -7,7 +7,6 @@ import { Render } from '../render'
 import { Projectiles } from '../game/projectiles'
 import { initFxTextures } from '../render/fx'
 import { Bot } from '../bot/bot'
-import { noteHit } from '../render/motion'
 import { BotManager } from '../bot/manager'
 import { MAX_BOTS } from '../bot/params'
 import { preloadNavGraph } from '../bot/nav/graph'
@@ -15,8 +14,8 @@ import { NetworkClient } from '../net/client'
 import { createInputSender } from '../net/inputSender'
 import { playerName, readRoomParams, savePlayerName } from '../net/p2p/room'
 import { Match } from '../game/match'
-import { World } from '../game/world'
-import { applyWeaponInput, clearInputFrame } from '../game/input'
+import { createSim } from '../game/sim'
+import { applyInput, applyMovementInput, applyWeaponInput, clearInputFrame } from '../game/input'
 import { mountOverlay, showMenu } from '../ui/overlay'
 import { wipe } from '../ui/wipe'
 import { isTouch } from '../ui/device'
@@ -27,14 +26,13 @@ import { devSections } from './devTweaks'
 import { readHumanInput } from './humanInput'
 import { createNetStats } from './netStats'
 import { createRoomControl } from './roomControl'
-import { createServerEvents } from './serverEvents'
+import { createSimEvents } from './simEvents'
 import { slowMotionTime, watchFinalFrag } from './slowMotion'
 import { readBotCount, readMatchParams, syncUrl } from './url'
 
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
 const AUTOPILOT_MAX_CATCHUP = 3
-const DRAIN_HP_PER_S = 10
 
 initFxTextures()
 await Map.loadFromQuery()
@@ -51,7 +49,12 @@ let lastAppliedWorldSnapshotTick = -1
 const demo = { active: false }
 const inputSender = createInputSender(network, localPlayer)
 const netStats = createNetStats(network)
-const serverEvents = createServerEvents({ network, localPlayer })
+const sim = createSim()
+const simEvents = createSimEvents({
+    getPlayers: visiblePlayers,
+    localPlayer,
+    onDamage: (victim, attacker) => BotManager.notifyDamage(victim, attacker),
+})
 const room = createRoomControl({ network, predict: predictNetworkInput })
 let remoteBotWrappers = []
 let remoteBotWrapperSource = null
@@ -64,26 +67,14 @@ const autopilot = {
 Render.initSprites(localPlayer)
 Render.renderMap()
 
-let drainMs = 0
-
-Match.init(...readMatchParams())
-Match.onReset(respawnEveryone)
+Match.init(sim, ...readMatchParams())
 watchFinalFrag(() => network.isActive())
 Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
 Match.register(localPlayer, { name: playerName() || 'You', local: true })
 for (let i = readBotCount(); i > 0; i--) BotManager.spawnBot('medium')
-localPlayer.applyLoadout(Match.rules.loadout)
-spawnPlayer(localPlayer)
+afterReset()
 setupPointerLock()
-World.configure({
-    getPlayers: () => BotManager.getAllPlayers(),
-    onDamage: (victim, attacker) => {
-        noteHit(victim, attacker)
-        BotManager.notifyDamage(victim, attacker)
-    },
-    localPlayer,
-})
 mountDevPanel(
     devSections({
         network,
@@ -131,20 +122,6 @@ if (import.meta.env.DEV) {
 
 requestAnimationFrame((ts) => gameLoop(ts, localPlayer))
 
-function spawnPlayer(player) {
-    const { col, row } = Map.getRandomSpawn()
-    player.setXY(
-        col * PhysicsConstants.TILE_W + PhysicsConstants.SPAWN_OFFSET_X,
-        row * PhysicsConstants.TILE_H - PhysicsConstants.PLAYER_HALF_H,
-    )
-    player.prevX = player.x
-    player.prevY = player.y
-    player.aimAngle = 0
-    player.prevAimAngle = 0
-    player.facingLeft = false
-    player.spawnProtection = PhysicsConstants.SPAWN_PROTECTION
-}
-
 function setBots(count) {
     const target = Math.max(0, Math.min(MAX_BOTS, Math.floor(count)))
     while (BotManager.getBots().length < target) BotManager.spawnBot('medium')
@@ -160,6 +137,7 @@ async function loadMap(name) {
         Physics.setMap(Map.getRows(), Map.getCols(), Map.getSolidFlat())
         Sound.setGrid(soundGrid())
         Render.renderMap()
+        sim.loadMap()
         restartMatch()
         syncUrl({ mapfile: name })
         return true
@@ -188,22 +166,29 @@ function endDemo() {
 
 function restartMatch() {
     Match.reset()
-    respawnEveryone()
+    afterReset()
     Sound.matchStart()
 }
 
 function setMode(mode) {
     Match.setMode(mode)
+    afterReset()
     syncUrl({ mode })
 }
 
-function respawnEveryone() {
+function afterReset() {
+    if (!sim.takeReset()) return
     Projectiles.clear()
-    Map.resetItems()
-    for (const bot of BotManager.getBots()) BotManager.respawnBot(bot)
-    localPlayer.respawn()
-    spawnPlayer(localPlayer)
-    if (autopilot.enabled) autopilot.controller.onRespawn()
+    simEvents.forgetItems()
+    simEvents.watchItems(() => Map.setItemTimers(sim.itemTimers()))
+    BotManager.reset()
+    if (autopilot.enabled) autopilot.controller.reset()
+}
+
+function visiblePlayers() {
+    return network.isActive()
+        ? [localPlayer, ...network.getRemotePlayers()]
+        : BotManager.getAllPlayers()
 }
 
 function soundGrid() {
@@ -287,7 +272,8 @@ function gameLoop(timestamp, player) {
 
     if (!autopilot.enabled) readHumanInput(player)
     if (Match.frozen) clearInputFrame(player.input)
-    World.applyInput(player)
+    applyMovementInput(player, player.input)
+    player.input.pitchDelta = 0
     const steps = Physics.consumeTicks(slowMotionTime(timestamp))
     for (let i = 0; i < steps; i++) stepLocalTick(player)
 
@@ -312,29 +298,15 @@ function stepLocalTick(player) {
     const players = BotManager.getAllPlayers()
     if (autopilot.enabled) autopilot.controller.update(players)
     if (Match.frozen) for (const p of players) clearInputFrame(p.input)
-    for (const p of players) {
-        World.applyInput(p)
-        if (p.input.fire) World.fire(p)
+    if (player.input.fire && !player.dead && player.ammo[player.currentWeapon] === 0) {
+        Sound.dryFire(player)
     }
-    for (const p of players) p.update()
-    player.checkRespawn()
-    Physics.stepPlayers(players, 1)
-    World.stepProjectiles()
-    World.stepItems()
+    simEvents.apply(sim.step())
+    Projectiles.update(1)
+    simEvents.watchItems(() => Map.setItemTimers(sim.itemTimers()))
     Match.advance(Physics.getTickMs())
-    drainPlayers(players)
+    afterReset()
     recorder?.capture(players, (p) => p !== localPlayer)
-}
-
-function drainPlayers(players) {
-    if (!Match.draining) {
-        drainMs = 0
-        return
-    }
-    drainMs += Physics.getTickMs()
-    if (drainMs < 1000) return
-    drainMs -= 1000
-    for (const p of players) p.drain(DRAIN_HP_PER_S)
 }
 
 function stepNetworkFrame(timestamp, player) {
@@ -350,7 +322,7 @@ function stepNetworkFrame(timestamp, player) {
     else readHumanInput(player)
 
     inputSender.collect()
-    World.applyInput(player)
+    applyInput(player)
     const steps = Physics.consumeTicks(timestamp)
     inputSender.send(steps)
 
@@ -389,6 +361,8 @@ function initNetwork() {
     network.setHandlers({
         onOpen: () => {
             BotManager.removeAllBots()
+            Projectiles.clear()
+            simEvents.forgetItems()
         },
         onJoinRejected: room.rejected,
         onMatch: (json) => {
@@ -398,6 +372,8 @@ function initNetwork() {
         onClose: () => {
             const recipe = { mode: Match.state.mode }
             Match.leaveRemote()
+            sim.loadMap()
+            afterReset()
             lastAppliedWorldSnapshotTick = -1
             netStats.update()
             room.closed(recipe)
@@ -421,8 +397,8 @@ function initNetwork() {
                 if (tick <= lastAppliedWorldSnapshotTick) return
                 lastAppliedWorldSnapshotTick = tick
             }
-            if (snapshot?.items) serverEvents.applyItems(snapshot.items)
-            if (snapshot?.events) serverEvents.apply(snapshot.events)
+            if (snapshot?.items) simEvents.watchItems(() => Map.setItemStates(snapshot.items))
+            if (snapshot?.events) simEvents.apply(snapshot.events)
         },
         onPlayerLeft: (playerId) => {
             Render.cleanupBotSprite(playerId)

@@ -42,6 +42,15 @@ export function applyMovementInput(player, frame) {
     if (frame.pitchDelta) setAimPitch(player, aimPitch(player) + frame.pitchDelta)
 }
 
+export function applyInput(player) {
+    const input = player.input
+    applyMovementInput(player, input)
+    input.pitchDelta = 0
+    applyWeaponInput(player, input.weaponSwitch, input.weaponScroll)
+    input.weaponSwitch = -1
+    input.weaponScroll = 0
+}
+
 function updateFacing(player, lookLeft = false, lookRight = false) {
     const left = facingFromKeys(player, lookLeft, lookRight)
     if (left === null) return

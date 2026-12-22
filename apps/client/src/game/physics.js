@@ -14,6 +14,7 @@ const runtime = {
     mapCols: 0,
     scratchInput: null,
     scratchOutput: null,
+    scratchStatus: null,
     playerStates: new Map(),
     tickMs: 16,
 }
@@ -29,18 +30,12 @@ async function initKernel() {
     runtime.map = null
     runtime.scratchInput = new module.WasmPlayerInput()
     runtime.scratchOutput = new Float32Array(PLAYER_EXPORT_LEN)
+    runtime.scratchStatus = new Int32Array(8 + 2 * module.get_weapon_count())
     runtime.WasmMap = module.WasmMap
     runtime.WasmPlayerState = module.WasmPlayerState
     runtime.WasmProjectile = module.WasmProjectile
     runtime.rayTracer = new module.WasmRayTracer()
     runtime.weaponKernel = new module.WasmWeaponKernel()
-    runtime.projectileSpawnOut = {
-        kind: 0,
-        x: 0,
-        y: 0,
-        velocityX: 0,
-        velocityY: 0,
-    }
 
     // Load all constants from WASM - Rust physics_core/src/constants.rs is the source of truth
     const weaponCount = module.get_weapon_count()
@@ -50,28 +45,13 @@ async function initKernel() {
         // Projectile physics
         GRENADE_GRAVITY: module.get_grenade_gravity(),
         GRENADE_MAX_FALL_SPEED: module.get_grenade_max_fall_speed(),
-        SELF_HIT_GRACE: module.get_self_hit_grace(),
-        GRENADE_HIT_GRACE: module.get_grenade_hit_grace(),
         PLASMA_SPLASH_RADIUS: module.get_plasma_splash_radius(),
 
         // Weapon ranges
         SHAFT_RANGE: module.get_shaft_range(),
         SHOTGUN_PELLETS: module.get_shotgun_pellets(),
-        SHOTGUN_SPREAD: module.get_shotgun_spread(),
-        SHOTGUN_BONUS_BASE: module.get_shotgun_bonus_base(),
-        SHOTGUN_BONUS_MAX: module.get_shotgun_bonus_max(),
         GAUNTLET_RANGE: module.get_gauntlet_range(),
         GRENADE_LOFT: module.get_grenade_loft(),
-        MACHINE_RANGE: module.get_machine_range(),
-
-        // Hit radii
-        HIT_RADIUS: {
-            rocket: module.get_hit_radius_rocket(),
-            bfg: module.get_hit_radius_bfg(),
-            grenade: module.get_hit_radius_grenade(),
-            plasma: module.get_hit_radius_plasma(),
-        },
-        PROJECTILE_AABB_RADIUS_SCALE: module.get_projectile_aabb_radius_scale(),
 
         // Weapon stats (indexed by WeaponId)
         getDamage: module.get_damage,
@@ -84,28 +64,13 @@ async function initKernel() {
         },
         getSplashRadius: module.get_splash_radius,
         DEFAULT_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_default_ammo(i)),
-        FULL_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_full_ammo(i)),
-        MAX_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_max_ammo(i)),
-        WEAPON_RESPAWN: Array.from({ length: weaponCount }, (_, i) => module.get_weapon_respawn(i)),
-        BFG_INITIAL_DELAY: module.get_bfg_initial_delay(),
-        PICKUP_AMMO: Array.from({ length: weaponCount }, (_, i) => module.get_pickup_ammo(i)),
 
         // Game constants
         MAX_HEALTH: module.get_max_health(),
         MAX_ARMOR: module.get_max_armor(),
         MEGA_HEALTH: module.get_mega_health(),
-        ARMOR_ABSORPTION: module.get_armor_absorption(),
-        SELF_DAMAGE_REDUCTION: module.get_self_damage_reduction(),
-        BOOST_MULTIPLIER: module.get_boost_multiplier(),
-        BOOST_DURATION: module.get_boost_duration(),
-        GIB_THRESHOLD: -40,
-        RESPAWN_TIME: module.get_respawn_time(),
-        SPAWN_PROTECTION: module.get_spawn_protection(),
         PLAYER_HALF_H: module.get_player_half_h(),
-        SPAWN_OFFSET_X: module.get_spawn_offset_x(),
         PICKUP_RADIUS: module.get_pickup_radius(),
-        GAUNTLET_PLAYER_RADIUS: module.get_gauntlet_player_radius(),
-        HITSCAN_AABB_PADDING: module.get_hitscan_aabb_padding(),
 
         // Tile sizes (for validation)
         TILE_W: module.get_tile_w(),
@@ -239,11 +204,6 @@ export const Physics = {
         }
     },
 
-    getHitscanRange(weaponId) {
-        const range = runtime.weaponKernel.hitscan_range(weaponId)
-        return range > 0 ? range : PhysicsConstants.MACHINE_RANGE
-    },
-
     fireOrigin(player, weaponId = player.currentWeapon) {
         if (!runtime.map) return { x: player.x, y: player.y }
         const kernel = runtime.weaponKernel
@@ -258,48 +218,13 @@ export const Physics = {
         return { x: kernel.origin_x(), y: kernel.origin_y() }
     },
 
-    computeProjectileSpawn(weaponId, originX, originY, aimAngle) {
-        const ok = runtime.weaponKernel.compute_projectile_spawn(
-            weaponId,
-            originX,
-            originY,
-            aimAngle,
-        )
-        if (!ok) return null
-        const out = runtime.projectileSpawnOut
-        out.kind = runtime.weaponKernel.spawn_kind()
-        out.x = runtime.weaponKernel.spawn_x()
-        out.y = runtime.weaponKernel.spawn_y()
-        out.velocityX = runtime.weaponKernel.spawn_velocity_x()
-        out.velocityY = runtime.weaponKernel.spawn_velocity_y()
-        return out
-    },
-
-    getExplosionBaseDamage(projectileKind) {
-        return runtime.module.get_explosion_base_damage(projectileKind)
-    },
-
-    applyExplosionKnockback(
-        player,
-        explosionX,
-        explosionY,
-        projectileKind,
-        ownerId,
-        knockbackScale = 1,
-    ) {
-        const entry = syncedEntry(player)
-        const owner = toWasmPlayerId(ownerId)
-        const falloff = runtime.module.wasm_apply_knockback(
-            entry.state,
-            explosionX,
-            explosionY,
-            projectileKind,
-            owner,
-            knockbackScale,
-        )
+    adoptState(player, copyInto) {
+        const entry = entryOf(player)
+        if (!copyInto(entry.state)) return
         entry.state.export_to_host(runtime.scratchOutput)
+        entry.state.export_status(runtime.scratchStatus)
+        applyStatus(player, runtime.scratchStatus)
         applyOutput(player, entry.mirror, runtime.scratchOutput)
-        return falloff
     },
 }
 
@@ -315,11 +240,7 @@ function runRollout(rollout, ticks) {
 }
 
 function syncedEntry(player) {
-    let entry = runtime.playerStates.get(player.id)
-    if (!entry) {
-        entry = createEntry(player)
-        runtime.playerStates.set(player.id, entry)
-    }
+    const entry = entryOf(player)
     if (hasHostDiverged(player, entry.mirror)) {
         entry.state.import_host_state(
             player.x,
@@ -335,6 +256,15 @@ function syncedEntry(player) {
             runtime.map,
         )
         entry.mirror.dead = player.dead
+    }
+    return entry
+}
+
+function entryOf(player) {
+    let entry = runtime.playerStates.get(player.id)
+    if (!entry) {
+        entry = createEntry(player)
+        runtime.playerStates.set(player.id, entry)
     }
     return entry
 }
@@ -424,4 +354,21 @@ function applyOutput(player, mirror, out) {
     mirror.doublejumpCountdown = player.doublejumpCountdown
     mirror.speedJump = player.speedJump
     mirror.dead = player.dead
+}
+
+function applyStatus(player, status) {
+    const weaponCount = PhysicsConstants.WEAPON_COUNT
+    player.health = status[0]
+    player.armor = status[1]
+    player.respawnTimer = status[2]
+    player.spawnProtection = status[3]
+    player.currentWeapon = status[4]
+    player.fireCooldown = status[5]
+    player.boostTimer = status[6]
+    player.boosted = status[6] > 0
+    player.dead = status[7] !== 0
+    for (let id = 0; id < weaponCount; id++) {
+        player.ammo[id] = status[8 + id]
+        player.weapons[id] = status[8 + weaponCount + id] !== 0
+    }
 }
