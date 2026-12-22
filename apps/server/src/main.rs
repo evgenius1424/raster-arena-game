@@ -518,13 +518,13 @@ async fn handle_client_msg(
         ClientMsg::Hello {
             username: requested_name,
         } => {
-            if current_room.is_some() {
-                info!(player_id = player_id.0, "ignoring hello after room join");
+            if requested_name.is_empty() {
                 return true;
             }
-            if !requested_name.is_empty() {
-                *username = requested_name;
+            if let Some(room) = current_room.as_ref() {
+                room.rename(player_id, requested_name.clone()).await;
             }
+            *username = requested_name;
             true
         }
         ClientMsg::JoinRoom { room_id, map } => {

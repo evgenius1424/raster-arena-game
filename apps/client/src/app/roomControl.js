@@ -1,3 +1,4 @@
+import { playerName } from '../core/playerName'
 import { Match } from '../game/match'
 import { MAX_ONLINE_BOTS, createBotPeers, isBotName } from '../net/botPeers'
 import {
@@ -5,7 +6,6 @@ import {
     inviteLink,
     newRoomCode,
     openSignaling,
-    playerName,
     readRoomParams,
 } from '../net/p2p/room'
 import { getServerUrl } from '../net/serverUrl'

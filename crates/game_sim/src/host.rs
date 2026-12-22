@@ -61,7 +61,8 @@ impl Host {
         };
         match msg {
             ClientMsg::Hello { username } => {
-                if !username.is_empty() && !self.sim.contains(peer) {
+                if !username.is_empty() {
+                    self.sim.rename(peer, username.clone());
                     self.peers.insert(peer, username);
                 }
             }
@@ -273,6 +274,27 @@ mod tests {
         }
         host.step(20);
         assert_eq!(host.sim().game().phase(), match_rules::Phase::Countdown);
+    }
+
+    #[test]
+    fn hello_after_joining_renames_the_player_for_everyone() {
+        let mut host = host();
+        join(&mut host, 1, "player-ab3d");
+        join(&mut host, 2, "b");
+        host.step(20);
+        drained(&mut host);
+        host.receive(PlayerId(1), &encode_hello("Evgenii"), 0);
+        host.receive(PlayerId(1), &encode_hello(""), 0);
+        host.step(40);
+        let updates: Vec<_> = host
+            .drain()
+            .filter(|out| out.bytes[0] == MSG_MATCH)
+            .map(|out| String::from_utf8_lossy(&out.bytes).into_owned())
+            .collect();
+        assert_eq!(updates.len(), 2);
+        assert!(updates
+            .iter()
+            .all(|json| json.contains("Evgenii") && !json.contains("player-ab3d")));
     }
 
     #[test]

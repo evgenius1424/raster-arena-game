@@ -19,6 +19,7 @@ import {
 } from './effects'
 import { initCamera, recalcCamera, setCameraFollow, setCameraHud, updateCamera } from './camera'
 import { createFpsMeter } from './hud'
+import { nameTags, refreshNameTags, updateNameTags } from './nameTags'
 
 export const frameTimings = { players: 0, effects: 0, camera: 0, hud: 0, draw: 0 }
 
@@ -26,7 +27,7 @@ let hud = createHUD()
 const FPS_KEY = 'dev.fps'
 const fpsMeter = createFpsMeter()
 
-stage.addChild(hud.container)
+stage.addChild(nameTags, hud.container)
 fpsMeter.text.visible = readFpsFlag()
 stage.addChild(fpsMeter.text)
 initCamera({ renderer, world, hud, backdrop })
@@ -70,6 +71,7 @@ function applyTheme() {
     setCameraHud(hud)
     renderer.background.color = theme.clearColor
     refreshRigs()
+    refreshNameTags()
     renderMap()
 }
 
@@ -90,6 +92,8 @@ function renderGame(player, bots = []) {
     renderEffects(player)
     const effects = performance.now()
     updateCamera(player)
+    if (hud.container.visible) updateNameTags(bots)
+    else nameTags.visible = false
     const camera = performance.now()
     updateHUD(player, hud)
     const prepared = performance.now()

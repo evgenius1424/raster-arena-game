@@ -74,7 +74,7 @@ export function searchRows(query: string, ctx: RowContext): Row[] {
         ...themeRows(ctx),
         ...(a.room() ? [] : mapRows(ctx)),
         ...(canChangeMode(a) ? modeRows(ctx) : []),
-        ...settingRows(ctx),
+        ...settingRows(ctx).filter((row) => !a.room() || row.id !== 'name'),
         ...(a.room() ? [] : [restartRow(ctx)]),
     ]
 }
@@ -226,7 +226,7 @@ function localRows({ actions: a, play }: RowContext): Row[] {
     ]
 }
 
-function roomRows(room: RoomInfo, { play }: RowContext): Row[] {
+function roomRows(room: RoomInfo, ctx: RowContext): Row[] {
     if (room.status === 'failed' || room.status === 'closed') return []
     return [
         {
@@ -234,8 +234,9 @@ function roomRows(room: RoomInfo, { play }: RowContext): Row[] {
             label: 'Back to the match',
             icon: <Icon name="play" />,
             keywords: ['resume', 'continue', 'play'],
-            run: play,
+            run: ctx.play,
         },
+        nameRow(ctx),
         {
             id: 'invite',
             label: 'Copy invite link',
@@ -355,7 +356,20 @@ function modeRows({ actions: a, play }: RowContext): Row[] {
     }))
 }
 
-function settingRows({ actions: a, go }: RowContext): Row[] {
+function nameRow({ actions: a, go }: RowContext): Row {
+    return {
+        id: 'name',
+        label: 'Player name',
+        value: a.playerName(),
+        icon: <Icon name="name" />,
+        keywords: ['nickname', 'rename'],
+        opens: true,
+        action: 'rename',
+        run: () => go('name'),
+    }
+}
+
+function settingRows(ctx: RowContext): Row[] {
     const volume = Sound.getVolume()
     const stepVolume = (direction: number) => {
         Sound.setVolume(Sound.getVolume() + direction / 10)
@@ -369,6 +383,11 @@ function settingRows({ actions: a, go }: RowContext): Row[] {
     }
     const stepPickup = (direction: number) => {
         Settings.setPickupSwitch(cycle(Object.keys(PICKUP_NAMES), Settings.pickupSwitch, direction))
+        Sound.play('uiTick')
+        refresh()
+    }
+    const toggleNames = () => {
+        Settings.setShowNames(!Settings.showNames)
         Sound.play('uiTick')
         refresh()
     }
@@ -401,15 +420,16 @@ function settingRows({ actions: a, go }: RowContext): Row[] {
             keywords: ['display', 'window', 'screen'],
             run: () => void toggleFullscreen(),
         },
+        nameRow(ctx),
         {
-            id: 'name',
-            label: 'Player name',
-            value: a.playerName(),
-            icon: <Icon name="name" />,
-            keywords: ['nickname', 'rename'],
-            opens: true,
-            action: 'rename',
-            run: () => go('name'),
+            id: 'names',
+            label: 'Names above players',
+            value: Settings.showNames ? 'On' : 'Off',
+            action: 'toggle',
+            icon: <Icon name="friends" />,
+            keywords: ['nickname', 'tags', 'labels', 'show'],
+            step: toggleNames,
+            run: toggleNames,
         },
         {
             id: 'aim',

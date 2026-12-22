@@ -2,7 +2,6 @@ import { createLocalSignaling } from './signaling'
 
 const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'
 const CODE_LENGTH = 6
-const NAME_KEY = 'ra-name'
 
 export function readRoomParams(search = location.search) {
     const params = new URLSearchParams(search)
@@ -28,21 +27,6 @@ export function newRoomCode() {
 
 export function inviteLink(code, via = 'p2p', origin = location.origin) {
     return via === 'server' ? `${origin}/?join=${code}&via=server` : `${origin}/?join=${code}`
-}
-
-export function playerName() {
-    const fromUrl = new URLSearchParams(location.search).get('name')
-    if (fromUrl) return fromUrl.slice(0, 24)
-    const saved = localStorage.getItem(NAME_KEY)
-    if (saved) return saved
-    const generated = `player-${newRoomCode().slice(0, 4)}`
-    localStorage.setItem(NAME_KEY, generated)
-    return generated
-}
-
-export function savePlayerName(name) {
-    const trimmed = name.trim().slice(0, 24)
-    if (trimmed) localStorage.setItem(NAME_KEY, trimmed)
 }
 
 export function hasOnlineSignaling() {

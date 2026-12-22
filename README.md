@@ -18,14 +18,15 @@ No install, no account, no download screen. The page opens on a live match, and 
 
 ## Controls
 
-| Key                     | Action             |
-| ----------------------- | ------------------ |
-| `A` `D` `W` `S`         | Move, jump, crouch |
-| Mouse or arrow keys     | Aim                |
-| Left click or `Space`   | Shoot              |
-| `Q` `E`, wheel, `1`–`9` | Switch weapon      |
-| `Tab`                   | Scores             |
-| `Esc`                   | Menu               |
+| Key                     | Action              |
+| ----------------------- | ------------------- |
+| `A` `D` `W` `S`         | Move, jump, crouch  |
+| Mouse or arrow keys     | Aim                 |
+| Left click or `Space`   | Shoot               |
+| `Q` `E`, wheel, `1`–`9` | Switch weapon       |
+| `Tab`                   | Scores              |
+| `N`                     | Names above players |
+| `Esc`                   | Menu                |
 
 ## Run it yourself
 

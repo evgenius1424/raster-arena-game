@@ -4,7 +4,10 @@ const DEFAULT_BOTS = 2
 
 export function syncUrl(values) {
     const params = new URLSearchParams(location.search)
-    for (const [key, value] of Object.entries(values)) params.set(key, value)
+    for (const [key, value] of Object.entries(values)) {
+        if (value === null) params.delete(key)
+        else params.set(key, value)
+    }
     history.replaceState(null, '', `?${params}`)
 }
 

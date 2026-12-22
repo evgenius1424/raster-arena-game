@@ -83,6 +83,7 @@ export class WasmSim {
     constructor(map_text: string, map_name: string, seed: string, tick_rate: number);
     place(id: number, x: number, y: number): void;
     read_player(id: number, out: WasmPlayerState): boolean;
+    rename(id: number, name: string): void;
     resets(): number;
     restart(): void;
     set_ready(id: number, ready: boolean): void;
@@ -233,6 +234,7 @@ export interface InitOutput {
     readonly wasmsim_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly wasmsim_place: (a: number, b: number, c: number, d: number) => void;
     readonly wasmsim_read_player: (a: number, b: number, c: number) => number;
+    readonly wasmsim_rename: (a: number, b: number, c: number, d: number) => void;
     readonly wasmsim_resets: (a: number) => number;
     readonly wasmsim_restart: (a: number) => void;
     readonly wasmsim_set_ready: (a: number, b: number, c: number) => void;

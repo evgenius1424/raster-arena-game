@@ -1,7 +1,9 @@
 import { createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { resetInput } from '../core/input'
+import { Settings } from '../core/settings'
 import { Match } from '../game/match'
+import { peekNameTags } from '../render/nameTags'
 import { activeTheme as theme, onThemeChange } from '../themes/active'
 import { TEAM_COLORS, mountMatchHud } from './matchHud'
 import { modeOf } from './menu/catalog'
@@ -32,8 +34,12 @@ type KillEvent = {
 }
 const THEME_KEY = 't'
 const MENU_KEY = 'k'
+const NAMES_KEY = 'n'
+const TAP_MS = 250
 const FEED_LIMIT = 5
 const FEED_TTL_MS = 4500
+
+let namesHeldSince = 0
 
 const ui = {
     root: null as HTMLElement | null,
@@ -94,6 +100,8 @@ export function mountOverlay() {
         } else if (e.key.toLowerCase() === THEME_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
             stepTheme(actions(), 1)
             if (!actions().isDemo()) toast(theme.name)
+        } else if (e.key.toLowerCase() === NAMES_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
+            if (!actions().isDemo()) holdNames()
         } else if (e.key === 'Tab') {
             e.preventDefault()
             if (!actions().isDemo()) showBoard(true)
@@ -107,7 +115,27 @@ export function mountOverlay() {
     })
     document.addEventListener('keyup', (e) => {
         if (e.key === 'Tab') showBoard(false)
+        if (e.key.toLowerCase() === NAMES_KEY) releaseNames()
     })
+    window.addEventListener('blur', stopPeeking)
+}
+
+function holdNames() {
+    namesHeldSince = performance.now()
+    peekNameTags(true)
+}
+
+function releaseNames() {
+    if (!namesHeldSince) return
+    const tapped = performance.now() - namesHeldSince < TAP_MS
+    stopPeeking()
+    if (!tapped) return
+    toast(Settings.setShowNames(!Settings.showNames) ? 'Names shown' : 'Names hidden')
+}
+
+function stopPeeking() {
+    namesHeldSince = 0
+    peekNameTags(false)
 }
 
 function pushFeed(event: KillEvent) {
