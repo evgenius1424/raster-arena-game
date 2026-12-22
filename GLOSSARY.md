@@ -106,6 +106,7 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | **Theme**      | All art, sound and names for one look: `foundry`, `wizard`, `noir` | `src/themes`                  | skin, style       |
 | **Character**  | A theme's body art for a player                                    | `src/themes/types.ts`         | model, player     |
 | **Rig**        | The jointed sprites that animate a character                       | `src/render/rig.js`           | skeleton          |
+| **Prop**       | Hanging art that can swing without affecting play                  | `src/render/props.js`         |                   |
 | **Open floor** | First floor below a column’s solid top border                      | `src/themes/grid.ts`          |                   |
 | **Street**     | Bottom-row floors with a baked city reflection                     | `src/themes/noir/map.ts`      |                   |
 | **Effect**     | A short visual such as sparks, trails or smoke                     | `src/render/effects.js`       |                   |

@@ -1,3 +1,4 @@
+import { blastProps, nudgeProps } from './props'
 import { advance, acquire, releaseMissing, profiles } from './trails'
 import { quality } from './quality'
 import { hitFace, ringDiameter, createMarks, clearMarks, mark } from './combat'
@@ -89,6 +90,7 @@ export function addExplosion(x, y, type, proj) {
         : PhysicsConstants.getSplashRadius(
               grenade ? WeaponId.GRENADE : bfg ? WeaponId.BFG : WeaponId.ROCKET,
           )
+    blastProps(x, y, r)
     const face = hitFace(grid, theme.id, x, y, proj?.velocityX, proj?.velocityY, plasma ? 4 : 8)
     if (face) {
         if (quality.fx.decals) mark(marks, face, grid, clockNow(), true)
@@ -464,6 +466,7 @@ function renderProjectiles() {
         const prevY = Number.isFinite(proj.prevY) ? proj.prevY : proj.y
         const x = prevX + (proj.x - prevX) * alpha
         const y = prevY + (proj.y - prevY) * alpha
+        if (proj.type === 'rocket') nudgeProps(x, y)
         const angle = Math.atan2(proj.velocityY, proj.velocityX)
 
         const pulse =

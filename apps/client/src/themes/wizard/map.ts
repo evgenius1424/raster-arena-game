@@ -1,8 +1,9 @@
+import { addProps } from '../props'
 import { paintPlatforms } from '../materials'
 import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, rgba, shade, vGradient } from '../canvas'
 import { surfaces, paintContacts, paintLips, forEachSolid, reachBelow, type Run } from '../grid'
-import type { MapGrid } from '../types'
+import type { MapGrid, LiveMap } from '../types'
 import { flame } from './draw'
 import { W } from './palette'
 
@@ -32,7 +33,7 @@ export function bakeWizardMap(
     map: MapGrid,
     seed: number,
     density: number,
-    onTorch?: (x: number, y: number) => void,
+    live?: LiveMap,
 ): HTMLCanvasElement {
     const width = map.cols * map.tileW
     const height = map.rows * map.tileH
@@ -49,7 +50,7 @@ export function bakeWizardMap(
     grain(ctx, 0, 0, width, height, 0.21, density)
     paintTorchLight(ctx, torches)
     paintVines(ctx, map, ceilings, createRandom(seed ^ 0x481))
-    paintBanners(ctx, map, ceilings, torches, createRandom(seed ^ 0x482))
+
     paintContacts(ctx, map)
     forEachSolid(map, (col, row) => paintTile(ctx, map, col, row, seed))
     paintPlatforms(ctx, map, 'wizard')
@@ -58,7 +59,28 @@ export function bakeWizardMap(
     paintMoss(ctx, map, floors, rng)
     paintCandles(ctx, map, floors, createRandom(seed ^ 0x483), density)
     paintTorches(ctx, torches, density)
-    if (onTorch) for (const t of torches) onTorch(t.x, t.y - 5)
+    live?.lamps.push(...torches)
+    const cloth = {
+        width: 16,
+        length: 35,
+        weight: 0.85,
+        paint: (c: Ctx) => banner(c, 2, 0, 12, 34, '#573957'),
+    }
+    const chain = {
+        width: 8,
+        length: 30,
+        weight: 1.3,
+        paint: (c: Ctx) => {
+            c.strokeStyle = '#857461'
+            c.lineWidth = 1.3
+            for (let i = 0; i < 6; i++) {
+                c.beginPath()
+                c.ellipse(4, 3 + i * 4.5, i % 2 ? 1 : 2, 2.4, 0, 0, Math.PI * 2)
+                c.stroke()
+            }
+        },
+    }
+    addProps(ctx, map, seed, density, live, torches, [cloth, chain, cloth, cloth, chain, cloth])
     return canvas
 }
 
@@ -324,18 +346,6 @@ function vine(ctx: Ctx, x: number, y: number, len: number, rng: Rng) {
         ctx.beginPath()
         ctx.ellipse(lx + (rng() < 0.5 ? -1.2 : 1.2), ly, 1.4, 0.8, rng(), 0, Math.PI * 2)
         ctx.fill()
-    }
-}
-
-function paintBanners(ctx: Ctx, map: MapGrid, ceilings: Run[], torches: Torch[], rng: Rng) {
-    for (const run of ceilings) {
-        if (run.to - run.from < 4 || rng() > 0.7) continue
-        const y = (run.row + 1) * map.tileH
-        const x = (run.from + 1 + Math.floor(rng() * (run.to - run.from - 2))) * map.tileW + 8
-        const h = Math.min(30, reachBelow(map, x, run.row + 1, 60) - 14)
-        if (h < 14) continue
-        if (torches.some((t) => Math.abs(t.x - x - 6) < 16 && Math.abs(t.y - y) < 40)) continue
-        banner(ctx, x, y, 12, h, rng() < 0.5 ? '#5a2a8a' : '#2a3a7a')
     }
 }
 

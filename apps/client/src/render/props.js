@@ -1,0 +1,67 @@
+import { artSprite } from './textures'
+import { now } from './clock'
+import { quality } from './quality'
+import { activeTheme } from '../themes/active'
+import { push, swing } from './swing'
+
+let props = [],
+    grid,
+    last
+
+export function mountProps(layer, map, live) {
+    grid = map
+    props = live.props
+    last = now()
+    for (const p of props) {
+        if (p.chains) {
+            p.links = artSprite(p.chains)
+            p.links.position.set(p.x, p.y)
+            layer.addChild(p.links)
+        }
+        p.sprite = artSprite(p.art)
+        p.sprite.position.set(p.x, p.y)
+        p.angle = p.speed = 0
+        p.nextNudge = last
+        layer.addChild(p.sprite)
+    }
+}
+
+export function blastProps(x, y, radius) {
+    if (!quality.fx.props) return
+    for (const p of props) push(p, grid, x, y, radius * 1.8, radius / 64)
+}
+
+export function nudgeProps(x, y) {
+    if (!quality.fx.props) return
+    const time = now()
+    for (const p of props) {
+        if (
+            time < p.nextNudge ||
+            Math.abs(x - p.x) > 30 ||
+            Math.abs(y - p.y - p.length * 0.75) > 30
+        )
+            continue
+        push(p, grid, x, y, 30, 0.12)
+        p.nextNudge = time + 300
+    }
+}
+
+export function drawProps() {
+    const time = now(),
+        dt = Math.max(0, time - last) / 1000
+    last = time
+    const rain = activeTheme.weather && quality.fx.rain
+    for (const p of props) {
+        if (!quality.fx.props) p.angle = p.speed = 0
+        else if (p.speed || p.angle) swing(p, dt)
+        const a = p.angle + (rain && quality.fx.props ? 0.015 * Math.sin(time * 0.002 + p.x) : 0)
+        if (p.links) {
+            const length = p.links.height
+            p.links.skew.x = -a
+            p.sprite.position.set(p.x - length * Math.sin(a), p.y + length * (Math.cos(a) - 1))
+        } else if (p.cable) {
+            p.sprite.skew.x = -a
+            p.sprite.scale.y = (1 + a * 0.45) / p.art.density
+        } else p.sprite.rotation = a
+    }
+}
