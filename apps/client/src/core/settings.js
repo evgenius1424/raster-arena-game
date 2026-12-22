@@ -40,6 +40,12 @@ function createSettings() {
             localStorage.setItem('keyboardSensitivity', String(this.keyboardSensitivity))
             return this.keyboardSensitivity
         },
+        showNames: readBool('showNames', true),
+        setShowNames(value) {
+            this.showNames = value
+            localStorage.setItem('showNames', value ? '1' : '0')
+            return value
+        },
         aimSensitivity: initial,
         pickupSwitch: pickupModes.includes(storedPickup) ? storedPickup : PickupSwitch.BETTER,
         setPickupSwitch(value) {

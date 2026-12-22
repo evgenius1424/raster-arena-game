@@ -1,4 +1,5 @@
 import { Sound } from '../audio/sound'
+import { playerName, savePlayerName } from '../core/playerName'
 import { SkinId } from '../core/skins'
 import { Map } from '../game/map'
 import { Player } from '../game/player'
@@ -12,7 +13,7 @@ import { MAX_BOTS } from '../bot/params'
 import { preloadNavGraph } from '../bot/nav/graph'
 import { NetworkClient } from '../net/client'
 import { createInputSender } from '../net/inputSender'
-import { playerName, readRoomParams, savePlayerName } from '../net/p2p/room'
+import { readRoomParams } from '../net/p2p/room'
 import { Match } from '../game/match'
 import { createSim } from '../game/sim'
 import { applyInput, applyMovementInput, applyWeaponInput, clearInputFrame } from '../game/input'
@@ -71,7 +72,7 @@ Match.init(sim, ...readMatchParams())
 watchFinalFrag(() => network.isActive())
 Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
-Match.register(localPlayer, { name: playerName() || 'You', local: true })
+Match.register(localPlayer, { name: playerName(), local: true })
 for (let i = readBotCount(); i > 0; i--) BotManager.spawnBot('medium')
 afterReset()
 setupPointerLock()
@@ -104,7 +105,7 @@ Match.setActions({
     setBotFill: room.setBotFill,
     leaveGame: room.leave,
     playerName,
-    savePlayerName,
+    renamePlayer,
     currentMap: room.currentMap,
 })
 onThemeChange(() => {
@@ -162,6 +163,13 @@ function endDemo() {
     Render.setHudVisible(true)
     Render.setCameraFollow(false)
     restartMatch()
+}
+
+function renamePlayer(name) {
+    const saved = savePlayerName(name)
+    syncUrl({ name: null })
+    Match.rename(saved)
+    network.rename(saved)
 }
 
 function restartMatch() {
@@ -277,18 +285,20 @@ function gameLoop(timestamp, player) {
     const steps = Physics.consumeTicks(slowMotionTime(timestamp))
     for (let i = 0; i < steps; i++) stepLocalTick(player)
 
-    applyTeamSkins(BotManager.getAllPlayers())
+    applySkins(BotManager.getAllPlayers())
     Render.renderGame(player, BotManager.getBots())
     playFrameSounds(BotManager.getAllPlayers())
     requestAnimationFrame((ts) => gameLoop(ts, player))
 }
 
-function applyTeamSkins(players) {
+function applySkins(players) {
     const teams = Match.state.teams
+    const online = network.isActive()
     for (const p of players) {
         p.baseSkin ??= p.skin
         const team = teams ? Match.teamOf(p.id) : 0
-        const skin = team === 1 ? SkinId.RED : team === 2 ? SkinId.BLUE : p.baseSkin
+        const own = (online && Match.skinOf(p.id)) || p.baseSkin
+        const skin = team === 1 ? SkinId.RED : team === 2 ? SkinId.BLUE : own
         if (p.skin !== skin) p.skin = skin
     }
 }
@@ -336,7 +346,7 @@ function stepNetworkFrame(timestamp, player) {
 
     network.updateInterpolation()
     netStats.update(timestamp)
-    applyTeamSkins([player, ...remotePlayers])
+    applySkins([player, ...remotePlayers])
     Render.renderGame(player, getRemoteBotWrappers(remotePlayers))
     playFrameSounds([player, ...remotePlayers])
 }

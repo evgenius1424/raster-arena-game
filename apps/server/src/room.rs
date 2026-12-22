@@ -95,6 +95,16 @@ impl RoomHandle {
         response_rx.await.unwrap_or(Err(JoinError::RoomClosing))
     }
 
+    pub async fn rename(&self, player_id: PlayerId, username: String) {
+        let _ = self
+            .tx
+            .send(RoomCmd::Rename {
+                player_id,
+                username,
+            })
+            .await;
+    }
+
     pub fn leave(&self, player_id: PlayerId) {
         let _ = self.tx.try_send(RoomCmd::Leave { player_id });
     }
@@ -135,6 +145,10 @@ enum RoomCmd {
         username: String,
         tx: mpsc::Sender<Bytes>,
         response: oneshot::Sender<Result<Bytes, JoinError>>,
+    },
+    Rename {
+        player_id: PlayerId,
+        username: String,
     },
     Leave {
         player_id: PlayerId,
@@ -246,6 +260,10 @@ impl RoomTask {
                     }
                 }
             }
+            RoomCmd::Rename {
+                player_id,
+                username,
+            } => self.sim.rename(player_id, username),
             RoomCmd::Leave { player_id } => {
                 self.outbound.remove(&player_id);
                 if let Some(left) = self.sim.leave(player_id) {
@@ -392,6 +410,33 @@ mod tests {
         room.leave(PlayerId(10));
         tokio::task::yield_now().await;
         assert!(!room.contains_player(PlayerId(10)).await);
+    }
+
+    #[tokio::test]
+    async fn rename_reaches_the_other_players() {
+        let room = RoomHandle::new(
+            RoomId::from("rename"),
+            simple_map(),
+            cfg("rename", 8),
+            Instant::now(),
+        );
+        let (tx, _rx) = mpsc::channel::<Bytes>(64);
+        let (other_tx, mut other_rx) = mpsc::channel::<Bytes>(64);
+        assert!(room.join(PlayerId(1), "old".to_string(), tx).await.is_ok());
+        assert!(room
+            .join(PlayerId(2), "other".to_string(), other_tx)
+            .await
+            .is_ok());
+        room.rename(PlayerId(1), "Evgenii".to_string()).await;
+        let seen = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+            while let Some(payload) = other_rx.recv().await {
+                if String::from_utf8_lossy(&payload).contains("\"name\":\"Evgenii\"") {
+                    return true;
+                }
+            }
+            false
+        });
+        assert_eq!(seen.await, Ok(true));
     }
 
     #[tokio::test]

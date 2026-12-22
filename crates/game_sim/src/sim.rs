@@ -223,8 +223,8 @@ impl Sim {
             return Err(JoinError::RoomFull);
         }
 
-        let joined_broadcast = if let Some(slot) = self.players.slot_mut(player_id) {
-            slot.username = username;
+        let joined_broadcast = if self.players.contains(player_id) {
+            self.rename(player_id, username);
             None
         } else {
             let others = living_positions(&self.players.states);
@@ -262,6 +262,14 @@ impl Sim {
             room_state,
             joined_broadcast,
         })
+    }
+
+    pub fn rename(&mut self, player_id: PlayerId, username: String) {
+        let Some(slot) = self.players.slot_mut(player_id) else {
+            return;
+        };
+        self.game.rename_player(player_id.0, &username);
+        slot.username = username;
     }
 
     pub fn leave(&mut self, player_id: PlayerId) -> Option<Bytes> {

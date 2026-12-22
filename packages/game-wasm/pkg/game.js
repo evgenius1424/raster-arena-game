@@ -523,6 +523,15 @@ export class WasmSim {
         return ret !== 0;
     }
     /**
+     * @param {number} id
+     * @param {string} name
+     */
+    rename(id, name) {
+        const ptr0 = passStringToWasm0(name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.wasmsim_rename(this.__wbg_ptr, id, ptr0, len0);
+    }
+    /**
      * @returns {number}
      */
     resets() {

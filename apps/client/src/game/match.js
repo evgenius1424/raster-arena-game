@@ -1,3 +1,4 @@
+import { assignSkins } from '../core/skins'
 import { encodeReady, encodeRecipe } from '../net/protocol'
 
 const MODES = ['practice', 'ffa', 'duel', 'team', 'rail', 'arena']
@@ -48,6 +49,7 @@ const state = {
     localId: null,
     offlineId: null,
     snapshot: EMPTY_STATE,
+    skins: new Map(),
     receivedAt: 0,
     clockMs: 0,
     limits: { timeLimitS: 0, fragLimit: 0 },
@@ -62,17 +64,16 @@ export const Match = {
     },
     register(player, { name, local = false } = {}) {
         if (roster.has(player.id)) return roster.get(player.id)
-        const entry = {
-            id: player.id,
-            name: name ?? BOT_NAMES[state.botIndex++ % BOT_NAMES.length],
-            local,
-            player,
-        }
+        const entry = { id: player.id, local, player }
         roster.set(player.id, entry)
         if (local) state.localId = state.offlineId = player.id
-        state.sim.join(player, entry.name)
+        state.sim.join(player, name ?? BOT_NAMES[state.botIndex++ % BOT_NAMES.length])
         refresh()
         return entry
+    },
+    rename(name) {
+        state.sim.rename(state.offlineId, name)
+        refresh()
     },
     unregister(player) {
         if (!roster.delete(player.id)) return
@@ -96,16 +97,19 @@ export const Match = {
         } catch {
             return
         }
+        const changed =
+            !state.remote || parsed.v !== state.snapshot.v || parsed.phase !== state.snapshot.phase
         state.remote = true
         state.localId = localId ?? state.localId
-        const changed = parsed.v !== state.snapshot.v || parsed.phase !== state.snapshot.phase
         state.snapshot = parsed
+        state.skins = assignSkins(parsed.players.map((p) => p.id))
         state.receivedAt = now()
         if (changed) emitChange()
     },
     leaveRemote() {
         state.remote = false
         state.localId = state.offlineId
+        state.skins = new Map()
         refresh(true)
     },
     setSender(fn) {
@@ -134,7 +138,7 @@ export const Match = {
         return state.snapshot.players
             .map((p) => ({
                 id: p.id,
-                name: state.remote ? p.name : (roster.get(p.id)?.name ?? p.name),
+                name: p.name,
                 local: p.id === state.localId,
                 team: p.team,
                 frags: p.frags,
@@ -180,9 +184,10 @@ export const Match = {
         return !state.remote || state.snapshot.players[0]?.id === state.localId
     },
     nameOf(id) {
-        const remote = state.snapshot.players.find((p) => p.id === id)?.name
-        if (state.remote) return remote ?? '?'
-        return roster.get(id)?.name ?? remote ?? '?'
+        return state.snapshot.players.find((p) => p.id === id)?.name ?? '?'
+    },
+    skinOf(id) {
+        return state.skins.get(id)
     },
     reset() {
         state.sim.restart()

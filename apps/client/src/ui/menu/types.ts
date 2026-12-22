@@ -34,7 +34,7 @@ export type MenuActions = {
     botFill(): number
     setBotFill(target: number): void
     playerName(): string
-    savePlayerName(name: string): void
+    renamePlayer(name: string): void
     currentMap(): string
 }
 

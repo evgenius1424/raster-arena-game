@@ -30,6 +30,10 @@ impl WasmSim {
         self.sim.load_map(GameMap::parse(map_text, map_name));
     }
 
+    pub fn rename(&mut self, id: u32, name: &str) {
+        self.sim.rename(player_id(id), name.to_string());
+    }
+
     pub fn join(&mut self, id: u32, name: &str) -> bool {
         self.sim.join(player_id(id), name.to_string()).is_ok()
     }

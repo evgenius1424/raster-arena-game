@@ -1,5 +1,6 @@
 import { Command } from 'cmdk'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { MAX_NAME_LENGTH } from '../../core/playerName'
 import { Match } from '../../game/match'
 import { probeServer } from '../../net/transport'
 import { savedThemeId } from '../../themes/active'
@@ -40,6 +41,7 @@ const CONTROLS: [string, string][] = [
     ['1 – 9', 'Pick a weapon'],
     ['R', 'Ready or rematch'],
     ['Tab', 'Scores'],
+    ['N', 'Names: tap to switch, hold to peek'],
     ['T', 'Next theme'],
     ['F', 'Fullscreen'],
     ['Esc', 'Menu'],
@@ -53,9 +55,11 @@ export function Palette({ actions, close, play }: Props) {
     const input = useRef<HTMLInputElement>(null)
     const target = useRef(selected)
     const list = useRef<HTMLDivElement>(null)
+    const renamedFrom = useRef<Page>('settings')
     const room = actions.room()
 
     const go = (next: Page, focus = currentRow(next, actions)) => {
+        if (next === 'name') renamedFrom.current = page
         setPage(next)
         setQuery(next === 'name' ? actions.playerName() : '')
         target.current = focus
@@ -74,13 +78,13 @@ export function Palette({ actions, close, play }: Props) {
 
     const back = () => {
         if (page === 'theme') actions.setTheme(savedThemeId())
-        if (page !== 'root') go(page === 'name' ? 'settings' : 'root', page)
+        if (page !== 'root') go(page === 'name' ? renamedFrom.current : 'root', page)
         else if (query) setQuery('')
         else close()
     }
     const saveName = () => {
-        actions.savePlayerName(query)
-        go('settings', 'name')
+        actions.renamePlayer(query)
+        go(renamedFrom.current, 'name')
     }
     const onKeyDown = (e: KeyboardEvent) => {
         if (e.nativeEvent.isComposing) return
@@ -164,7 +168,7 @@ export function Palette({ actions, close, play }: Props) {
                         ref={input}
                         value={query}
                         onValueChange={setQuery}
-                        maxLength={page === 'name' ? 24 : 200}
+                        maxLength={page === 'name' ? MAX_NAME_LENGTH : 200}
                         spellCheck={false}
                         readOnly={page === 'controls'}
                         placeholder={PLACEHOLDERS[page] ?? ''}
@@ -174,7 +178,7 @@ export function Palette({ actions, close, play }: Props) {
                 {page === 'root' && room && !searching && <RoomPanel room={room} />}
                 {page === 'controls' && <Controls />}
                 {page === 'name' && (
-                    <p className="pal-note">Friends see this name above the scores.</p>
+                    <p className="pal-note">Others see this name above you and in the scores.</p>
                 )}
                 <Command.List ref={list} hidden={page === 'controls' || page === 'name'}>
                     <Command.Empty>

@@ -24,6 +24,8 @@ Paths starting with `src/` are inside `apps/client/`.
 | **Player**     | Anyone in a match, human or bot                              | `src/game/player.js`, `crates/physics_core/src/types.rs`           | character, model |
 | **Bot**        | A computer player that only presses keys, like a human       | `src/bot/bot.js`                                                   |                  |
 | **Autopilot**  | A bot brain driving the local player                         | `src/app/main.js`                                                  | autobot          |
+| **Name**       | What others call a player. They can change it mid-match      | `src/core/playerName.ts`, `Sim::rename`                            | nickname         |
+| **Name tag**   | The name drawn above a player                                | `src/render/nameTags.js`                                           | label            |
 | **Skin**       | A player's colours                                           | `src/core/skins.js`                                                | model            |
 | **Input**      | Raw keyboard and mouse state                                 | `src/core/input.js`                                                |                  |
 | **InputFrame** | What a human or bot asks for in one tick                     | `src/game/input.js`                                                | command          |
