@@ -87,6 +87,7 @@ export interface ExplosionFx {
 }
 
 export interface Beam {
+    edge?: number
     core: number
     glow: number
 }
@@ -98,8 +99,11 @@ export interface FxStyle {
     rail: Beam
     shaft: Beam
     impact: number
+    pelletImpact?: number
     melee: number
     hit: number
+    death?: number
+    hitTint?: number
     dust: number
     debris: number
     item: Record<ItemId, number>
