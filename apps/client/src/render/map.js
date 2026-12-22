@@ -8,8 +8,7 @@ import { getView, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
 import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
-import { quality } from './quality'
-import { visualRandom } from './random'
+import { mountProps, drawProps } from './props'
 import { FX, emit } from './fx'
 import { setWeatherGrid } from './weather'
 import { setLightGrid } from './lights'
@@ -22,9 +21,6 @@ const ITEM_BOB = 1.5
 const ITEM_GLOW = 43
 
 const itemSprites = []
-const flickers = []
-let torchCount = 0
-let bakedTexture = null
 let rendering = false
 
 onDensityChange(() => {
@@ -35,12 +31,12 @@ export function renderMap() {
     rendering = true
     recalcCamera()
     rendering = false
-    tiles.removeChildren()
-    items.removeChildren()
+    for (const child of tiles.removeChildren())
+        child.destroy({ texture: true, textureSource: true })
+    for (const child of items.removeChildren()) child.destroy()
     itemSprites.length = 0
 
     const density = getView().density
-    bakedTexture?.destroy(true)
     const started = performance.now()
     const grid = createMapGrid()
     const seed = mapSeed()
@@ -50,13 +46,12 @@ export function renderMap() {
     setShadowGrid(grid)
     setRigGrid(grid)
     onRigContact(contactDust)
-    torchCount = 0
-    const canvas = theme.bakeMap(grid, seed, density, registerTorch)
-    bakedTexture = canvasTexture(canvas)
-    const sprite = new PIXI.Sprite(bakedTexture)
+    const live = { props: [], lamps: [] }
+    const canvas = theme.bakeMap(grid, seed, density, live)
+    mountProps(tiles, grid, live, canvas)
+    const sprite = new PIXI.Sprite(canvasTexture(canvas))
     sprite.scale.set(1 / density)
-    tiles.addChild(sprite)
-    for (let i = 0; i < torchCount; i++) tiles.addChild(flickers[i].sprite)
+    tiles.addChildAt(sprite, 0)
     console.info(
         `[map] baked ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
     )
@@ -95,12 +90,7 @@ export function renderMap() {
 
 export function updateItemSprites() {
     const t = clockNow() / 1000
-    for (let i = 0; i < torchCount; i++) {
-        const { sprite, phase } = flickers[i]
-        sprite.visible = quality.fx.lights
-        sprite.alpha =
-            0.065 + 0.035 * Math.sin(t * 7 + phase) + 0.025 * Math.sin(t * 13 + 2 * phase)
-    }
+    drawProps()
     for (const entry of itemSprites) {
         if (entry.item.active !== entry.active) {
             entry.active = entry.item.active
@@ -118,7 +108,9 @@ export function updateItemSprites() {
 }
 
 export function createMapGrid() {
+    const lines = Map.getText().replaceAll('\r', '').split('\n')
     return {
+        reserved: (col, row) => !' 012'.includes(lines[row]?.[col] ?? ' '),
         cols: Map.getCols(),
         rows: Map.getRows(),
         tileW: PhysicsConstants.TILE_W,
@@ -129,22 +121,6 @@ export function createMapGrid() {
             return TEAM_BY_COLOR[Map.getTileColor(col, row)] ?? 'neutral'
         },
     }
-}
-
-function registerTorch(x, y) {
-    if (torchCount >= 3) return
-    if (torchCount === flickers.length) {
-        const sprite = new PIXI.Sprite(FX.glow)
-        sprite.anchor.set(0.5)
-        sprite.blendMode = 'add'
-        sprite.tint = 0xff9438
-        sprite.scale.set(18 / 128)
-        flickers.push({ sprite, phase: 0 })
-    }
-    const f = flickers[torchCount++]
-    f.phase = visualRandom() * Math.PI * 2
-    f.sprite.position.set(x, y)
-    f.sprite.alpha = 0
 }
 
 function showItem(entry) {

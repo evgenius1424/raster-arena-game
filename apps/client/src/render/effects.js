@@ -1,3 +1,4 @@
+import { blastProps, nudgeProps } from './props'
 import { advance, acquire, releaseMissing, profiles } from './trails'
 import { quality } from './quality'
 import { hitFace, ringDiameter, createMarks, clearMarks, mark } from './combat'
@@ -50,10 +51,11 @@ export function setEffectGrid(map) {
     fx = theme.fx
     beams.blendMode = fx.rail.edge == null ? 'add' : 'normal'
     clearMarks(marks)
-    if (quality.fx.decals && !markLayer.parent) {
+    if (!markLayer.parent) {
         projectiles.parent.addChildAt(markLayer, projectiles.parent.getChildIndex(projectiles))
+        const stain = markTexture()
         for (const slot of marks.slots) {
-            slot.sprite = new PIXI.Sprite(FX.glow)
+            slot.sprite = new PIXI.Sprite(stain)
             slot.sprite.visible = false
             markLayer.addChild(slot.sprite)
         }
@@ -89,6 +91,7 @@ export function addExplosion(x, y, type, proj) {
         : PhysicsConstants.getSplashRadius(
               grenade ? WeaponId.GRENADE : bfg ? WeaponId.BFG : WeaponId.ROCKET,
           )
+    blastProps(x, y, r)
     const face = hitFace(grid, theme.id, x, y, proj?.velocityX, proj?.velocityY, plasma ? 4 : 8)
     if (face) {
         if (quality.fx.decals) mark(marks, face, grid, clockNow(), true)
@@ -434,8 +437,8 @@ export function renderEffects(player) {
 }
 
 function drawMarks() {
-    if (!quality.fx.decals) return
-    markLayer.visible = true
+    markLayer.visible = quality.fx.decals
+    if (!markLayer.visible) return
     const time = clockNow()
     for (const slot of marks.slots) {
         const sprite = slot.sprite
@@ -446,8 +449,8 @@ function drawMarks() {
         sprite.position.set(slot.x, slot.y)
         sprite.width = slot.width
         sprite.height = slot.height
-        sprite.tint = 0x100b09
-        sprite.alpha = Math.min(1, (5500 - age) / 1500)
+        sprite.tint = theme.fx.mark
+        sprite.alpha = 0.6 * Math.min(1, (5500 - age) / 1500)
     }
 }
 
@@ -464,6 +467,7 @@ function renderProjectiles() {
         const prevY = Number.isFinite(proj.prevY) ? proj.prevY : proj.y
         const x = prevX + (proj.x - prevX) * alpha
         const y = prevY + (proj.y - prevY) * alpha
+        if (proj.type === 'rocket') nudgeProps(x, y)
         const angle = Math.atan2(proj.velocityY, proj.velocityX)
 
         const pulse =
@@ -779,4 +783,17 @@ function take(pool, create) {
 
 function hide(pool) {
     for (const s of pool) s.visible = false
+}
+
+function markTexture() {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const c = canvas.getContext('2d')
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32)
+    g.addColorStop(0, '#fffffff2')
+    g.addColorStop(0.52, '#ffffffbd')
+    g.addColorStop(1, '#ffffff00')
+    c.fillStyle = g
+    c.fillRect(0, 0, 64, 64)
+    return canvasTexture(canvas)
 }

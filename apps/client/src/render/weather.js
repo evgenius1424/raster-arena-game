@@ -87,7 +87,7 @@ export function drawWeather(lights) {
                     p.angle,
                 )
             } else if (point.age < style.splashMs) {
-                spray(point.x, p.end, point.age / style.splashMs, 0.34, 2, style.splashColor)
+                spray(point.x, p.end, point.age / style.splashMs, 0.34, 2, style.splashColor, 0.4)
             }
         }
         for (let i = 0; i < drips.length; i++) {
@@ -125,11 +125,11 @@ function bar(x, y, width, height, color, alpha, rotation = 0) {
     s.alpha = alpha
 }
 
-function spray(x, y, t, size, count, color) {
+function spray(x, y, t, size, count, color, alpha = 0.9) {
     for (let i = 0; i < count; i++) {
         const dx = (i % 2 ? 1 : -1) * size * (2 + (7 + i) * t)
         const lift = size * (7 - i * 0.72) * 4 * t * (1 - t)
-        bar(x + dx, y - 1 - lift, 1.3, 1 + size, color, 0.9 * (1 - t), Math.sign(dx) * (0.7 - t))
+        bar(x + dx, y - 1 - lift, 1.3, 1 + size, color, alpha * (1 - t), Math.sign(dx) * (0.7 - t))
     }
 }
 

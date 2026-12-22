@@ -1,3 +1,4 @@
+import { nudgeProps } from './props'
 import { reflectPlayer } from './weather'
 import { registerRim } from './lights'
 import { flinch, hitDirection, createMotion, updateMotion, updateWeapon, muzzle } from './motion'
@@ -159,6 +160,7 @@ export function updateRig(rig, player, pos) {
     rig.impact = m.impact
     if (m.landing) contactListener?.('landing', player.id, pos.x, feetY, m.impact)
     const runDirection = grounded && speed > RUN_DUST_SPEED ? Math.sign(player.velocityX) : 0
+    if (runDirection) nudgeProps(pos.x, pos.y)
     if (reset || !grounded || m.landing) {
         rig.runDir = runDirection
         rig.pendingKick = false

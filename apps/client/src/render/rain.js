@@ -8,16 +8,16 @@ export function rainPaths(map, seed, style) {
         const x = random() * map.cols * map.tileW
         const path = traceDrop(map, x, style.slant)
         if (!path) continue
-        const speed = 0.27 + random() * 0.17
+        const speed = 0.11 + random() * 0.06
         const duration = (path.end - path.start) / speed
-        const period = duration + style.splashMs + random() * 240
+        const period = duration + style.splashMs + random() * 900
         paths.push({
             ...path,
             duration,
             period,
             offset: random() * period,
-            length: 4 + random() * 5,
-            alpha: 0.28 + random() * 0.26,
+            length: 3 + random() * 3,
+            alpha: 0.16 + random() * 0.16,
             color: paths.length % 3 === 0 ? style.shade : style.color,
             angle: -Math.atan(style.slant),
         })

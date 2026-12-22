@@ -5,6 +5,7 @@ export interface MapGrid {
     rows: number
     tileW: number
     tileH: number
+    reserved?(col: number, row: number): boolean
     solid(col: number, row: number): boolean
     team(col: number, row: number): TileTeam | null
 }
@@ -93,6 +94,7 @@ export interface Beam {
 }
 
 export interface FxStyle {
+    mark: number
     projectile: Record<ProjectileKind, ProjectileFx>
     explosion: Record<ProjectileKind, ExplosionFx>
     muzzle: Record<number, LightStyle & { color: number }>
@@ -255,12 +257,7 @@ export interface ThemePack {
     id: string
     name: string
     clearColor: number
-    bakeMap(
-        map: MapGrid,
-        seed: number,
-        density: number,
-        onTorch?: (x: number, y: number) => void,
-    ): HTMLCanvasElement
+    bakeMap(map: MapGrid, seed: number, density: number, live?: LiveMap): HTMLCanvasElement
     background(width: number, height: number, density: number): HTMLCanvasElement
     sizes: CharacterSizes
     skinColor(skinId: string): string
@@ -275,4 +272,17 @@ export interface ThemePack {
     sound: Record<SoundId, SoundPreset>
     room: RoomStyle
     weather?: WeatherStyle
+}
+
+export interface Prop extends Point {
+    art: Art
+    length: number
+    weight: number
+    cable?: boolean
+    chains?: Art
+}
+
+export interface LiveMap {
+    props: Prop[]
+    lamps: (Point & { art: Art; add: boolean })[]
 }

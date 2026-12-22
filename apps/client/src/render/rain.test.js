@@ -5,7 +5,7 @@ import { openFloors } from '../themes/grid'
 import { rainPaths, sampleDrop, traceDrop } from './rain'
 import { seedVisualRandom, visualRandom } from './random'
 
-const style = { amount: 112, slant: -0.065, splashMs: 105, color: 1, shade: 2 }
+const style = { amount: 64, slant: -0.065, splashMs: 200, color: 1, shade: 2 }
 
 test('skip the entire roof, stop at the overhang and let gaps through', () => {
     const map = grid('######', '##...#', '#.#..#', '#...##', '####.#')

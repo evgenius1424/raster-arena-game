@@ -40,7 +40,7 @@ test('marks stay inside the tile, wrap at 64 and clear on rebake', () => {
     assert.equal(pool.slots.filter((s) => s.active).length, 64)
     for (const s of pool.slots) {
         assert.ok(s.x >= 32 && s.x + s.width <= 64 && s.width > 0)
-        assert.ok(s.y >= 16 && s.y + s.height <= 32 && s.height > 0)
+        assert.ok(s.y >= 19 && s.y + s.height <= 32 && s.height > 0)
     }
     clearMarks(pool)
     assert.equal(pool.slots.filter((s) => s.active).length, 0)
