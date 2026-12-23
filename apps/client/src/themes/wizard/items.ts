@@ -12,7 +12,7 @@ const ITEMS: Record<ItemId, { w: number; h: number; draw: (ctx: Ctx, d: number) 
     health100: { w: 20, h: 20, draw: phoenixHeart },
     armor50: { w: 16, h: 17, draw: (ctx, d) => ward(ctx, d, 16, 17, W.frost, false) },
     armor100: { w: 18, h: 19, draw: (ctx, d) => ward(ctx, d, 18, 19, W.gold, true) },
-    boost: { w: 20, h: 18, draw: tome },
+    boost: { w: 28, h: 30, draw: crystalBall },
 }
 
 const cache = new Map<string, Art>()
@@ -176,50 +176,24 @@ function ward(ctx: Ctx, d: number, w: number, h: number, color: string, heavy: b
     ctx.restore()
 }
 
-function tome(ctx: Ctx, d: number) {
+function crystalBall(ctx: Ctx, d: number) {
+    ctx.translate(4, 4)
     outlined(
         ctx,
         () => {
-            ctx.moveTo(10, 4)
-            ctx.quadraticCurveTo(5, 1.6, 1, 3)
-            ctx.lineTo(1, 15)
-            ctx.quadraticCurveTo(5, 13.6, 10, 16)
-            ctx.quadraticCurveTo(15, 13.6, 19, 15)
-            ctx.lineTo(19, 3)
-            ctx.quadraticCurveTo(15, 1.6, 10, 4)
+            ctx.moveTo(3, 21)
+            ctx.quadraticCurveTo(4.4, 17.4, 5.4, 14)
+            ctx.lineTo(14.6, 14)
+            ctx.quadraticCurveTo(15.6, 17.4, 17, 21)
+            ctx.quadraticCurveTo(10, 18.6, 3, 21)
             ctx.closePath()
         },
-        vGradient(ctx, 2, 16, [
-            [0, '#6a2fb0'],
-            [1, '#2a0f50'],
-        ]),
+        gold(ctx, 14, 7),
+        0.7,
     )
-    outlined(
-        ctx,
-        () => {
-            ctx.moveTo(10, 4.6)
-            ctx.quadraticCurveTo(6, 2.8, 2.4, 3.8)
-            ctx.lineTo(2.4, 13.4)
-            ctx.quadraticCurveTo(6, 12.6, 10, 14.6)
-            ctx.quadraticCurveTo(14, 12.6, 17.6, 13.4)
-            ctx.lineTo(17.6, 3.8)
-            ctx.quadraticCurveTo(14, 2.8, 10, 4.6)
-            ctx.closePath()
-        },
-        '#f2e6c8',
-        0.4,
-    )
-    ctx.strokeStyle = rgba('#8a7a5a', 0.7)
-    ctx.lineWidth = 0.35
-    ctx.beginPath()
-    for (let y = 6; y < 12.5; y += 1.6) {
-        ctx.moveTo(3.6, y)
-        ctx.lineTo(8.6, y + 0.6)
-        ctx.moveTo(11.4, y + 0.6)
-        ctx.lineTo(16.4, y)
-    }
-    ctx.stroke()
-    gem(ctx, d, 10, 8.6, 2.4, W.arcane, W.arcaneHot, 8)
+    gem(ctx, d, 10, 9, 7.6, W.arcane, W.arcaneHot, 4)
+    ctx.fillStyle = 'rgba(255,255,255,0.9)'
+    ctx.fill(new Path2D('M10 4.4L11.2 7.8L14.6 9L11.2 10.2L10 13.6L8.8 10.2L5.4 9L8.8 7.8Z'))
 }
 
 function liquid(

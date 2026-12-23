@@ -23,7 +23,7 @@ const RETICLE_RADIUS = 3
 const MUZZLE_SNAP = 10
 const RETICLE_REACH = 64
 const WEAPONS_WITHOUT_RETICLE = new Set([WeaponId.GAUNTLET, WeaponId.SHAFT])
-const METALS = new Set(['steel', 'iron', 'hazard', 'furnace', 'pipes'])
+const METALS = new Set(['steel', 'iron', 'hazard', 'furnace', 'pipes', 'moonsilver'])
 const PELLET_SPARK_BUDGET = 5
 
 const state = { rails: [], shafts: [], melee: [], focus: null, pellets: 0 }
@@ -42,7 +42,9 @@ const tones = {
     iron: 0xff994f,
     stone: 0xc2b1a3,
     concrete: 0xc5c6cb,
-    wood: 0xd49758,
+    root: 0xd49758,
+    moonsilver: 0xd6e6ff,
+    books: 0xe0b078,
     hazard: 0xffc765,
     furnace: 0xff9a4a,
     pipes: 0xffb27a,
