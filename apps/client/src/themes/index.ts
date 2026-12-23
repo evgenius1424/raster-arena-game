@@ -1,4 +1,4 @@
-import { blastbeat, breakdown } from './blastbeat'
+import { blastbeat } from './blastbeat'
 import { buzzer } from './buzzer'
 import { christmas } from './christmas'
 import { coral } from './coral'
@@ -29,7 +29,6 @@ const THEMES: Record<string, ThemePack> = {
     buzzer,
     coral,
     blastbeat,
-    breakdown,
 }
 
 export function getTheme(id: string | null | undefined): ThemePack {

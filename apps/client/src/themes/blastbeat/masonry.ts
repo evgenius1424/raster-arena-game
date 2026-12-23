@@ -4,17 +4,18 @@ import { surfaces } from '../grid'
 import { paintPlatforms } from '../materials'
 import type { MapGrid } from '../types'
 import { circle, line, type Ctx } from './draw'
+import { brokenHeart, chain, rose, vine } from './flora'
 import { M } from './palette'
 
 export interface Stonework {
-    material: 'blastbeat' | 'breakdown'
+    material: 'blastbeat'
     tones: string[]
     mortar: string
     deep: string
     caps(ctx: Ctx, x0: number, x1: number, y: number, rng: Rng): void
 }
 
-const PANELS = [cabinet, candles, skullNiche, cabinet, vinyl, roseNiche]
+const PANELS = [cabinet, roseCabinet, candles, heartNiche, roseCabinet, coffinNiche, roseNiche]
 const CARVINGS = [
     'M-7 3V-1Q-7 -4 -4.500 -4Q-2 -4 -2 -1V3M2 3V-1Q2 -4 4.500 -4Q7 -4 7 -1V3M-8 3.600H8',
     'M0 -4.600Q4 -4 4 0Q4 4 0 4.600Q-4 4 -4 0Q-4 -4 0 -4.600ZM-8 0H-4M4 0H8',
@@ -39,8 +40,9 @@ export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng, work: Stonework) 
             }
         }
     shadeMass(ctx, map, work.deep)
+    paintMourning(ctx, map, rng)
     paintPanels(ctx, map, rng)
-    paintPlatforms(ctx, map, work.material, { case: flightCase, heads: ampHeads, drumskin, log })
+    paintPlatforms(ctx, map, work.material, { case: truss, heads: ampHeads, drumskin })
     paintBrackets(ctx, map)
     paintTeams(ctx, map)
     for (const { row, from, to } of surfaces(map).floors)
@@ -77,38 +79,12 @@ export function stageCaps(ctx: Ctx, x0: number, x1: number, y: number, rng: Rng)
     rect(ctx, '#d8d0cc', x0, y, x1 - x0, 1)
     for (let x = x0 + 3; x < x1 - 2; x += 5) rect(ctx, '#3a343f', x, y + 1.7, 2.6, 0.7)
     for (let x = x0 + 8 + rng() * 40; x < x1 - 12; x += 40 + rng() * 60) {
-        const tape = rng() < 0.5 ? '#f0ead8' : '#d8b84a'
+        const tape = rng() < 0.5 ? '#b9b0cc' : '#8a6ab0'
         rect(ctx, tape, x, y, 6, 1.5)
         rect(ctx, tape, x + 2.2, y, 1.6, 3.4)
     }
     for (let x = x0 + 14 + rng() * 50; x < x1 - 10; x += 60 + rng() * 70)
         rng() < 0.5 ? plectrum(ctx, x, y) : cable(ctx, x, y)
-}
-
-export function mossCaps(ctx: Ctx, x0: number, x1: number, y: number, rng: Rng) {
-    let drift = `M${x0} ${y}H${x1}V${y + 3}`
-    for (let x = x1; x > x0; x -= 6)
-        drift += `Q${x - 3} ${y + 3 + rng() * 4} ${Math.max(x0, x - 6)} ${y + 2.8}`
-    fill(ctx, '#1b2a20', drift.replace(`M${x0} ${y}`, `M${x0} ${y + 1.3}`))
-    fill(ctx, '#5e7a48', `${drift}Z`)
-    rect(ctx, '#b4c880', x0, y, x1 - x0, 1)
-    for (let x = x0 + 1.5; x < x1 - 1; x += 1.5 + rng() * 5)
-        line(
-            ctx,
-            rng() < 0.5 ? '#8fae62' : '#476238',
-            `M${x} ${y + 0.6}q${rng() * 2 - 1} -1.600 ${rng() * 3 - 1.5} ${-2 - rng() * 2.6}`,
-            0.6,
-        )
-    for (let x = x0 + 6 + rng() * 26; x < x1 - 6; x += 24 + rng() * 40) {
-        if (rng() < 0.45) mushroom(ctx, x, y)
-        else
-            for (let i = 0; i < 3; i++)
-                fill(
-                    ctx,
-                    ['#c9803a', '#b0532e', '#d9a441'][i]!,
-                    `M${x + i * 3} ${y + 0.4}q1 -2 2.800 -1.200q-.6 1.800 -2.800 1.200Z`,
-                )
-    }
 }
 
 function plectrum(ctx: Ctx, x: number, y: number) {
@@ -125,14 +101,6 @@ function cable(ctx: Ctx, x: number, y: number) {
         ['#8a3a48', 0.9],
     ] as const)
         line(ctx, color, `M${x - 7} ${y}q3 -3.600 6 -.4t6 0q2 -2 4 -.2`, width)
-}
-
-function mushroom(ctx: Ctx, x: number, y: number) {
-    rect(ctx, '#e4dcc4', x - 0.9, y - 3, 1.8, 3.4)
-    fill(ctx, '#17201a', `M${x - 4} ${y - 2.4}q4 -5.600 8 0Z`)
-    fill(ctx, '#b8443a', `M${x - 3.5} ${y - 2.7}q3.500 -4.600 7 0Z`)
-    disc(ctx, '#f4ecd8', x - 1.1, y - 3.9, 0.5)
-    disc(ctx, '#f4ecd8', x + 1.3, y - 3.5, 0.45)
 }
 
 function block(
@@ -284,39 +252,37 @@ function candles(ctx: Ctx) {
     }
 }
 
-function skullNiche(ctx: Ctx) {
-    arch(ctx, '#4a2430')
-    line(ctx, '#17111a', 'M-6.400 1Q-6.600 -8.600 0 -8.600Q6.600 -8.600 6.400 1', 3)
-    line(ctx, '#c62b3c', 'M-6.400 1Q-6.600 -8.600 0 -8.600Q6.600 -8.600 6.400 1', 1.5)
-    fill(
-        ctx,
-        M.bone,
-        'M-5.600 1Q-5.800 -6.600 0 -6.800Q5.800 -6.600 5.600 1Q5.400 4 3.600 5.200V9.600Q0 11.400 -3.600 9.600V5.200Q-5.400 4 -5.600 1Z',
-    )
-    disc(ctx, '#2a1f2a', -2.5, 1.4, 1.7)
-    disc(ctx, '#2a1f2a', 2.5, 1.4, 1.7)
-    fill(ctx, '#2a1f2a', 'M0 3.800l1 1.900h-2Z')
-    line(ctx, '#7c6c62', 'M-2.600 7.800H2.600M-1.300 7V9M0 7V9.200M1.300 7V9', 0.5)
-    for (const side of [-1, 1]) {
-        fill(ctx, '#17111a', `M${side * 4.4} -1.600H${side * 8.6}V5.600H${side * 4.4}Z`)
-        fill(ctx, '#c62b3c', `M${side * 5} -1H${side * 8}V5H${side * 5}Z`)
-    }
+function heartNiche(ctx: Ctx) {
+    arch(ctx, '#4a2040')
+    line(ctx, '#d6cbc4', 'M0 -9.600Q-4 -6 -1 -3M0 -9.600Q4 -6 1 -3', 0.7)
+    brokenHeart(ctx, 0, 3, 1.15, '#17111a', '#17111a')
+    brokenHeart(ctx, 0, 3, 1, '#b8283e', '#1b0f1a')
+    line(ctx, '#ff8a94', 'M-5 -.2Q-4.600 -2 -3 -2', 0.8)
 }
 
-function vinyl(ctx: Ctx) {
-    fill(ctx, '#2a212b', 'M-12 -12.400H12V12.800H-12Z')
-    line(ctx, '#c9a468', 'M-11.200 -11.600H11.200V12H-11.200Z', 1.3)
-    fill(ctx, '#5a1f2c', 'M-10 -10.400H10V10.800H-10Z')
-    ctx.fillStyle = hGradient(ctx, -8, 8, [
-        [0, '#c8902e'],
-        [0.4, '#ffe6a4'],
-        [0.6, '#d9a441'],
-        [1, '#8f6524'],
-    ])
-    ctx.fill(new Path2D(circle(0, 0, 8.2)))
-    for (const r of [7, 5.8, 4.6]) line(ctx, '#7a541c', circle(0, 0, r), 0.4)
-    disc(ctx, '#b4303e', 0, 0, 2.9)
-    disc(ctx, '#2a1f2a', 0, 0, 0.7)
+function coffinNiche(ctx: Ctx) {
+    arch(ctx, '#332448')
+    fill(ctx, '#17111a', 'M-3.600 -9.600H3.600L7 -4L4.400 11.600H-4.400L-7 -4Z')
+    fill(ctx, '#5a3040', 'M-3 -8.600H3L5.800 -3.800L3.600 10.600H-3.600L-5.800 -3.800Z')
+    line(ctx, '#b8788a', 'M-2.400 -7.400H2.400L4.600 -3.600L2.800 9.400H-2.800L-4.600 -3.600Z', 0.6)
+    rose(ctx, 0, -1, 2.7)
+    line(ctx, '#6f8a5c', 'M0 1.600V7.400M0 4.600L2 3.400', 0.8)
+}
+
+function roseCabinet(ctx: Ctx) {
+    cabinet(ctx)
+    ctx.fillStyle = '#1b1422cc'
+    ctx.fillRect(-11.8, -9.8, 23.6, 20.8)
+    let mesh = ''
+    for (let i = -20; i < 22; i += 4) mesh += `M${i} -9.800l10.400 20.800M${i} 11l10.400 -20.800`
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(-11.8, -9.8, 23.6, 20.8)
+    ctx.clip()
+    line(ctx, '#6a617a', mesh, 0.6)
+    ctx.restore()
+    disc(ctx, '#1b1422', 0, 0.6, 7.6)
+    rose(ctx, 0, 0.6, 6.6)
 }
 
 function roseNiche(ctx: Ctx) {
@@ -336,25 +302,17 @@ function roseNiche(ctx: Ctx) {
     )
 }
 
-function flightCase(ctx: Ctx, w: number, h: number) {
-    rect(ctx, '#120c14', 0, 0, w, h)
-    ctx.fillStyle = vGradient(ctx, 2, h, [
-        [0, '#4c4759'],
-        [0.4, '#373241'],
-        [1, '#241f2b'],
-    ])
-    ctx.fillRect(0.8, 2, w - 1.6, h - 2.8)
-    for (const y of [3.6, h - 3]) {
-        rect(ctx, '#b9bac8', 0.8, y, w - 1.6, 1.9)
-        rect(ctx, '#f2f3f8', 0.8, y, w - 1.6, 0.6)
+function truss(ctx: Ctx, w: number, h: number) {
+    rect(ctx, '#141020', 0, 1, w, h - 1)
+    let web = ''
+    for (let x = 2; x < w - 6; x += 10.667)
+        web += `M${x} ${h - 2.6}L${x + 5.333} 5L${x + 10.667} ${h - 2.6}`
+    line(ctx, '#4a4560', web, 2.2)
+    line(ctx, '#8d88a4', web, 1)
+    for (const y of [3, h - 3.6]) {
+        rect(ctx, '#5c5672', 0.6, y, w - 1.2, 2.6)
+        rect(ctx, '#b5b0c8', 0.6, y, w - 1.2, 0.7)
     }
-    for (let x = 32; x < w; x += 32) rect(ctx, '#b9bac8', x - 1, 3.6, 2, h - 5)
-    for (let x = 16; x < w; x += 32) {
-        rect(ctx, '#17121c', x - 4.4, 6.6, 8.8, 4.8)
-        rect(ctx, '#a5a6b4', x - 3.7, 7.2, 7.4, 3.6)
-        line(ctx, '#33303c', `M${x - 1.8} 9h3.600M${x} 7.800v2.400`, 0.9)
-    }
-    for (const x of [2.2, w - 2.2]) for (const y of [4.4, h - 2.6]) disc(ctx, '#f2f3f8', x, y, 1.3)
 }
 
 function ampHeads(ctx: Ctx, w: number, h: number) {
@@ -398,26 +356,6 @@ function drumskin(ctx: Ctx, w: number, h: number) {
     }
 }
 
-function log(ctx: Ctx, w: number, h: number) {
-    rect(ctx, '#17130f', 0, 0, w, h)
-    ctx.fillStyle = vGradient(ctx, 2, h, [
-        [0, '#a08a68'],
-        [0.3, '#7a6248'],
-        [1, '#3c2e24'],
-    ])
-    ctx.fillRect(0.6, 2, w - 1.2, h - 2.6)
-    for (let x = 4; x < w - 8; x += 11)
-        line(ctx, '#3a2c22', `M${x} ${5 + ((x * 7) % 8)}q4 -1.400 8 .2`, 0.7)
-    for (let x = 20; x < w - 8; x += 44) {
-        line(ctx, '#3a2c22', circle(x, 8.6, 2.6), 0.7)
-        line(ctx, '#c2a880', circle(x, 8.6, 1.3), 0.5)
-    }
-    for (const x of [3.6, w - 3.6]) {
-        fill(ctx, '#d8bc8c', `M${x - 2.8} 2.600h5.600v${h - 3.6}h-5.600Z`)
-        line(ctx, '#8a6c48', `M${x - 1.4} 5q1.400 3 0 7M${x + 1} 4.600q-1 4 0 8`, 0.6)
-    }
-}
-
 function paintBrackets(ctx: Ctx, map: MapGrid) {
     const { tileW: w, tileH: h } = map
     for (const { row, from, to } of surfaces(map).supports)
@@ -440,4 +378,48 @@ function paintTeams(ctx: Ctx, map: MapGrid) {
             if (team !== 'red' && team !== 'blue') continue
             rect(ctx, team === 'red' ? '#b93a48' : '#3f66b4', col * w, row * h + 2, w, h - 3)
         }
+}
+
+function paintMourning(ctx: Ctx, map: MapGrid, rng: Rng) {
+    const { tileW: w, tileH: h, cols, rows } = map
+    for (const { row, from, to } of surfaces(map).ceilings) {
+        if (row === 0) continue
+        const y = (row + 1) * h
+        const pick = rng()
+        const x = rng() < 0.5 ? from * w + 5 : (to + 1) * w - 5
+        if (pick < 0.3)
+            vine(
+                ctx,
+                [
+                    [x, y - 9],
+                    [x + 3, y - 1],
+                    [x - 2, y + 7],
+                    [x + 2, y + 15],
+                ],
+                rng,
+                0.45,
+            )
+        else if (pick < 0.55) chain(ctx, x, y - 1, 10 + rng() * 14)
+    }
+    for (const col of [0, cols - 1])
+        for (let row = 3; row < rows - 8; row += 8 + Math.floor(rng() * 5)) {
+            const x = (col + (col ? 0.1 : 0.9)) * w
+            const points: [number, number][] = []
+            for (let i = 0; i < 6; i++)
+                points.push([x + Math.sin(i * 1.7) * 5, (row + i * 1.1) * h])
+            vine(ctx, points, rng, 0.5, 4.8)
+        }
+    for (const { row, from, to } of surfaces(map).floors)
+        for (let x = from * w + 8 + rng() * 60; x < (to + 1) * w - 14; x += 60 + rng() * 90)
+            wax(ctx, x, row * h + 2, rng)
+}
+
+function wax(ctx: Ctx, x: number, y: number, rng: Rng) {
+    let path = `M${x} ${y}`
+    for (let i = 0; i < 4; i++) {
+        const drop = 3 + rng() * 8
+        path += `v${drop}q1.300 2.200 2.600 0v${-drop + 2.4}h.6v-2.400`
+    }
+    fill(ctx, '#7c1a30', `${path}Z`)
+    line(ctx, '#d2485a', `M${x + 0.8} ${y + 1}v3M${x + 7.2} ${y + 1}v3`, 0.6)
 }

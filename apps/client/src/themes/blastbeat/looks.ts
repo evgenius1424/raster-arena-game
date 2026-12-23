@@ -1,17 +1,16 @@
 import { hGradient, shade } from '../canvas'
 import { resizeLook, tube, type LookDraw, type LookPen } from '../looks'
-import { circle } from './draw'
+import { brokenHeart, rose } from './flora'
 import { M } from './palette'
 
 export interface Kit {
     tone: string
     hand: string
     sleeve?: string
+    stripe?: string
     band?: string
     spikes?: boolean
     cloth: string
-    shorts?: boolean
-    robe?: boolean
     seam: string
     shoe: string
     sole: string
@@ -22,69 +21,72 @@ interface MetalLook extends LookDraw {
     kit(skin: string): Kit
 }
 
-export const LOOK_NAMES = ['Screamer', 'Shredder', 'Reaper', 'Band Mum', 'Purist', 'Roadie']
+export const LOOK_NAMES = ['Frontman', 'Widow', 'Fallen Angel', 'Reaper']
 
-const PALE = '#f2cdb4'
-const TAN = '#dda27c'
-const RUDDY = '#e2a182'
-const CORPSE = '#efece6'
-const SKULL = '#e9dfca'
-const BLACK_HAIR = '#1d1824'
-const BLACK_HI = '#5a4d70'
-const BLOND = '#dcb468'
-const BLOND_HI = '#ffe5a6'
-const BLOND_DARK = '#a37a38'
-const JEANS = '#4a4860'
+const PALE = '#f6dcd0'
+const PORCELAIN = '#f8e8e4'
+const BONE = '#ece4d6'
+const HAIR = '#1b1623'
+const HAIR_HI = '#5f5280'
+const SILVER = '#d9d4e4'
+const SILVER_DARK = '#8f88a6'
+const LEATHER = '#2c2636'
+const LEATHER_HI = '#6a6080'
+const DENIM = '#35303f'
 
-const screamer: MetalLook = {
-    girth: 0.86,
+const frontman: MetalLook = {
+    girth: 0.84,
     kit: (skin) => ({
         tone: PALE,
         hand: PALE,
-        band: '#2a2433',
-        cloth: JEANS,
-        seam: '#6d6a88',
+        sleeve: LEATHER,
+        band: '#17121d',
+        spikes: true,
+        cloth: DENIM,
+        seam: '#6d6584',
         shoe: skin,
         sole: '#ffffff',
         lace: '#ffffff',
     }),
     head: {
-        size: [36, 34],
-        pivot: { x: 18, y: 24 },
+        size: [42, 40],
+        pivot: { x: 21, y: 27 },
         draw(pen) {
             const { skin, shape, line, disc } = pen
             shape(
-                'M-2 -10Q-9.5 -13 -12 -8.4L-8.6 -8L-13.4 -4.4L-9 -4.4L-12.4 .6L-8 -.6L-9.4 4.4L-3 2Z',
-                BLACK_HAIR,
+                'M-1 -12Q-8 -17 -13.4 -13.6L-9.6 -11.6L-16 -8L-11 -7.4L-15.6 -2.6L-10.4 -3.6L-13 2.4L-8.4 .4L-9 6.4L-3 2Z',
+                HAIR,
             )
+            line('M-6 -12L-11 -11M-7 -8L-12.6 -6.4M-7 -3.6L-11 -.6', skin, 1.1)
             face(pen, PALE)
-            line('M3.2 1.9Q5 3.4 6.8 1.7', '#8c4a46', 1)
-            disc(5.6, 3.4, 0.6, M.steelHi, 0.35)
+            sadEye(pen)
+            line('M3 2.6Q4.8 1.4 6.4 2.2', '#8c3c4a', 1)
+            disc(5.4, 3.7, 0.6, M.steelHi, 0.35)
             shape(
-                'M-6 -1Q-8.6 -13.4 .4 -14.6Q8.4 -14.6 9.4 -7.4Q10 -3.4 8.2 1.4Q6.6 -3 2.4 -5.6Q0 -7 -2.8 -5.4L-3.4 -.6Z',
-                BLACK_HAIR,
+                'M-6.4 0Q-9.6 -15.4 .4 -17Q9.6 -17 10.8 -8.6Q11.6 -3 9.8 3.6Q9.4 -1.6 7.4 -4.6Q4 -6.4 0 -7Q-3.4 -5.4 -3.8 .6Z',
+                HAIR,
             )
-            line(
-                'M-4.6 -8.6Q-1 -12.4 4.4 -11.4M-1 -8.2Q4.4 -9 7.6 -3.4M-5.2 -5Q-4.8 -7 -3 -8.4',
-                BLACK_HI,
-                0.9,
-            )
-            line('M1.6 -12.6Q7.6 -10.8 8.6 -2.6', skin, 1.8)
-            line('M1.8 -4.4Q3 -3.6 4 -3.6', M.ink, 1)
+            shape('M.4 -14.8Q7.6 -14 9.4 -7.4Q10.2 -3 9.6 1.4Q8.4 -5 3 -8.8Z', skin, 0.5)
+            line('M2.6 -13Q7.4 -10.4 8.8 -4', shade(skin, 0.45), 0.8)
+            line('M-5.4 -6Q-4.6 -13 .6 -14.4M-3.8 -7Q-2.2 -11 1.4 -11.6', HAIR_HI, 0.9)
         },
     },
     torso: {
-        size: [30, 34],
-        pivot: { x: 15, y: 19 },
+        size: [32, 34],
+        pivot: { x: 16, y: 19 },
         draw(pen) {
             const { ctx, skin, shape, line } = pen
-            const tee =
-                'M-5.4 -12.8Q0 -15.4 5 -12.8Q6.6 -7 5.4 1.6Q0 3.4 -5.6 1.6Q-6.8 -7 -5.4 -12.8Z'
             shape('M-2 -15.4H3V-11H-2Z', PALE)
-            shape(tee, tube(ctx, skin, 7.6))
-            line('M-2.4 -13.4Q.8 -11 3.8 -13.4', '#1d1824', 1.2)
-            wings(pen, 0.4, -6.4, 0.86, '#1d1824')
-            belt(pen, 5.8, 1.4, '#f2efe8')
+            shape('M-3.4 -13.6Q1 -15 4.6 -13L5.4 1.8Q0 3.4 -4 2Z', tube(ctx, skin, 7))
+            shape(
+                'M-2.4 -14.4L1 -10.4L4.4 -14.2L5 -11.6L2.2 -9.6L1 -10.4L-1 -9.2L-3.4 -12Z',
+                shade(skin, 0.5),
+                0.5,
+            )
+            shape('M.2 -10.4H2.2L3 -3.4L1.4 -1L-.2 -3.4Z', '#17121d', 0.4)
+            jacket(pen)
+            rose(ctx, -3.6, -8.4, 2.3)
+            belt(pen, 5.8, 1.6, '#f2efe8')
         },
     },
     gear: {
@@ -93,409 +95,291 @@ const screamer: MetalLook = {
         at: { x: -4.6, y: 2 },
         draw({ skin, shape, line }) {
             shape('M-2 -.6H2.4L2 7L-.2 5.4L-2 11.4L-4.6 7.8L-7 8.6Z', skin, 0.7)
-            line('M-.8 1.2L-2.6 8M1 1.4L.6 5M-2.2 3L-5 7.4', '#ffffffaa', 0.7)
+            line('M-.8 1.2L-2.6 8M1 1.4L.6 5M-2.2 3L-5 7.4', '#17121daa', 0.9)
         },
     },
 }
 
-const shredder: MetalLook = {
-    girth: 0.94,
-    kit: () => ({
-        tone: TAN,
-        hand: TAN,
-        band: '#2a2433',
-        spikes: true,
-        cloth: '#3b3846',
-        seam: '#8b88a0',
-        shoe: '#f1eee6',
-        sole: '#ffffff',
-        lace: '#2a2433',
+const widow: MetalLook = {
+    girth: 0.82,
+    kit: (skin) => ({
+        tone: PORCELAIN,
+        hand: PORCELAIN,
+        sleeve: '#241e2d',
+        stripe: skin,
+        cloth: '#241e2d',
+        seam: '#241e2d',
+        shoe: '#2c2636',
+        sole: skin,
+        lace: M.steelHi,
     }),
     head: {
-        size: [36, 36],
-        pivot: { x: 18, y: 24 },
+        size: [42, 40],
+        pivot: { x: 20, y: 27 },
         draw(pen) {
-            const { skin, shape, line } = pen
-            face(pen, TAN)
-            shape('M2 1.6Q4.4 .6 7 1.6Q7 6.4 2.8 8.4Q-1.6 7 -3 2.6Q-.6 3.6 2 1.6Z', BLOND_DARK, 0.6)
-            line('M3.2 3Q4.8 3.6 6 2.8', '#7a3a32', 0.9)
+            const { ctx, skin, shape, line } = pen
+            face(pen, PORCELAIN)
+            sadEye(pen)
+            line('M4.8 -1.6L4.4 2.2M3.4 -1.8L3.2 .4', '#3a2f44', 0.7)
+            shape('M3.8 2.2Q5.4 1.2 6.8 2.2Q5.6 4 3.8 2.2Z', '#a81f33', 0)
             shape(
-                'M-6 1.6Q-8.8 -13 .8 -13.8Q8 -13.6 7.4 -7.4Q3 -8.4 -.4 -6Q-2.4 -3 -2 3L-3 9L-6.4 8Z',
-                BLOND,
+                'M-6.4 6Q-10.4 -14 .2 -16Q9.6 -16 10 -8.4Q9.800 -5 8.4 -3.400Q6.6 -8 1.6 -8.600Q-2 -6 -2.200 4L-3 9.600L-6 10Z',
+                HAIR,
             )
             line(
-                'M-5 -5Q-3.6 -11 2.4 -12M-4.6 4Q-5.2 -3 -2.4 -7.4M-3.4 6.6Q-4 2 -3.2 -1',
-                BLOND_HI,
+                'M-5.6 2Q-6.800 -10 0 -13.4M-3.6 1Q-4.4 -7 .6 -10.6M3 -13.8Q7.4 -12.6 8.4 -7.4',
+                HAIR_HI,
                 0.9,
             )
-            shape('M-6.6 -7Q.4 -11 7.6 -9.4L7.4 -6.4Q.4 -8 -6.4 -4Z', skin)
-            line('M-4.6 -6.4Q.6 -8.8 6 -8.2', '#ffffff90', 0.8)
-            line('M2.6 -5.4L6.2 -4.8', BLOND_DARK, 1.2)
+            line('M-4.4 7Q-5.200 -4 -1.4 -9.400', skin, 1.5)
+            rose(ctx, -3.4, -11.6, 4.4, '#c22a40')
+            shape('M-7.6 -10.4Q-10.6 -11 -11.4 -8.4Q-8.8 -7.4 -7 -8.600Z', '#5d7450', 0.5)
         },
     },
     hair: {
-        size: [26, 30],
+        size: [26, 32],
         pivot: { x: 18, y: 4 },
-        at: { x: -3.6, y: -5 },
-        draw({ shape, line }) {
+        at: { x: -3.4, y: -5 },
+        draw({ skin, shape, line }) {
             shape(
-                'M3 -2Q-4 -4.4 -7 1.6Q-10 8 -10.4 15L-8.4 13.4L-8.6 21L-5.6 16.6L-4.4 22L-2 16Q1.6 10 3.4 4Z',
-                BLOND,
+                'M3 -2Q-4.600 -4 -7 2Q-10 10 -9.400 24L-6.800 20L-5.400 26L-3 19Q1.6 11 3.400 4Z',
+                HAIR,
             )
-            line(
-                'M1 0Q-4.6 1 -6.6 9L-7.4 15M1.6 3Q-3 6.4 -4.8 16M-2 -1.4Q-6 1 -7.6 7',
-                BLOND_HI,
-                0.9,
-            )
-            line('M2.4 5.6Q-.6 10 -2.4 14.6', BLOND_DARK, 0.9)
+            line('M.4 .4Q-5 3 -6.600 11L-7 17', HAIR_HI, 0.9)
+            line('M1.600 4Q-2.6 10 -4.400 20M-2.400 1.600Q-5.400 8 -5.600 15', skin, 1.3)
         },
     },
     hairTip: {
-        size: [16, 18],
-        pivot: { x: 9, y: 3 },
-        at: { x: -6, y: 15 },
-        draw({ shape, line }) {
-            shape('M-3.6 -1Q.6 -2.4 4 -.4L2.6 6L1 4.4L-.8 11.6L-2.2 6.4L-5 9.4Z', BLOND, 0.7)
-            line('M-1.8 .4L-3.4 6.4M1.2 .4L-.4 7.4', BLOND_HI, 0.8)
+        size: [14, 16],
+        pivot: { x: 8, y: 3 },
+        at: { x: -5.6, y: 18 },
+        draw({ skin, shape, line }) {
+            shape(
+                'M-3.400 -1Q.4 -2 3 0L1.600 6L.4 4.600L-1.400 11L-2.600 6.400L-4.600 9Z',
+                HAIR,
+                0.7,
+            )
+            line('M-.6 .4L-1.800 7', skin, 1.2)
+        },
+    },
+    torso: {
+        size: [34, 40],
+        pivot: { x: 17, y: 19 },
+        draw(pen) {
+            const { ctx, skin, shape, line } = pen
+            shape('M-4.600 -12.600Q0 -16 4.600 -12.800L5.200 -8H-5.200Z', PORCELAIN)
+            line('M-1.600 -14Q1 -12.800 3.200 -13.800', '#17121d', 1.5)
+            shape(
+                'M-5 .4Q0 -1 5 .4L10 9L7 8.400L6.200 11L3 9.200L1 12L-1.600 9.400L-4.600 11.600L-6 8.800L-9.600 9.600Z',
+                '#241e2d',
+            )
+            line('M-3.600 1.600L-6.600 8M-.8 1.400L-1.200 8.400M2 1.400L4 8.200', skin, 1.1)
+            shape(
+                'M-5.200 -10.200Q-2.400 -12 0 -9.400Q2.600 -12 5.200 -10.200Q4 -5 5.400 1.400Q0 3.200 -5.400 1.400Q-4 -5 -5.200 -10.200Z',
+                tube(ctx, skin, 7),
+            )
+            line(
+                'M-1.200 -7.600L1.600 -5.800M1.600 -7.600L-1.200 -5.800M-1.200 -4.800L1.600 -3M1.600 -4.800L-1.200 -3M-1.200 -2L1.600 -.2M1.600 -2L-1.200 -.2',
+                '#17121d',
+                0.8,
+            )
+            line('M-4.600 -10Q-2.400 -11.200 0 -8.800Q2.600 -11.200 4.600 -10', '#17121d', 1.2)
+            line('M-3.800 -8Q-3.200 -4 -4 .6', shade(skin, 0.4), 0.8)
+        },
+    },
+}
+
+const fallen: MetalLook = {
+    girth: 0.92,
+    kit: (skin) => ({
+        tone: PALE,
+        hand: '#241e2d',
+        band: '#e9e2d8',
+        cloth: DENIM,
+        seam: skin,
+        shoe: '#2c2636',
+        sole: '#8f88a6',
+        lace: skin,
+    }),
+    head: {
+        size: [42, 40],
+        pivot: { x: 20, y: 27 },
+        draw(pen) {
+            const { skin, shape, line } = pen
+            shape(
+                'M-1 -12Q-9 -14.600 -12 -9.600L-8.600 -8.600L-13 -4L-8.600 -4.200L-10.400 2L-5.600 .4L-5.400 5L-1 1Z',
+                SILVER_DARK,
+            )
+            face(pen, PALE)
+            sadEye(pen)
+            line('M4.600 -1.400V3.600', '#2c2636', 0.9)
+            line('M3 3Q4.800 1.800 6.400 2.800', '#8c3c4a', 1)
+            shape(
+                'M-6 -.6Q-9 -14.600 .6 -16.400Q9.600 -16.200 10.200 -8.400Q10.400 -5 9.400 -2.400Q7.6 -5.6 3 -6.6L1 -4.4Q.2 -6.600 -2.200 -6.600Q-3.200 -4 -3.200 -.2Z',
+                SILVER,
+            )
+            line(
+                'M-4.800 -5.600Q-4 -12.600 1.600 -14M-1.400 -8.800Q3 -10.400 6.800 -5.600M3.200 -13.600Q8 -12 8.800 -6.400',
+                '#ffffff',
+                0.9,
+            )
+            line(
+                'M-3.400 -9.400Q0 -12.600 4.600 -11.600M6 -14Q9 -11.600 9.200 -7.600',
+                SILVER_DARK,
+                0.8,
+            )
+            line(
+                'M-6 -12Q-9 -16.600 -4 -18.400Q3 -20 7.600 -18.200Q10.600 -16.600 7 -15.400',
+                M.ink,
+                2.4,
+            )
+            line(
+                'M-6 -12Q-9 -16.600 -4 -18.400Q3 -20 7.600 -18.200Q10.600 -16.600 7 -15.400',
+                skin,
+                1.2,
+            )
         },
     },
     torso: {
         size: [32, 34],
         pivot: { x: 16, y: 19 },
         draw(pen) {
-            const { ctx, skin, shape, line, disc } = pen
-            shape('M-2 -15.4H3.4V-11H-2Z', TAN)
-            shape('M-4 -13.6Q1 -15.4 5 -12.8L6 2Q0 3.8 -5.6 2Z', '#2a2433')
-            wings(pen, 2.8, -7, 0.56, '#d8d2c6')
+            const { ctx, skin, shape, line } = pen
+            shape('M-2 -15.400H3.400V-11H-2Z', PALE)
             shape(
-                'M-6.4 -12.4Q-3.4 -15.6 0 -14.2L-1.2 -5L-.4 1.8Q-3.6 2.8 -6.8 1.4Q-7.8 -6 -6.4 -12.4Z',
-                tube(ctx, skin, 7),
+                'M-5.800 -13Q0 -15.400 5.400 -13Q6.800 -6 5.800 2Q0 3.800 -6 2Q-7 -6 -5.800 -13Z',
+                tube(ctx, skin, 8),
             )
-            shape('M3 -14Q5.6 -14 6.2 -11.6Q7.4 -6 6.4 1.2L4.8 1.6L4.4 -6Z', skin)
-            line('M-5.6 -11.4L-5.8 .6M-1.9 -12L-2.2 .8', shade(skin, 0.4), 0.7)
-            shape('M-5.4 -10.4H-2.4V-7.4H-5.4Z', M.bone, 0.45)
-            line('M-4.6 -8.2V-9.6L-3.900 -8.8L-3.2 -9.600V-8.2', M.crimson, 0.7)
-            disc(-3.9, -4.4, 1.6, M.gold, 0.45)
-            shape('M-5.2 -1.6H-2.6V.2H-5.2Z', '#6fd0c0', 0.4)
+            line('M-3 -13.600Q.8 -9.400 4.200 -13.600', '#17121d', 1.3)
+            brokenHeart(ctx, 0.4, -5.6, 0.62, '#17121d', skin)
+            line('M-5 -11.400Q-5.900 -5 -5.200 .6', shade(skin, 0.42), 0.9)
+            line('M-5.800 -12.400L4.800 .4', '#17121d', 1.7)
+            line('M-4.600 -11L4 -.6', M.steelHi, 0.5)
             belt(pen, 6, 1.8, '#34303e')
+        },
+    },
+    gear: {
+        size: [44, 54],
+        pivot: { x: 36, y: 20 },
+        at: { x: -2.6, y: -10.4 },
+        draw({ skin, shape, line }) {
+            const feathers: [number, number, number, number][] = [
+                [-27, -10, -30, 10],
+                [-24, -12.6, -27.4, 16],
+                [-20, -13.6, -23, 20.6],
+                [-16, -13.2, -18, 23.6],
+                [-12, -11.4, -13, 23],
+                [-8, -8.4, -8.6, 19.4],
+                [-4.4, -4.8, -4.6, 14],
+            ]
+            for (const [i, [x, y, tx, ty]] of feathers.entries()) {
+                shape(
+                    `M${x - 2.4} ${y}Q${tx - 3.6} ${ty * 0.6} ${tx} ${ty}Q${tx + 4.4} ${ty * 0.6} ${x + 2.8} ${y}Z`,
+                    i % 2 ? '#2b2438' : '#352d46',
+                    0.8,
+                )
+                line(
+                    `M${tx + (x - tx) * 0.1} ${ty - 1.6}L${tx + (x - tx) * 0.36} ${ty - (ty - y) * 0.36}`,
+                    skin,
+                    1.7,
+                )
+            }
+            shape(
+                'M3 1.6Q-4 -2 -9 -8Q-16 -16.800 -25.600 -14.400Q-30 -12.600 -29 -8Q-25 -10 -20 -7.600Q-10 -2 0 6Z',
+                '#443a58',
+            )
+            line('M-26.600 -12.400Q-17 -14.600 -10 -6.600Q-5 -1.400 1 2', '#8d80ac', 0.9)
         },
     },
 }
 
 const reaper: MetalLook = {
-    girth: 1,
-    kit: (skin) => ({
-        tone: SKULL,
-        hand: SKULL,
-        sleeve: skin,
-        cloth: skin,
-        robe: true,
-        seam: shade(skin, -0.4),
-        shoe: '#f3f0ea',
-        sole: M.crimson,
-        lace: '#2a2433',
-    }),
-    head: {
-        size: [38, 38],
-        pivot: { x: 18, y: 26 },
-        draw({ ctx, skin, shape, line, disc }) {
-            shape(
-                'M-8 5Q-12.4 -7 -6 -13.4Q-1 -18.6 7.4 -14.8Q10.6 -13 10 -9L8.4 -11Q5 -5 6 4.6Q1 9 -8 5Z',
-                tube(ctx, skin, 12),
-            )
-            shape('M9.4 -10.6Q2 -13.6 -1.8 -8Q-4 -2 0 5Q4 7.6 7 4.6Z', '#1b1420', 0.4)
-            shape(
-                'M.2 -5.4Q.6 -10.6 5.4 -10.8Q10.2 -10.2 10 -5Q9.8 -2.6 8.8 -1.6L8.6 2.4Q6.4 4.4 3.2 3.4L2.6 .4Q0 -1.4 .2 -5.4Z',
-                SKULL,
-            )
-            line('M1.8 -7.6Q3 -9.6 5.6 -9.6', '#ffffff', 1)
-            disc(3.8, -5, 1.75, '#1b1420', 0)
-            disc(8, -5, 1.4, '#1b1420', 0)
-            disc(4.2, -5.2, 0.5, '#ffd27a', 0)
-            disc(8.2, -5.2, 0.45, '#ffd27a', 0)
-            shape('M6.2 -2.8L7.2 -1L5.6 -1Z', '#1b1420', 0)
-            line('M3.6 1.2Q5.8 2.200 8.2 .8', '#5b4a44', 0.8)
-            line('M5 .9V2.200M6.6 .9V2', '#5b4a44', 0.5)
-            line('M-7 2Q-9.4 -6 -4.6 -12', shade(skin, 0.4), 1.1)
-            line('M-3.8 5Q-6 -3 -3.4 -8.6', shade(skin, -0.4), 1)
-        },
-    },
-    torso: {
-        size: [34, 38],
-        pivot: { x: 17, y: 19 },
-        draw({ ctx, skin, shape, line }) {
-            shape(
-                'M-6 -12.6Q0 -16.2 5.6 -12.6Q8 -4 8.2 8L5.6 6.4L3.4 10.4L.6 7L-2.6 11L-5 7L-8.4 9.4Q-8.4 -4 -6 -12.6Z',
-                tube(ctx, skin, 10),
-            )
-            line('M-3.6 -10Q-5.2 -1 -5 5.4M3.6 -10Q5.2 -2 5.2 4.6', shade(skin, -0.36), 0.9)
-            line('M-5.2 -10.6Q-6.6 -4 -6.6 3', shade(skin, 0.42), 0.9)
-            line('M-7.2 -.2Q0 2.4 7.4 -.4', '#e4d6ae', 1.8)
-            line('M4 .6L4.6 6', '#e4d6ae', 1.3)
-            line('M-2.4 -13.6L1 -7.6L4 -13.2', '#1b1420', 1.1)
-            shape('M-1.6 -7.600H3.6V-1.4H-1.6Z', M.boneHi, 0.6)
-            shape('M-1.6 -7.6H3.6V-5.8H-1.6Z', M.crimson, 0)
-            line('M-.6 -4.2H2.6M-.6 -2.8H1.6', '#5b4a44', 0.7)
-        },
-    },
-}
-
-const mum: MetalLook = {
     girth: 0.94,
     kit: (skin) => ({
-        tone: PALE,
-        hand: PALE,
-        sleeve: skin,
-        cloth: '#8a7f92',
-        seam: '#aca2b4',
-        shoe: '#6b4a3c',
-        sole: '#d9c7a8',
-        lace: '#8f6a56',
+        tone: BONE,
+        hand: BONE,
+        sleeve: LEATHER,
+        stripe: skin,
+        cloth: DENIM,
+        seam: '#6d6584',
+        shoe: skin,
+        sole: '#ffffff',
+        lace: '#17121d',
     }),
     head: {
-        size: [36, 36],
-        pivot: { x: 18, y: 25 },
-        draw(pen) {
-            const { ctx, skin, shape, line, disc } = pen
-            const curls = '#a9a2a8'
+        size: [42, 42],
+        pivot: { x: 20, y: 28 },
+        draw({ ctx, skin, shape, line, disc }) {
             shape(
-                'M-6.6 1.4Q-11 .6 -10 -3.600Q-12.4 -7.4 -8.8 -9.8Q-8.6 -14 -4.4 -13.8Q-1.4 -17 2 -14.8Q6.6 -15.6 7.6 -11.6Q10 -9 7.4 -6.6L-2.4 -4.4L-3 2Z',
-                curls,
+                'M-8.400 5Q-13 -8 -6.600 -14.800Q-1 -20 8 -16Q11.400 -13.600 10.600 -9.400L8.600 -11.600Q5 -5 6 4.800Q1 9 -8.400 5Z',
+                tube(ctx, LEATHER, 12),
             )
-            face(pen, PALE)
             shape(
-                'M-4.6 -3Q-4.6 -7 -1.4 -7.6Q3 -6.4 7.2 -8.4Q5 -12.6 .4 -11.8Q-5.6 -11.4 -6 -5Z',
-                curls,
+                'M10 -11Q2 -14.400 -2.200 -8.400Q-4.400 -2 0 5.200Q4 7.800 7.200 4.800Z',
+                skin,
                 0.5,
             )
-            line(
-                'M-8 -4.4Q-9.4 -6.6 -7 -8M-6.6 -10Q-5.6 -12 -3.4 -11.6M-1 -13.4Q1.4 -14 2.6 -12.6M4 -12.8Q6 -12.4 5.8 -10.4',
-                '#ded8dc',
-                1,
-            )
-            ctx.globalAlpha = 0.5
-            disc(4.8, -3, 2.3, '#dff2ff', 0)
-            ctx.globalAlpha = 1
-            line(circle(4.8, -3, 2.3), '#7a3a52', 0.9)
-            line('M2.4 -3.4L-1.6 -4', '#7a3a52', 0.9)
-            disc(5, -3, 0.8, M.ink, 0)
-            line('M3 1.8Q5 3.6 6.6 1.4', '#b53f4e', 1.2)
-            line('M-2.4 -5.4Q-1.6 -15.8 2 -15.4', M.ink, 2.6)
-            line('M-2.4 -5.4Q-1.6 -15.8 2 -15.4', '#4b4656', 1.4)
-            shape('M-5 -5Q-5 -7.4 -2.4 -7.4Q.2 -7.4 .2 -5V-.6Q.2 1.8 -2.4 1.8Q-5 1.8 -5 -.6Z', skin)
-            line('M-3.6 -5Q-3.4 -6 -2.200 -6.2', '#ffffff', 0.9)
-        },
-    },
-    torso: {
-        size: [32, 36],
-        pivot: { x: 16, y: 19 },
-        draw({ ctx, skin, shape, line, disc }) {
-            shape('M-1.6 -15.4H3V-11H-1.6Z', PALE)
-            shape('M-4 -13.4Q1 -15 5 -12.6L6.4 4Q0 5.6 -6 4Z', '#f4ece0')
+            shape('M9.600 -9.400Q3.400 -12 .2 -7.400Q-1.600 -2 1.600 4.200Q4 6 7 4Z', '#17111d', 0)
             shape(
-                'M-5.8 -12.8Q-2.4 -15.4 0 -13.8L-.4 -4L.6 5.4Q-4 6.4 -7.2 4.8Q-7.8 -5 -5.8 -12.8Z',
-                tube(ctx, skin, 8),
+                'M1 -5.400Q1.400 -10.800 6.200 -11Q11 -10.400 10.800 -5Q10.600 -2.600 9.600 -1.600L9.400 2.400Q7.200 4.400 4 3.400L3.400 .4Q.8 -1.400 1 -5.400Z',
+                BONE,
             )
-            shape('M3.2 -13.8Q5.4 -13.4 6 -11.4Q7.8 -4 7.4 4.8L4.4 5.4L4 -4Z', skin)
-            line('M-7 3Q-4 4.4 .4 3.8M4.4 3.8L7.4 3', shade(skin, -0.36), 0.9)
-            line('M-4.6 -11.4Q-6 -5 -5.6 2', shade(skin, 0.42), 0.9)
-            for (const y of [-7.6, -4, -0.4]) disc(-0.6, y, 0.7, '#f7e7b8', 0.35)
-            for (const [x, y] of [
-                [-1.4, -12.2],
-                [0, -11.2],
-                [1.6, -10.9],
-                [3, -11.5],
-            ] as const)
-                disc(x, y, 0.75, '#ffffff', 0.35)
-        },
-    },
-    gear: {
-        size: [20, 22],
-        pivot: { x: 13, y: 3 },
-        at: { x: -4.4, y: -3 },
-        draw({ shape, line, disc }) {
-            line('M1 -1Q-6 -1 -7.4 6', M.ink, 2)
-            line('M1 -1Q-6 -1 -7.4 6', '#8c5a3e', 1)
-            shape('M-11 5.4H-.4L.6 14.6Q-5.6 16.4 -12 14.6Z', '#8c5a3e')
-            line('M-10 6.8H-1.6', '#c79068', 1)
-            shape('M-11.2 5.2H-.2L-.8 9.4Q-5.6 11 -10.600 9.4Z', '#a06a48', 0.6)
-            disc(-5.6, 9.8, 1, M.goldHi, 0.4)
-        },
-    },
-}
-
-const purist: MetalLook = {
-    girth: 1,
-    kit: (skin) => ({
-        tone: CORPSE,
-        hand: '#2a2433',
-        sleeve: '#2f2a38',
-        band: '#1f1a28',
-        spikes: true,
-        cloth: '#37323f',
-        seam: skin,
-        shoe: '#29242f',
-        sole: '#6c6678',
-        lace: M.steel,
-    }),
-    head: {
-        size: [36, 36],
-        pivot: { x: 18, y: 24 },
-        draw(pen) {
-            const { shape, line, disc } = pen
-            face(pen, CORPSE)
-            shape(
-                'M1.800 -5.8Q4.6 -7.4 7 -5.4Q7.4 -3 6 -1.8L6.6 1.4L4.6 -1.2L3.4 .8L2.8 -1.8Q1.4 -3 1.8 -5.8Z',
-                '#17121c',
-                0,
-            )
-            disc(4.8, -3.6, 0.85, '#f4f1ea', 0)
-            line('M2.4 3.4Q4.4 1.6 6.8 2.4', '#17121c', 1.5)
-            line('M3 3.2L2.4 5M5 2.4V4.4', '#17121c', 0.8)
-            line('M-.6 -7.4L3 -8.2', '#17121c', 1)
-            shape(
-                'M-5.8 2.6Q-8.6 -12.4 .6 -13.4Q7.6 -13.4 7 -8.2Q2.4 -9.4 -.6 -6.4Q-2.6 -2 -1.8 5L-3.4 11L-6 9Z',
-                BLACK_HAIR,
-            )
-            line('M-4.8 -4Q-3.6 -10.6 2 -11.6M-4 5.4Q-4.8 -2 -2.4 -7', BLACK_HI, 0.9)
-        },
-    },
-    hair: {
-        size: [24, 30],
-        pivot: { x: 17, y: 4 },
-        at: { x: -3.6, y: -5 },
-        draw({ shape, line }) {
-            shape(
-                'M3 -2Q-3.6 -4 -6 2Q-8.400 9 -8.4 21L-6 17.6L-4.6 23L-2.4 17Q1.6 10 3.4 4Z',
-                BLACK_HAIR,
-            )
-            line('M1 0Q-4 2 -5.6 9L-6.200 15M1.4 4Q-2.4 8 -3.8 16', BLACK_HI, 0.9)
-        },
-    },
-    hairTip: {
-        size: [14, 16],
-        pivot: { x: 8, y: 3 },
-        at: { x: -5, y: 15 },
-        draw({ shape, line }) {
-            shape('M-3.4 -1Q.4 -2 3 0L1.6 6L.4 4.6L-1.4 11L-2.6 6.4L-4.6 9Z', BLACK_HAIR, 0.7)
-            line('M-1.6 .4L-2.8 6.2', BLACK_HI, 0.8)
-        },
-    },
-    torso: {
-        size: [36, 36],
-        pivot: { x: 18, y: 20 },
-        draw(pen) {
-            const { ctx, skin, shape, line, disc } = pen
-            shape(
-                'M-6 -12.8Q0 -15.6 5.4 -12.8Q7.4 -7 6.4 2Q0 3.8 -6.6 2Q-7.6 -7 -6 -12.8Z',
-                tube(ctx, '#37323f', 9),
-            )
-            line('M-4.600 -11Q-6 -5 -5.4 .6', '#6a6278', 0.9)
-            shape('M-6 -12.6L-2 -14.2L6.6 -1.4L6.200 2.4L3 2.4Z', skin, 0.7)
-            line('M-3 -12.4L5.4 .6', '#ffffff80', 0.7)
-            for (const [x, y] of [
-                [-5, -9],
-                [-3.2, -5.6],
-                [-1, -2.2],
-            ] as const)
-                disc(x, y, 0.7, M.steelHi, 0.3)
-            for (const [x, a] of [
-                [-7.6, -0.7],
-                [-4.6, -0.3],
-                [3.8, 0.3],
-                [6.8, 0.7],
-            ] as const) {
-                ctx.save()
-                ctx.translate(x * 0.8, -12.4 + Math.abs(x) * 0.12)
-                ctx.rotate(a)
-                shape('M-1.3 .8L0 -5.6L1.3 .8Z', M.steelHi, 0.6)
-                ctx.restore()
-            }
-            for (let x = -6; x <= 6; x += 1.7)
-                shape(`M${x - 0.6} .4h1.2v3.200l-.6 .9l-.6 -.9Z`, M.gold, 0.35)
-        },
-    },
-    gear: {
-        size: [24, 34],
-        pivot: { x: 16, y: 4 },
-        at: { x: -3.6, y: -11.6 },
-        draw({ ctx, skin, shape, line }) {
-            shape(
-                'M4 -1.6Q-3 -3.4 -5.6 2Q-10 12 -12 25L-9 22.4L-7.4 26.4L-4.6 22.6L-2.6 26L-.6 21.6L2 23Q4.6 10 4.6 2Z',
-                tube(ctx, skin, 12),
-            )
-            line('M-3.6 2Q-7 12 -8 21M0 2Q-2.6 12 -2.8 21', shade(skin, -0.4), 0.9)
-        },
-    },
-}
-
-const roadie: MetalLook = {
-    girth: 1.1,
-    kit: (skin) => ({
-        tone: RUDDY,
-        hand: RUDDY,
-        sleeve: undefined,
-        band: skin,
-        cloth: '#7d7758',
-        shorts: true,
-        seam: '#a59e78',
-        shoe: '#8f6238',
-        sole: '#3a2c26',
-        lace: M.goldHi,
-    }),
-    head: {
-        size: [36, 36],
-        pivot: { x: 16, y: 23 },
-        draw(pen) {
-            const { skin, shape, line, disc } = pen
-            face(pen, RUDDY)
-            shape(
-                'M-4.6 -1.600Q-3 1 .6 .4Q4.6 -.8 7.4 1Q9 7.4 3.4 11Q-4 9.600 -4.6 -1.6Z',
-                '#a8552a',
-            )
-            line('M-1.6 3Q-.6 7 2.2 9M1.8 3.6Q2.4 6.4 4 8M5 3.6L5.6 6', '#e0884c', 0.9)
-            line('M2.6 2.4Q4.6 3 6.4 2', '#5a2418', 1)
-            line('M2.6 -5.4L6.4 -5.2', '#a8552a', 1.4)
-            shape('M-6.2 -5.200Q-6.4 -12.6 1 -12.8Q7 -12.4 7.4 -7.6L-3.4 -5.6Z', skin)
-            shape('M-5.2 -7.4Q-11 -8 -11.4 -4.8Q-8 -3.6 -5 -4.8Z', skin)
-            line('M-3.6 -9.6Q-1 -11.6 3 -11.4', '#ffffff80', 0.9)
-            disc(-2.4, -1.8, 2.1, '#2a2433')
-            line('M-2.4 -.4Q1.4 2.4 6.6 .2', '#2a2433', 1.1)
-            disc(7, 0, 0.9, '#2a2433', 0.3)
+            line('M2.600 -7.800Q3.800 -9.800 6.400 -9.800', '#ffffff', 1)
+            disc(4.6, -5, 1.8, '#17111d', 0)
+            disc(8.8, -5, 1.4, '#17111d', 0)
+            line('M4.400 -3.200L4 1.400M8.800 -3.400V-.6', '#a81f33', 0.9)
+            shape('M7 -2.800L8 -1L6.400 -1Z', '#17111d', 0)
+            line('M4.400 1.800Q6.600 1 9 1.600', '#5b4a50', 0.8)
+            line('M-7.400 2Q-10 -7 -4.800 -13.400Q0 -17.400 6 -15', LEATHER_HI, 1)
         },
     },
     torso: {
         size: [34, 36],
-        pivot: { x: 17, y: 19 },
-        draw(pen) {
-            const { ctx, skin, shape, line, disc } = pen
+        pivot: { x: 17, y: 20 },
+        draw({ ctx, skin, shape, line }) {
             shape(
-                'M-6.4 -12.8Q0 -15.6 6 -12.8Q9.400 -6 9 1.4Q0 4.2 -7.4 1.8Q-8 -7 -6.4 -12.8Z',
-                tube(ctx, skin, 10),
+                'M-6.200 -12.800Q0 -16 5.800 -12.800Q7.800 -6 7 3.600Q0 5.600 -7 3.600Q-8 -6 -6.200 -12.800Z',
+                tube(ctx, LEATHER, 10),
             )
-            line('M-4.8 -11Q-6.2 -5 -6 .4', shade(skin, 0.42), 0.9)
-            line('M-1 -8.4H5.6M.4 -6H4.4', '#1d1824', 1.6)
-            line('M-7.4 1.2Q0 3.8 8.8 1', M.ink, 2.6)
-            line('M-7.4 1.2Q0 3.8 8.8 1', '#6b4a3c', 1.5)
-            disc(-3.2, 4.4, 2.9, '#d9d6cf')
-            disc(-3.2, 4.4, 1.2, '#4a4552', 0.5)
-            line('M4.4 3L4 7M5.6 3L6.2 6.6', M.goldHi, 1)
+            line('M.6 -10.600V.6', BONE, 1.5)
+            line(
+                'M-4.400 -9.200Q-1.600 -10.400 0 -8.800M-4.800 -6Q-1.600 -7.400 0 -5.800M-4.400 -2.800Q-1.600 -4.200 0 -2.600M5.200 -9.200Q2.800 -10.400 1.200 -8.800M5.600 -6Q2.800 -7.400 1.200 -5.800M5.200 -2.800Q2.800 -4.200 1.200 -2.600',
+                BONE,
+                1.2,
+            )
+            shape('M-7.200 .8Q0 3.200 7.200 .8V4Q0 6 -7.200 4Z', skin, 0.7)
+            shape(
+                'M-6.200 -12.400Q0 -9.400 5.800 -12.600L6 -9.800Q0 -6.800 -6.600 -9.800Z',
+                skin,
+                0.7,
+            )
+            line('M-4.800 -11Q0 -9 4.400 -11', shade(skin, 0.45), 0.7)
+        },
+    },
+    gear: {
+        size: [20, 30],
+        pivot: { x: 14, y: 4 },
+        at: { x: -4.4, y: -10.6 },
+        draw({ ctx, skin, shape, line }) {
+            shape(
+                'M3 -2.400Q-4 -3 -6 2Q-8.600 9 -11 17L-8.400 16.600L-8 19L-5.600 16.600L-4 19Q-1.600 10 3 3Z',
+                tube(ctx, skin, 9),
+            )
+            line('M-7.600 8.600L-3 10.200M-9 13L-4.200 14.400', '#17121d', 1.6)
         },
     },
 }
 
 export const METAL_LOOKS = [
-    resizeLook(screamer, 0.9, 0.94),
-    resizeLook(shredder, 0.9, 0.95),
-    resizeLook(reaper, 0.88, 0.9),
-    resizeLook(mum, 0.88, 0.94),
-    resizeLook(purist, 0.9, 0.94, 0.82),
-    resizeLook(roadie, 0.92, 0.96),
+    resizeLook(frontman, 0.92, 0.94),
+    resizeLook(widow, 0.92, 0.94),
+    resizeLook(fallen, 0.92, 0.94, 0.86),
+    resizeLook(reaper, 0.92, 0.92),
 ]
 
-function face({ ctx, shape, disc }: LookPen, tone: string) {
+function face({ ctx, shape }: LookPen, tone: string) {
     shape(
-        'M-4.6 -4Q-4.6 -10 1 -10Q6.6 -10 6.4 -3.6L8 -.8L6.4 0Q6.2 5 1.2 5.2Q-4.6 4 -4.6 -4Z',
+        'M-4.6 -4Q-4.6 -10 1 -10Q6.6 -10 6.4 -3.6L7.8 -.8L6.4 0Q6.2 4.6 1.6 5.2Q-4.6 4 -4.6 -4Z',
         hGradient(ctx, -5, 8, [
             [0, shade(tone, -0.22)],
             [0.5, tone],
@@ -503,21 +387,30 @@ function face({ ctx, shape, disc }: LookPen, tone: string) {
         ]),
     )
     shape('M-2.8 -3.4Q-5 -4.6 -5 -2.2Q-4.6 0 -2.6 -.6Z', shade(tone, -0.12), 0.5)
-    disc(4.6, -3.4, 0.95, M.ink, 0)
 }
 
-function wings({ ctx, line, disc }: LookPen, x: number, y: number, size: number, color: string) {
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(size, size)
-    line(
-        'M0 -1Q-3.4 -4.6 -5.6 -3.4M0 .4Q-3 -2 -5.2 -.8M0 1.8Q-2.4 .4 -4.2 1.6M0 -1Q3.4 -4.6 5.6 -3.4M0 .4Q3 -2 5.2 -.8M0 1.8Q2.4 .4 4.2 1.6',
-        color,
-        1.3,
+function sadEye({ shape, line, disc }: LookPen) {
+    shape(
+        'M2 -3.800Q4.400 -6 6.800 -3.800Q6.200 -1.400 4.400 -1.200Q2.600 -1.600 2 -3.800Z',
+        '#3a2f44',
+        0,
     )
-    disc(0, -0.4, 1.7, color, 0)
-    line('M0 1V4.6', color, 1.8)
-    ctx.restore()
+    disc(4.8, -3.3, 1.15, '#ffffff', 0)
+    disc(5.1, -3.2, 0.7, M.ink, 0)
+    line('M2 -4.200Q4.400 -5.600 6.800 -3.900', M.ink, 0.9)
+}
+
+function jacket({ shape, line, disc }: LookPen) {
+    shape(
+        'M-6.200 -12.400Q-3.400 -15.400 -1.800 -14.400L-2.800 -8L-.8 -1.600L-1.600 2.400Q-4 3 -6.800 1.600Q-7.600 -6 -6.200 -12.400Z',
+        LEATHER,
+    )
+    shape(
+        'M3.600 -14Q5.800 -13.800 6.200 -11.600Q7.400 -6 6.400 1.600L4.200 2.200L3.800 -4L4.400 -9Z',
+        LEATHER,
+    )
+    line('M-5.400 -11Q-6.400 -5 -6 .4M-2.600 -12.600L-3.600 -8L-1.800 -2', LEATHER_HI, 0.8)
+    for (const y of [-1.8, 0.2]) disc(-5, y, 0.55, M.steelHi, 0.2)
 }
 
 function belt({ shape, line }: LookPen, half: number, y: number, color: string) {

@@ -11,7 +11,6 @@ export const materials = {
     wedding: ['sponge', 'fondant', 'macarons', 'chocolate'],
     buzzer: ['padding', 'maple', 'truss', 'marquee'],
     blastbeat: ['stone', 'case', 'heads', 'drumskin'],
-    breakdown: ['stone', 'case', 'log', 'heads'],
     coral: ['reef', 'nacre', 'timber', 'branches', 'mosaic'],
 }
 

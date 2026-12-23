@@ -3,13 +3,13 @@ import { circle } from './draw'
 import { M } from './palette'
 
 export const METAL_WEAPON_NAMES = [
-    'Mic Stand',
+    'Thorns',
     'Double Kick',
-    'Pig Squeal',
-    'Energy Drink',
+    'Heartbreak',
+    'Poison',
     'Half Stack',
-    'Pinch Harmonic',
-    'Keytar',
+    'Black Rose',
+    'Love Letters',
     'Feedback',
     'Breakdown',
 ]
@@ -21,19 +21,24 @@ const arsenal = [
         null,
         ({ shape, line, disc }) => {
             shape('M.8 3.6Q4 2.6 4 10Q4 17.4 .8 16.4Z', M.tolex)
-            shape('M3 8.8H25V11.2H3Z', M.steel)
-            line('M4 9.5H24', M.steelHi, 0.7)
-            shape('M14 8H18V12H14Z', M.tolex)
-            line('M7 8.400L10 11.600M10.400 8.4L13.4 11.6M20 8.4L22.4 11.6', M.crimson, 1.3)
+            shape('M3.600 8.8H25V11.2H3.600Z', '#4a4458')
+            line('M4.600 9.5H24', M.steelHi, 0.7)
+            line('M4 9.600Q6.600 5.600 9.400 10T15 10T20.400 10T25 9', M.ink, 2.6)
+            line('M4 9.600Q6.600 5.600 9.400 10T15 10T20.400 10T25 9', '#5f7a52', 1.3)
+            line(
+                'M6.600 7.200L5.800 4.800M12.200 12.200L13 14.600M17.600 7.600L18.400 5.200M22.600 11.600L22 14',
+                M.ink,
+                1.5,
+            )
+            roseMark(shape, line, 11.4, 7.4, 3.4)
             shape('M24.4 8.2L32 7V13L24.4 11.8Z', M.tolex)
-            line('M25.6 9.200L31 8.4', M.tolexHi, 0.9)
             disc(35, 10, 4, M.steel)
             line(
                 'M32.4 7.6L37.4 12.6M32 10.200L35 13.200M35 6.8L38.2 10M33 12.4L37.600 7.6M31.8 10L35 6.600',
                 M.steelDark,
                 0.6,
             )
-            line('M33.4 7.6Q34.6 6.8 36 7.2', '#ffffff', 0.9)
+            roseMark(shape, line, 27.6, 9.6, 4)
         },
         { reach: 15, tall: 1 },
     ),
@@ -66,42 +71,54 @@ const arsenal = [
         { tall: 1 },
     ),
     design(
-        8,
+        9,
         25,
         20,
         ({ shape, line, disc }) => {
-            shape('M5 13H9.4L8.6 19.6H4.8Z', M.tolex)
-            shape('M7.4 2.4L6 -3Q11 -3.4 12.8 .8Z', M.pigDark)
-            shape('M3 9Q2.600 .2 12 -.2Q19 .4 21 5L22 14Q17 18.200 10 17.4Q3.6 16 3 9Z', M.pig)
-            shape('M11 1.800L11.4 -4Q17 -2.8 17 2.4Z', M.pig)
-            line('M12.800 .6L13 -1.800Q15 -.8 15.200 1.400', M.pigHi, 1)
-            line('M5.4 8Q6 3.2 10 2', M.pigHi, 1.4)
-            line('M14.2 5.200L18.4 4.6', M.pigDark, 1.3)
-            disc(16.6, 7, 1.1, M.ink)
-            line('M16.800 6.6h.1', '#ffffff', 0.8)
-            shape('M20.4 4.4Q26 3 27 5V14.4Q25.6 16.200 21 14.8Q19.4 9.6 20.4 4.4Z', M.pigHi)
-            disc(23.8, 8, 1.1, M.pigDark, M.pigDark)
-            disc(23.8, 11.8, 1.1, M.pigDark, M.pigDark)
-            line('M13 13.800Q16.4 15.6 19.4 13.8', M.pigDark, 1.2)
-            line('M29.6 5.6Q31.6 10 29.6 14.4M32 3.8Q34.8 10 32 16.2', M.pigHi, 1.2)
-            line('M3.4 10.4Q.6 10.2 .9 7.600Q2 5.8 2.900 7.4Q2.6 8.8 1.900 8', M.pigDark, 1.2)
+            shape('M7 14H11.4L10.6 20.600H6.800Z', M.tolex)
+            shape('M20 6.200H30V13.800H20Z', M.steel)
+            line('M21 7.400H29', M.steelHi, 1)
+            shape('M29.400 4.400L35 2.600V17.400L29.400 15.600Z', '#3b3448')
+            shape('M35 2.600Q36.800 10 35 17.400Q33.200 10 35 2.600Z', '#17111d')
+            shape(
+                'M12.500 20Q-.6 11.600 1.400 3.600Q3.600 -3 9.400 -1.400Q11.800 -.6 12.700 1.800Q14.600 -2.800 19 -2.400Q24.600 -1.200 24.200 5Q23.400 13 12.500 20Z',
+                '#c8263e',
+            )
+            line('M3.800 6Q3.800 1.200 7.600 .8M21.800 5.600Q21 11 14.600 15.800', '#ff8e98', 1.5)
+            line('M12.600 1.600L9.400 5.800L14.600 9L10.600 13L13 18.600', M.ink, 2.2)
+            line('M12.600 1.600L9.400 5.800L14.600 9L10.600 13L13 18.600', '#5e0f22', 0.9)
+            line('M4 13.600L7 11.200M5.600 15L8.400 12.600M4.600 11.800L8 14.800', M.boneHi, 0.9)
+            disc(17.8, 2.6, 0.9, '#ffffff', '#ffd0d4')
         },
-        { tall: 5 },
+        { tall: 4 },
     ),
     design(
         9,
         14,
         17,
         ({ shape, line, disc }) => {
-            shape('M7.4 3H18.6L20 5V16L18.6 18H7.4L6 16V5Z', '#23202b')
-            shape('M7 1.600H19L18.6 3.4H7.4Z', M.steelHi)
-            shape('M7.400 17.600H18.600L18 19.4H8Z', M.steel)
-            line('M10 1.4Q13 -.4 16 1.4', M.steelDark, 1)
-            line('M7.800 5.4V15.6', '#6a6278', 1.3)
-            shape('M14.6 5.2L9.600 11H12.6L11 16L17 9.4H13.6Z', M.acid, M.ink, 0.6)
-            line('M18.400 5.600V15', '#0f0c14', 1)
-            disc(20.4, 1, 1.1, '#f4ffd8', M.acid)
-            disc(22.2, 4, 0.8, '#f4ffd8', M.acid)
+            shape(
+                'M10.600 1H15.400V6Q20.600 8 20.600 13Q20.400 19 13 19.200Q5.600 19 5.400 13Q5.400 8 10.600 6Z',
+                '#4c3a70',
+            )
+            shape(
+                'M7 12.400Q10 10.800 13 12.400T19 12.200Q19.400 17.800 13 17.800Q6.800 17.800 7 12.400Z',
+                '#8ed83c',
+                '#8ed83c',
+                0.3,
+            )
+            shape('M10 -2.200H16V1.600H10Z', '#a8744c')
+            line('M8 10.400Q8.600 8.400 11 7.400', '#c9b4f0', 1.3)
+            shape(
+                'M10 12.600Q10 9.600 13 9.600Q16 9.600 16 12.600Q16 14 14.800 14.400V16H11.200V14.400Q10 14 10 12.600Z',
+                M.boneHi,
+                M.ink,
+                0.7,
+            )
+            disc(11.9, 12.6, 0.6, M.ink)
+            disc(14.1, 12.6, 0.6, M.ink)
+            disc(18, -0.8, 1, '#e4ffb0', '#8ed83c')
+            disc(20.2, 2, 0.7, '#e4ffb0', '#8ed83c')
         },
         { tall: 3 },
     ),
@@ -146,42 +163,49 @@ const arsenal = [
             for (let x = 24; x < 38; x += 2.3) line(`M${x} 8.600V11.400`, M.steelHi, 0.6)
             shape(
                 'M14 6.6L1 -6Q2 3.2 6 9.6Q2.4 14.8 1.2 23L15.6 14L23.400 13.200V6.800Z',
-                '#f2eee6',
+                '#b3182f',
             )
             line('M3.4 -2Q5 4.4 8.8 9.6Q5.4 14.4 4 19.4', M.ink, 0.9)
             line('M4 -2.400L14.400 7.600H22', '#ffffff', 1)
             line('M5.4 1.4L13.600 8.600M5.600 17.600L13.800 12.400', M.ink, 0.8)
             shape('M13 7.200H15.600V12.800H13Z', M.ink)
             shape('M18.200 7.400H20.200V12.600H18.200Z', M.ink)
+            roseMark(shape, line, 7.4, 9.8, 3.6)
             disc(8.4, 14.2, 0.9, M.gold)
             disc(10.8, 13, 0.9, M.gold)
-            shape('M37.400 7.800L45.600 4.600L42.400 10L44 14.400L37.400 12.200Z', '#f2eee6')
+            shape('M37.400 7.800L45.600 4.600L42.400 10L44 14.400L37.400 12.200Z', '#b3182f')
             for (const x of [39.4, 41.6]) line(`M${x} 6.600V5M${x} 13V14.600`, M.steelDark, 1.2)
-            line('M12.200 9.400H42M12.200 10.700H41.600', M.crimson, 0.55)
+            line('M12.200 9.400H42M12.200 10.700H41.600', M.steelHi, 0.55)
         },
         { tall: 7 },
     ),
     design(
         9,
-        26,
-        26,
+        23,
+        21,
         ({ shape, line, disc }) => {
-            shape('M1 3.400L5 2.400H22.400L24 4.400V15.400L20.400 16.800H4L.8 14Z', '#7a2fa8')
-            line('M2.800 4.600L5.400 3.800H21.600', '#d8a4ff', 1.1)
-            shape('M4.400 7.200H22.600V15H4.400Z', '#fbf7ee', M.ink, 0.7)
-            for (let x = 7; x < 22; x += 2.6) line(`M${x} 7.400V14.800`, '#6a6278', 0.5)
-            for (const x of [7, 9.6, 14.8, 17.4, 20]) line(`M${x} 7.600V11.400`, M.ink, 1.5)
-            for (const [x, c] of [
-                [7, '#ff6a7a'],
-                [10, M.goldHi],
-                [13, '#7af0d8'],
-            ] as const)
-                disc(x, 5.4, 0.8, c)
-            shape('M23.600 7.600H33V12.400H23.600Z', '#5a1f80')
-            line('M25 8.800H32', '#b678e8', 0.9)
-            shape('M32.400 6.200H35L36.400 10L35 13.800H32.400Z', M.steelHi)
+            shape('M7.600 13H12L11.200 19.600H7.200Z', M.tolex)
+            shape('M2 2H24V6H2Z', '#3b3448')
+            shape('M1 4.600H25V16H1Z', '#cfc2b4')
+            shape('M2 1.400H26V13H2Z', '#efe4d4')
+            shape('M3 -.8H27V11H3Z', '#fbf4e8')
+            line(
+                'M3.600 -.2L15 6.400L26.400 -.2M3.600 10.400L11.400 4.600M26.400 10.400L18.600 4.600',
+                '#b9a792',
+                0.9,
+            )
+            shape(
+                'M15 9.200Q10.600 6 11.400 3.600Q12.600 1.600 14.200 2.600L15 3.600L15.800 2.600Q17.600 1.600 18.600 3.600Q19.200 6 15 9.200Z',
+                '#c8263e',
+                M.ink,
+                0.7,
+            )
+            shape('M20.600 -1.200H23.200V16.400H20.600Z', '#7c1a30', M.ink, 0.6)
+            shape('M26 6.800H32V13.200H26Z', '#3b3448')
+            line('M27 8H31.400', M.tolexHi, 0.9)
+            disc(31.4, 10, 1.2, '#ffb8c8')
         },
-        { tall: 0 },
+        { tall: 2 },
     ),
     design(
         9,
@@ -191,11 +215,11 @@ const arsenal = [
             shape('M7 14.400H11.4L10.600 20H6.600Z', M.tolex)
             line('M6 1.800Q11 -2.200 16 1.800', M.ink, 2.6)
             line('M6 1.800Q11 -2.200 16 1.800', M.tolexHi, 1.2)
-            shape('M1 2H20V15.400H1Z', '#d9662a')
-            line('M2.400 3.200H18.800', '#ffb27a', 0.9)
-            shape('M2.600 6H15V14H2.600Z', M.tolex, M.ink, 0.6)
-            line(circle(8.8, 10, 3.2), '#7a7286', 0.9)
-            disc(8.8, 10, 1.1, '#7a7286')
+            shape('M1 2H20V15.400H1Z', '#2f2838')
+            line('M2.400 3.200H18.800', '#7d7294', 0.9)
+            shape('M2.600 6H15V14H2.600Z', '#7c1a30', M.ink, 0.6)
+            line(circle(8.8, 10, 3.2), '#d2485a', 0.9)
+            disc(8.8, 10, 1.1, '#d2485a')
             for (const x of [4.4, 7.6, 10.8]) disc(x, 4.5, 0.7, M.bone)
             disc(17.4, 5, 0.9, '#ff4a4a')
             shape('M19.600 8.200H23V11.800H19.600Z', M.steel)
@@ -258,4 +282,13 @@ export function winged(
     disc(x - 1.5 * s, y - 0.6 * s, 0.75 * s, M.ink)
     disc(x + 1.5 * s, y - 0.6 * s, 0.75 * s, M.ink)
     line(at('M-0.8 2.6L-0.8 4M0.8 2.6L0.8 4'), M.ink, 0.6)
+}
+
+function roseMark(shape: Pen['shape'], line: Pen['line'], x: number, y: number, r: number) {
+    shape(circle(x, y, r), '#c8263e', M.ink, 0.8)
+    line(
+        `M${x - r * 0.6} ${y - r * 0.2}q${r * 0.5} ${-r * 0.7} ${r} ${-r * 0.1}q${r * 0.1} ${r * 0.8} ${-r * 0.6} ${r * 0.6}q${-r * 0.4} ${-r * 0.3} 0 ${-r * 0.5}M${x - r * 0.7} ${y + r * 0.4}q${r * 0.7} ${r * 0.7} ${r * 1.4} ${-r * 0.1}`,
+        '#6a1024',
+        0.7,
+    )
 }

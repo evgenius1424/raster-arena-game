@@ -5,19 +5,20 @@ import { M } from './palette'
 
 export const metalItem = collection<ItemId>(M.ink, {
     health5: [
-        17,
-        13,
+        20,
+        14,
         ({ shape, line }) => {
-            for (const [x, y] of [
-                [1, 1.4],
-                [9, 3.4],
-            ] as const) {
-                shape(
-                    `M${x} ${y + 3}Q${x} ${y} ${x + 3} ${y}Q${x + 6} ${y} ${x + 6} ${y + 3}L${x + 6.6} ${y + 8}H${x - 0.2}Z`,
-                    '#ff9a4a',
-                )
-                line(`M${x + 1.6} ${y + 2.6}V${y + 6.4}`, '#ffd9b0', 1)
-            }
+            shape(
+                'M3.600 4.400L13.600 1.200Q17.600 .6 18.600 4Q19.200 7.800 15.800 9.200L6 12.600Q2 13.400 1.200 9.800Q.8 6 3.600 4.400Z',
+                '#e8b89a',
+            )
+            shape('M7 3.600L12.600 1.800L14.600 9.400L8.800 11.200Z', '#fbeadc', M.ink, 0.5)
+            shape(
+                'M11 9Q8 7 8.400 5.400Q9.400 4.200 10.400 5Q11.200 3.800 12.600 4.600Q13.200 6.400 11 9Z',
+                '#c8263e',
+                M.ink,
+                0.4,
+            )
         },
     ],
     health25: [
@@ -31,60 +32,43 @@ export const metalItem = collection<ItemId>(M.ink, {
                 '#bfe6ff',
             )
             line('M3.400 9V19', '#ffffff', 1.2)
-            shape('M1.600 11H12.400V18H1.600Z', '#4aa0e8', M.ink, 0.6)
-            cross(pen, 7, 14.5, 2.6)
+            shape('M1.600 11H12.400V18H1.600Z', '#fbf4e8', M.ink, 0.6)
+            heart(pen, 7, 14.7, 3)
         },
     ],
     health50: [
         26,
-        16,
-        ({ shape, line, disc }) => {
+        21,
+        (pen) => {
+            const { shape, line } = pen
             shape(
-                'M2 7Q1 2 7 1.600L20 3Q25 4 24.600 8Q25 13 19 14L6 14.600Q1.400 14 2 7Z',
-                '#ecd3a0',
+                'M7 9Q5.400 3.400 9.600 1.200Q11.600 4 14.600 1.400Q19.600 3.600 18.600 9Z',
+                '#ffffff',
             )
-            for (const [x, y] of [
-                [16, 5],
-                [19, 9.6],
-                [15, 11.4],
-                [18.6, 5.4],
-            ] as const)
-                disc(x, y, 0.5, '#b98850', '#b98850')
-            shape(
-                'M1.600 7Q1 2 7 1.600L12.400 2.200L11 14.400L6 14.600Q1.200 14 1.600 7Z',
-                M.steelHi,
-            )
-            line('M4 4.600L8.400 3.400M4 8L10 6.800M4.600 11.600L10 10.600', M.steelDark, 0.8)
-            shape(
-                'M21 4.400Q25 5 24.600 8.200Q24.600 12.400 21.400 13Q19.800 8.600 21 4.400Z',
-                '#7dbb4a',
-                M.ink,
-                0.7,
-            )
-            disc(22.6, 7, 0.7, '#e0503c', '#e0503c')
-            disc(22.8, 10, 0.7, '#3a2a26', '#3a2a26')
+            line('M10 3.600Q9 6 10 8.600M14.400 3.400Q15.600 6 14.600 8.600', '#b9b0cc', 0.8)
+            shape('M1.600 8H24.400V20H1.600Z', '#5a3c78')
+            shape('M6 7.400H20V9.400H6Z', '#1d1528', M.ink, 0.5)
+            line('M3 10.200H23', '#a486c8', 0.9)
+            heart(pen, 13, 14.8, 4)
         },
     ],
     health100: [
-        30,
-        27,
+        34,
+        24,
         (pen) => {
             const { shape, line, disc } = pen
-            line('M9 8Q9 2 15 2Q21 2 21 8', M.ink, 3.4)
-            line('M9 8Q9 2 15 2Q21 2 21 8', '#f2efe8', 1.7)
-            shape('M2 10Q2 7 5 7H25Q28 7 28 10V24Q28 26 26 26H4Q2 26 2 24Z', '#5a86d8')
-            line('M4.400 9.400H25.600', '#c0d8ff', 1.3)
-            shape('M2 14.600H28V17H2Z', '#f2efe8', M.ink, 0.6)
-            shape('M12.600 13.400H17.400V18.400H12.600Z', M.steelHi)
-            shape(circle(15, 21.4, 0.1), '#ffffff')
-            cross(pen, 7.4, 21.4, 2.2)
             shape(
-                'M22.600 23.600L20 21Q19.400 19 21.200 19Q22.200 19 22.600 20Q23 19 24 19Q25.800 19 25.200 21Z',
-                '#ff6a7a',
-                M.ink,
-                0.6,
+                'M2.600 1.200H31.400Q32.800 1.200 32.800 2.600V21.400Q32.800 22.800 31.400 22.800H2.600Q1.200 22.800 1.200 21.400V2.600Q1.200 1.200 2.600 1.200Z',
+                '#2c2636',
             )
-            disc(15, 15.8, 0.6, M.ink)
+            line('M3 2.800H31', '#7d7294', 0.9)
+            shape('M4.600 4.600H29.400V16.600H4.600Z', '#fbf4e8', M.ink, 0.7)
+            shape('M4.600 4.600H29.400V8H4.600Z', '#c8263e', M.ink, 0.5)
+            line('M7 6.400H18', '#ffffff', 0.9)
+            shape('M9 9.600H25V14.600H9Z', '#1d1528', M.ink, 0.5)
+            for (const x of [11.6, 22.4]) disc(x, 12.1, 2, '#fbf4e8')
+            heart(pen, 17, 12.2, 2.2)
+            shape('M8 22.800L10 18.600H24L26 22.800Z', '#4a4258', M.ink, 0.7)
         },
     ],
     armor50: [
@@ -113,17 +97,19 @@ export const metalItem = collection<ItemId>(M.ink, {
         30,
         28,
         ({ shape, line, disc }) => {
-            shape('M9.600 2H20.400L26 5.600L23.600 26H6.400L4 5.600Z', '#5674a8')
-            shape('M9.600 2L15 9L20.400 2L18 1H12Z', '#33486e')
+            shape('M9.600 2H20.400L26 5.600L23.600 26H6.400L4 5.600Z', '#2f2838')
+            shape('M9.600 2L15 9L20.400 2L18 1H12Z', '#c8263e')
             line('M15 9V25.400', M.ink, 1.3)
-            line('M6 7L7.800 24', '#a8c0e8', 1.2)
-            line('M7 24.400H23', '#c89a5a', 1)
-            shape('M7.600 9.400H12.600V13.400H7.600Z', M.bone, M.ink, 0.6)
-            line('M8.600 12.400L10 10.400L11.600 12.400', M.crimson, 1)
-            disc(20, 11.4, 2.5, M.crimson)
-            line('M18.800 11.400H21.200M20 10.200V12.600', '#ffffff', 0.9)
-            shape('M8.200 16.600H13V20.800H8.200Z', '#e8b84a', M.ink, 0.6)
-            shape('M17.200 17H22.200L19.700 21.600Z', '#74d0b8', M.ink, 0.6)
+            line('M6 7L7.800 24', '#7d7294', 1.2)
+            line('M7 24.400H23', '#a4a8b8', 1)
+            disc(9.8, 11.6, 3.2, '#c8263e')
+            line(
+                'M8 11Q9.600 9.200 11.200 11Q11 13 9.400 12.600M9.800 14.800V20.400',
+                '#6a1024',
+                0.8,
+            )
+            line('M9.800 15V21M9.800 18L12 16.600', '#6f8a5c', 1.1)
+            line('M18 13H23M18 19H22.400', '#a4a8b8', 1)
             for (const x of [5.6, 24.4])
                 for (const y of [4.2, 6.6])
                     shape(`M${x - 1} ${y}L${x} ${y - 3}L${x + 1} ${y}Z`, M.steelHi, M.ink, 0.5)
@@ -166,8 +152,12 @@ export const metalItem = collection<ItemId>(M.ink, {
     ],
 })
 
-function cross({ line }: Pen, x: number, y: number, r: number) {
-    const path = `M${x - r} ${y}H${x + r}M${x} ${y - r}V${y + r}`
-    line(path, M.ink, r * 1.2)
-    line(path, '#ffffff', r * 0.68)
+function heart({ shape }: Pen, x: number, y: number, r: number) {
+    const at = (dx: number, dy: number) => `${x + dx * r} ${y + dy * r}`
+    shape(
+        `M${at(0, 1.1)}Q${at(-1.5, 0)} ${at(-1, -0.8)}Q${at(-0.4, -1.3)} ${at(0, -0.4)}Q${at(0.4, -1.3)} ${at(1, -0.8)}Q${at(1.5, 0)} ${at(0, 1.1)}Z`,
+        '#c8263e',
+        M.ink,
+        0.6,
+    )
 }

@@ -16,9 +16,9 @@ export const METAL_UI: UiTokens = {
 const butter = 0xfff0cc,
     ember = 0xff6a3a,
     flashlight = 0xfff2f2,
-    glitter = 0xd28cff,
+    glitter = 0xffb8c8,
     drink = 0x8fd8ff,
-    acid = 0xb6ea4a
+    acid = 0xa4e84a
 
 export const METAL_TERRAIN: TerrainStyle = {
     lava: {
@@ -64,7 +64,7 @@ export const METAL_FX: FxStyle = {
     explosion: {
         rocket: blast(38, 20, 140, 390, 0xfff3cc, ember, 0xa8372a),
         grenade: blast(38, 18, 128, 350, 0xf6ffd8, 0xa8d93c, 0x4f7a1c),
-        plasma: blast(12, 6, 70, 175, 0xfff4ff, glitter, 0x6a2fa8),
+        plasma: blast(12, 6, 70, 175, 0xfff4ff, glitter, 0xa8324c),
         bfg: blast(60, 32, 170, 460, 0xfff6d8, 0xff8f2c, 0xb52c34),
     },
     muzzle: {
@@ -88,12 +88,12 @@ export const METAL_FX: FxStyle = {
     debris: 0x6d5a52,
     scraps: [0xe6dcc8, 0xc62b3c, 0x2b2732, 0xa4a8b8],
     item: {
-        health5: 0xff9a4a,
-        health25: 0x6fc0ff,
-        health50: 0x8fcb5a,
-        health100: 0x5a86d8,
+        health5: 0xe8b89a,
+        health25: 0x9fd4ff,
+        health50: 0xa87ae0,
+        health100: 0xff5a70,
         armor50: 0xffd23f,
-        armor100: 0x6f92d8,
+        armor100: 0xc8506a,
         boost: 0xb65cff,
     },
 }

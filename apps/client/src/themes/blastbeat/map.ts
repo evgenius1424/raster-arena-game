@@ -4,10 +4,10 @@ import { paintContacts, surfaces } from '../grid'
 import { addProps, lampPool } from '../props'
 import { sceneryLayer } from '../scenery'
 import type { LiveMap, MapGrid, Point } from '../types'
-import { emblem, paintAbbey, paintGig } from './abbey'
+import { paintAbbey, paintGig } from './abbey'
 import { line, type Ctx } from './draw'
-import { paintLake, paintRoadside } from './lake'
-import { fadeBorder, mossCaps, paintMasonry, stageCaps, type Stonework } from './masonry'
+import { rose } from './flora'
+import { fadeBorder, paintMasonry, stageCaps, type Stonework } from './masonry'
 
 interface Scene {
     far(ctx: Ctx, map: MapGrid, rng: Rng): void
@@ -25,29 +25,14 @@ export const ABBEY: Scene = {
     near: paintGig,
     work: {
         material: 'blastbeat',
-        tones: ['#a89ca2', '#9c9098', '#b0a4a4', '#968a94', '#a4989a'],
-        mortar: '#2a1f2a',
-        deep: '#1a0e16',
+        tones: ['#8d8898', '#827d8e', '#969099', '#7d7889', '#888393'],
+        mortar: '#1d1728',
+        deep: '#130d1a',
         caps: stageCaps,
     },
 }
 
-export const LAKE: Scene = {
-    far: paintLake,
-    near: paintRoadside,
-    work: {
-        material: 'breakdown',
-        tones: ['#a3a79c', '#969b92', '#acae9e', '#8f968e', '#9da298'],
-        mortar: '#1c2a26',
-        deep: '#0c1f1c',
-        caps: mossCaps,
-    },
-}
-
-const HANGING = [
-    { width: 26, length: 46, weight: 0.4, paint: pennant },
-    { width: 40, length: 34, weight: 0.7, paint: cymbal },
-]
+const HANGING = [{ width: 26, length: 46, weight: 0.6, paint: pennant }]
 
 export function bakeScene({ far, near, work }: Scene) {
     return (map: MapGrid, seed: number, density: number, live?: LiveMap) => {
@@ -109,25 +94,10 @@ function parCan(ctx: Ctx, x: number, y: number) {
 function pennant(ctx: Ctx) {
     rect(ctx, '#17111a', 1, 0, 24, 2.6)
     fill(ctx, '#17111a', 'M2 2H24V42L13 36L2 42Z')
-    fill(ctx, '#7c1f30', 'M3 2.600H23V40L13 34.400L3 40Z')
+    fill(ctx, '#231b30', 'M3 2.600H23V40L13 34.400L3 40Z')
     line(ctx, '#c9b08a', 'M4.600 4.400V37M21.400 4.400V37', 0.8)
     ctx.save()
-    ctx.translate(13, 17)
-    ctx.scale(0.82, 0.82)
-    emblem(ctx, '#e6d4b4')
-    disc(ctx, '#7c1f30', -1.6, -0.6, 1)
-    disc(ctx, '#7c1f30', 1.6, -0.6, 1)
+    rose(ctx, 13, 14, 6.4)
+    line(ctx, '#8aa06c', 'M13 20V32M13 27L17 24M13 29L9 26.4', 1)
     ctx.restore()
-}
-
-function cymbal(ctx: Ctx) {
-    line(ctx, '#17111a', 'M20 0V24', 1.6)
-    line(ctx, '#8a8494', 'M20 0V24', 0.6)
-    fill(ctx, '#17111a', 'M1 27Q14 25 17 21.600H23Q26 25 39 27Q30 30.600 20 30.600Q10 30.600 1 27Z')
-    fill(
-        ctx,
-        '#c08f42',
-        'M2.600 26.800Q14 25.600 17.400 22.400H22.600Q26 25.600 37.400 26.800Q29 29.600 20 29.600Q11 29.600 2.600 26.800Z',
-    )
-    line(ctx, '#ffe2a0', 'M8 26.600Q15 26 18 23.600M12 28.200Q18 28.800 24 28.400', 0.7)
 }

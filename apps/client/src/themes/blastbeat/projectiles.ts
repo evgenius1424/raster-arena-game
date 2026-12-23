@@ -6,13 +6,24 @@ import { winged } from './weapons'
 
 export const metalProjectile = collection<ProjectileKind>(M.ink, {
     grenade: [
-        14,
-        18,
-        ({ shape, line }) => {
-            shape('M3 3H11L12.400 5V14L11 16H3L1.600 14V5Z', '#23202b')
-            shape('M2.800 1.400H11.200L11 3.200H3Z', M.steelHi)
-            shape('M3 15.400H11L10.400 17H3.600Z', M.steel)
-            shape('M8 4.600L4.400 9.400H6.600L5.400 13.800L10 8.400H7.400Z', M.acid, M.ink, 0.6)
+        16,
+        20,
+        ({ shape, line, disc }) => {
+            shape(
+                'M6 4H10V7Q14.600 8.600 14.600 13Q14.400 18.600 8 18.800Q1.600 18.600 1.400 13Q1.400 8.600 6 7Z',
+                '#4c3a70',
+            )
+            shape(
+                'M2.800 12.600Q5.400 11 8 12.600T13.200 12.400Q13.600 17.400 8 17.400Q2.600 17.400 2.800 12.600Z',
+                '#8ed83c',
+                '#8ed83c',
+                0.3,
+            )
+            shape('M5.400 1.200H10.600V4.600H5.400Z', '#a8744c')
+            line('M3.600 11Q4 9.400 6 8.600', '#c9b4f0', 1)
+            disc(8, 13, 2.2, M.boneHi)
+            disc(7.2, 13, 0.4, M.ink)
+            disc(8.9, 13, 0.4, M.ink)
         },
     ],
     rocket: [
@@ -31,16 +42,17 @@ export const metalProjectile = collection<ProjectileKind>(M.ink, {
         },
     ],
     plasma: [
-        14,
-        16,
-        ({ shape, line, disc }) => {
-            line('M8 12V2.400Q11.600 3.600 11.400 7.400', M.ink, 3.2)
-            line('M8 12V2.400Q11.600 3.600 11.400 7.400', '#e2b0ff', 1.6)
+        20,
+        15,
+        ({ shape, line }) => {
+            shape('M1.600 2.400H18.400V12.800H1.600Z', '#fbf4e8')
+            line('M2.200 3L10 8.200L17.800 3', '#b9a792', 0.9)
             shape(
-                'M8.800 11.800Q8.800 14.600 5.400 14.600Q2 14.200 2.400 11.800Q3 9.600 5.800 9.600Q8.800 9.800 8.800 11.800Z',
-                '#e2b0ff',
+                'M10 11Q6.400 8.400 7 6.400Q8 4.800 9.400 5.600L10 6.400L10.600 5.600Q12.200 4.800 13 6.400Q13.400 8.400 10 11Z',
+                '#c8263e',
+                M.ink,
+                0.6,
             )
-            disc(4.8, 11.6, 0.5, '#ffffff', '#ffffff')
         },
     ],
     bfg: [

@@ -56,29 +56,25 @@ function limbs(kit: Kit, density: number) {
     }
 }
 
-function upperArm(ctx: Ctx, { tone, sleeve, robe }: Kit) {
+function upperArm(ctx: Ctx, { tone, sleeve, stripe }: Kit) {
     const color = sleeve ?? tone
-    shape(
-        ctx,
-        tube(ctx, color, 3),
-        robe ? 'M-3.2 -1Q0 -4.6 3.2 -1L3.6 8.4H-3.6Z' : 'M-2.8 -1Q0 -4 2.8 -1L2.5 8H-2.5Z',
-    )
+    shape(ctx, tube(ctx, color, 3), 'M-2.8 -1Q0 -4 2.8 -1L2.5 8H-2.5Z')
     line(ctx, shade(color, 0.3), 'M-1.4 .4Q-2 3 -1.2 6')
-    if (!sleeve) line(ctx, '#4b5a78aa', 'M-.6 3.4q1.4 -1.4 2 .4t-1.6 2.200', 0.8)
+    if (stripe) line(ctx, stripe, 'M-2.4 1.2H2.4M-2.3 4.2H2.3M-2.2 7H2.2', 1.4)
+    if (!sleeve)
+        line(ctx, '#6a3a52', 'M-.8 3q1.400 -1.800 2 0q.2 1.600 -1.800 2.600M-1 5.600l2.400 1', 0.9)
 }
 
-function foreArm(ctx: Ctx, { tone, hand, sleeve, band, spikes, robe }: Kit) {
+function foreArm(ctx: Ctx, { tone, hand, sleeve, stripe, band, spikes }: Kit) {
     const color = sleeve ?? tone
     shape(ctx, hand, 'M-2.3 5.6Q-2.9 9.8 .4 10Q3.4 9.6 2.6 5.6Z')
-    shape(
-        ctx,
-        tube(ctx, color, 2.6),
-        robe ? 'M-3 -1.6H3L4.4 6.4L-4.2 5.4Z' : 'M-2.5 -1.6H2.5L2.1 5.4H-2.1Z',
-    )
+    line(ctx, M.ink, 'M-.6 9.800h.1M1 9.800h.1M2.200 9h.1', 0.9)
+    shape(ctx, tube(ctx, color, 2.6), 'M-2.5 -1.6H2.5L2.3 5.8H-2.3Z')
+    if (stripe) line(ctx, stripe, 'M-2.2 0H2.2M-2.2 2.6H2.2M-2.1 5H2.1', 1.4)
     if (!band) return
     shape(ctx, band, 'M-2.8 1.8H2.8V5.4H-2.8Z', 0.8)
     if (!spikes) {
-        line(ctx, shade(band, 0.45), 'M-1.8 2.8H1.6', 0.7)
+        line(ctx, '#a89c92', 'M-2.2 2.800L2.200 4.200M-2.200 4.600L1 5', 0.6)
         return
     }
     for (const y of [2.6, 4.6])
@@ -86,45 +82,24 @@ function foreArm(ctx: Ctx, { tone, hand, sleeve, band, spikes, robe }: Kit) {
             shape(
                 ctx,
                 M.steelHi,
-                `M${side * 2.6} ${y - 0.9}L${side * 5} ${y}L${side * 2.6} ${y + 0.9}Z`,
+                `M${side * 2.6} ${y - 0.9}L${side * 4.4} ${y}L${side * 2.6} ${y + 0.9}Z`,
                 0.5,
             )
 }
 
-function thigh(ctx: Ctx, { tone, cloth, seam, shorts, robe }: Kit) {
-    if (robe) {
-        shape(
-            ctx,
-            tube(ctx, cloth, 4),
-            'M-3.8 -2H3.8L4.2 12L1.6 10.6L-.6 12.8L-2.4 10.8L-4.4 12.4Z',
-        )
-        line(ctx, seam, 'M.8 1L1 9')
-        return
-    }
-    if (shorts) shape(ctx, tube(ctx, tone, 2.8), 'M-2.8 5H2.8L2.6 12.6H-2.6Z')
-    shape(
-        ctx,
-        tube(ctx, cloth, 3.6),
-        shorts ? 'M-3.6 -2H3.6L4.6 9.6Q0 10.8 -4.6 9.6Z' : 'M-3.2 -2H3.2L2.8 12.4H-2.8Z',
-    )
-    line(
-        ctx,
-        seam,
-        shorts ? 'M-3.4 3.4H.4V7H-3.4M-4.2 8.6Q0 9.8 4.2 8.6' : 'M-1.5 0L-1.3 11.6',
-        0.9,
-    )
+function thigh(ctx: Ctx, { cloth, seam, stripe }: Kit) {
+    shape(ctx, tube(ctx, cloth, 3.6), 'M-3.2 -2H3.2L2.8 12.4H-2.8Z')
+    line(ctx, seam, 'M-1.5 0L-1.3 11.6', 1)
+    if (stripe && seam === cloth)
+        line(ctx, stripe, 'M-2.7 4.4H2.7M-2.6 7.600H2.6M-2.5 10.800H2.5', 1.5)
 }
 
-function shin(ctx: Ctx, { tone, cloth, seam, shorts, robe, shoe, sole, lace }: Kit) {
-    const color = shorts || robe ? tone : cloth
-    const half = robe ? 1.7 : 2.6
-    shape(ctx, tube(ctx, color, half + 0.3), `M${-half} -2H${half}L${half - 0.2} 9H${-half + 0.2}Z`)
-    if (shorts) {
-        line(ctx, '#4b5a78', 'M-1 1.4l2 1.6l-2 1.4', 0.9)
-        shape(ctx, '#e8e2d4', 'M-2.7 4.6H2.7V8.6H-2.7Z', 0.7)
-    } else if (!robe) {
-        line(ctx, seam, 'M-1.2 -1.4L-1.3 7', 0.8)
-        line(ctx, shade(color, 0.36), 'M.2 1.600H1.800', 0.8)
+function shin(ctx: Ctx, { cloth, seam, stripe, shoe, sole, lace }: Kit) {
+    shape(ctx, tube(ctx, cloth, 2.9), 'M-2.6 -2H2.6L2.4 9H-2.4Z')
+    if (stripe && seam === cloth) line(ctx, stripe, 'M-2.4 .6H2.4M-2.3 3.6H2.3', 1.5)
+    else {
+        line(ctx, seam, 'M-1.2 -1.4L-1.3 7', 0.9)
+        shape(ctx, '#e9cfc6', 'M.2 -.6Q2 -1.200 2.200 .4Q1.600 1.600 .2 1Z', 0.4)
     }
     shape(ctx, shoe, 'M-3.2 5.8Q0 7 2.4 5.8Q3.4 8.4 6.4 9Q8.8 9.6 8.6 12.3H-3.4Z')
     line(ctx, sole, 'M-2.900 11.6H8.1', 1.4)
