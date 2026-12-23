@@ -124,7 +124,7 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | **Large map**   | A map bigger than one screenful. The camera follows the player                                                      | `src/render/camera.js`                           |                   |
 | **Scenery**     | Layers behind a large map that move slower than it does                                                             | `src/render/scenery.js`, `src/themes/scenery.ts` | parallax          |
 | **Flyover**     | Art that crosses the sky behind the platforms now and then                                                          | `src/render/flyover.js`                          |                   |
-| **Weather**     | Slow rain, snow, petals or leaves that land on open floors                                                          | `src/render/weather.js`                          |                   |
+| **Weather**     | Slow rain, snow, petals, leaves or embers that land on open floors                                                  | `src/render/weather.js`                          |                   |
 | **Scraps**      | Paper or petals thrown by a theme's explosions                                                                      | `src/render/effects.js`                          |                   |
 | **Street**      | Bottom-row floors with a baked city reflection                                                                      | `src/themes/noir/map.ts`                         |                   |
 | **Effect**      | A short visual such as sparks, trails or smoke                                                                      | `src/render/effects.js`                          |                   |

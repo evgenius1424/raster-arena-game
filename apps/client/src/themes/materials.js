@@ -1,7 +1,7 @@
 import { surfaces } from './grid'
 
 export const materials = {
-    foundry: ['steel', 'concrete', 'glass', 'rubber'],
+    foundry: ['steel', 'hazard', 'furnace', 'pipes'],
     wizard: ['stone', 'wood', 'iron'],
     noir: ['brick', 'concrete', 'iron'],
     christmas: ['brick', 'gingerbread', 'ice'],
@@ -93,24 +93,6 @@ const paint = {
         for (let i = 0; i < w / 3; i++)
             fill(ctx, '#474a54', 2 + ((i * 17) % (w - 4)), 3 + ((i * i + i) % (h - 5)), 1, 1)
         for (let x = 32; x < w; x += 32) fill(ctx, '#474a54', x, 2, 1, h - 3)
-    },
-    glass(ctx, w, h) {
-        fill(ctx, '#2b5068', 1, 2, w - 2, h - 3)
-        fill(ctx, '#6297a8', 1, 2, w - 2, 1)
-        fill(ctx, '#43768a', 4, h - 5, w - 8, 2)
-        for (let x = 6; x < w - 15; x += 37) {
-            for (let y = 3; y < h - 5; y++) {
-                fill(ctx, '#46778e', x + h - y - 5, y, 4, 1)
-                fill(ctx, '#6594a5', x + h - y + 1, y, 1, 1)
-            }
-        }
-        bands(ctx, w, h, '#2b3242', '#59657c')
-    },
-    rubber(ctx, w, h) {
-        fill(ctx, '#292c35', 1, 2, w - 2, h - 3)
-        for (let x = 4; x < w - 3; x += 4) fill(ctx, '#444954', x, 4, 1, h - 7)
-        fill(ctx, '#727683', 1, 2, w - 2, 1)
-        bands(ctx, w, h, '#4e5360', '#a0a4ad')
     },
 }
 
