@@ -1,4 +1,4 @@
-const [X1, Y1, X2, Y2] = [0.42, 0.08, 0.5, 0.95]
+const [X1, Y1, X2, Y2] = [0.45, 0.05, 0.25, 1]
 const STEPS = 20
 
 export function easeWipe(t) {
