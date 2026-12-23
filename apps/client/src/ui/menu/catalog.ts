@@ -41,10 +41,10 @@ export const MODES = [
     },
     {
         id: 'rail',
-        name: 'Lance Arena',
-        blurb: 'Lance only, one hit kills',
+        name: 'Rail Arena',
+        blurb: 'Rail only, one hit kills',
         length: '5 min · 30 frags',
-        words: ['rail', 'railgun', 'instagib', 'sniper'],
+        words: ['lance', 'railgun', 'instagib', 'sniper'],
     },
     {
         id: 'arena',
@@ -74,7 +74,7 @@ export const MAPS = [
     {
         id: 'overlook',
         name: 'Overlook',
-        blurb: 'Open air, made for the Lance',
+        blurb: 'Open air, made for rails',
         size: '2–6 players',
     },
     {

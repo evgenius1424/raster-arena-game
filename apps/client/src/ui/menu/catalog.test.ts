@@ -15,7 +15,7 @@ test('reads mode, map, theme and bots in any order', () => {
 })
 
 test('keeps two-word mode names whole', () => {
-    assert.deepEqual(parse('lance arena spire'), { mode: 'rail', map: 'spire' })
+    assert.deepEqual(parse('rail arena spire'), { mode: 'rail', map: 'spire' })
     assert.deepEqual(parse('team deathmatch crucible'), { mode: 'team', map: 'crucible' })
     assert.deepEqual(parse('arena spire'), { mode: 'arena', map: 'spire' })
     assert.deepEqual(parse('rail overlook'), { mode: 'rail', map: 'overlook' })
