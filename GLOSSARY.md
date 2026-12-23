@@ -40,6 +40,7 @@ Paths starting with `src/` are inside `apps/client/`.
 | **Aim angle**  | World-space firing direction, from pitch and facing          | `src/game/player.js`                                               |                  |
 | **Projectile** | A flying shot: rocket, grenade, plasma or bfg                | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.js` | bullet, missile  |
 | **Hitscan**    | A shot that lands instantly                                  | `crates/physics_core/src/weapon.rs`                                |                  |
+| **Beam**       | The `shaft` shot, redrawn each frame from the weapon's tip   | `src/render/effects.js`                                            | ray              |
 | **Splash**     | Area damage around an explosion                              | `crates/physics_core/src/explosion.rs`                             |                  |
 | **Contacts**   | Which surfaces a player touches: floor, ceiling, low ceiling | `crates/physics_core/src/movement.rs`                              | collision flags  |
 | **Knockback**  | Velocity added by a hit or explosion                         | `crates/physics_core/src/explosion.rs`                             | push             |

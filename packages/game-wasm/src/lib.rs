@@ -9,6 +9,7 @@ use physics_core::projectile::{calculate_bounds, step_projectile, Projectile, Pr
 use physics_core::tilemap::{FlatTileMap, TileMap};
 use physics_core::types::{PlayerInput, PlayerState};
 use physics_core::weapon;
+use physics_core::{player_hitbox, segment_aabb_t};
 
 pub use binary_protocol::wasm::{
     wasm_decode_server_message, wasm_encode_hello, wasm_encode_input, wasm_encode_join_room,
@@ -360,6 +361,20 @@ impl WasmProjectile {
     pub fn get_y(&self) -> f32 {
         self.inner.y
     }
+}
+
+#[wasm_bindgen]
+pub fn hitscan_reach(
+    start_x: f32,
+    start_y: f32,
+    end_x: f32,
+    end_y: f32,
+    player_x: f32,
+    player_y: f32,
+    crouch: bool,
+) -> f32 {
+    let hitbox = player_hitbox(player_x, player_y, crouch, constants::HITSCAN_AABB_PADDING);
+    segment_aabb_t(start_x, start_y, end_x, end_y, hitbox).unwrap_or(1.0)
 }
 
 #[wasm_bindgen]

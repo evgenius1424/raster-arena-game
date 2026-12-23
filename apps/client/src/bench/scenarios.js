@@ -308,7 +308,7 @@ function combatScene(ctx, frame) {
     const kind = FILL_KINDS[cycle % 4]
     if (scenario === SCENARIOS.impacts) {
         memo.targets ??= targets(w, h)
-        if (t === 15) for (const point of memo.targets) strike(point, p.currentWeapon)
+        if (t === 15) for (const point of memo.targets) strike(point, p)
     } else if (scenario === SCENARIOS.splash) {
         const x = p.x + 34,
             y = p.y
@@ -371,12 +371,13 @@ function targets(w, h) {
     return points
 }
 
-function strike(point, id) {
+function strike(point, player) {
+    const id = player.currentWeapon
     const { x, y } = point
     const shot = { startX: x, startY: y - 38, trace: point }
     if (id === WeaponId.GAUNTLET) Render.addGauntletSpark(x, y)
     else if (id === WeaponId.RAIL) Render.addRailShot(shot)
-    else if (id === WeaponId.SHAFT) Render.addShaftShot(shot)
+    else if (id === WeaponId.SHAFT) Render.holdBeam(player)
     else if (id === WeaponId.MACHINE || id === WeaponId.SHOTGUN)
         Render.addBulletImpact(x, y, { radius: id === WeaponId.MACHINE ? 2.5 : 1 })
     else Render.addExplosion(x, y, FILL_KINDS[LAUNCHERS.indexOf(id)])

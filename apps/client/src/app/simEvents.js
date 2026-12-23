@@ -30,6 +30,7 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
                 case 'weapon_fired': {
                     const player = playerById(event.player_id)
                     if (player) Sound.fire(player, event.weapon_id)
+                    if (player && event.weapon_id === WeaponId.SHAFT) Render.holdBeam(player)
                     for (let n = IMPACTS_PER_SHOT[event.weapon_id] ?? 0; n > 0; n--)
                         bulletShooters.push(player)
                     if (event.weapon_id === WeaponId.GAUNTLET) {
@@ -50,9 +51,6 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
                     break
                 case 'rail':
                     Render.addRailShot(beam(event))
-                    break
-                case 'shaft':
-                    Render.addShaftShot(beam(event))
                     break
                 case 'bullet_impact':
                     addBulletImpact(event, bulletShooters.shift(), events[i + 1])

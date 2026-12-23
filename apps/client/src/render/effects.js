@@ -25,8 +25,10 @@ const RETICLE_REACH = 64
 const WEAPONS_WITHOUT_RETICLE = new Set([WeaponId.GAUNTLET, WeaponId.SHAFT])
 const METALS = new Set(['steel', 'iron', 'hazard', 'furnace', 'pipes', 'moonsilver'])
 const PELLET_SPARK_BUDGET = 5
+const BEAM_LIFE = 10
+const BEAM_FADE = 4
 
-const state = { rails: [], shafts: [], melee: [], focus: null, pellets: 0 }
+const state = { rails: [], shafts: [], melee: [], focus: null, players: [], pellets: 0 }
 const pools = { body: [], glow: [] }
 const projectileTextures = new Map()
 const reticle = { glow: null, bloom: 0, cooldown: 0, last: 0 }
@@ -254,26 +256,10 @@ export function addRailShot(shot) {
     impactSparks(shot.trace.x, shot.trace.y, theme.fx.rail.glow, 6, 1.2, dx, dy, true)
 }
 
-export function addShaftShot(shot) {
-    shot = fromMuzzle(shot)
-    state.shafts.push({
-        x1: shot.startX,
-        y1: shot.startY,
-        x2: shot.trace.x,
-        y2: shot.trace.y,
-        started: null,
-        life: 6,
-    })
-    impactSparks(
-        shot.trace.x,
-        shot.trace.y,
-        theme.fx.shaft.glow,
-        2,
-        0.8,
-        shot.trace.x - shot.startX,
-        shot.trace.y - shot.startY,
-        true,
-    )
+export function holdBeam(player) {
+    const shot = state.shafts.find((held) => held.player === player)
+    if (shot) shot.started = null
+    else state.shafts.push({ player, started: null, life: BEAM_LIFE })
 }
 
 export function addBulletImpact(x, y, options = {}) {
@@ -450,7 +436,8 @@ export function contactDust(event, id, x, y, value, direction) {
     }
 }
 
-export function renderEffects(player) {
+export function renderEffects(player, bots) {
+    state.players = [player, ...bots.map((bot) => bot.player)]
     state.focus = player && !player.dead ? player : null
     state.pellets = 0
     drawMarks()
@@ -752,10 +739,15 @@ function drawRail(shot) {
     line(shot, 0.8 * k, theme.fx.rail.core, alpha)
 }
 
-function drawShaft(shot) {
-    const alpha = 1 - shot.age / shot.life
+function drawShaft({ player, age, life }, fired) {
+    const tip = muzzles.get(player.id)
+    if (!tip || player.dead || player.currentWeapon !== WeaponId.SHAFT) return
+    const end = beamEnd(player, tip)
+    const shot = { x1: tip.x, y1: tip.y, x2: end.x, y2: end.y }
+    const alpha = Math.min(1, (life - age) / BEAM_FADE)
     const dx = shot.x2 - shot.x1
     const dy = shot.y2 - shot.y1
+    if (fired) impactSparks(end.x, end.y, theme.fx.shaft.glow, 2, 0.8, dx, dy, true)
     const len = Math.hypot(dx, dy) || 1
     const nx = -dy / len
     const ny = dx / len
@@ -770,6 +762,19 @@ function drawShaft(shot) {
     beams.lineTo(shot.x2, shot.y2)
     beams.stroke({ width: 2.4, color: theme.fx.shaft.glow, alpha: alpha * 0.8 })
     line(shot, 1.2, theme.fx.shaft.core, alpha)
+}
+
+function beamEnd(shooter, tip) {
+    const { aimAngle } = getRenderPosition(shooter)
+    const end = Physics.rayTrace(tip.x, tip.y, aimAngle, PhysicsConstants.SHAFT_RANGE)
+    let reach = 1
+    for (const target of state.players) {
+        if (target === shooter || target.dead) continue
+        const { x, y } = getRenderPosition(target)
+        const hit = Physics.hitscanReach(tip, end, { x, y, crouch: target.crouch })
+        reach = Math.min(reach, hit)
+    }
+    return { x: tip.x + (end.x - tip.x) * reach, y: tip.y + (end.y - tip.y) * reach }
 }
 
 function drawMelee(hit, first) {

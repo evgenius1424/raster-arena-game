@@ -148,6 +148,8 @@ export function get_weapon_pivot_x(crouch: boolean): number;
 
 export function get_weapon_pivot_y(crouch: boolean): number;
 
+export function hitscan_reach(start_x: number, start_y: number, end_x: number, end_y: number, player_x: number, player_y: number, crouch: boolean): number;
+
 export function wasm_decode_server_message(buffer: Uint8Array): any;
 
 export function wasm_encode_hello(username: string, look?: number | null, color?: number | null): Uint8Array;
@@ -191,6 +193,7 @@ export interface InitOutput {
     readonly get_weapon_count: () => number;
     readonly get_weapon_pivot_x: (a: number) => number;
     readonly get_weapon_pivot_y: (a: number) => number;
+    readonly hitscan_reach: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly wasmhost_connect: (a: number, b: number) => void;
     readonly wasmhost_disconnect: (a: number, b: number) => void;
     readonly wasmhost_drain: (a: number) => [number, number];

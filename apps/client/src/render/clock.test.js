@@ -4,7 +4,7 @@ import { drawTimed, setClock } from './clock.js'
 
 for (const [effect, life] of [
     ['rail', 12],
-    ['shaft', 6],
+    ['shaft', 10],
     ['melee', 6],
     ['custom melee', 9],
     ['long rail', 31],
@@ -29,3 +29,15 @@ for (const [effect, life] of [
         }
     })
 }
+
+test('a shot fired again before it fades keeps one beam at full age', () => {
+    let time = 0
+    setClock(() => time)
+    const beam = { life: 10, started: null }
+    const list = [beam]
+    for (let frame = 0; frame < 60; frame++, time += 1000 / 60) {
+        if (frame % 4 === 0) beam.started = null
+        drawTimed(list, (item) => assert.ok(item.age <= 4 + 1e-8))
+    }
+    assert.equal(list.length, 1)
+})
