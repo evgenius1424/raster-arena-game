@@ -4,7 +4,7 @@ import { surfaces } from '../grid'
 import { paintPlatforms } from '../materials'
 import type { MapGrid } from '../types'
 import { circle, line, type Ctx } from './draw'
-import { brokenHeart, chain, rose, vine } from './flora'
+import { briar, chain, heart, leaf, rose } from './flora'
 import { M } from './palette'
 
 export interface Stonework {
@@ -15,12 +15,12 @@ export interface Stonework {
     caps(ctx: Ctx, x0: number, x1: number, y: number, rng: Rng): void
 }
 
-const PANELS = [cabinet, roseCabinet, candles, heartNiche, roseCabinet, coffinNiche, roseNiche]
+const PANELS = [cabinet, tracery, roseCabinet, guitarNiche, cabinet, candles]
 const CARVINGS = [
     'M-7 3V-1Q-7 -4 -4.500 -4Q-2 -4 -2 -1V3M2 3V-1Q2 -4 4.500 -4Q7 -4 7 -1V3M-8 3.600H8',
     'M0 -4.600Q4 -4 4 0Q4 4 0 4.600Q-4 4 -4 0Q-4 -4 0 -4.600ZM-8 0H-4M4 0H8',
     'M-4 -4.400H4L-4 4.400H4ZM-7.600 -4.400V4.400M7.600 -4.400V4.400',
-    'M0 4.600V-1M0 1Q-4 1 -5 -2M0 0Q4 0 5 -3M0 -1Q-3 -4 0 -5Q3 -4 0 -1',
+    'M-3 3.600V-4L4 -5.400V2.400M-3 3.600a1.700 1.300 0 1 1 -.1 -.6M4 2.400a1.700 1.300 0 1 1 -.1 -.6',
 ]
 
 export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng, work: Stonework) {
@@ -40,7 +40,7 @@ export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng, work: Stonework) 
             }
         }
     shadeMass(ctx, map, work.deep)
-    paintMourning(ctx, map, rng)
+    paintGarden(ctx, map, rng)
     paintPanels(ctx, map, rng)
     paintPlatforms(ctx, map, work.material, { case: truss, heads: ampHeads, drumskin })
     paintBrackets(ctx, map)
@@ -76,14 +76,9 @@ export function fadeBorder(ctx: Ctx, map: MapGrid, deep: string) {
 export function stageCaps(ctx: Ctx, x0: number, x1: number, y: number, rng: Rng) {
     rect(ctx, '#17111a', x0, y, x1 - x0, 4.6)
     rect(ctx, '#6d6672', x0, y, x1 - x0, 3.4)
-    rect(ctx, '#d8d0cc', x0, y, x1 - x0, 1)
+    rect(ctx, '#e4dfe4', x0, y, x1 - x0, 1)
     for (let x = x0 + 3; x < x1 - 2; x += 5) rect(ctx, '#3a343f', x, y + 1.7, 2.6, 0.7)
-    for (let x = x0 + 8 + rng() * 40; x < x1 - 12; x += 40 + rng() * 60) {
-        const tape = rng() < 0.5 ? '#b9b0cc' : '#8a6ab0'
-        rect(ctx, tape, x, y, 6, 1.5)
-        rect(ctx, tape, x + 2.2, y, 1.6, 3.4)
-    }
-    for (let x = x0 + 14 + rng() * 50; x < x1 - 10; x += 60 + rng() * 70)
+    for (let x = x0 + 14 + rng() * 50; x < x1 - 10; x += 110 + rng() * 120)
         rng() < 0.5 ? plectrum(ctx, x, y) : cable(ctx, x, y)
 }
 
@@ -252,23 +247,6 @@ function candles(ctx: Ctx) {
     }
 }
 
-function heartNiche(ctx: Ctx) {
-    arch(ctx, '#4a2040')
-    line(ctx, '#d6cbc4', 'M0 -9.600Q-4 -6 -1 -3M0 -9.600Q4 -6 1 -3', 0.7)
-    brokenHeart(ctx, 0, 3, 1.15, '#17111a', '#17111a')
-    brokenHeart(ctx, 0, 3, 1, '#b8283e', '#1b0f1a')
-    line(ctx, '#ff8a94', 'M-5 -.2Q-4.600 -2 -3 -2', 0.8)
-}
-
-function coffinNiche(ctx: Ctx) {
-    arch(ctx, '#332448')
-    fill(ctx, '#17111a', 'M-3.600 -9.600H3.600L7 -4L4.400 11.600H-4.400L-7 -4Z')
-    fill(ctx, '#5a3040', 'M-3 -8.600H3L5.800 -3.800L3.600 10.600H-3.600L-5.800 -3.800Z')
-    line(ctx, '#b8788a', 'M-2.400 -7.400H2.400L4.600 -3.600L2.800 9.400H-2.800L-4.600 -3.600Z', 0.6)
-    rose(ctx, 0, -1, 2.7)
-    line(ctx, '#6f8a5c', 'M0 1.600V7.400M0 4.600L2 3.400', 0.8)
-}
-
 function roseCabinet(ctx: Ctx) {
     cabinet(ctx)
     ctx.fillStyle = '#1b1422cc'
@@ -285,21 +263,39 @@ function roseCabinet(ctx: Ctx) {
     rose(ctx, 0, 0.6, 6.6)
 }
 
-function roseNiche(ctx: Ctx) {
-    arch(ctx, '#3a2230')
-    line(ctx, '#3f5a3c', 'M0 10Q-2 4 0 -2M-.8 6Q-5 6 -5.600 2.400M-.4 4Q4 4.400 5 .6', 1.2)
+function guitarNiche(ctx: Ctx) {
+    arch(ctx, '#3a2440')
+    ctx.save()
+    ctx.translate(0, 1.5)
+    ctx.rotate(0.22)
+    line(ctx, '#120c14', 'M0 2V-12.500', 3)
+    line(ctx, '#8a7a88', 'M0 2V-12.500', 1.3)
     fill(
         ctx,
-        '#55784c',
-        'M-1.200 6.400Q-4 3.600 -7 5Q-4.600 8 -1.200 6.400ZM0 3.800Q3 .8 6.400 2.600Q3.600 5.400 0 3.800Z',
+        '#120c14',
+        'M-1.600 -3Q-6.400 -5 -5 .6Q-7.600 4.400 -5.400 8Q0 11.400 5.400 8Q7.600 4.400 5 .6Q6.400 -5 1.600 -2Z',
     )
-    disc(ctx, '#7c1a2a', 0, -4.6, 4.6)
-    line(
+    fill(
         ctx,
-        '#e0505c',
-        'M-3.600 -5Q-2 -1.400 1.600 -1.600M3.600 -4Q3.400 -8 -.6 -8.200M-1.600 -5.600Q0 -7.600 1.800 -5.200Q1.400 -3 -.6 -3.400',
-        0.9,
+        '#a82435',
+        'M-1.600 -1.800Q-5 -3.400 -3.900 .8Q-6.300 4.400 -4.500 7.200Q0 9.900 4.500 7.200Q6.300 4.400 3.900 .8Q5 -3.400 1.600 -.8Z',
     )
+    line(ctx, '#e8e2e8', 'M-2 1H2M-2 4H2M0 7V-12', 0.7)
+    ctx.restore()
+}
+
+function tracery(ctx: Ctx) {
+    arch(ctx, '#8a2a34')
+    for (let i = 0; i < 4; i++) {
+        ctx.save()
+        ctx.translate(0, -4.5)
+        ctx.rotate((i * Math.PI) / 2)
+        fill(ctx, '#e0605a', heart(0, -1.9, 1.7))
+        ctx.restore()
+    }
+    const bars = `${circle(0, -4.5, 4.7)}M0 .2V12M-9 6Q-8 2.500 -4.500 1.200Q-1 2.500 0 6Q1 2.500 4.500 1.200Q8 2.500 9 6`
+    line(ctx, '#2a1a24', bars, 1.8)
+    line(ctx, '#a89aa4', bars, 0.7)
 }
 
 function truss(ctx: Ctx, w: number, h: number) {
@@ -341,9 +337,9 @@ function ampHeads(ctx: Ctx, w: number, h: number) {
 function drumskin(ctx: Ctx, w: number, h: number) {
     rect(ctx, '#120c14', 0, 0, w, h)
     ctx.fillStyle = vGradient(ctx, 2, h, [
-        [0, '#c94450'],
-        [0.3, '#a82a3a'],
-        [1, '#5a1422'],
+        [0, '#8c2f3c'],
+        [0.3, '#701f2c'],
+        [1, '#38101a'],
     ])
     ctx.fillRect(0.6, 2, w - 1.2, h - 2.6)
     for (const y of [3.4, h - 3.6]) {
@@ -380,46 +376,40 @@ function paintTeams(ctx: Ctx, map: MapGrid) {
         }
 }
 
-function paintMourning(ctx: Ctx, map: MapGrid, rng: Rng) {
+function paintGarden(ctx: Ctx, map: MapGrid, rng: Rng) {
     const { tileW: w, tileH: h, cols, rows } = map
     for (const { row, from, to } of surfaces(map).ceilings) {
         if (row === 0) continue
         const y = (row + 1) * h
         const pick = rng()
         const x = rng() < 0.5 ? from * w + 5 : (to + 1) * w - 5
-        if (pick < 0.3)
-            vine(
+        if (pick < 0.16) {
+            briar(
                 ctx,
                 [
-                    [x, y - 9],
-                    [x + 3, y - 1],
-                    [x - 2, y + 7],
-                    [x + 2, y + 15],
+                    [x, y - 14],
+                    [x + 4, y - 4],
+                    [x - 2, y + 8],
+                    [x + 3, y + 20],
                 ],
-                rng,
-                0.45,
+                0.8,
             )
-        else if (pick < 0.55) chain(ctx, x, y - 1, 10 + rng() * 14)
+            leaf(ctx, x, y + 5, 2.5, 0.8)
+            rose(ctx, x + 3, y + 21, 5)
+        } else if (pick < 0.32) chain(ctx, x, y - 1, 10 + rng() * 14)
     }
-    for (const col of [0, cols - 1])
-        for (let row = 3; row < rows - 8; row += 8 + Math.floor(rng() * 5)) {
-            const x = (col + (col ? 0.1 : 0.9)) * w
-            const points: [number, number][] = []
-            for (let i = 0; i < 6; i++)
-                points.push([x + Math.sin(i * 1.7) * 5, (row + i * 1.1) * h])
-            vine(ctx, points, rng, 0.5, 4.8)
-        }
-    for (const { row, from, to } of surfaces(map).floors)
-        for (let x = from * w + 8 + rng() * 60; x < (to + 1) * w - 14; x += 60 + rng() * 90)
-            wax(ctx, x, row * h + 2, rng)
-}
-
-function wax(ctx: Ctx, x: number, y: number, rng: Rng) {
-    let path = `M${x} ${y}`
-    for (let i = 0; i < 4; i++) {
-        const drop = 3 + rng() * 8
-        path += `v${drop}q1.300 2.200 2.600 0v${-drop + 2.4}h.6v-2.400`
+    for (const [col, row] of [
+        [0, 0.24],
+        [cols - 1, 0.1],
+        [cols - 1, 0.62],
+    ] as const) {
+        const x = (col + (col ? 0.25 : 0.75)) * w
+        const y = row * rows * h
+        const knots: [number, number][] = []
+        for (let i = 0; i < 8; i++) knots.push([x + Math.sin(i * 1.5 + row * 9) * 8, y + i * 15])
+        briar(ctx, knots, 1)
+        for (const i of [1, 3, 4, 6]) leaf(ctx, ...knots[i]!, rng() * 6.3, 1)
+        rose(ctx, ...knots[2]!, 6.5)
+        rose(ctx, ...knots[5]!, 5)
     }
-    fill(ctx, '#7c1a30', `${path}Z`)
-    line(ctx, '#d2485a', `M${x + 0.8} ${y + 1}v3M${x + 7.2} ${y + 1}v3`, 0.6)
 }

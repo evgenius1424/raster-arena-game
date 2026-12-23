@@ -1,6 +1,6 @@
-import { collection, type Pen } from '../illustration'
+import { collection } from '../illustration'
 import type { ItemId } from '../types'
-import { circle } from './draw'
+import { heart } from './flora'
 import { M } from './palette'
 
 export const metalItem = collection<ItemId>(M.ink, {
@@ -13,19 +13,13 @@ export const metalItem = collection<ItemId>(M.ink, {
                 '#e8b89a',
             )
             shape('M7 3.600L12.600 1.800L14.600 9.400L8.800 11.200Z', '#fbeadc', M.ink, 0.5)
-            shape(
-                'M11 9Q8 7 8.400 5.400Q9.400 4.200 10.400 5Q11.200 3.800 12.600 4.600Q13.200 6.400 11 9Z',
-                '#c8263e',
-                M.ink,
-                0.4,
-            )
+            line('M9.600 5.400h.1M12 4.700h.1M10.400 8h.1M12.700 7.300h.1', '#b98a70', 0.9)
         },
     ],
     health25: [
         14,
         22,
-        (pen) => {
-            const { shape, line } = pen
+        ({ shape, line }) => {
             shape('M4.600 1H9.400V4H4.600Z', '#4aa0e8')
             shape(
                 'M4.600 4H9.400L12.400 8V20Q12.400 21 11.400 21H2.600Q1.600 21 1.600 20V8Z',
@@ -33,30 +27,35 @@ export const metalItem = collection<ItemId>(M.ink, {
             )
             line('M3.400 9V19', '#ffffff', 1.2)
             shape('M1.600 11H12.400V18H1.600Z', '#fbf4e8', M.ink, 0.6)
-            heart(pen, 7, 14.7, 3)
+            shape(
+                'M7 11.800Q10 15 8.600 16.600Q7 17.800 5.400 16.600Q4 15 7 11.800Z',
+                '#4aa0e8',
+                M.ink,
+                0.5,
+            )
         },
     ],
     health50: [
         26,
-        21,
-        (pen) => {
-            const { shape, line } = pen
+        24,
+        ({ shape, line }) => {
+            shape(heart(13, 12.6, 10.4), '#7c1a2c')
+            shape(heart(13, 11.2, 10.2), '#c8263e')
+            line('M4 7.400Q4.200 2.800 8 2.800', '#ff9aa4', 1.3)
+            line('M3.400 12.400Q13 8.800 22.600 12.400', M.ink, 3.6)
+            line('M3.400 12.400Q13 8.800 22.600 12.400', '#f0e4dc', 2.2)
             shape(
-                'M7 9Q5.400 3.400 9.600 1.200Q11.600 4 14.600 1.400Q19.600 3.600 18.600 9Z',
-                '#ffffff',
+                'M13 10.600Q7.600 5.600 7.400 10Q7.600 13.600 13 10.600ZM13 10.600Q18.400 5.600 18.600 10Q18.400 13.600 13 10.600Z',
+                '#fff6ee',
+                M.ink,
+                0.7,
             )
-            line('M10 3.600Q9 6 10 8.600M14.400 3.400Q15.600 6 14.600 8.600', '#b9b0cc', 0.8)
-            shape('M1.600 8H24.400V20H1.600Z', '#5a3c78')
-            shape('M6 7.400H20V9.400H6Z', '#1d1528', M.ink, 0.5)
-            line('M3 10.200H23', '#a486c8', 0.9)
-            heart(pen, 13, 14.8, 4)
         },
     ],
     health100: [
         34,
         24,
-        (pen) => {
-            const { shape, line, disc } = pen
+        ({ shape, line, disc }) => {
             shape(
                 'M2.600 1.200H31.400Q32.800 1.200 32.800 2.600V21.400Q32.800 22.800 31.400 22.800H2.600Q1.200 22.800 1.200 21.400V2.600Q1.200 1.200 2.600 1.200Z',
                 '#2c2636',
@@ -67,7 +66,7 @@ export const metalItem = collection<ItemId>(M.ink, {
             line('M7 6.400H18', '#ffffff', 0.9)
             shape('M9 9.600H25V14.600H9Z', '#1d1528', M.ink, 0.5)
             for (const x of [11.6, 22.4]) disc(x, 12.1, 2, '#fbf4e8')
-            heart(pen, 17, 12.2, 2.2)
+            shape(heart(17, 12.2, 2.4), '#c8263e', M.ink, 0.5)
             shape('M8 22.800L10 18.600H24L26 22.800Z', '#4a4258', M.ink, 0.7)
         },
     ],
@@ -151,13 +150,3 @@ export const metalItem = collection<ItemId>(M.ink, {
         },
     ],
 })
-
-function heart({ shape }: Pen, x: number, y: number, r: number) {
-    const at = (dx: number, dy: number) => `${x + dx * r} ${y + dy * r}`
-    shape(
-        `M${at(0, 1.1)}Q${at(-1.5, 0)} ${at(-1, -0.8)}Q${at(-0.4, -1.3)} ${at(0, -0.4)}Q${at(0.4, -1.3)} ${at(1, -0.8)}Q${at(1.5, 0)} ${at(0, 1.1)}Z`,
-        '#c8263e',
-        M.ink,
-        0.6,
-    )
-}

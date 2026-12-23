@@ -1,6 +1,7 @@
 import { collection } from '../illustration'
 import type { ProjectileKind } from '../types'
 import { circle } from './draw'
+import { heart } from './flora'
 import { M } from './palette'
 import { winged } from './weapons'
 
@@ -8,22 +9,12 @@ export const metalProjectile = collection<ProjectileKind>(M.ink, {
     grenade: [
         16,
         20,
-        ({ shape, line, disc }) => {
-            shape(
-                'M6 4H10V7Q14.600 8.600 14.600 13Q14.400 18.600 8 18.800Q1.600 18.600 1.400 13Q1.400 8.600 6 7Z',
-                '#4c3a70',
-            )
-            shape(
-                'M2.800 12.600Q5.400 11 8 12.600T13.200 12.400Q13.600 17.400 8 17.400Q2.600 17.400 2.800 12.600Z',
-                '#8ed83c',
-                '#8ed83c',
-                0.3,
-            )
-            shape('M5.400 1.200H10.600V4.600H5.400Z', '#a8744c')
-            line('M3.600 11Q4 9.400 6 8.600', '#c9b4f0', 1)
-            disc(8, 13, 2.2, M.boneHi)
-            disc(7.2, 13, 0.4, M.ink)
-            disc(8.9, 13, 0.4, M.ink)
+        ({ shape, line }) => {
+            shape('M5.600 5H10.400V8H5.600Z', M.steel)
+            shape('M4 7.400H12L14.800 10.800L11.800 19H4.200L1.200 10.800Z', '#cfe8e4')
+            shape('M2.600 11.600H13.400L11 18H5Z', '#7fcf3e', '#7fcf3e', 0.3)
+            line('M1.800 10.800H14.200M3.800 12L5.200 16.600', '#ffffffc0', 0.9)
+            shape(heart(8, 3, 2.8), '#c8263e', M.ink, 0.8)
         },
     ],
     rocket: [
@@ -58,7 +49,7 @@ export const metalProjectile = collection<ProjectileKind>(M.ink, {
     bfg: [
         46,
         32,
-        ({ shape, line, disc }) => {
+        ({ shape, line }) => {
             shape(
                 'M23 3Q12 -.6 5 6Q9 6.600 9.600 9Q4 9.400 1 14Q6 13.400 8 15.600Q3 18 2.400 22.600Q7 20 9.400 21.400Q8 26 10 30Q14 25.400 18 27.400Q28 31 34 26L36 6Z',
                 '#e2402c',
@@ -70,7 +61,7 @@ export const metalProjectile = collection<ProjectileKind>(M.ink, {
                 0.3,
             )
             line(circle(29, 16, 8), '#ffe2a0', 1)
-            winged({ shape, line, disc }, 29, 16, 1.7)
+            winged({ shape, line }, 29, 16, 1.7)
         },
     ],
 })

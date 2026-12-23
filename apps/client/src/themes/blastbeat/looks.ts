@@ -1,6 +1,6 @@
 import { hGradient, shade } from '../canvas'
 import { resizeLook, tube, type LookDraw, type LookPen } from '../looks'
-import { brokenHeart, rose } from './flora'
+import { heart, rose } from './flora'
 import { M } from './palette'
 
 export interface Kit {
@@ -21,18 +21,17 @@ interface MetalLook extends LookDraw {
     kit(skin: string): Kit
 }
 
-export const LOOK_NAMES = ['Frontman', 'Widow', 'Fallen Angel', 'Reaper']
+export const LOOK_NAMES = ['Frontman', 'Juliet', 'Cupid', 'Drummer']
 
 const PALE = '#f6dcd0'
 const PORCELAIN = '#f8e8e4'
-const BONE = '#ece4d6'
 const HAIR = '#1b1623'
 const HAIR_HI = '#5f5280'
 const SILVER = '#d9d4e4'
 const SILVER_DARK = '#8f88a6'
-const LEATHER = '#2c2636'
-const LEATHER_HI = '#6a6080'
-const DENIM = '#35303f'
+const LEATHER = '#332d3e'
+const LEATHER_HI = '#857a9c'
+const DENIM = '#3b3647'
 
 const frontman: MetalLook = {
     girth: 0.84,
@@ -85,7 +84,6 @@ const frontman: MetalLook = {
             )
             shape('M.2 -10.4H2.2L3 -3.4L1.4 -1L-.2 -3.4Z', '#17121d', 0.4)
             jacket(pen)
-            rose(ctx, -3.6, -8.4, 2.3)
             belt(pen, 5.8, 1.6, '#f2efe8')
         },
     },
@@ -100,7 +98,7 @@ const frontman: MetalLook = {
     },
 }
 
-const widow: MetalLook = {
+const juliet: MetalLook = {
     girth: 0.82,
     kit: (skin) => ({
         tone: PORCELAIN,
@@ -189,7 +187,7 @@ const widow: MetalLook = {
     },
 }
 
-const fallen: MetalLook = {
+const cupid: MetalLook = {
     girth: 0.92,
     kit: (skin) => ({
         tone: PALE,
@@ -251,7 +249,7 @@ const fallen: MetalLook = {
                 tube(ctx, skin, 8),
             )
             line('M-3 -13.600Q.8 -9.400 4.200 -13.600', '#17121d', 1.3)
-            brokenHeart(ctx, 0.4, -5.6, 0.62, '#17121d', skin)
+            shape(heart(0.4, -5.6, 3.6), '#17121d', 0)
             line('M-5 -11.400Q-5.900 -5 -5.200 .6', shade(skin, 0.42), 0.9)
             line('M-5.800 -12.400L4.800 .4', '#17121d', 1.7)
             line('M-4.600 -11L4 -.6', M.steelHi, 0.5)
@@ -293,13 +291,12 @@ const fallen: MetalLook = {
     },
 }
 
-const reaper: MetalLook = {
+const drummer: MetalLook = {
     girth: 0.94,
     kit: (skin) => ({
-        tone: BONE,
-        hand: BONE,
-        sleeve: LEATHER,
-        stripe: skin,
+        tone: PALE,
+        hand: PALE,
+        sleeve: skin,
         cloth: DENIM,
         seam: '#6d6584',
         shoe: skin,
@@ -309,28 +306,26 @@ const reaper: MetalLook = {
     head: {
         size: [42, 42],
         pivot: { x: 20, y: 28 },
-        draw({ ctx, skin, shape, line, disc }) {
+        draw(pen) {
+            const { ctx, skin, shape, line, disc } = pen
             shape(
-                'M-8.400 5Q-13 -8 -6.600 -14.800Q-1 -20 8 -16Q11.400 -13.600 10.600 -9.400L8.600 -11.600Q5 -5 6 4.800Q1 9 -8.400 5Z',
-                tube(ctx, LEATHER, 12),
+                'M-8.400 5Q-13 -8 -6.600 -14.800Q-1 -20 7 -16.400Q10.400 -14 9.600 -10L7 -11Q3 -6 3 5Q-1 9 -8.400 5Z',
+                tube(ctx, skin, 12),
             )
+            face(pen, PALE)
+            sadEye(pen)
+            line('M3 2.600Q4.800 1.600 6.400 2.200', '#8c3c4a', 1)
+            disc(4.2, 3.8, 0.7, M.steelHi, 0.3)
             shape(
-                'M10 -11Q2 -14.400 -2.200 -8.400Q-4.400 -2 0 5.200Q4 7.800 7.200 4.800Z',
-                skin,
-                0.5,
+                'M-4.600 4Q-6.600 -12 1 -14.600Q8 -15.600 9.800 -9Q10.200 -5 9 -2.600Q8 -5.600 4 -6.600Q-1 -7 -2.200 -3Q-2.600 1 -3 6Z',
+                HAIR,
             )
-            shape('M9.600 -9.400Q3.400 -12 .2 -7.400Q-1.600 -2 1.600 4.200Q4 6 7 4Z', '#17111d', 0)
+            line('M0 -12.600Q6 -13 8.400 -7.400M-3.400 1Q-4 -7 .6 -10', HAIR_HI, 0.9)
             shape(
-                'M1 -5.400Q1.400 -10.800 6.200 -11Q11 -10.400 10.800 -5Q10.600 -2.600 9.600 -1.600L9.400 2.400Q7.200 4.400 4 3.400L3.400 .4Q.8 -1.400 1 -5.400Z',
-                BONE,
+                'M-8.400 6Q-14.400 -8 -7.200 -14.600Q-1.600 -18.800 4.600 -16.200Q8 -14.600 8.800 -11Q2.600 -14 -1 -9.400Q-4 -4 -2.200 7Q-6 7.600 -8.400 6Z',
+                tube(ctx, skin, 12),
             )
-            line('M2.600 -7.800Q3.800 -9.800 6.400 -9.800', '#ffffff', 1)
-            disc(4.6, -5, 1.8, '#17111d', 0)
-            disc(8.8, -5, 1.4, '#17111d', 0)
-            line('M4.400 -3.200L4 1.400M8.800 -3.400V-.6', '#a81f33', 0.9)
-            shape('M7 -2.800L8 -1L6.400 -1Z', '#17111d', 0)
-            line('M4.400 1.800Q6.600 1 9 1.600', '#5b4a50', 0.8)
-            line('M-7.400 2Q-10 -7 -4.800 -13.400Q0 -17.400 6 -15', LEATHER_HI, 1)
+            line('M-8 2Q-10.600 -7 -5.400 -13Q-1 -16.800 4 -15', shade(skin, 0.45), 1)
         },
     },
     torso: {
@@ -339,42 +334,36 @@ const reaper: MetalLook = {
         draw({ ctx, skin, shape, line }) {
             shape(
                 'M-6.200 -12.800Q0 -16 5.800 -12.800Q7.800 -6 7 3.600Q0 5.600 -7 3.600Q-8 -6 -6.200 -12.800Z',
-                tube(ctx, LEATHER, 10),
+                tube(ctx, skin, 9),
             )
-            line('M.6 -10.600V.6', BONE, 1.5)
-            line(
-                'M-4.400 -9.200Q-1.600 -10.400 0 -8.800M-4.800 -6Q-1.600 -7.400 0 -5.800M-4.400 -2.800Q-1.600 -4.200 0 -2.600M5.200 -9.200Q2.800 -10.400 1.200 -8.800M5.600 -6Q2.800 -7.400 1.200 -5.800M5.200 -2.800Q2.800 -4.200 1.200 -2.600',
-                BONE,
-                1.2,
-            )
-            shape('M-7.200 .8Q0 3.200 7.200 .8V4Q0 6 -7.200 4Z', skin, 0.7)
             shape(
-                'M-6.200 -12.400Q0 -9.400 5.800 -12.600L6 -9.800Q0 -6.800 -6.600 -9.800Z',
-                skin,
-                0.7,
+                'M-6.800 1.600Q0 3.800 6.900 1.600V3.800Q0 5.800 -7 3.800Z',
+                shade(skin, -0.4),
+                0.6,
             )
-            line('M-4.800 -11Q0 -9 4.400 -11', shade(skin, 0.45), 0.7)
+            shape('M-3.400 -4H4.600L5.800 .8Q1 2.200 -4.600 .8Z', shade(skin, -0.24), 0.6)
+            line('M-1 -12V-7.400M2.600 -12V-6.200', '#ffffff', 0.9)
+            line('M-5.400 -11Q-6.600 -5 -6 .4', shade(skin, 0.42), 0.9)
         },
     },
     gear: {
-        size: [20, 30],
-        pivot: { x: 14, y: 4 },
-        at: { x: -4.4, y: -10.6 },
-        draw({ ctx, skin, shape, line }) {
-            shape(
-                'M3 -2.400Q-4 -3 -6 2Q-8.600 9 -11 17L-8.400 16.600L-8 19L-5.600 16.600L-4 19Q-1.600 10 3 3Z',
-                tube(ctx, skin, 9),
-            )
-            line('M-7.600 8.600L-3 10.200M-9 13L-4.200 14.400', '#17121d', 1.6)
+        size: [18, 26],
+        pivot: { x: 12, y: 20 },
+        at: { x: -5, y: 3 },
+        draw({ line, disc }) {
+            line('M1 2L-6 -12M2.400 2L-1.600 -14', M.ink, 3)
+            line('M1 2L-6 -12M2.400 2L-1.600 -14', '#e8cfa4', 1.5)
+            disc(-6, -12.4, 1.3, '#f6e6c4')
+            disc(-1.6, -14.4, 1.3, '#f6e6c4')
         },
     },
 }
 
 export const METAL_LOOKS = [
     resizeLook(frontman, 0.92, 0.94),
-    resizeLook(widow, 0.92, 0.94),
-    resizeLook(fallen, 0.92, 0.94, 0.86),
-    resizeLook(reaper, 0.92, 0.92),
+    resizeLook(juliet, 0.92, 0.94),
+    resizeLook(cupid, 0.92, 0.94, 0.86),
+    resizeLook(drummer, 0.92, 0.92),
 ]
 
 function face({ ctx, shape }: LookPen, tone: string) {

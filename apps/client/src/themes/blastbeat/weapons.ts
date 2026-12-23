@@ -1,12 +1,13 @@
 import { armory, design, type Pen } from '../illustration'
 import { circle } from './draw'
+import { heart } from './flora'
 import { M } from './palette'
 
 export const METAL_WEAPON_NAMES = [
     'Thorns',
     'Double Kick',
     'Heartbreak',
-    'Poison',
+    'Love Potion',
     'Half Stack',
     'Black Rose',
     'Love Letters',
@@ -38,7 +39,6 @@ const arsenal = [
                 M.steelDark,
                 0.6,
             )
-            roseMark(shape, line, 27.6, 9.6, 4)
         },
         { reach: 15, tall: 1 },
     ),
@@ -87,7 +87,6 @@ const arsenal = [
             line('M3.800 6Q3.800 1.200 7.600 .8M21.800 5.600Q21 11 14.600 15.800', '#ff8e98', 1.5)
             line('M12.600 1.600L9.400 5.800L14.600 9L10.600 13L13 18.600', M.ink, 2.2)
             line('M12.600 1.600L9.400 5.800L14.600 9L10.600 13L13 18.600', '#5e0f22', 0.9)
-            line('M4 13.600L7 11.200M5.600 15L8.400 12.600M4.600 11.800L8 14.800', M.boneHi, 0.9)
             disc(17.8, 2.6, 0.9, '#ffffff', '#ffd0d4')
         },
         { tall: 4 },
@@ -97,30 +96,19 @@ const arsenal = [
         14,
         17,
         ({ shape, line, disc }) => {
-            shape(
-                'M10.600 1H15.400V6Q20.600 8 20.600 13Q20.400 19 13 19.200Q5.600 19 5.400 13Q5.400 8 10.600 6Z',
-                '#4c3a70',
-            )
-            shape(
-                'M7 12.400Q10 10.800 13 12.400T19 12.200Q19.400 17.800 13 17.800Q6.800 17.800 7 12.400Z',
-                '#8ed83c',
-                '#8ed83c',
-                0.3,
-            )
-            shape('M10 -2.200H16V1.600H10Z', '#a8744c')
-            line('M8 10.400Q8.600 8.400 11 7.400', '#c9b4f0', 1.3)
-            shape(
-                'M10 12.600Q10 9.600 13 9.600Q16 9.600 16 12.600Q16 14 14.800 14.400V16H11.200V14.400Q10 14 10 12.600Z',
-                M.boneHi,
-                M.ink,
+            shape('M10.600 2H15.400V6H10.600Z', M.steel)
+            shape('M8 5.600H18L21 9.600L17.600 19H8.400L5 9.600Z', '#cfe8e4')
+            shape('M6.400 10.400H19.600L16.800 18H9.200Z', '#7fcf3e', '#7fcf3e', 0.3)
+            line(
+                'M5.400 9.600H20.600M8.600 6L10.400 9.600L9.600 18.400M17.400 6L15.600 9.600L16.400 18.400',
+                '#ffffffb0',
                 0.7,
             )
-            disc(11.9, 12.6, 0.6, M.ink)
-            disc(14.1, 12.6, 0.6, M.ink)
-            disc(18, -0.8, 1, '#e4ffb0', '#8ed83c')
-            disc(20.2, 2, 0.7, '#e4ffb0', '#8ed83c')
+            line('M7.400 11L9.200 16.600', '#f0ffd8', 1.2)
+            shape(heart(13, -1, 3.4), '#c8263e')
+            line('M11 -2.600Q11.200 -3.400 12 -3.400', '#ff9aa4', 0.8)
         },
-        { tall: 3 },
+        { tall: 6 },
     ),
     design(
         11,
@@ -233,14 +221,14 @@ const arsenal = [
         12,
         27,
         27,
-        ({ shape, line, disc }) => {
+        ({ shape, line }) => {
             shape('M10 17H14.400L13.400 23H9.400Z', M.tolex)
             shape('M2 -3H26Q29.800 9 26 21.400H2Q-1.400 9 2 -3Z', '#2a2230')
             line('M4.600 -1H23.800', '#7a6a8a', 1.3)
             for (const x of [3, 23.4])
                 shape(`M${x - 1} -4.4H${x + 3}V22.600H${x - 1}Z`, M.steelHi, M.ink, 0.8)
             for (const y of [-0.4, 18.4]) shape(`M7 ${y - 1}H21V${y + 1}H7Z`, M.steel, M.ink, 0.5)
-            winged({ shape, line, disc }, 14, 8.8, 1.05)
+            winged({ shape, line }, 14, 8.8, 1.05)
             shape('M26 -4.400Q36 -4 36.400 9Q36 22 26 22.600Q32.400 9 26 -4.400Z', M.crimson)
             line('M29 -2.4Q34.4 1 34.600 9', M.crimsonHi, 1.3)
             line('M38 3Q39.400 9 38 15', M.crimsonHi, 1.2)
@@ -252,7 +240,7 @@ const arsenal = [
 export const metalWeapon = armory(M.ink, arsenal)
 
 export function winged(
-    { shape, line, disc }: Pick<Pen, 'shape' | 'line' | 'disc'>,
+    { shape, line }: Pick<Pen, 'shape' | 'line'>,
     x: number,
     y: number,
     s: number,
@@ -271,17 +259,8 @@ export function winged(
             M.ink,
             0.6,
         )
-    shape(
-        at(
-            'M-3.6 -1Q-3.6 -5 0 -5.2Q3.6 -5 3.6 -1Q3.4 1 2.4 1.6L2.2 4Q0 5.2 -2.2 4L-2.4 1.6Q-3.4 1 -3.6 -1Z',
-        ),
-        M.boneHi,
-        M.ink,
-        0.8,
-    )
-    disc(x - 1.5 * s, y - 0.6 * s, 0.75 * s, M.ink)
-    disc(x + 1.5 * s, y - 0.6 * s, 0.75 * s, M.ink)
-    line(at('M-0.8 2.6L-0.8 4M0.8 2.6L0.8 4'), M.ink, 0.6)
+    shape(heart(x, y, 4.8 * s), M.crimson, M.ink, 0.8)
+    line(at('M-3.4 -1.6Q-3.4 -3.2 -2 -3.4'), M.crimsonHi, 0.9)
 }
 
 function roseMark(shape: Pen['shape'], line: Pen['line'], x: number, y: number, r: number) {

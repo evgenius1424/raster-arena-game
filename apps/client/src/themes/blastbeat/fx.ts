@@ -90,8 +90,8 @@ export const METAL_FX: FxStyle = {
     item: {
         health5: 0xe8b89a,
         health25: 0x9fd4ff,
-        health50: 0xa87ae0,
-        health100: 0xff5a70,
+        health50: 0xff7a8c,
+        health100: 0xc9a4ff,
         armor50: 0xffd23f,
         armor100: 0xc8506a,
         boost: 0xb65cff,

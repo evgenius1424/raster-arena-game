@@ -1,31 +1,32 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, radial, rect, rgba, vGradient } from '../canvas'
+import { disc, fill, hGradient, radial, rect, rgba, vGradient } from '../canvas'
 import type { MapGrid } from '../types'
 import { weepingAngel } from './angel'
 import { circle, line, type Ctx } from './draw'
-import { petals } from './flora'
+import { heart, petals } from './flora'
 
 const DECK = 0.735
+const BEAMS = 9
 
 export function paintAbbey(ctx: Ctx, map: MapGrid, rng: Rng) {
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
     ctx.fillStyle = vGradient(ctx, 0, h, [
-        [0, '#110d1e'],
-        [0.22, '#282040'],
-        [0.46, '#4a3a66'],
-        [0.64, '#6e4468'],
-        [0.78, '#3a1c32'],
-        [1, '#150c18'],
+        [0, '#120e1a'],
+        [0.2, '#2b2339'],
+        [0.42, '#493a5c'],
+        [0.6, '#5c405c'],
+        [0.76, '#3c1a28'],
+        [1, '#140a10'],
     ])
     ctx.fillRect(0, 0, w, h)
-    paintMoon(ctx, w * 0.42, h * 0.165, Math.min(w, h) * 0.105)
+    paintMoon(ctx, w * 0.42, h * 0.165, Math.min(w, h) * 0.088)
     paintClouds(ctx, w, h, rng)
-    lightning(ctx, w * 0.24, -8, h * 0.52, -0.1, rng)
-    lightning(ctx, w * 0.78, -8, h * 0.44, 0.12, rng)
-    paintSpires(ctx, w, h, rng)
+    lightning(ctx, w * 0.255, h * 0.19, h * 0.27, 0.05, rng)
+    lightning(ctx, w * 0.745, h * 0.17, h * 0.22, -0.05, rng)
     paintTrees(ctx, w, h, rng)
-    paintGraves(ctx, w, h, rng)
+    paintCathedral(ctx, w, h, rng)
+    paintGates(ctx, w, h)
     paintRavens(ctx, w, h, rng)
 }
 
@@ -35,8 +36,9 @@ export function paintGig(ctx: Ctx, map: MapGrid, rng: Rng) {
     const u = Math.min(w / 640, h / 480)
     const deck = h * DECK
     paintBacklight(ctx, w, h, deck)
-    paintLancets(ctx, w / 2, deck - 96 * u, deck, 104 * u)
-    weepingAngel(ctx, w / 2, deck + 6 * u, u * 1.06)
+    paintLancets(ctx, w / 2, deck - 112 * u, deck, u)
+    paintBeams(ctx, w, h, u)
+    weepingAngel(ctx, w / 2, deck - 44 * u, u * 1.02)
     paintBackline(ctx, w, deck, u, rng)
     paintKit(ctx, w / 2, deck - 14 * u, u)
     paintBand(ctx, w, deck, u)
@@ -45,7 +47,7 @@ export function paintGig(ctx: Ctx, map: MapGrid, rng: Rng) {
     paintTruss(ctx, w, h, u)
     paintPyro(ctx, w, deck, u, rng)
     paintCrowd(ctx, w, h, deck, u, rng)
-    petals(ctx, w, h, 26, rng)
+    petals(ctx, w, h, 14, rng)
 }
 
 function paintMoon(ctx: Ctx, x: number, y: number, r: number) {
@@ -82,16 +84,16 @@ function lightning(
     long: number,
     lean: number,
     rng: Rng,
-    width = 1.2,
+    width = 1.1,
 ) {
     let [px, py] = [x, y]
     let path = `M${px} ${py}`
-    const steps = 9
+    const steps = 15
     for (let i = 0; i < steps; i++) {
-        px += (rng() - 0.5) * long * 0.16 + (lean * long) / steps
+        px += (rng() - 0.5) * long * 0.13 + (lean * long) / steps
         py += (long / steps) * (0.7 + rng() * 0.6)
         path += `L${px} ${py}`
-        if (width > 1 && rng() < 0.28)
+        if (width > 1 && rng() < 0.3)
             lightning(
                 ctx,
                 px,
@@ -102,67 +104,108 @@ function lightning(
                 width * 0.5,
             )
     }
-    line(ctx, '#b48cff1c', path, width * 6)
-    line(ctx, '#c4a4ff2c', path, width * 3.4)
-    line(ctx, '#e6daffa8', path, width)
+    line(ctx, '#b48cff1c', path, width * 4.5)
+    line(ctx, '#c4a4ff2c', path, width * 2.2)
+    line(ctx, '#efe8ffd0', path, width)
 }
 
-function paintSpires(ctx: Ctx, w: number, h: number, rng: Rng) {
-    const base = h * 0.76
-    for (const [at, top, half, tone] of [
-        [0.3, 0.3, 0.035, '#33284a'],
-        [0.7, 0.34, 0.04, '#33284a'],
-        [0.41, 0.12, 0.03, '#1a1228'],
-        [0.345, 0.25, 0.022, '#1a1228'],
-        [0.615, 0.27, 0.026, '#1a1228'],
-        [0.665, 0.33, 0.022, '#1a1228'],
+function paintCathedral(ctx: Ctx, w: number, h: number, rng: Rng) {
+    const u = Math.min(w / 640, h / 480)
+    const base = 356
+    ctx.save()
+    ctx.translate(w / 2, 0)
+    ctx.scale(u, h / 480)
+    const nave =
+        'M-104 356V150L-98 146L-94 158L-84 152L-78 166L-66 160V176L-50 184L-36 178L-20 192L0 186L22 194L34 180L46 186L52 164L62 158L68 168L78 150L88 146L92 156L100 152V356Z'
+    ctx.fillStyle = vGradient(ctx, 140, base, [
+        [0, '#30263f'],
+        [0.6, '#3a2538'],
+        [1, '#5a2a36'],
+    ])
+    ctx.fill(new Path2D(nave))
+    courses(ctx, -102, 98, 196, base, rng)
+    line(ctx, '#140f1c', nave, 1.6)
+    line(
+        ctx,
+        rgba('#e08078', 0.5),
+        'M46 186L52 164L62 158L68 168L78 150L88 146L92 156L100 152V356',
+        0.8,
+    )
+    for (const [x, half, top, spire] of [
+        [-84, 20, 122, 44],
+        [82, 17, 176, 0],
     ] as const) {
-        const [x, y, r] = [w * at, h * top, w * half]
-        fill(
-            ctx,
-            tone,
-            `M${x - r} ${base}V${y + r * 2.6}L${x - r * 0.75} ${y + r * 2.4}L${x} ${y}L${x + r * 0.75} ${y + r * 2.4}L${x + r} ${y + r * 2.6}V${base}Z`,
-        )
-        for (const side of [-1, 1]) {
-            fill(
-                ctx,
-                tone,
-                `M${x + side * r - 3} ${y + r * 2.8}l3 ${-r * 1.3}l3 ${r * 1.3}V${base}h-6Z`,
-            )
-            for (let k = 0; k < 5; k++)
-                disc(
-                    ctx,
-                    tone,
-                    x + side * r * 0.75 * (k / 5) + side * 1.6,
-                    y + r * 2.4 * (k / 5) + 3,
-                    1.7,
-                )
+        const roof = spire
+            ? `L${x - half} ${top + 6}L${x} ${spire}L${x + half} ${top + 6}`
+            : `L${x - half} ${top}L${x - half + 6} ${top - 12}L${x - 4} ${top + 4}L${x + 5} ${top - 18}L${x + 10} ${top - 6}L${x + half} ${top - 14}`
+        const tower = `M${x - half} ${base}V${top}${roof}V${base}Z`
+        ctx.fillStyle = hGradient(ctx, x - half, x + half, [
+            [0, '#241c31'],
+            [0.7, '#33283f'],
+            [1, '#4a3346'],
+        ])
+        ctx.fill(new Path2D(tower))
+        courses(ctx, x - half + 1, x + half - 1, top + 10, base, rng)
+        line(ctx, '#140f1c', tower, 1.6)
+        line(ctx, rgba('#e8908a', 0.65), `M${x + half - 0.6} ${top + 8}V${base}`, 0.8)
+        if (spire) {
+            line(ctx, rgba('#e8908a', 0.7), `M${x + 1} ${spire + 2}L${x + half} ${top + 5}`, 0.9)
+            for (let k = 1; k < 7; k++) {
+                const y = spire + (k / 7) * (top - spire)
+                const r = half * (k / 7)
+                for (const side of [-1, 1])
+                    fill(ctx, '#1c1528', `M${x + side * r} ${y}l${side * 3.6} -3l${-side * 0.6} 5Z`)
+            }
+            line(ctx, '#1c1528', `M${x} ${spire}V${spire - 9}M${x - 3} ${spire - 5}H${x + 3}`, 1.4)
+            for (const side of [-1, 1]) {
+                const px = x + side * half
+                const pin = `M${px - 3.6} ${top + 14}V${top - 8}L${px} ${top - 24}L${px + 3.6} ${top - 8}V${top + 14}Z`
+                fill(ctx, '#2a2138', pin)
+                line(ctx, '#140f1c', pin, 1)
+            }
         }
+        for (let y = top + 16; y < base - 60; y += 58) gothicOpening(ctx, x, y, half * 0.46, 44)
+        for (const y of [top + 8, top + 66, top + 124])
+            if (y < base) {
+                rect(ctx, '#140f1c', x - half - 2, y - 1, half * 2 + 4, 4.6)
+                rect(ctx, '#54415a', x - half - 1.4, y, half * 2 + 2.8, 1.6)
+            }
+    }
+    for (const [from, to, y] of [
+        [100, 168, 196],
+        [100, 178, 250],
+    ] as const) {
+        const rib = `M${from} ${y}Q${(from + to) / 2 + 12} ${y + 4} ${to} ${y + 58}V${y + 74}Q${(from + to) / 2 + 4} ${y + 18} ${from} ${y + 18}Z`
+        fill(ctx, '#2a2136', rib)
+        line(ctx, '#140f1c', rib, 1.4)
         line(
             ctx,
-            rgba('#e0667a', 0.4),
-            `M${x} ${y}L${x + r * 0.75} ${y + r * 2.4}L${x + r} ${y + r * 2.6}V${base}`,
+            rgba('#e8908a', 0.45),
+            `M${from} ${y + 1}Q${(from + to) / 2 + 12} ${y + 5} ${to} ${y + 59}`,
             0.8,
         )
-        for (let wy = y + r * 3.4; wy < base - 20; wy += r * 2.7) {
-            const lit = rng() < 0.4
-            fill(
-                ctx,
-                lit ? '#8c3448' : '#17102a',
-                `M${x - r * 0.36} ${wy + r * 1.7}V${wy + r * 0.5}Q${x - r * 0.3} ${wy} ${x} ${wy - r * 0.3}Q${x + r * 0.3} ${wy} ${x + r * 0.36} ${wy + r * 0.5}V${wy + r * 1.7}Z`,
-            )
-            line(ctx, tone, `M${x} ${wy - r * 0.3}V${wy + r * 1.7}`, 1)
-        }
     }
-    let wall = `M${w * 0.32} ${base}V${h * 0.44}`
-    for (let i = 0; i <= 16; i++)
-        wall += `L${w * (0.32 + i * 0.0225)} ${h * (0.44 + (i % 2 ? 0.03 : 0) + rng() * 0.05)}`
-    fill(ctx, '#1a1228', `${wall}V${base}Z`)
-    ctx.fillStyle = vGradient(ctx, h * 0.42, base, [
-        [0, '#8a4a7000'],
-        [1, '#a0445a58'],
+    ctx.restore()
+}
+
+function courses(ctx: Ctx, x0: number, x1: number, y0: number, y1: number, rng: Rng) {
+    let path = ''
+    for (let y = y0; y < y1; y += 9)
+        for (let x = x0 + rng() * 14; x < x1 - 12; x += 16 + rng() * 34)
+            path += `M${x} ${y}h${6 + rng() * 9}v${rng() < 0.5 ? 9 : 0}`
+    line(ctx, '#17101f90', path, 0.8)
+}
+
+function gothicOpening(ctx: Ctx, x: number, y: number, half: number, tall: number) {
+    const path = `M${x - half} ${y + tall}V${y + half * 1.3}Q${x - half} ${y + half * 0.4} ${x} ${y}Q${x + half} ${y + half * 0.4} ${x + half} ${y + half * 1.3}V${y + tall}Z`
+    ctx.fillStyle = vGradient(ctx, y, y + tall, [
+        [0, '#120d1a'],
+        [1, '#4a2434'],
     ])
-    ctx.fillRect(0, h * 0.42, w, base - h * 0.42)
+    ctx.fill(new Path2D(path))
+    line(ctx, '#5c4860', path, 2)
+    line(ctx, '#140f1c', path, 0.8)
+    line(ctx, '#241b30', `M${x} ${y + 2}V${y + tall}`, 1.6)
 }
 
 function paintTrees(ctx: Ctx, w: number, h: number, rng: Rng) {
@@ -192,56 +235,54 @@ function paintTrees(ctx: Ctx, w: number, h: number, rng: Rng) {
         grow(w * at, h * 0.72, h * 0.115 * size, -Math.PI / 2 + (rng() - 0.5) * 0.3, 6 * size)
 }
 
-function paintGraves(ctx: Ctx, w: number, h: number, rng: Rng) {
-    const base = h * 0.745
-    for (let i = 0; i < 20; i++) {
-        const side = i % 2 ? 1 : 0
-        const x = w * (side ? 0.68 + rng() * 0.28 : 0.04 + rng() * 0.28)
-        const [half, tall] = [5 + rng() * 5, 14 + rng() * 22]
+function paintGates(ctx: Ctx, w: number, h: number) {
+    const [top, base] = [h * 0.545, h * 0.745]
+    for (const side of [-1, 1]) {
         ctx.save()
-        ctx.translate(x, base)
-        ctx.rotate((rng() - 0.5) * 0.24)
-        if (rng() < 0.4)
-            fill(
-                ctx,
-                '#251b36',
-                `M-2 0V${-tall - 9}h4V0ZM${-half} ${-tall}h${half * 2}v4h${-half * 2}Z`,
-            )
-        else
-            fill(
-                ctx,
-                '#251b36',
-                `M${-half} 4V${-tall + half}Q${-half} ${-tall} 0 ${-tall}Q${half} ${-tall} ${half} ${-tall + half}V4Z`,
-            )
-        line(
-            ctx,
-            '#7a5478',
-            `M${-half * 0.5} ${-tall + 9}h${half}M${-half * 0.5} ${-tall + 12}h${half * 0.7}`,
-            0.7,
-        )
+        ctx.translate(w / 2 + side * w * 0.385, 0)
+        ctx.scale(side, 1)
+        const [half, reach] = [w * 0.047, w * 0.125]
+        const mouth = `M${-half} ${base}V${top + 50}Q${-half} ${top + 24} 0 ${top + 9}Q${half} ${top + 24} ${half} ${top + 50}V${base}Z`
+        let bars = `M${-half} ${top + 66}H${half}M${-half} ${base - 10}H${half}`
+        for (let x = -half + 4; x < half; x += 6.5)
+            bars += `M${x} ${base}V${top + 30 + Math.abs(x) * 0.7}`
+        line(ctx, '#120c18', bars, 1.6)
+        line(ctx, rgba('#d87878', 0.3), bars, 0.4)
+        line(ctx, '#120c18', `${heart(-half / 2, top + 58, 7)}${heart(half / 2, top + 58, 7)}`, 1.5)
+        const wall = new Path2D(`M${-reach} ${base}V${top}H${reach}V${base}Z${mouth}`)
+        ctx.fillStyle = vGradient(ctx, top, base, [
+            [0, '#2f2639'],
+            [1, '#4a2530'],
+        ])
+        ctx.fill(wall, 'evenodd')
+        line(ctx, '#140f1c', mouth, 4)
+        line(ctx, '#5a4658', mouth, 2)
+        rect(ctx, '#140f1c', -reach, top - 3, reach * 2, 6)
+        rect(ctx, '#5a4a62', -reach, top - 2, reach * 2, 1.8)
+        let coil = ''
+        for (let x = -reach + 5; x < reach; x += 7) coil += circle(x, top - 8, 5)
+        line(ctx, '#17111f', coil, 0.9)
         ctx.restore()
-    }
-    for (const from of [0, w * 0.68]) {
-        const to = from + w * 0.32
-        line(ctx, '#140e20', `M${from} ${base - 34}H${to}M${from} ${base - 6}H${to}`, 1.6)
-        for (let x = from + 3; x < to; x += 7) {
-            line(ctx, '#140e20', `M${x} ${base}V${base - 42}`, 1.3)
-            fill(ctx, '#140e20', `M${x - 1.8} ${base - 41}l1.800 -6l1.800 6Z`)
-        }
     }
 }
 
 function paintClouds(ctx: Ctx, w: number, h: number, rng: Rng) {
-    for (let i = 0; i < 26; i++) {
-        const y = h * (0.04 + rng() * 0.56)
-        const x = rng() * w
-        const long = w * (0.1 + rng() * 0.22)
-        const tall = 2 + rng() * 5
-        ctx.fillStyle = rgba(rng() < 0.6 ? '#17112a' : '#a86a9c', 0.08 + rng() * 0.12)
-        ctx.beginPath()
-        ctx.ellipse(x, y, long, tall, 0, 0, Math.PI * 2)
-        ctx.ellipse(x + long * 0.3, y - tall, long * 0.5, tall, 0, 0, Math.PI * 2)
-        ctx.fill()
+    for (let i = 0; i < 15; i++) {
+        const [x, y] = [rng() * w, h * (0.03 + rng() * 0.4)]
+        const long = 34 + rng() * 60
+        for (const [tone, dy] of [
+            ['#171122', 0],
+            [y < h * 0.24 ? '#b86a78' : '#8f749c', -4],
+        ] as const)
+            for (let k = 0; k < 9; k++) {
+                const px = x + (k / 8 - 0.5) * long * 2
+                const r = (10 + rng() * 12) * (1 - Math.abs(k / 8 - 0.5))
+                ctx.fillStyle = radial(ctx, px, y + dy, r * 1.7, [
+                    [0, rgba(tone, dy ? 0.17 : 0.3)],
+                    [1, rgba(tone, 0)],
+                ])
+                ctx.fillRect(px - r * 1.7, y + dy - r * 1.7, r * 3.4, r * 3.4)
+            }
     }
 }
 
@@ -257,29 +298,38 @@ function paintRavens(ctx: Ctx, w: number, h: number, rng: Rng) {
     }
 }
 
-function paintLancets(ctx: Ctx, x: number, top: number, base: number, r: number) {
-    for (const i of [-2.4, -1.5, 1.5, 2.4]) {
-        const cx = x + i * r * 0.44
-        const half = r * 0.14
-        const path = `M${cx - half} ${base}V${top + half * 1.6}Q${cx - half * 0.9} ${top + half * 0.5} ${cx} ${top}Q${cx + half * 0.9} ${top + half * 0.5} ${cx + half} ${top + half * 1.6}V${base}Z`
-        ctx.fillStyle = vGradient(ctx, top, base, [
-            [0, '#7a2440'],
-            [1, '#c0404a'],
+function paintLancets(ctx: Ctx, x: number, top: number, base: number, u: number) {
+    for (const at of [-122, -68, 68, 122]) {
+        ctx.save()
+        ctx.translate(x + at * u, top)
+        ctx.scale(u, u)
+        const tall = (base - top) / u
+        const arch = `M-21 ${tall}V34Q-21 14 0 0Q21 14 21 34V${tall}Z`
+        const path = new Path2D(arch)
+        ctx.fillStyle = vGradient(ctx, 0, tall, [
+            [0, '#7c2234'],
+            [0.5, '#cf4048'],
+            [1, '#e8605a'],
         ])
-        ctx.fill(new Path2D(path))
-        line(ctx, '#26101a', path, 2.6)
-        line(
-            ctx,
-            '#26101a',
-            `M${cx} ${top}V${base}M${cx - half} ${top + half * 3.4}H${cx + half}M${cx - half} ${top + half * 5.6}H${cx + half}`,
-            1.1,
-        )
-        line(
-            ctx,
-            rgba('#e0667a', 0.5),
-            `M${cx - half - 2} ${base}V${top + half * 1.6}Q${cx - half} ${top} ${cx} ${top - 3}`,
-            0.8,
-        )
+        ctx.fill(path)
+        ctx.save()
+        ctx.clip(path)
+        for (let i = 0; i < 4; i++) {
+            ctx.save()
+            ctx.translate(0, 24)
+            ctx.rotate((i * Math.PI) / 2)
+            fill(ctx, '#f0787060', heart(0, -4.6, 4.4))
+            line(ctx, '#2a121c', heart(0, -4.6, 4.4), 1)
+            ctx.restore()
+        }
+        const bars = `${circle(0, 24, 11)}M0 35V${tall}M-21 ${tall}V54Q-19 42 -10.500 37Q-2 42 0 54M0 54Q2 42 10.500 37Q19 42 21 54M-10.500 40V${tall}M10.500 40V${tall}M-21 64H21M-21 80H21`
+        line(ctx, '#2a121c', bars, 2)
+        line(ctx, rgba('#ffb0a0', 0.3), bars, 0.5)
+        ctx.restore()
+        line(ctx, '#1c1019', arch, 5)
+        line(ctx, '#5c3a48', arch, 2.6)
+        line(ctx, rgba('#ff9a90', 0.6), `M-22.600 ${tall}V33Q-22 13 0 -1.500`, 0.7)
+        ctx.restore()
     }
 }
 
@@ -289,8 +339,8 @@ function paintBacklight(ctx: Ctx, w: number, h: number, deck: number) {
     ctx.translate(x, y)
     ctx.scale(1, 0.5)
     ctx.fillStyle = radial(ctx, 0, 0, r, [
-        [0, '#ff6a7060'],
-        [0.4, '#d0405840'],
+        [0, '#ff5a5090'],
+        [0.4, '#d0384850'],
         [1, '#d0405800'],
     ])
     ctx.fillRect(-r, -r, r * 2, r * 2)
@@ -363,16 +413,16 @@ function paintKit(ctx: Ctx, x: number, base: number, u: number) {
         rect(ctx, '#d8c0b0', tx - r, ty - 5.6, r * 2, 1.7)
         rect(ctx, '#a88a80', tx - r, ty + 5, r * 2, 1.2)
     }
-    rect(ctx, '#7c2a34', 38, -22, 21, 20)
+    rect(ctx, '#3a1722', 38, -22, 21, 20)
     rect(ctx, '#d8c0b0', 38, -23, 21, 1.7)
     for (const kx of [-17, 17]) {
         disc(ctx, '#17111f', kx, -14.4, 16)
         disc(ctx, '#c9a898', kx, -14.4, 15)
         disc(ctx, '#7c2a34', kx, -14.4, 13.6)
-        disc(ctx, '#d8ccd8', kx, -14.4, 12)
+        disc(ctx, '#1d1722', kx, -14.4, 12.6)
         ctx.save()
         ctx.translate(kx, -14.6)
-        emblem(ctx, '#5a1a26')
+        emblem(ctx, '#c9bcc8')
         ctx.restore()
     }
     ctx.restore()
@@ -383,15 +433,10 @@ export function emblem(ctx: Ctx, ink: string) {
         fill(
             ctx,
             ink,
-            `M${2.4 * f} 1Q${4 * f} -6 ${10 * f} -7Q${10 * f} -4.6 ${8.8 * f} -3.6Q${9.8 * f} -2 ${8 * f} -.8Q${8.4 * f} .8 ${6.2 * f} 1.6Q${6 * f} 3.4 ${2.4 * f} 3.2Z`,
+            `M${3 * f} 2Q${4 * f} -6 ${10 * f} -7Q${10 * f} -4.6 ${8.8 * f} -3.6Q${9.8 * f} -2 ${8 * f} -.8Q${8.4 * f} .8 ${6.2 * f} 1.6Q${6 * f} 3.4 ${3 * f} 3.2Z`,
         )
-    fill(
-        ctx,
-        ink,
-        'M-4 -1Q-4 -5.600 0 -5.800Q4 -5.600 4 -1Q3.800 1.400 2.600 2L2.400 5Q0 6.200 -2.400 5L-2.600 2Q-3.800 1.400 -4 -1Z',
-    )
-    disc(ctx, '#e0ccb8', -1.6, -0.6, 1)
-    disc(ctx, '#e0ccb8', 1.6, -0.6, 1)
+    fill(ctx, '#1d1722', heart(0, 0, 6))
+    fill(ctx, '#b3202f', heart(0, 0, 4.8))
 }
 
 function paintBand(ctx: Ctx, w: number, deck: number, u: number) {
@@ -444,10 +489,10 @@ function paintArrays(ctx: Ctx, w: number, h: number, u: number) {
     }
 }
 
-function paintTruss(ctx: Ctx, w: number, h: number, u: number) {
+function paintBeams(ctx: Ctx, w: number, h: number, u: number) {
     const y = h * 0.135
     const [x0, x1] = [w * 0.17, w * 0.83]
-    const beams = 9
+    const beams = BEAMS
     for (let i = 0; i < beams; i++) {
         const x = x0 + ((i + 0.5) / beams) * (x1 - x0)
         const aim = x + (i - (beams - 1) / 2) * -24 * u + (i % 2 ? 26 : -26) * u
@@ -458,6 +503,12 @@ function paintTruss(ctx: Ctx, w: number, h: number, u: number) {
         ])
         fillPath(ctx, `M${x - 2} ${y + 8}H${x + 2}L${aim + 25 * u} ${h * DECK}H${aim - 25 * u}Z`)
     }
+}
+
+function paintTruss(ctx: Ctx, w: number, h: number, u: number) {
+    const y = h * 0.135
+    const [x0, x1] = [w * 0.17, w * 0.83]
+    const beams = BEAMS
     let web = ''
     for (let x = x0; x < x1 - 1; x += 11) web += `M${x} ${y + 7}L${x + 5.5} ${y}L${x + 11} ${y + 7}`
     line(ctx, '#221a30', web, 1)
@@ -504,10 +555,10 @@ function paintPyro(ctx: Ctx, w: number, deck: number, u: number, rng: Rng) {
 
 function paintCrowd(ctx: Ctx, w: number, h: number, deck: number, u: number, rng: Rng) {
     const rows = [
-        { y: deck + 22 * u, s: 0.62, tone: '#53283f' },
-        { y: deck + 38 * u, s: 0.8, tone: '#3f1e34' },
-        { y: deck + 60 * u, s: 1.05, tone: '#2c1628' },
-        { y: deck + 88 * u, s: 1.4, tone: '#1c0f1c' },
+        { y: deck + 22 * u, s: 0.62, tone: '#4e1f2a' },
+        { y: deck + 38 * u, s: 0.8, tone: '#3a1620' },
+        { y: deck + 60 * u, s: 1.05, tone: '#280f18' },
+        { y: deck + 88 * u, s: 1.4, tone: '#180a11' },
     ]
     for (const [i, { y, s, tone }] of rows.entries()) {
         const k = s * u
@@ -516,12 +567,11 @@ function paintCrowd(ctx: Ctx, w: number, h: number, deck: number, u: number, rng
             person(ctx, x, dy, k, tone, rng)
         }
         rect(ctx, tone, 0, y + 14 * k, w, h)
-        if (i === 1) surfer(ctx, w * 0.6, y - 19 * k, u)
     }
 }
 
 function person(ctx: Ctx, x: number, y: number, k: number, tone: string, rng: Rng) {
-    const rim = rgba('#ffab78', 0.42)
+    const rim = rgba('#e8705a', 0.5)
     disc(ctx, tone, x, y, 4.2 * k)
     fill(
         ctx,
@@ -573,24 +623,6 @@ function person(ctx: Ctx, x: number, y: number, k: number, tone: string, rng: Rn
             `M${hx} ${hy - 7.6 * k}q${1.5 * k} ${2.8 * k} 0 ${4.4 * k}q${-1.5 * k} ${-1.6 * k} 0 ${-4.4 * k}Z`,
         )
     }
-}
-
-function surfer(ctx: Ctx, x: number, y: number, u: number) {
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.scale(u, u)
-    ctx.rotate(-0.08)
-    const body = '#351820'
-    line(ctx, body, 'M-13 0H9M9 0L20 -5M9 1L21 3', 5)
-    line(ctx, body, 'M-10 0L-16 -9M-8 0L-20 5', 3)
-    disc(ctx, body, -17, 0, 3.6)
-    fill(
-        ctx,
-        '#e8d6c4',
-        'M18.600 -8L24 -8.400L22.600 -4L20 -3.400ZM20 1L25.600 .4L24.600 5L21 5.400Z',
-    )
-    line(ctx, rgba('#ffab78', 0.6), 'M-13 -2.400H9L19 -7', 0.8)
-    ctx.restore()
 }
 
 function fillPath(ctx: Ctx, path: string) {

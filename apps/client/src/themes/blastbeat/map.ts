@@ -25,8 +25,8 @@ export const ABBEY: Scene = {
     near: paintGig,
     work: {
         material: 'blastbeat',
-        tones: ['#8d8898', '#827d8e', '#969099', '#7d7889', '#888393'],
-        mortar: '#1d1728',
+        tones: ['#6d6973', '#64606b', '#747079', '#5f5b66', '#696570'],
+        mortar: '#0f0c13',
         deep: '#130d1a',
         caps: stageCaps,
     },
