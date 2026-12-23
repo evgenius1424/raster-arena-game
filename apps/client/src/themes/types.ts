@@ -176,6 +176,24 @@ export interface SoundPreset {
     loop?: boolean
     samples?: string[]
     sampleGain?: number
+    score?: ScoreNote[]
+    tuned?: number
+}
+
+export interface ScoreNote {
+    instrument: string
+    gain: number
+    pitch?: number
+    root?: boolean
+    tune?: number[]
+    delay?: number
+    seconds?: number
+}
+
+export interface Harmony {
+    barSeconds: number
+    chords: number[][]
+    instruments: Record<string, [midi: number, path: string][]>
 }
 
 export interface RoomStyle {
@@ -300,6 +318,7 @@ export interface ThemePack {
     ui: UiTokens
     sound: Record<SoundId, SoundPreset>
     room: RoomStyle
+    harmony?: Harmony
     weather?: WeatherStyle
 }
 

@@ -2,6 +2,7 @@ import { CHRISTMAS_SOUND } from '../src/themes/christmas/sound'
 import { FOUNDRY_SOUND } from '../src/themes/foundry/sound'
 import { NOIR_SOUND } from '../src/themes/noir/sound'
 import { FOLKLORE_SOUND } from '../src/themes/folklore/sound'
+import { FORTISSIMO_SOUND } from '../src/themes/fortissimo/sound'
 import { SAKURA_SOUND } from '../src/themes/sakura/sound'
 import { WIZARD_SOUND } from '../src/themes/wizard/sound'
 import { SOUND_IDS, type SoundId, type SoundPreset } from '../src/themes/types'
@@ -14,6 +15,7 @@ const THEMES: Record<string, Record<SoundId, SoundPreset>> = {
     christmas: CHRISTMAS_SOUND,
     sakura: SAKURA_SOUND,
     folklore: FOLKLORE_SOUND,
+    fortissimo: FORTISSIMO_SOUND,
 }
 
 const only = process.argv[2]
