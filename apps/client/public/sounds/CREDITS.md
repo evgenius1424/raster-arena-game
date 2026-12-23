@@ -21,3 +21,15 @@ The WAVs in `orchestra/` are single notes, trimmed, levelled and faded at 24 kHz
 | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios           | tuba, horn, violin, cello, piano, timpani, drum, gran cassa | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [Versilian Community Sample Library](https://github.com/sgossner/VCSL)                           | clave, wood                                                 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus P. Brosowsky | trumpet, accordion (a harmonium)                            | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)     |
+
+## Buzzer
+
+The WAVs in `buzzer/` are edits at 24 kHz. The crowd is hundreds of real voices from the speech
+recordings, layered, stretched and put in one reverberant hall. The airhorn and buzzer are stacked
+brass notes, and the sneaker squeak is a rubbed bass drum played fast.
+
+| Source                                                                                 | Sounds                                                    | Licence                                                       |
+| -------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
+| [Speech Commands](https://arxiv.org/abs/1804.03209) by Pete Warden, Google             | crowd murmur, cheer, roar and groan                       | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)     |
+| [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios | organ, airhorn, buzzer                                    | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Versilian Community Sample Library](https://github.com/sgossner/VCSL)                 | whistle, claps, ball, pop, rustle, shutter, squeak, swish | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |

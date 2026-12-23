@@ -18,6 +18,7 @@ import { NOIR_FX } from '../themes/noir/fx'
 import { CHRISTMAS_FX } from '../themes/christmas/fx'
 import { SAKURA_FX } from '../themes/sakura/fx'
 import { FOLKLORE_FX } from '../themes/folklore/fx'
+import { BUZZER_FX } from '../themes/buzzer/fx'
 import { FORTISSIMO_FX } from '../themes/fortissimo/fx'
 import { WEDDING_FX } from '../themes/wedding/fx'
 
@@ -133,6 +134,7 @@ test('30, 60 and 144 Hz agree on muzzle and explosion fades after dropped frames
         FOLKLORE_FX,
         FORTISSIMO_FX,
         WEDDING_FX,
+        BUZZER_FX,
     ]) {
         for (const style of [...Object.values(theme.muzzle), theme.explosion.rocket.light]) {
             const samples = []

@@ -9,6 +9,7 @@ export const materials = {
     folklore: ['stone', 'madder', 'malachite', 'walnut'],
     fortissimo: ['walnut', 'keys', 'damask', 'spruce'],
     wedding: ['sponge', 'fondant', 'macarons', 'chocolate'],
+    buzzer: ['padding', 'maple', 'truss', 'marquee'],
 }
 
 const cache = new WeakMap()
