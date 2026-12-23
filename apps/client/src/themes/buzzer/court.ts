@@ -53,7 +53,6 @@ export function paintCourt(ctx: Ctx, bowl: Bowl, rng: Rng) {
     paintPlanks(ctx, bowl, rng)
     for (const side of [1, -1]) paintEnd(ctx, bowl, side)
     paintCentre(ctx, bowl)
-    paintWords(ctx, bowl)
     paintGloss(ctx, bowl, rng)
     ctx.restore()
     line(ctx, LINE, outline(bowl, FEET, 0, DEEP), 1.7 * unit)
@@ -163,22 +162,6 @@ function paintCentre(ctx: Ctx, bowl: Bowl) {
     fill(ctx, '#ffd27a', 'M1.4 -5L-2.7 .8H-.3L-1.4 5L2.8 -1H.4Z')
     line(ctx, '#22396f', 'M1.4 -5L-2.7 .8H-.3L-1.4 5L2.8 -1H.4Z', 0.3)
     ctx.restore()
-}
-
-function paintWords(ctx: Ctx, bowl: Bowl) {
-    for (const [text, feet, deep] of [
-        ['RASTER', -27, 1.6],
-        ['ARENA', 27, 1.6],
-    ] as const) {
-        const { x, y, scale } = onCourt(bowl, feet, deep)
-        ctx.save()
-        ctx.translate(x, y)
-        ctx.transform(1, 0, feet * -0.006, 0.62, 0, 0)
-        ctx.globalAlpha = 0.75
-        ctx.textAlign = 'center'
-        lettering(ctx, '#2c4c8c', text, 0, 0, 19 * scale * bowl.unit, 200)
-        ctx.restore()
-    }
 }
 
 function paintGloss(ctx: Ctx, bowl: Bowl, rng: Rng) {

@@ -41,6 +41,7 @@ const LOOKS = 72
 const LIVE_LOOKS = 7
 const FANS = 60
 const CELL = 5.6
+const HAZE = rgba('#222f57', 0.78)
 const STEP = 0.0172
 
 export function createCrowd(ctx: Ctx, person: number, rng: Rng): Crowd {
@@ -49,6 +50,7 @@ export function createCrowd(ctx: Ctx, person: number, rng: Rng): Crowd {
     const looks = Array.from({ length: LOOKS }, (_, i) => randomLook(rng, i))
     const { canvas, ctx: c } = createArt(size * LOOKS, size, density)
     for (const [i, look] of looks.entries()) paintFan(c, look, (i + 0.5) * size, size / 2, person)
+    soften(c, size * LOOKS, size)
     return { person, sheet: canvas, cell: size, looks }
 }
 
@@ -64,8 +66,8 @@ export function paintTier(ctx: Ctx, bowl: Bowl, crowd: Crowd, tier: Tier, rng: R
         w / 2 + (at - 0.5) * w * (1 + 0.16 * (1 - row / rows))
     for (let row = 0; row < rows; row++) {
         const level = top + row * pitch
-        fill(ctx, row % 2 ? '#1b2238' : '#1f2740', band(level, level + pitch * 2.2))
-        line(ctx, '#38425f', edge(level + pitch * 0.92), 0.5)
+        fill(ctx, row % 2 ? '#161e37' : '#19223d', band(level, level + pitch * 2.2))
+        line(ctx, '#263050', edge(level + pitch * 0.92), 0.5)
         const stairs = aisles.map((at) => stair(at, row))
         for (let x = (row % 2) * person; x < w + person; ) {
             const size = near(x)
@@ -76,7 +78,7 @@ export function paintTier(ctx: Ctx, bowl: Bowl, crowd: Crowd, tier: Tier, rng: R
             const ground = y(at, level + pitch * 0.55)
             const home = rng() < (at < w / 2 ? 0.8 : 0.2)
             if (rng() < 0.055) {
-                chair(ctx, home ? '#6b3340' : '#34497a', at, ground, person * size)
+                chair(ctx, home ? '#382c44' : '#293658', at, ground, person * size)
                 continue
             }
             const look = Math.floor((rng() * LOOKS) / 2) * 2 + (home ? 0 : 1)
@@ -144,7 +146,7 @@ function randomLook(rng: Rng, index: number): Look {
         hair: pick(HAIR, rng),
         shirt: shade(pick(shirts, rng), rng() * 0.16 - 0.12),
         head: Math.floor(rng() * 8),
-        extra: rng() < 0.03 ? 2 : SMALL_EXTRAS[Math.floor(rng() * 12)]!,
+        extra: SMALL_EXTRAS[Math.floor(rng() * 12)]!,
         raised: rng() < 0.2,
     }
 }
@@ -155,7 +157,14 @@ function standing(look: Look, person: number): Art {
     const { canvas, ctx } = createArt(size, size, density)
     const pivot = { x: size / 2, y: size / 2 }
     paintFan(ctx, { ...look, raised: true }, pivot.x, pivot.y, person)
+    soften(ctx, size, size)
     return { canvas, density, pivot }
+}
+
+function soften(ctx: Ctx, w: number, h: number) {
+    ctx.globalCompositeOperation = 'source-atop'
+    rect(ctx, HAZE, 0, 0, w, h)
+    ctx.globalCompositeOperation = 'source-over'
 }
 
 function paintFan(ctx: Ctx, look: Look, x: number, y: number, s: number) {
@@ -226,11 +235,6 @@ const EXTRAS: Record<number, (ctx: Ctx, skin: string, shirt: string) => void> = 
         line(ctx, shirt, 'M.6 .8L.9 0', 0.3)
         fill(ctx, '#dca544', 'M.6 0V-1.36Q.73 -1.5 .86 -1.36V-.66H1.34V0Z')
     },
-    2(ctx, skin) {
-        line(ctx, skin, 'M-.7 .6L-.8 -.5M.7 .6L.8 -.5', 0.22)
-        rect(ctx, '#d9d2c2', -1.05, -1.2, 2.1, 0.75)
-        line(ctx, '#a4454a', 'M-.8 -.96H.8M-.8 -.7H.3', 0.15)
-    },
     3(ctx) {
         fill(ctx, '#c9594c', 'M-.34 .9H.34L.26 1.6H-.26Z')
         line(ctx, '#eadfca', 'M-.14 .95L-.1 1.55M.14 .95L.1 1.55', 0.1)
@@ -254,13 +258,13 @@ function chair(ctx: Ctx, color: string, x: number, y: number, s: number) {
 
 function flight(ctx: Ctx, x: number, top: number, foot: number, s: number) {
     const half = s * 1.2
-    rect(ctx, '#2a324b', x - half, top, half * 2, foot - top + s)
+    rect(ctx, '#1f2843', x - half, top, half * 2, foot - top + s)
     for (const at of [0.1, 0.55]) {
         const y = top + (foot - top) * at
-        rect(ctx, '#5a658a', x - half, y, half * 2, s * 0.17)
+        rect(ctx, '#3b4668', x - half, y, half * 2, s * 0.17)
         rect(ctx, '#161c30', x - half, y + s * 0.17, half * 2, s * 0.16)
-        rect(ctx, '#d9a45c', x - half, y, s * 0.24, s * 0.17)
-        rect(ctx, '#d9a45c', x + half - s * 0.24, y, s * 0.24, s * 0.17)
+        rect(ctx, '#7f6a55', x - half, y, s * 0.24, s * 0.17)
+        rect(ctx, '#7f6a55', x + half - s * 0.24, y, s * 0.24, s * 0.17)
     }
 }
 

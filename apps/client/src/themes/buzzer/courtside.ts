@@ -1,5 +1,5 @@
 import type { Rng } from '../../core/random'
-import { createArt, disc, fill, radial, rect, rgba, shade } from '../canvas'
+import { createArt, disc, fill, radial, rect, shade, vGradient } from '../canvas'
 import type { Art, LiveMap, MapGrid, Stands } from '../types'
 import type { Bowl } from './bowl'
 import { onCourt } from './court'
@@ -137,11 +137,15 @@ export function paintFrontRow(ctx: Ctx, bowl: Bowl, rng: Rng) {
             ctx.save()
             ctx.translate(x, h * 0.968 - (lift + 13 + rng() * 6) * unit)
             const s = unit * (i ? 1.08 : 0.94)
-            const mirrored = rng() < 0.5 ? -1 : 1
-            ctx.scale(s * mirrored, s)
-            paintBackFan(ctx, rng, i ? 0 : 0.06, mirrored)
+            ctx.scale(rng() < 0.5 ? -s : s, s)
+            paintBackFan(ctx, rng, i ? 0 : 0.04)
             ctx.restore()
         }
+    ctx.fillStyle = vGradient(ctx, h * 0.87, h * 0.93, [
+        [0, '#0d142a00'],
+        [1, '#0d142a80'],
+    ])
+    ctx.fillRect(0, h * 0.87, w, h * 0.13)
     ctx.restore()
 }
 
@@ -162,13 +166,13 @@ function dancer(paint: Crew, rng: Rng, side: number): Art {
     return { canvas, density, pivot }
 }
 
-function paintBackFan(ctx: Ctx, rng: Rng, haze: number, mirrored: number) {
+function paintBackFan(ctx: Ctx, rng: Rng, haze: number) {
     const shirt = shade(pick(SHIRTS, rng), haze)
     const hair = shade(pick(HAIRS, rng), haze)
     const skin = shade(pick(SKINS, rng), -0.7)
     const pose = Math.floor(rng() * 12)
     const style = Math.floor(rng() * 6)
-    const rim = '#d9a86a88'
+    const rim = '#c99a6655'
     if (pose < 2) {
         line(ctx, shirt, 'M10 13L14 0', 5)
         line(ctx, skin, 'M14 0L12.500 -12', 3.6)
@@ -183,27 +187,18 @@ function paintBackFan(ctx: Ctx, rng: Rng, haze: number, mirrored: number) {
         line(ctx, shirt, 'M10 13L12.500 1', 5)
         fill(
             ctx,
-            '#a87a34',
+            '#6f5636',
             'M8 2V-19Q9.700 -21 11.400 -19V-8.500Q15 -10.500 18.500 -8V1Q13 5 8 2Z',
         )
-        line(ctx, '#6d4c22', 'M11.400 -8.500V-3.500M13.800 -5.500H18.500M13.800 -2.500H18.500', 0.8)
+        line(ctx, '#49371f', 'M11.400 -8.500V-3.500M13.800 -5.500H18.500M13.800 -2.500H18.500', 0.8)
     }
     if (pose === 3) {
         line(ctx, skin, 'M10 13L12 -5', 3.8)
         rect(ctx, '#0a0e1c', 6.5, -16, 14, 8.4)
-        rect(ctx, '#26407a', 7.5, -15, 12, 6.4)
-        rect(ctx, '#b88956', 7.5, -11.4, 12, 2.8)
-        line(ctx, '#efe2c8', 'M13.500 -11.400V-8.600', 0.5)
+        rect(ctx, '#223560', 7.5, -15, 12, 6.4)
+        rect(ctx, '#80623f', 7.5, -11.4, 12, 2.8)
+        line(ctx, '#b0a48e', 'M13.500 -11.400V-8.600', 0.5)
         disc(ctx, '#e8553a', 18.3, -14, 0.6)
-    }
-    if (pose === 4) {
-        line(ctx, skin, 'M-9 12L-10 -8M9 12L10 -8', 3.4)
-        rect(ctx, '#777267', -14, -21, 28, 12)
-        ctx.save()
-        ctx.scale(mirrored, 1)
-        ctx.textAlign = 'center'
-        lettering(ctx, '#5c2630', pick(['NOISE!', 'DUNK!', 'HI MOM', '0:01'], rng), 0, -12, 8.4, 25)
-        ctx.restore()
     }
     if (style === 3) fill(ctx, hair, 'M-7 -1Q-7 -8 0 -8Q7 -8 7 -1L8 12H-8Z')
     ctx.fillStyle = shirt
@@ -211,22 +206,6 @@ function paintBackFan(ctx: Ctx, rng: Rng, haze: number, mirrored: number) {
     ctx.roundRect(-11.5, 7.5, 23, 42, 7.5)
     ctx.fill()
     line(ctx, rim, 'M-10.700 12Q-9.500 8 -4 7.700M10.700 12Q9.500 8 4 7.700', 0.8)
-    if (rng() < 0.4) {
-        ctx.save()
-        ctx.scale(mirrored, 1)
-        ctx.textAlign = 'center'
-        lettering(
-            ctx,
-            rgba('#d8c8a8', 0.32),
-            pick(['1', '7', '00', '88', '12'], rng),
-            0,
-            24,
-            11,
-            15,
-        )
-        ctx.restore()
-        ctx.restore()
-    }
     rect(ctx, skin, -2.6, 4, 5.2, 5)
     disc(ctx, skin, 0, 0, 6.1)
     fill(ctx, hair, 'M-6.500 1Q-6.800 -7 0 -7Q6.800 -7 6.500 1Q5 5.600 0 5.400Q-5 5.600 -6.500 1Z')
@@ -390,9 +369,6 @@ function scorers(ctx: Ctx, rng: Rng) {
     rect(ctx, '#0b1020', -33, -9.8, 66, 9.8)
     rect(ctx, '#7c2c35', -32, -8.8, 21, 7.6)
     rect(ctx, '#243f78', 11, -8.8, 21, 7.6)
-    ctx.textAlign = 'center'
-    lettering(ctx, '#ffe2c0', 'HOME', -21.5, -3.2, 5.6, 19)
-    lettering(ctx, '#dbe7ff', 'AWAY', 21.5, -3.2, 5.6, 19)
     disc(ctx, '#d9692e', 0, -5, 3.3)
     line(ctx, '#3a170c', `${circle(0, -5, 3.3)}${ballSeams(0, -5, 3.3)}`, 0.5)
     line(ctx, '#f0b04e', 'M-9 -7l2 2l-2 2M9 -7l-2 2l2 2', 0.9)

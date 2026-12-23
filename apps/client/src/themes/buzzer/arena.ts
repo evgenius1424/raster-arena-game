@@ -6,42 +6,25 @@ import { paintCourt, paintSidelines } from './court'
 import { paintBasket, paintCourtside, paintFrontRow } from './courtside'
 import { addStands, createCrowd, paintTier, type Seat } from './crowd'
 import { ballSeams, circle, line, type Ctx } from './draw'
-import {
-    BOARD,
-    lettering,
-    paintLastSecond,
-    paintScoreboard,
-    scoreboard,
-    scoreboardSpot,
-} from './jumbotron'
+import { BOARD, paintLastSecond, paintScoreboard, scoreboard, scoreboardSpot } from './jumbotron'
 
 const UPPER = {
     top: 0.155,
     foot: 0.335,
     aisles: [0.07, 0.21, 0.36, 0.5, 0.64, 0.79, 0.93],
-    dim: 0.58,
+    dim: 0.4,
 }
 const LOWER = {
     top: 0.43,
     foot: 0.605,
     aisles: [0.05, 0.19, 0.335, 0.5, 0.665, 0.81, 0.95],
-    dim: 0.45,
+    dim: 0.26,
 }
 const HIGH_RIBBON = [0.335, 0.362] as const
 const LOW_RIBBON = [0.402, 0.426] as const
 const TUNNELS = [0.262, 0.738]
-const ADS: [string, string, string][] = [
-    ['RASTER ARENA', '#243f78', '#e6ecfa'],
-    ['HOT HAND', '#7c2c35', '#ffd9a8'],
-    ['MOP & SONS', '#1f5358', '#d6f0ea'],
-    ['LOUDER!', '#8a4a22', '#ffeccc'],
-    ['GOAT MILK', '#aaa495', '#2b365c'],
-    ['LAST SECOND', '#4a2f63', '#f0dcff'],
-    ['DEFENSE', '#7c2c35', '#ffeade'],
-    ['SKY HOOK SODA', '#243f78', '#ffd58c'],
-    ['AIR HORN CO', '#22314f', '#9fd0e8'],
-    ['POP POP CORN', '#8a6a24', '#fff3d2'],
-]
+const PANELS = ['#22335e', '#43283c', '#22335e', '#1f3f4c']
+const PANEL_INK = '#7f8fba'
 const BANNERS: [string, (ctx: Ctx, x: number, y: number) => void][] = [
     ['#6b2f3c', cupMark],
     ['#2d4a86', crownMark],
@@ -66,7 +49,7 @@ export function paintRafters(ctx: Ctx, map: MapGrid, rng: Rng, depth: number, li
     paintRail(ctx, bowl, UPPER.foot)
     paintRibbon(ctx, bowl, HIGH_RIBBON, 0)
     paintSuites(ctx, bowl, rng)
-    paintRibbon(ctx, bowl, LOW_RIBBON, 4)
+    paintRibbon(ctx, bowl, LOW_RIBBON, 2)
     paintBanners(ctx, w, h)
     const spot = scoreboardSpot(map)
     paintScoreboard(ctx, spot)
@@ -79,7 +62,7 @@ export function paintRafters(ctx: Ctx, map: MapGrid, rng: Rng, depth: number, li
 
 export function paintBowl(ctx: Ctx, map: MapGrid, rng: Rng, depth: number, live?: LiveMap) {
     const bowl = createBowl(map)
-    const { w } = bowl
+    const { w, h } = bowl
     const crowd = createCrowd(ctx, 4.5, rng)
     const seats = paintTier(ctx, bowl, crowd, LOWER, rng)
     paintSparkles(ctx, bowl, seats, rng)
@@ -90,9 +73,10 @@ export function paintBowl(ctx: Ctx, map: MapGrid, rng: Rng, depth: number, live?
     paintCourtside(ctx, map, bowl, rng, depth, live)
     for (const side of [1, -1]) paintBasket(ctx, bowl, side)
     paintFrontRow(ctx, bowl, rng)
-    const inView = ({ x }: Point) => {
+    const inView = ({ x, y }: Point) => {
         const across = Math.abs(x / w - 0.5)
-        return across < 0.21 || across > 0.265
+        const behindBasket = across > 0.31 && y > h * 0.47
+        return !behindBasket && (across < 0.21 || across > 0.265)
     }
     if (live) addStands(live, map, depth, crowd, seats.filter(inView), LOWER.dim)
 }
@@ -145,52 +129,57 @@ function paintRoof(ctx: Ctx, { w, h, unit, edge }: Bowl, rng: Rng) {
 }
 
 function paintRibbon(ctx: Ctx, bowl: Bowl, [top, foot]: readonly [number, number], shift: number) {
-    const { w, y, near, band, edge } = bowl
-    const panel = 58
-    const from = -panel * 0.4
-    const middle = (top + foot) / 2
-    ctx.save()
+    const { band, edge } = bowl
     fill(ctx, '#0a0f1e', band(top - 0.003, foot + 0.004))
-    for (let i = 0, x = from; x < w; x += panel, i++) {
-        const [text, ground, ink] = ADS[(i + shift) % ADS.length]!
-        fill(
-            ctx,
-            ground,
-            band(top + 0.002, foot, Math.max(0, x + 0.6), Math.min(w, x + panel - 0.6)),
-        )
-        const at = x + panel / 2
-        ctx.save()
-        ctx.translate(at, y(at, middle))
-        ctx.rotate(Math.atan2(y(at + 8, middle) - y(at - 8, middle), 16))
-        ctx.textAlign = 'center'
-        lettering(ctx, ink, text, 0, 2.7 * near(at), 7.4 * near(at), panel - 9)
-        ctx.restore()
-    }
+    paintPanels(ctx, bowl, top + 0.002, foot, 58, shift)
+    ctx.save()
     ctx.clip(new Path2D(band(top, foot)))
     ctx.globalAlpha = 0.22
     for (let i = 1; i < 6; i++) line(ctx, '#050812', edge(top + ((foot - top) * i) / 6), 0.6)
     ctx.restore()
-    fill(ctx, rgba('#0c1226', 0.3), band(top, foot))
-    line(ctx, '#5a6a96', edge(top - 0.002), 0.8)
+    line(ctx, '#46547f', edge(top - 0.002), 0.8)
+}
+
+function paintPanels(ctx: Ctx, bowl: Bowl, top: number, foot: number, wide: number, shift: number) {
+    const { w, y, near, band } = bowl
+    const middle = (top + foot) / 2
+    for (let i = shift, x = -wide * 0.4; x < w; x += wide, i++) {
+        const color = PANELS[i % PANELS.length]!
+        fill(ctx, color, band(top, foot, Math.max(0, x + 0.6), Math.min(w, x + wide - 0.6)))
+        const at = x + wide / 2
+        ctx.save()
+        ctx.translate(at, y(at, middle))
+        ctx.rotate(Math.atan2(y(at + 8, middle) - y(at - 8, middle), 16))
+        ctx.scale(near(at), near(at))
+        ctx.globalAlpha = 0.5
+        if (i % 2)
+            for (const side of [-12, -6, 0, 6, 12])
+                line(ctx, PANEL_INK, `M${side - 1} -2l2 2l-2 2`, 0.9)
+        else {
+            line(ctx, PANEL_INK, `${circle(0, 0, 3)}${ballSeams(0, 0, 3)}`, 0.6)
+            line(ctx, PANEL_INK, 'M-18 0H-7M7 0H18', 0.9)
+        }
+        ctx.restore()
+    }
 }
 
 function paintSuites(ctx: Ctx, { w, band, edge, y, near }: Bowl, rng: Rng) {
     fill(ctx, '#0d1324', band(HIGH_RIBBON[1], LOWER.top))
     for (let x = 3; x < w; x += 21) {
         const lit = rng()
-        const tone = lit < 0.5 ? '#6a4a30' : lit < 0.8 ? '#4d3a34' : '#26304c'
+        const tone = lit < 0.4 ? '#4a3a38' : lit < 0.8 ? '#362f3c' : '#1f2943'
         fill(ctx, tone, band(0.372, 0.396, x, Math.min(w, x + 18)))
         if (lit > 0.8) continue
         const s = near(x)
         const foot = y(x + 9, 0.396)
-        disc(ctx, '#ffd694', x + 9, y(x + 9, 0.3745), 0.9)
+        disc(ctx, '#c9a877', x + 9, y(x + 9, 0.3745), 0.9)
         for (let i = 0; i < 3; i++) {
             if (rng() < 0.3) continue
             const at = x + 3.5 + i * 5.5
             disc(ctx, '#1d1722', at, foot - 5 * s, 1.5 * s)
             rect(ctx, '#1d1722', at - 1.9 * s, foot - 3.6 * s, 3.8 * s, 3.8 * s)
         }
-        if (lit < 0.12) rect(ctx, '#7fb0d8', x + 11, y(x + 13, 0.377), 5, 3)
+        if (lit < 0.12) rect(ctx, '#56789c', x + 11, y(x + 13, 0.377), 5, 3)
     }
     line(ctx, '#46527a', edge(0.397), 0.9)
     line(ctx, '#2a3454', edge(0.369), 0.7)
@@ -223,8 +212,12 @@ function paintTunnel(ctx: Ctx, { w, h, unit, y }: Bowl, at: number) {
     )
     rect(ctx, '#ffd694', -wide * 0.28, -tall + 3, wide * 0.56, 1.3)
     rect(ctx, '#0d1324', -wide - 2, -tall - 9, wide * 2 + 4, 7.4)
-    ctx.textAlign = 'center'
-    lettering(ctx, '#f0b868', at < 0.5 ? 'HOME' : 'AWAY', 0, -tall - 3.2, 6, wide * 2)
+    line(
+        ctx,
+        '#c08f55',
+        `M-6 ${-tall - 7.2}l3 1.900l-3 1.900M-1.500 ${-tall - 7.2}l3 1.900l-3 1.900M3 ${-tall - 7.2}l3 1.900l-3 1.900`,
+        0.9,
+    )
     line(ctx, '#8795bd', `M${-wide - 2} ${-tall - 9}V0M${wide + 2} ${-tall - 9}V0`, 0.9)
     disc(ctx, '#15111b', 3, -9.5 * unit, 2.6 * unit)
     fill(
@@ -235,27 +228,17 @@ function paintTunnel(ctx: Ctx, { w, h, unit, y }: Bowl, at: number) {
     ctx.restore()
 }
 
-function paintBoards(ctx: Ctx, { w, h, y, near, band, edge }: Bowl) {
+function paintBoards(ctx: Ctx, bowl: Bowl) {
+    const { band, edge } = bowl
     fill(ctx, '#141b30', band(LOWER.foot, 0.72))
-    line(ctx, '#8795bd', edge(LOWER.foot - 0.002), 1)
+    line(ctx, '#6f7da6', edge(LOWER.foot - 0.002), 1)
     line(ctx, '#0a0f1c', edge(LOWER.foot + 0.004), 1.6)
-    for (let i = 0, x = -14; x < w; x += 66, i++) {
-        const [text, ground, ink] = ADS[(i * 3 + 1) % ADS.length]!
-        fill(ctx, ground, band(0.615, 0.647, Math.max(0, x + 1), Math.min(w, x + 65)))
-        const at = x + 33
-        ctx.save()
-        ctx.translate(at, y(at, 0.631))
-        ctx.rotate(Math.atan2(y(at + 8, 0.631) - y(at - 8, 0.631), 16))
-        ctx.textAlign = 'center'
-        lettering(ctx, ink, text, 0, 3.4 * near(at), (h / 480) * 8.6 * near(at), 56)
-        ctx.restore()
-    }
-    fill(ctx, rgba('#0c1226', 0.3), band(0.61, 0.65))
+    paintPanels(ctx, bowl, 0.615, 0.647, 66, 1)
 }
 
 function paintSparkles(ctx: Ctx, { h }: Bowl, seats: Seat[], rng: Rng) {
     for (const { x, y } of seats) {
-        if (rng() > 0.05 || y > h * 0.62) continue
+        if (rng() > 0.03 || y > h * 0.62) continue
         const r = 1.6 + rng() * 2.6
         ctx.fillStyle = radial(ctx, x, y, r * 2, [
             [0, '#dce8ff66'],

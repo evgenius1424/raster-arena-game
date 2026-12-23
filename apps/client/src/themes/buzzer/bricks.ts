@@ -7,8 +7,8 @@ import { ballSeams, line, type Ctx } from './draw'
 import { NICHES } from './niches'
 import { B } from './palette'
 
-const RED = ['#7e3536', '#873b38', '#75303a', '#8d4339', '#6d2c33', '#803a3e']
-const BLUE = ['#31507f', '#38588b', '#2b4673', '#3f6093', '#294069', '#345280']
+const RED = ['#a8443f', '#b34d42', '#9d3d41', '#ba5744', '#943a3d', '#ab484a']
+const BLUE = ['#4369a5', '#4c75b1', '#3b609a', '#547fbc', '#395b91', '#476ea8']
 const MORTAR = '#10162a'
 const NICHE_CHANCE = 0.6
 
