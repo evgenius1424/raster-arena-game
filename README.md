@@ -4,7 +4,7 @@
 
 ### [Play now](https://raster-arena.vercel.app)
 
-![A rocket hits two fighters in the Neon Foundry theme](.github/hero.jpg)
+![A rocket flies past the molten crucible in the Neon Foundry theme](.github/hero.jpg)
 
 No install, no account, no download screen. The page opens on a live match, and any key drops you into it.
 

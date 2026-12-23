@@ -1,7 +1,8 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { activeTheme } from '../../themes/active'
 import { copyText } from '../clipboard'
 import { mapName } from './catalog'
+import { Icon } from './icons'
 import { stepMap, stepTheme } from './rows'
 import { toast, useMenu } from './store'
 import { BLANK_THUMB, mapThumb, themeThumb } from './thumbs'
@@ -9,7 +10,9 @@ import type { MenuActions } from './types'
 
 export function TouchTitle({ actions }: { actions: MenuActions }) {
     useMenu()
+    const [watching, setWatching] = useState(false)
     const map = actions.currentMap()
+    if (watching) return <Trailer close={() => setWatching(false)} />
     return (
         <div className="title touch">
             <h1>
@@ -30,11 +33,34 @@ export function TouchTitle({ actions }: { actions: MenuActions }) {
                         onClick={() => stepMap(actions, 1)}
                     />
                 </div>
-                <button className="touch-send" onClick={sendLink}>
-                    Send to my computer
-                </button>
+                <div className="touch-actions">
+                    <button className="touch-watch" onClick={() => setWatching(true)}>
+                        <Icon name="play" />
+                        Trailer
+                    </button>
+                    <button className="touch-send" onClick={sendLink}>
+                        Send to my computer
+                    </button>
+                </div>
             </div>
             <p>You need a keyboard to play. Tap a card for a new look.</p>
+        </div>
+    )
+}
+
+function Trailer({ close }: { close(): void }) {
+    return (
+        <div className="trailer" onClick={close}>
+            <video
+                src="/trailer.mp4"
+                poster="/trailer.jpg"
+                autoPlay
+                controls
+                playsInline
+                onClick={(e) => e.stopPropagation()}
+                onEnded={close}
+            />
+            <button onClick={close}>Close</button>
         </div>
     )
 }
