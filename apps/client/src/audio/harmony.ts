@@ -25,6 +25,7 @@ export function pitchScore(
 ): Pitched[] {
     return score.map((note) => {
         if (note.pitch === undefined) return { note, midi: 0 }
+        if (note.fixed) return { note, midi: note.pitch }
         const chord = chordAt(harmony, time + (note.delay ?? 0))
         const target = note.pitch + shift
         if (note.root) return { note, midi: nearest(target, chord.slice(0, 1)) }

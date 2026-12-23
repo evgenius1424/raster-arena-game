@@ -50,17 +50,17 @@ Paths starting with `src/` are inside `apps/client/`.
 
 Code uses the core id. Theme names are display text and belong only in `src/themes` and `src/ui`.
 
-| Id  | Core id    | Kind       | Neon Foundry | Wizard Duel | Rain Noir  | Christmas Eve | Sakura Dawn | Firebird Vespers | Fortissimo |
-| --- | ---------- | ---------- | ------------ | ----------- | ---------- | ------------- | ----------- | ---------------- | ---------- |
-| 0   | `gauntlet` | melee      | Breaker      | Staff       | Cane       | Candy Cane    | Katana      | Mace             | Baton      |
-| 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter | Nutcracker    | Senbon      | Rattle           | Cello      |
-| 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   | Cracker       | Matchlock   | Samovar          | Trumpet    |
-| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   | Gift          | Horoku      | Kolobok          | Metronome  |
-| 4   | `rocket`   | projectile | Hornet       | Fireball    | Stovepipe  | Firework      | Fire Arrow  | Gorynych         | Tuba       |
-| 5   | `rail`     | hitscan    | Lance        | Bolt        | Longshot   | Icicle        | Yumi        | Needle           | Violin     |
-| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  | Snowballs     | Shuriken    | Gusli            | Accordion  |
-| 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   | Tinsel        | Foxfire     | Lantern          | Theremin   |
-| 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   | North Star    | Dragon      | Firebird         | 1812       |
+| Id  | Core id    | Kind       | Neon Foundry | Wizard Duel | Rain Noir  | Christmas Eve | Sakura Dawn | Firebird Vespers | Fortissimo | Speak Now |
+| --- | ---------- | ---------- | ------------ | ----------- | ---------- | ------------- | ----------- | ---------------- | ---------- | --------- |
+| 0   | `gauntlet` | melee      | Breaker      | Staff       | Cane       | Candy Cane    | Katana      | Mace             | Baton      | Bouquet   |
+| 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter | Nutcracker    | Senbon      | Rattle           | Cello      | Almonds   |
+| 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   | Cracker       | Matchlock   | Samovar          | Trumpet    | Rice      |
+| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   | Gift          | Horoku      | Kolobok          | Metronome  | Toaster   |
+| 4   | `rocket`   | projectile | Hornet       | Fireball    | Stovepipe  | Firework      | Fire Arrow  | Gorynych         | Tuba       | Champagne |
+| 5   | `rail`     | hitscan    | Lance        | Bolt        | Longshot   | Icicle        | Yumi        | Needle           | Violin     | Diamond   |
+| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  | Snowballs     | Shuriken    | Gusli            | Accordion  | Doves     |
+| 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   | Tinsel        | Foxfire     | Lantern          | Theremin   | Speech    |
+| 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   | North Star    | Dragon      | Firebird         | 1812       | Cake      |
 
 `src/core/weaponId.js` and `WeaponId` in `crates/game_sim/src/game.rs` hold the ids.
 
@@ -108,31 +108,31 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Look and sound
 
-| Term            | Means                                                                                                               | Where                                            | _Not_             |
-| --------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------- |
-| **Theme**       | All art, sound and names for one look: `foundry`, `wizard`, `noir`, `christmas`, `sakura`, `folklore`, `fortissimo` | `src/themes`                                     | skin, style       |
-| **Loader**      | The title, placeholders and a glow while the game starts, until the arena fades in                                  | `src/loader`                                     | splash, spinner   |
-| **Glow**        | A tiny blurred picture of a theme's opening screen                                                                  | `src/loader/glows.json`                          |                   |
-| **Placeholder** | Blank copy of a control on the opening screen. Edit with `Title.tsx`                                                | `src/loader/loader.html`                         | skeleton          |
-| **Character**   | A theme's body art for one look                                                                                     | `src/themes/types.ts`                            | model, player     |
-| **Rig**         | The jointed sprites that animate a character                                                                        | `src/render/rig.js`                              | skeleton          |
-| **Ragdoll**     | A defeated player’s jointed fall against the map                                                                    | `src/render/ragdoll.js`                          |                   |
-| **Prop**        | Hanging art that can swing without affecting play                                                                   | `src/render/props.js`                            |                   |
-| **Open floor**  | First floor below a column’s solid top border                                                                       | `src/themes/grid.ts`                             |                   |
-| **Garland**     | String of lights, paper lanterns or berries that twinkle and go dark after a blast                                  | `src/render/garland.js`                          |                   |
-| **Bulb**        | One light on a garland                                                                                              | `src/themes/types.ts`                            | lamp              |
-| **Large map**   | A map bigger than one screenful. The camera follows the player                                                      | `src/render/camera.js`                           |                   |
-| **Scenery**     | Layers behind a large map that move slower than it does                                                             | `src/render/scenery.js`, `src/themes/scenery.ts` | parallax          |
-| **Flyover**     | Art that crosses the sky behind the platforms now and then                                                          | `src/render/flyover.js`                          |                   |
-| **Weather**     | Slow rain, snow, petals, leaves or embers that land on open floors                                                  | `src/render/weather.js`                          |                   |
-| **Scraps**      | Paper or petals thrown by a theme's explosions                                                                      | `src/render/effects.js`                          |                   |
-| **Street**      | Bottom-row floors with a baked city reflection                                                                      | `src/themes/noir/map.ts`                         |                   |
-| **Effect**      | A short visual such as sparks, trails or smoke                                                                      | `src/render/effects.js`                          |                   |
-| **Quality**     | The `low`, `high` or `ultra` set of effects                                                                         | `src/render/quality.js`                          | graphics settings |
-| **Preset**      | The data a sound is generated from                                                                                  | `src/themes/foundry/sound.ts`                    |                   |
-| **Voice**       | One playing or synthesised layer of a sound                                                                         | `src/audio/synth.ts`                             | channel           |
-| **Harmony**     | The chords and recorded instruments a theme plays its sounds with. The chord follows the audio clock                | `src/audio/harmony.ts`                           | music, key        |
-| **Bar**         | How long one chord lasts                                                                                            | `src/audio/harmony.ts`                           | beat              |
-| **Score**       | The notes one sound plays. Each moves to a pitch in the current chord                                               | `src/themes/fortissimo/sound.ts`                 | melody            |
-| **Lab**         | The page for judging art and sound, `/lab.html`                                                                     | `src/lab`                                        | sandbox           |
-| **Demo**        | The live bot fight behind the opening menu                                                                          | `src/app/main.js`                                | attract mode      |
+| Term            | Means                                                                                                                          | Where                                            | _Not_             |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | ----------------- |
+| **Theme**       | All art, sound and names for one look: `foundry`, `wizard`, `noir`, `christmas`, `sakura`, `folklore`, `fortissimo`, `wedding` | `src/themes`                                     | skin, style       |
+| **Loader**      | The title, placeholders and a glow while the game starts, until the arena fades in                                             | `src/loader`                                     | splash, spinner   |
+| **Glow**        | A tiny blurred picture of a theme's opening screen                                                                             | `src/loader/glows.json`                          |                   |
+| **Placeholder** | Blank copy of a control on the opening screen. Edit with `Title.tsx`                                                           | `src/loader/loader.html`                         | skeleton          |
+| **Character**   | A theme's body art for one look                                                                                                | `src/themes/types.ts`                            | model, player     |
+| **Rig**         | The jointed sprites that animate a character                                                                                   | `src/render/rig.js`                              | skeleton          |
+| **Ragdoll**     | A defeated player’s jointed fall against the map                                                                               | `src/render/ragdoll.js`                          |                   |
+| **Prop**        | Hanging art that can swing without affecting play                                                                              | `src/render/props.js`                            |                   |
+| **Open floor**  | First floor below a column’s solid top border                                                                                  | `src/themes/grid.ts`                             |                   |
+| **Garland**     | String of lights, paper lanterns or berries that twinkle and go dark after a blast                                             | `src/render/garland.js`                          |                   |
+| **Bulb**        | One light on a garland                                                                                                         | `src/themes/types.ts`                            | lamp              |
+| **Large map**   | A map bigger than one screenful. The camera follows the player                                                                 | `src/render/camera.js`                           |                   |
+| **Scenery**     | Layers behind a large map that move slower than it does                                                                        | `src/render/scenery.js`, `src/themes/scenery.ts` | parallax          |
+| **Flyover**     | Art that crosses the sky behind the platforms now and then                                                                     | `src/render/flyover.js`                          |                   |
+| **Weather**     | Slow rain, snow, petals, leaves or embers that land on open floors                                                             | `src/render/weather.js`                          |                   |
+| **Scraps**      | Paper or petals thrown by a theme's explosions                                                                                 | `src/render/effects.js`                          |                   |
+| **Street**      | Bottom-row floors with a baked city reflection                                                                                 | `src/themes/noir/map.ts`                         |                   |
+| **Effect**      | A short visual such as sparks, trails or smoke                                                                                 | `src/render/effects.js`                          |                   |
+| **Quality**     | The `low`, `high` or `ultra` set of effects                                                                                    | `src/render/quality.js`                          | graphics settings |
+| **Preset**      | The data a sound is generated from                                                                                             | `src/themes/foundry/sound.ts`                    |                   |
+| **Voice**       | One playing or synthesised layer of a sound                                                                                    | `src/audio/synth.ts`                             | channel           |
+| **Harmony**     | The chords and recorded instruments a theme plays its sounds with. The chord follows the audio clock                           | `src/audio/harmony.ts`                           | music, key        |
+| **Bar**         | How long one chord lasts                                                                                                       | `src/audio/harmony.ts`                           | beat              |
+| **Score**       | The notes one sound plays. Each moves to a pitch in the current chord, unless it is fixed                                      | `src/audio/score.ts`                             | melody            |
+| **Lab**         | The page for judging art and sound, `/lab.html`                                                                                | `src/lab`                                        | sandbox           |
+| **Demo**        | The live bot fight behind the opening menu                                                                                     | `src/app/main.js`                                | attract mode      |

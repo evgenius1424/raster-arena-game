@@ -73,6 +73,7 @@ export interface ProjectileFx {
     glowSize: number
     trail: 'smoke' | 'sparks' | 'none'
     trailColor: number
+    upright?: boolean
 }
 
 export interface LightStyle {
@@ -185,6 +186,7 @@ export interface ScoreNote {
     gain: number
     pitch?: number
     root?: boolean
+    fixed?: boolean
     tune?: number[]
     delay?: number
     seconds?: number

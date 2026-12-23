@@ -6,6 +6,7 @@ import { FOUNDRY_SOUND } from '../themes/foundry/sound'
 import { NOIR_SOUND } from '../themes/noir/sound'
 import { FOLKLORE_SOUND } from '../themes/folklore/sound'
 import { FORTISSIMO_SOUND } from '../themes/fortissimo/sound'
+import { WEDDING_SOUND } from '../themes/wedding/sound'
 import { SAKURA_SOUND } from '../themes/sakura/sound'
 import { WIZARD_SOUND } from '../themes/wizard/sound'
 import { SOUND_IDS } from '../themes/types'
@@ -21,6 +22,7 @@ const TABLES = [
     SAKURA_SOUND,
     FOLKLORE_SOUND,
     FORTISSIMO_SOUND,
+    WEDDING_SOUND,
 ]
 const WALL = ['..........', '....#.....', '....#.....', '....#.....', '..........']
 

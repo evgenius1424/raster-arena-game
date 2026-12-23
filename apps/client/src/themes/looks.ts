@@ -81,12 +81,35 @@ export function inkPen(ink: string) {
     }
 }
 
+export function resizeLook<T extends LookDraw>(look: T, head: number, torso: number, gear = 1): T {
+    return {
+        ...look,
+        head: scalePart(look.head, head, head),
+        hair: look.hair && scalePart(look.hair, head, head),
+        hairTip: look.hairTip && scalePart(look.hairTip, head, head),
+        torso: scalePart(look.torso, torso, 1),
+        gear: look.gear && scalePart(look.gear, gear, gear),
+    }
+}
+
 export function dim({ canvas }: Art, ink: string, amount: number) {
     const ctx = canvas.getContext('2d') as Ctx
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalCompositeOperation = 'source-atop'
     ctx.fillStyle = rgba(ink, amount)
     ctx.fillRect(0, 0, canvas.width, canvas.height)
+}
+
+function scalePart({ size, pivot, at, draw }: PartDraw, x: number, y: number): PartDraw {
+    return {
+        size: [size[0] * x, size[1] * y],
+        pivot: { x: pivot.x * x, y: pivot.y * y },
+        at: at && { x: at.x * x, y: at.y * y },
+        draw(pen) {
+            pen.ctx.scale(x, y)
+            draw(pen)
+        },
+    }
 }
 
 function drawPart({ size, pivot, at, draw }: PartDraw, skin: string, ink: string, density: number) {

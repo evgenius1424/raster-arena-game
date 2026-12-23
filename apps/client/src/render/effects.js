@@ -596,6 +596,7 @@ function renderProjectiles() {
         count++
         body.texture = art[proj.type] ?? art.rocket
         body.scale.set(1 / getView().density)
+        if (style.upright && proj.velocityX < 0) body.scale.y *= -1
         body.x = x
         body.y = y
         body.rotation = proj.type === 'grenade' ? proj.age * 0.25 : angle

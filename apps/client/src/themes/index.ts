@@ -3,6 +3,7 @@ import { foundry } from './foundry'
 import { noir } from './noir'
 import { folklore } from './folklore'
 import { fortissimo } from './fortissimo'
+import { wedding } from './wedding'
 import { sakura } from './sakura'
 import { wizard } from './wizard'
 import type { ThemePack } from './types'
@@ -21,6 +22,7 @@ const THEMES: Record<string, ThemePack> = {
     sakura,
     folklore,
     fortissimo,
+    wedding,
 }
 
 export function getTheme(id: string | null | undefined): ThemePack {

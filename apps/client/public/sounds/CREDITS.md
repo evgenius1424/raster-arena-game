@@ -14,7 +14,7 @@ requests to the source repositories are needed.
 
 ## Orchestra
 
-The WAVs in `fortissimo/` are single notes, trimmed, levelled and faded at 24 kHz.
+The WAVs in `orchestra/` are single notes, trimmed, levelled and faded at 24 kHz.
 
 | Source                                                                                           | Instruments                                                 | Licence                                                       |
 | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------- |

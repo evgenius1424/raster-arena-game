@@ -117,6 +117,28 @@ export function fill(ctx: CanvasRenderingContext2D, color: string, path: string)
     ctx.fill(new Path2D(path))
 }
 
+export function stroke(ctx: CanvasRenderingContext2D, path: string, color: string, width: number) {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.stroke(new Path2D(path))
+}
+
+export function glow(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    r: number,
+    color: string,
+    alpha: number,
+) {
+    ctx.fillStyle = radial(ctx, x, y, r, [
+        [0, rgba(color, alpha)],
+        [0.5, rgba(color, alpha * 0.36)],
+        [1, rgba(color, 0)],
+    ])
+    ctx.fillRect(x - r, y - r, r * 2, r * 2)
+}
+
 export function disc(
     ctx: CanvasRenderingContext2D,
     color: string,

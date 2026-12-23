@@ -26,6 +26,7 @@ test('a platform is one material end to end and walls keep the base material', (
         'sakura',
         'folklore',
         'fortissimo',
+        'wedding',
     ]) {
         const at = (c, r) => materialAt({ ...map, theme }, theme, c, r)
         assert.equal(at(1, 1), at(3, 1))
