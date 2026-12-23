@@ -8,6 +8,7 @@ export const materials = {
     sakura: ['stone', 'lacquer', 'bamboo', 'indigo'],
     folklore: ['stone', 'madder', 'malachite', 'walnut'],
     fortissimo: ['walnut', 'keys', 'damask', 'spruce'],
+    wedding: ['sponge', 'fondant', 'macarons', 'chocolate'],
 }
 
 const cache = new WeakMap()

@@ -1,4 +1,4 @@
-import { disc, fill, radial, rect } from '../canvas'
+import { disc, fill, radial, rect, stroke } from '../canvas'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -129,10 +129,4 @@ function doubleBass(ctx: Ctx, x: number, y: number) {
     fill(ctx, '#5a2a1a', 'M-2 -53Q-3 -59 1 -59Q4 -57 2 -53Z')
     stroke(ctx, 'M-3.6 -55H3.6', '#2c1a20', 1.2)
     ctx.restore()
-}
-
-function stroke(ctx: Ctx, path: string, color: string, width: number) {
-    ctx.strokeStyle = color
-    ctx.lineWidth = width
-    ctx.stroke(new Path2D(path))
 }

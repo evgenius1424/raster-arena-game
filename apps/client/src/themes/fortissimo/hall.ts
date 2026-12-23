@@ -1,5 +1,5 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, hGradient, radial, rect, vGradient } from '../canvas'
+import { disc, fill, hGradient, rect, vGradient, glow, stroke } from '../canvas'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -17,7 +17,7 @@ export function paintStage(ctx: Ctx, w: number, h: number, rng: Rng) {
     ctx.fillRect(0, 0, w, h)
     const x = w / 2
     const size = Math.min(w, h * 1.3)
-    glow(ctx, x, h * 0.36, size * 0.52, '#e0924a', 0x3c)
+    glow(ctx, x, h * 0.36, size * 0.52, '#e0924a', 0.24)
     paintCeiling(ctx, x, h, size)
     paintOrgan(ctx, x, h * 0.62, size)
     paintChandelier(ctx, x, h * 0.15, size * 0.075)
@@ -127,7 +127,7 @@ function paintOrgan(ctx: Ctx, x: number, foot: number, size: number) {
 }
 
 function paintChandelier(ctx: Ctx, x: number, y: number, r: number) {
-    glow(ctx, x, y, r * 2.4, '#ffce86', 0x40)
+    glow(ctx, x, y, r * 2.4, '#ffce86', 0.25)
     ctx.save()
     ctx.globalAlpha = 0.52
     stroke(ctx, `M${x} 0V${y - r * 0.5}`, '#8f6238', 1)
@@ -164,7 +164,7 @@ function paintTier(ctx: Ctx, reach: number, y: number, depth: number, rng: Rng) 
     fill(ctx, '#200c15', back(-depth * 0.72, 0))
     for (let i = 0; i < 3; i++) {
         const x = reach * (0.16 + i * 0.3)
-        glow(ctx, x, y - depth * 0.42, depth * 0.36, '#e39a56', 0x3a)
+        glow(ctx, x, y - depth * 0.42, depth * 0.36, '#e39a56', 0.23)
         stroke(ctx, `M${x} ${y - depth * 0.62}v4`, '#b57c46', 0.8)
         disc(ctx, '#ffdfa6', x, y - depth * 0.42 - 5, 1.3)
     }
@@ -227,25 +227,4 @@ function paintStalls(ctx: Ctx, w: number, h: number, rng: Rng) {
         ctx.restore()
         y += size * 0.92
     }
-}
-
-function glow(ctx: Ctx, x: number, y: number, r: number, color: string, alpha: number) {
-    ctx.fillStyle = radial(ctx, x, y, r, [
-        [0, color + alpha.toString(16).padStart(2, '0')],
-        [
-            0.5,
-            color +
-                Math.round(alpha * 0.36)
-                    .toString(16)
-                    .padStart(2, '0'),
-        ],
-        [1, color + '00'],
-    ])
-    ctx.fillRect(x - r, y - r, r * 2, r * 2)
-}
-
-function stroke(ctx: Ctx, path: string, color: string, width: number) {
-    ctx.strokeStyle = color
-    ctx.lineWidth = width
-    ctx.stroke(new Path2D(path))
 }

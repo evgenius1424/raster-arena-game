@@ -1,5 +1,5 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, rect, shade, vGradient } from '../canvas'
+import { disc, fill, rect, shade, vGradient, stroke } from '../canvas'
 import { surfaces } from '../grid'
 import { materialAt, materials, paintPlatforms } from '../materials'
 import type { MapGrid } from '../types'
@@ -233,10 +233,4 @@ function paintNosing(ctx: Ctx, map: MapGrid) {
         if (materialAt(map, 'fortissimo', from, row) !== materials.fortissimo[0]) continue
         for (let at = x + 8; at < x + width; at += 16) disc(ctx, '#7a4c22', at, y + 1.6, 0.6)
     }
-}
-
-function stroke(ctx: Ctx, path: string, color: string, width: number) {
-    ctx.strokeStyle = color
-    ctx.lineWidth = width
-    ctx.stroke(new Path2D(path))
 }

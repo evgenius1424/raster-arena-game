@@ -1,5 +1,5 @@
 import { hGradient, shade } from '../canvas'
-import { tube, type LookDraw, type LookPen, type PartDraw } from '../looks'
+import { resizeLook, tube, type LookDraw, type LookPen } from '../looks'
 import { F } from './palette'
 
 export interface Dress {
@@ -281,10 +281,10 @@ const timpanist: FortissimoLook = {
 }
 
 export const FORTISSIMO_LOOKS = [
-    resize(maestro, 0.86, 0.94),
-    resize(diva, 0.84, 0.92),
-    resize(soloist, 0.9, 0.96),
-    resize(timpanist, 0.88, 0.94, 0.86),
+    resizeLook(maestro, 0.86, 0.94),
+    resizeLook(diva, 0.84, 0.92),
+    resizeLook(soloist, 0.9, 0.96),
+    resizeLook(timpanist, 0.88, 0.94, 0.86),
 ]
 
 function evening(sleeve: string, stripe: string): Dress {
@@ -318,27 +318,4 @@ function braid({ shape }: LookPen) {
             side > 0 ? '#efbd52' : '#ffd97c',
             0.6,
         )
-}
-
-function resize(look: FortissimoLook, head: number, torso: number, gear = 1): FortissimoLook {
-    return {
-        ...look,
-        head: scale(look.head, head, head),
-        hair: look.hair && scale(look.hair, head, head),
-        hairTip: look.hairTip && scale(look.hairTip, head, head),
-        torso: scale(look.torso, torso, 1),
-        gear: look.gear && scale(look.gear, gear, gear),
-    }
-}
-
-function scale({ size, pivot, at, draw }: PartDraw, x: number, y: number): PartDraw {
-    return {
-        size: [size[0] * x, size[1] * y],
-        pivot: { x: pivot.x * x, y: pivot.y * y },
-        at: at && { x: at.x * x, y: at.y * y },
-        draw(pen) {
-            pen.ctx.scale(x, y)
-            draw(pen)
-        },
-    }
 }

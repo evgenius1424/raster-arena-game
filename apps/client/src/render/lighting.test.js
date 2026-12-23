@@ -19,6 +19,7 @@ import { CHRISTMAS_FX } from '../themes/christmas/fx'
 import { SAKURA_FX } from '../themes/sakura/fx'
 import { FOLKLORE_FX } from '../themes/folklore/fx'
 import { FORTISSIMO_FX } from '../themes/fortissimo/fx'
+import { WEDDING_FX } from '../themes/wedding/fx'
 
 const shot = FOUNDRY_FX.muzzle[2]
 const white = 0xffffff
@@ -131,6 +132,7 @@ test('30, 60 and 144 Hz agree on muzzle and explosion fades after dropped frames
         SAKURA_FX,
         FOLKLORE_FX,
         FORTISSIMO_FX,
+        WEDDING_FX,
     ]) {
         for (const style of [...Object.values(theme.muzzle), theme.explosion.rocket.light]) {
             const samples = []

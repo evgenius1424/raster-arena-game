@@ -1,20 +1,8 @@
-import {
-    crack,
-    drum,
-    grunt,
-    hiss,
-    loopVoice,
-    pluck,
-    rumble,
-    thump,
-    tone,
-    wood,
-} from '../../audio/kit'
+import { crack, drum, grunt, hiss, loopVoice, rumble, thump, tone, wood } from '../../audio/kit'
+import { hit, low, note, run, score } from '../../audio/score'
 import { layer } from '../../audio/layers'
-import type { RoomStyle, ScoreNote, SoundId, SoundPreset, Voice } from '../types'
+import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 import { FORTISSIMO_HARMONY } from './harmony'
-
-type Extra = Partial<ScoreNote>
 
 const LOOP_FADE = 0.02
 const THEREMIN = 74
@@ -210,26 +198,6 @@ export const FORTISSIMO_SOUND: Record<SoundId, SoundPreset> = {
     uiTick: { ...score(0.34, hit('clave', 0.7)), limit: 2 },
 }
 
-function score(gain: number, ...notes: ScoreNote[]): SoundPreset {
-    return { voices: notes.map(sketch), score: notes, gain, vary: 0 }
-}
-
-function note(instrument: string, pitch: number, gain: number, extra: Extra = {}): ScoreNote {
-    return { instrument, pitch, gain, ...extra }
-}
-
-function low(instrument: string, pitch: number, gain: number, extra: Extra = {}): ScoreNote {
-    return note(instrument, pitch, gain, { root: true, ...extra })
-}
-
-function hit(instrument: string, gain: number, delay = 0): ScoreNote {
-    return { instrument, gain, delay }
-}
-
-function run(instrument: string, pitches: number[], gap: number, extra: Extra = {}) {
-    return pitches.map((pitch, i) => note(instrument, pitch, 0.6, { delay: i * gap, ...extra }))
-}
-
 function pulse() {
     const { chords, barSeconds } = FORTISSIMO_HARMONY
     return chords.flatMap((_, bar) => {
@@ -240,11 +208,6 @@ function pulse() {
             ...[50, 53, 57].map((pitch) => note('horn', pitch, 0.2, { delay: at(0) })),
         ]
     })
-}
-
-function sketch({ pitch, gain, delay = 0 }: ScoreNote): Voice {
-    if (pitch === undefined) return wood(900, 0.05, gain * 0.5, { delay })
-    return pluck(440 * 2 ** ((pitch - 69) / 12), 0.22, gain * 0.5, { delay })
 }
 
 function bed(seconds: number, ...voices: Voice[]): SoundPreset {

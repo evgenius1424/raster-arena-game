@@ -3,22 +3,29 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { FORTISSIMO_HARMONY as HARMONY } from '../themes/fortissimo/harmony'
 import { FORTISSIMO_SOUND } from '../themes/fortissimo/sound'
+import { WEDDING_HARMONY } from '../themes/wedding/harmony'
+import { WEDDING_SOUND } from '../themes/wedding/sound'
 import { chordAt, harmonySeconds, mixScore, pitchScore, transposition } from './harmony'
 
 const RATE = 24000
-const SCORES = Object.entries(FORTISSIMO_SOUND).flatMap(([id, { score, loop }]) =>
-    score ? [{ id, score, loop }] : [],
+const SCORES = [
+    { harmony: HARMONY, sound: FORTISSIMO_SOUND },
+    { harmony: WEDDING_HARMONY, sound: WEDDING_SOUND },
+].flatMap(({ harmony, sound }) =>
+    Object.entries(sound).flatMap(([id, { score, loop }]) =>
+        score ? [{ id, harmony, score, loop }] : [],
+    ),
 )
 
 test('every pitched note lands on the chord that sounds when it starts', () => {
-    for (const { id, score } of SCORES)
-        for (let bar = 0; bar < HARMONY.chords.length; bar++)
+    for (const { id, harmony, score } of SCORES)
+        for (let bar = 0; bar < harmony.chords.length; bar++)
             for (let step = 0; step < 12; step++)
                 for (const shift of [-5, 0, 3]) {
-                    const time = bar * HARMONY.barSeconds + 0.7
-                    for (const { note, midi } of pitchScore(score, HARMONY, time, step, shift)) {
-                        if (note.pitch === undefined) continue
-                        const chord = chordAt(HARMONY, time + (note.delay ?? 0))
+                    const time = bar * harmony.barSeconds + 0.7
+                    for (const { note, midi } of pitchScore(score, harmony, time, step, shift)) {
+                        if (note.pitch === undefined || note.fixed) continue
+                        const chord = chordAt(harmony, time + (note.delay ?? 0))
                         assert.ok(chord.includes(midi % 12), `${id} plays ${midi}`)
                         if (note.root) assert.equal(midi % 12, chord[0], id)
                     }
@@ -41,15 +48,17 @@ test('a tuned loop moves to the nearest chord tone', () => {
 
 test('scores wait for their recordings, then mix without clipping', () => {
     const recordings = new Map(
-        Object.values(HARMONY.instruments).flatMap((notes) =>
-            notes.map(([, path]) => [path, readWav(path)] as const),
+        [HARMONY, WEDDING_HARMONY].flatMap(({ instruments }) =>
+            Object.values(instruments).flatMap((notes) =>
+                notes.map(([, path]) => [path, readWav(path)] as const),
+            ),
         ),
     )
-    for (const { id, score, loop } of SCORES) {
-        const parts = pitchScore(score, HARMONY, 0)
-        const seconds = loop ? harmonySeconds(HARMONY) : 0
-        assert.equal(mixScore(parts, HARMONY, new Map(), RATE, seconds), null)
-        const mix = mixScore(parts, HARMONY, recordings, RATE, seconds)!
+    for (const { id, harmony, score, loop } of SCORES) {
+        const parts = pitchScore(score, harmony, 0)
+        const seconds = loop ? harmonySeconds(harmony) : 0
+        assert.equal(mixScore(parts, harmony, new Map(), RATE, seconds), null)
+        const mix = mixScore(parts, harmony, recordings, RATE, seconds)!
         const peak = mix.reduce((top, s) => Math.max(top, Math.abs(s)), 0)
         assert.ok(peak > 0.05 && peak < 0.96, `${id} peak ${peak}`)
         if (loop) assert.equal(mix.length, Math.round(seconds * RATE))
