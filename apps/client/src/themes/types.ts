@@ -382,6 +382,7 @@ export interface Scoreboard extends Point {
 
 export interface Stands {
     depth: number
-    fan: Art
-    seats: (Point & { tint: number })[]
+    fans: Art[]
+    seats: (Point & { look: number; scale: number; tint: number })[]
+    hop?: number
 }
