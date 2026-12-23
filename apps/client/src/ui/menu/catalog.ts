@@ -97,6 +97,7 @@ export const THEME_NOTES: Record<string, string> = {
     folklore: 'Heroes, bears and the firebird',
     fortissimo: 'An orchestra at war, always in key',
     wedding: 'Cake, champagne and an uninvited ex',
+    buzzer: 'One second left, and the fans join in',
 }
 
 const ONLINE_WORDS = ['friends', 'friend', 'online', 'invite', 'host', 'multiplayer']

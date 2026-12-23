@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { BUZZER_SOUND } from '../themes/buzzer/sound'
 import { CHRISTMAS_SOUND } from '../themes/christmas/sound'
 import { FOUNDRY_SOUND } from '../themes/foundry/sound'
 import { NOIR_SOUND } from '../themes/noir/sound'
@@ -23,6 +24,7 @@ const TABLES = [
     FOLKLORE_SOUND,
     FORTISSIMO_SOUND,
     WEDDING_SOUND,
+    BUZZER_SOUND,
 ]
 const WALL = ['..........', '....#.....', '....#.....', '....#.....', '..........']
 
