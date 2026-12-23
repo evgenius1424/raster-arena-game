@@ -1,14 +1,24 @@
 import { createRandom } from '../core/random'
 
 export function createArt(width: number, height: number, density: number) {
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.ceil(width * density))
-    canvas.height = Math.max(1, Math.ceil(height * density))
+    const canvas = blankCanvas(
+        Math.max(1, Math.ceil(width * density)),
+        Math.max(1, Math.ceil(height * density)),
+    )
     const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
     ctx.scale(density, density)
     ctx.lineJoin = 'round'
     ctx.lineCap = 'round'
     return { canvas, ctx }
+}
+
+export function blankCanvas(width: number, height: number) {
+    if (typeof document === 'undefined')
+        return new OffscreenCanvas(width, height) as unknown as HTMLCanvasElement
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    return canvas
 }
 
 let noiseCanvas: HTMLCanvasElement | null = null
@@ -153,18 +163,14 @@ export function disc(
 }
 
 function copyOf(canvas: HTMLCanvasElement) {
-    const copy = document.createElement('canvas')
-    copy.width = canvas.width
-    copy.height = canvas.height
+    const copy = blankCanvas(canvas.width, canvas.height)
     copy.getContext('2d')!.drawImage(canvas, 0, 0)
     return copy
 }
 
 function makeNoise() {
     const size = 160
-    const canvas = document.createElement('canvas')
-    canvas.width = size
-    canvas.height = size
+    const canvas = blankCanvas(size, size)
     const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
     const img = ctx.createImageData(size, size)
     const rng = createRandom(1337)

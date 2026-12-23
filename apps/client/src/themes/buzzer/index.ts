@@ -1,4 +1,5 @@
 import type { ThemePack } from '../types'
+import { buzzerScoreFace } from './arena'
 import { BUZZER_SIZES, buzzerCharacter, buzzerSkinColor } from './character'
 import { BUZZER_FX, BUZZER_TERRAIN, BUZZER_UI, BUZZER_WEAPON_NAMES } from './fx'
 import { BUZZER_HARMONY } from './harmony'
@@ -16,6 +17,7 @@ export const buzzer: ThemePack = {
     solidBackdrop: true,
     bakeMap: bakeBuzzerMap,
     background: buzzerBackground,
+    scoreFace: buzzerScoreFace,
     weather: {
         color: 0xdce6ff,
         shade: 0x8496c4,

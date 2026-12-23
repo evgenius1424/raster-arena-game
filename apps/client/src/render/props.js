@@ -10,12 +10,11 @@ let props = [],
     grid,
     last
 
-export function mountProps(layer, map, live, canvas) {
+export function mountProps(layer, map, live) {
     grid = map
     props = live.props
     last = now()
     lamps = live.lamps
-    cacheSteadyLamps(canvas)
     for (let i = 0; i < lamps.length; i++) {
         const lamp = lamps[i]
         lamp.sprite = artSprite(lamp.art)
@@ -106,30 +105,4 @@ function dip(lamp, time, depth, duration) {
     lamp.start = time
     lamp.depth = depth
     lamp.duration = duration
-}
-
-// Cache full brightness. Each live pool fades the unlit artwork back in under its own mask.
-function cacheSteadyLamps(canvas) {
-    const c = canvas.getContext('2d')
-    c.save()
-    c.resetTransform()
-    for (const { art, x, y, add } of lamps) {
-        const left = (x - art.pivot.x) * art.density
-        const top = (y - art.pivot.y) * art.density
-        const pool = art.canvas
-        const mask = pool.getContext('2d')
-        mask.resetTransform()
-        const dark = document.createElement('canvas')
-        dark.width = pool.width
-        dark.height = pool.height
-        dark.getContext('2d').drawImage(canvas, -left, -top)
-        c.globalCompositeOperation = add ? 'lighter' : 'source-over'
-        c.drawImage(pool, left, top)
-        mask.globalCompositeOperation = 'lighter'
-        mask.drawImage(pool, 0, 0)
-        mask.drawImage(pool, 0, 0)
-        mask.globalCompositeOperation = 'source-in'
-        mask.drawImage(dark, 0, 0)
-    }
-    c.restore()
 }

@@ -178,6 +178,8 @@ function clamp(value, min, max) {
 function rebuildBackdrop() {
     if (!backdropRef) return
     backdropSprite?.destroy(true)
+    backdropSprite = null
+    if (theme.solidBackdrop) return
     const canvas = theme.background(innerWidth, innerHeight, rendererRef.resolution)
     backdropSprite = new PIXI.Sprite(canvasTexture(canvas))
     backdropSprite.width = innerWidth

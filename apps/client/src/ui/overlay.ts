@@ -4,6 +4,7 @@ import { resetInput } from '../core/input'
 import { Settings } from '../core/settings'
 import { Match } from '../game/match'
 import { peekNameTags } from '../render/nameTags'
+import { getTheme } from '../themes'
 import { activeTheme as theme, onThemeChange } from '../themes/active'
 import { TEAM_COLORS, mountMatchHud } from './matchHud'
 import { modeOf } from './menu/catalog'
@@ -100,7 +101,7 @@ export function mountOverlay() {
             void toggleFullscreen()
         } else if (e.key.toLowerCase() === THEME_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
             stepTheme(actions(), 1)
-            if (!actions().isDemo()) toast(theme.name)
+            if (!actions().isDemo()) toast(getTheme(actions().wantedTheme()).name)
         } else if (e.key.toLowerCase() === NAMES_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
             if (!actions().isDemo()) holdNames()
         } else if (e.key === 'Tab') {

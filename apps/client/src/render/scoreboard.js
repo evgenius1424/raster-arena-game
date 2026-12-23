@@ -1,6 +1,7 @@
 import { Container, Sprite } from 'pixi.js'
 import { Match } from '../game/match'
 import { scoreFace } from '../game/scoreFace'
+import { theme } from './app'
 import { now } from './clock'
 import { canvasTexture } from './textures'
 
@@ -43,7 +44,7 @@ export function drawScoreboard() {
     const { ctx, density, scoreboard, covers, sprite } = board
     ctx.setTransform(density, 0, 0, density, 0, 0)
     ctx.clearRect(0, 0, scoreboard.width, scoreboard.height)
-    scoreboard.draw(ctx, face)
+    theme.scoreFace(ctx, face)
     for (const area of covers) ctx.clearRect(...area)
     sprite.texture.source.update()
 }
