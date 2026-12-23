@@ -20,10 +20,10 @@ import { createSim } from '../game/sim'
 import { createTerrainWatch, findTerrain } from '../game/terrain'
 import { applyInput, applyMovementInput, applyWeaponInput, clearInputFrame } from '../game/input'
 import { mountOverlay, showMenu } from '../ui/overlay'
-import { wipe } from '../ui/wipe'
 import { isTouch } from '../ui/device'
 import { hideLoader } from '../loader'
-import { activeTheme, onThemeChange, saveActiveTheme, setActiveTheme } from '../themes/active'
+import { themeAfter } from '../themes'
+import { activeTheme, onThemeChange, saveTheme, setActiveTheme } from '../themes/active'
 import { createRecorder } from '../game/recorder'
 import { mountDevPanel } from '../ui/devPanel'
 import { devSections } from './devTweaks'
@@ -38,7 +38,13 @@ const AUTOPILOT_LEVEL = 'veteran'
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
 const AUTOPILOT_MAX_CATCHUP = 3
+const WARM_DELAY_MS = 600
+const LONGEST_WAIT_MS = 700
+const THEMES_AHEAD = isTouch ? 1 : 2
+const FAR_CHEER = 0.35
 let watchTerrain = null
+let wantedTheme = activeTheme.id
+let warmTimer = 0
 
 initFxTextures()
 await Promise.all([
@@ -111,7 +117,8 @@ Match.setActions({
     loadMap,
     restartMatch,
     setTheme,
-    saveTheme: saveActiveTheme,
+    saveTheme: () => saveTheme(wantedTheme),
+    wantedTheme: () => wantedTheme,
     isDemo: () => demo.active,
     play: endDemo,
     isOnline: () => network.isActive(),
@@ -129,6 +136,7 @@ Match.setActions({
 onThemeChange(() => {
     Render.applyTheme()
     Sound.applyTheme()
+    warmNextTheme()
 })
 listenForMatchSounds()
 if (!readRoomParams()) startDemo()
@@ -142,6 +150,7 @@ if (import.meta.env.DEV) {
 requestAnimationFrame((ts) => {
     gameLoop(ts, localPlayer)
     requestAnimationFrame(hideLoader)
+    warmNextTheme()
 })
 
 function setBots(count) {
@@ -160,12 +169,13 @@ function setBotLevel(level) {
 
 async function loadMap(name) {
     await preloadNavGraph(name)
-    return wipe(Render.snapshot(), async () => {
+    return Render.wipe(async () => {
         const loaded = await Map.loadFromName(name)
         if (!loaded) return false
         Physics.setMap(Map.getText())
         readTerrain()
         Render.renderMap()
+        warmNextTheme()
         sim.loadMap()
         restartMatch()
         syncUrl({ mapfile: name })
@@ -173,8 +183,24 @@ async function loadMap(name) {
     })
 }
 
-function setTheme(id) {
-    if (id !== activeTheme.id) void wipe(Render.snapshot(), () => setActiveTheme(id))
+async function setTheme(id) {
+    wantedTheme = id
+    if (id === activeTheme.id) return
+    await Promise.race([Render.prepareTheme(id), delay(LONGEST_WAIT_MS)])
+    if (id !== wantedTheme || id === activeTheme.id) return
+    void Render.wipe(() => setActiveTheme(id))
+}
+
+function delay(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function warmNextTheme() {
+    clearTimeout(warmTimer)
+    warmTimer = setTimeout(async () => {
+        for (let step = 1; step <= THEMES_AHEAD; step++)
+            await Render.warmTheme(themeAfter(wantedTheme, step))
+    }, WARM_DELAY_MS)
 }
 
 function startDemo() {
@@ -254,6 +280,7 @@ function terrainGrid() {
 function listenForMatchSounds() {
     Match.onKill((event) => {
         if (event.attackerLocal) Sound.kill()
+        if (event.attacker) Render.cheer(event.attackerLocal ? 1 : FAR_CHEER)
     })
 }
 

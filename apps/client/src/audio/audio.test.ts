@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { BUZZER_SOUND } from '../themes/buzzer/sound'
 import { CHRISTMAS_SOUND } from '../themes/christmas/sound'
 import { FOUNDRY_SOUND } from '../themes/foundry/sound'
 import { NOIR_SOUND } from '../themes/noir/sound'
 import { FOLKLORE_SOUND } from '../themes/folklore/sound'
+import { FORTISSIMO_SOUND } from '../themes/fortissimo/sound'
+import { WEDDING_SOUND } from '../themes/wedding/sound'
 import { SAKURA_SOUND } from '../themes/sakura/sound'
 import { WIZARD_SOUND } from '../themes/wizard/sound'
 import { SOUND_IDS } from '../themes/types'
@@ -19,6 +22,9 @@ const TABLES = [
     CHRISTMAS_SOUND,
     SAKURA_SOUND,
     FOLKLORE_SOUND,
+    FORTISSIMO_SOUND,
+    WEDDING_SOUND,
+    BUZZER_SOUND,
 ]
 const WALL = ['..........', '....#.....', '....#.....', '....#.....', '..........']
 

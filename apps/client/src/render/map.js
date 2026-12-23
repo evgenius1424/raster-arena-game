@@ -9,24 +9,27 @@ import { getView, isLargeMap, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
 import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
+import { bakeMapArt, createGrid } from '../themes/bake'
+import { bakeAhead, isBaking, releaseArt, takeBake } from './bakeAhead'
 import { mountProps, drawProps } from './props'
 import { mountGarland, drawGarland } from './garland'
 import { mountFlyover, drawFlyover } from './flyover'
 import { FX, emit } from './fx'
 import { setWeatherGrid } from './weather'
-import { mountScenery } from './scenery'
+import { addToScenery, mountScenery } from './scenery'
+import { drawScoreboard, mountScoreboard } from './scoreboard'
+import { drawStands, mountStands } from './stands'
 import { drawTerrain, mountTerrain } from './terrain'
 import { prepareLight, setLightGrid } from './lights'
 import { setShadowGrid } from './shadows'
 import { onRigContact, prepareWeapons, setRigGrid, weaponSprite } from './rig'
-
-const TEAM_BY_COLOR = { 0xff4444: 'red', 0x4444ff: 'blue' }
 
 const ITEM_BOB = 1.5
 const ITEM_GLOW = 43
 
 const itemSprites = []
 let rendering = false
+let mounted = null
 
 onDensityChange(() => {
     if (!rendering && Map.getCols()) renderMap()
@@ -58,19 +61,26 @@ export function renderMap() {
         prepareWeapons(renderer, density)
     }
     onRigContact(contactDust)
-    const live = { props: [], lamps: [], bulbs: [] }
-    if (isLargeMap()) live.scenery = []
-    const canvas = theme.bakeMap(grid, seed, density, live)
-    mountProps(tiles, grid, live, canvas)
+    const ahead = takeBake(bakeJob(theme.id))
+    const art = ahead ?? bakeMapArt(theme, grid, seed, density, isLargeMap())
+    const { canvas, live } = art
+    mountProps(tiles, grid, live)
     mountGarland(live.bulbs)
     const sprite = new PIXI.Sprite(canvasTexture(canvas))
     sprite.scale.set(1 / density)
     tiles.addChildAt(sprite, 0)
     mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)
+    const place = live.scenery
+        ? addToScenery
+        : (node) => tiles.addChildAt(node, tiles.getChildIndex(sprite) + 1)
+    mountStands(live.stands ?? [], grid, place)
+    mountScoreboard(live.scoreboard, live.scenery ? null : grid, density, place)
     mountTerrain(grid, density)
     mountFlyover(tiles, grid, live.flyover, sprite.texture)
+    releaseArt(mounted)
+    mounted = art
     console.info(
-        `[map] baked ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
+        `[map] ${ahead ? 'mounted' : 'baked'} ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
     )
 
     for (const item of Map.getItems()) {
@@ -110,6 +120,8 @@ export function updateItemSprites() {
     drawProps()
     drawGarland()
     drawFlyover()
+    drawStands()
+    drawScoreboard()
     drawTerrain()
     for (const entry of itemSprites) {
         if (entry.item.active !== entry.active) {
@@ -128,19 +140,26 @@ export function updateItemSprites() {
 }
 
 export function createMapGrid() {
-    const lines = Map.getText().replaceAll('\r', '').split('\n')
+    return createGrid(Map.getText(), PhysicsConstants.TILE_W, PhysicsConstants.TILE_H)
+}
+
+export function prepareTheme(themeId) {
+    return bakeAhead(bakeJob(themeId))
+}
+
+export function warmTheme(themeId) {
+    return isBaking() ? Promise.resolve() : prepareTheme(themeId)
+}
+
+function bakeJob(themeId) {
     return {
-        reserved: (col, row) => !' 012'.includes(lines[row]?.[col] ?? ' '),
-        cols: Map.getCols(),
-        rows: Map.getRows(),
+        themeId,
+        text: Map.getText(),
         tileW: PhysicsConstants.TILE_W,
         tileH: PhysicsConstants.TILE_H,
-        solid: (col, row) => Map.isSolid(col, row),
-        tile: (col, row) => Map.getTile(col, row),
-        team: (col, row) => {
-            if (!Map.isSolid(col, row)) return null
-            return TEAM_BY_COLOR[Map.getTileColor(col, row)] ?? 'neutral'
-        },
+        seed: mapSeed(),
+        density: getView().density,
+        layered: isLargeMap(),
     }
 }
 

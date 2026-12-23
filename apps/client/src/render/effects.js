@@ -23,6 +23,7 @@ const RETICLE_RADIUS = 3
 const MUZZLE_SNAP = 10
 const RETICLE_REACH = 64
 const WEAPONS_WITHOUT_RETICLE = new Set([WeaponId.GAUNTLET, WeaponId.SHAFT])
+const METALS = new Set(['steel', 'iron', 'hazard', 'furnace', 'pipes', 'moonsilver'])
 const PELLET_SPARK_BUDGET = 5
 
 const state = { rails: [], shafts: [], melee: [], focus: null, pellets: 0 }
@@ -41,9 +42,12 @@ const tones = {
     iron: 0xff994f,
     stone: 0xc2b1a3,
     concrete: 0xc5c6cb,
-    wood: 0xd49758,
-    glass: 0x9feaff,
-    rubber: 0x696b76,
+    root: 0xd49758,
+    moonsilver: 0xd6e6ff,
+    books: 0xe0b078,
+    hazard: 0xffc765,
+    furnace: 0xff9a4a,
+    pipes: 0xffb27a,
     ice: 0xbfeaff,
     gingerbread: 0xd99a62,
     lacquer: 0xe08a5c,
@@ -418,10 +422,11 @@ export function contactDust(event, id, x, y, value, direction) {
     const f = hitFace(grid, theme.id, x, y, 0, 1, 6)
     if (!f || f.ny !== -1) return
     if (waterSpray(f, event)) return
-    if (theme.weather?.snow) return kickSnow(event, x, f.y, value, direction)
+    if (theme.weather?.snow && !theme.weather.snow.embers)
+        return kickSnow(event, x, f.y, value, direction)
     const strength =
         event === 'landing' ? Math.min(1.6, value * 0.55) : event === 'stop' ? 1.1 : 0.85
-    const metal = f.material === 'steel' || f.material === 'iron'
+    const metal = METALS.has(f.material)
     for (let i = 0; i < Math.ceil(strength * 5); i++) {
         const side = direction || (i % 2 ? 1 : -1)
         const streak = metal && i % 2 === 0
@@ -593,6 +598,7 @@ function renderProjectiles() {
         count++
         body.texture = art[proj.type] ?? art.rocket
         body.scale.set(1 / getView().density)
+        if (style.upright && proj.velocityX < 0) body.scale.y *= -1
         body.x = x
         body.y = y
         body.rotation = proj.type === 'grenade' ? proj.age * 0.25 : angle
@@ -678,8 +684,8 @@ function shakeFrom(x, y, radius) {
 function impactSparks(x, y, color, count, scale, dx = 0, dy = 0, energy = false, bullet = true) {
     const f = hitFace(grid, theme.id, x, y, dx, dy)
     const kind = f?.material
-    const metal = kind === 'steel' || kind === 'iron'
-    const bright = metal || kind === 'glass' || kind === 'ice' || energy || !f
+    const metal = METALS.has(kind)
+    const bright = metal || kind === 'ice' || energy || !f
     const tint = energy || !f ? color : tones[kind]
     if (f) {
         x = f.x + f.nx

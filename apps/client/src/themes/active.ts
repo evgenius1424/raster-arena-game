@@ -17,12 +17,12 @@ export function savedThemeId() {
     return savedId
 }
 
-export function saveActiveTheme() {
-    savedId = activeTheme.id
-    localStorage.setItem(STORAGE_KEY, activeTheme.id)
+export function saveTheme(id: string) {
+    savedId = id
+    localStorage.setItem(STORAGE_KEY, id)
     const url = new URL(location.href)
     if (!url.searchParams.has('theme')) return
-    url.searchParams.set('theme', activeTheme.id)
+    url.searchParams.set('theme', id)
     history.replaceState(history.state, '', url)
 }
 

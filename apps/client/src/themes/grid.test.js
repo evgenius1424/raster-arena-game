@@ -36,6 +36,9 @@ test('the same grid can be baked for all themes without leaking platform materia
         'christmas',
         'sakura',
         'folklore',
+        'fortissimo',
+        'wedding',
+        'buzzer',
         'foundry',
     ]) {
         const kind = materialAt(map, theme, 2, 1)

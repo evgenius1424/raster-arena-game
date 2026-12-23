@@ -2,10 +2,10 @@ import type { FxStyle, UiTokens, TerrainStyle } from '../types'
 
 export const WIZARD_UI: UiTokens = {
     font: '"Cinzel", "Trajan Pro", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif',
-    panel: 0x150f22,
+    panel: 0x0f1730,
     panelEdge: 0xe8c26a,
     text: 0xf3ead6,
-    dim: 0x8a7fa0,
+    dim: 0x8c9ab8,
     accent: 0xe8c26a,
     health: 0xff5a7a,
     armor: 0x8fe3ff,
@@ -14,7 +14,7 @@ export const WIZARD_UI: UiTokens = {
 }
 
 export const WIZARD_WEAPON_NAMES = [
-    'Staff',
+    'Moonblade',
     'Sparks',
     'Shards',
     'Flask',
@@ -34,9 +34,9 @@ export const WIZARD_TERRAIN: TerrainStyle = {
         ember: 0x9cf05a,
     },
     portals: ['#b77bff', '#ffb85a'],
-    portalFrame: '#6a6378',
+    portalFrame: '#9fb4d4',
     pad: '#e8c26a',
-    padBase: '#4a4458',
+    padBase: '#44557a',
 }
 
 export const WIZARD_FX: FxStyle = {
@@ -104,7 +104,7 @@ export const WIZARD_FX: FxStyle = {
         },
     },
     muzzle: {
-        0: { color: 0xb77bff, radius: 55, attack: 6, decay: 85, power: 0.23 },
+        0: { color: 0x9fdcff, radius: 55, attack: 6, decay: 85, power: 0.23 },
         1: { color: 0xffe7a8, radius: 72, attack: 8, decay: 93, power: 0.19 },
         2: { color: 0x8fe3ff, radius: 105, attack: 5, decay: 158, power: 0.43 },
         3: { color: 0x7dff8a, radius: 82, attack: 8, decay: 130, power: 0.3 },
@@ -117,10 +117,10 @@ export const WIZARD_FX: FxStyle = {
     rail: { core: 0xf2fbff, glow: 0x7ab8ff },
     shaft: { core: 0xfff8e0, glow: 0xffc94a },
     impact: 0xffe7a8,
-    melee: 0xb77bff,
+    melee: 0x9fdcff,
     hit: 0xffe7a8,
-    dust: 0x8a8098,
-    debris: 0x7a7488,
+    dust: 0x9aa8bd,
+    debris: 0x7f8699,
     item: {
         health5: 0xff5a7a,
         health25: 0xff4f6a,

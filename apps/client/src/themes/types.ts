@@ -73,6 +73,7 @@ export interface ProjectileFx {
     glowSize: number
     trail: 'smoke' | 'sparks' | 'none'
     trailColor: number
+    upright?: boolean
 }
 
 export interface LightStyle {
@@ -176,6 +177,25 @@ export interface SoundPreset {
     loop?: boolean
     samples?: string[]
     sampleGain?: number
+    score?: ScoreNote[]
+    tuned?: number
+}
+
+export interface ScoreNote {
+    instrument: string
+    gain: number
+    pitch?: number
+    root?: boolean
+    fixed?: boolean
+    tune?: number[]
+    delay?: number
+    seconds?: number
+}
+
+export interface Harmony {
+    barSeconds: number
+    chords: number[][]
+    instruments: Record<string, [midi: number, path: string][]>
 }
 
 export interface RoomStyle {
@@ -274,6 +294,7 @@ export interface SnowStyle {
     minSpeed: number
     maxSpeed: number
     petals?: boolean
+    embers?: boolean
 }
 
 export interface ThemePack {
@@ -283,6 +304,7 @@ export interface ThemePack {
     bakeCombatArt?: boolean
     solidBackdrop?: boolean
     bakeMap(map: MapGrid, seed: number, density: number, live?: LiveMap): HTMLCanvasElement
+    scoreFace?(ctx: CanvasRenderingContext2D, face: ScoreFace): void
     background(width: number, height: number, density: number): HTMLCanvasElement
     sizes: CharacterSizes
     skinColor(skinId: string): string
@@ -299,6 +321,7 @@ export interface ThemePack {
     ui: UiTokens
     sound: Record<SoundId, SoundPreset>
     room: RoomStyle
+    harmony?: Harmony
     weather?: WeatherStyle
 }
 
@@ -334,4 +357,32 @@ export interface LiveMap {
     lamps: (Point & { art: Art; add: boolean })[]
     bulbs: Bulb[]
     flyover?: Flyover
+    scoreboard?: Scoreboard
+    stands?: Stands[]
+}
+
+export interface ScoreSide {
+    label: string
+    score: number
+    fill: number
+}
+
+export interface ScoreFace {
+    clock: string
+    urgent: boolean
+    over: boolean
+    sides: [ScoreSide, ScoreSide]
+}
+
+export interface Scoreboard extends Point {
+    width: number
+    height: number
+    depth: number
+}
+
+export interface Stands {
+    depth: number
+    fans: Art[]
+    seats: (Point & { look: number; scale: number; tint: number })[]
+    hop?: number
 }

@@ -90,11 +90,14 @@ export const COLOR_NAMES = ['Blue', 'Red', 'White', 'Purple', 'Orange', 'Green']
 
 export const THEME_NOTES: Record<string, string> = {
     foundry: 'Soldiers, steel and rockets',
-    wizard: 'Robes, stone and fireballs',
+    wizard: 'Elves, witches and a dragon moon',
     noir: 'Trench coats, brass and rain',
     christmas: 'Santas, snowmen and fairy lights',
     sakura: 'Samurai, ninja and falling petals',
     folklore: 'Heroes, bears and the firebird',
+    fortissimo: 'An orchestra at war, always in key',
+    wedding: 'Cake, champagne and an uninvited ex',
+    buzzer: 'One second left, and the fans join in',
 }
 
 const ONLINE_WORDS = ['friends', 'friend', 'online', 'invite', 'host', 'multiplayer']

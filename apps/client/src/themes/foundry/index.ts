@@ -1,6 +1,5 @@
 import type { ThemePack } from '../types'
-import { bakeFoundryMap } from './map'
-import { foundryBackground } from './background'
+import { bakeFoundryMap, foundryBackground } from './map'
 import { FOUNDRY_SIZES, foundryCharacter, foundrySkinColor } from './character'
 import { foundryWeapon } from './weapons'
 import { foundryItem } from './items'
@@ -11,9 +10,20 @@ import { FOUNDRY_FX, FOUNDRY_TERRAIN, FOUNDRY_UI, FOUNDRY_WEAPON_NAMES } from '.
 export const foundry: ThemePack = {
     id: 'foundry',
     name: 'Neon Foundry',
-    clearColor: 0x05060a,
+    clearColor: 0x0a1822,
+    bakeCombatArt: true,
+    solidBackdrop: true,
     bakeMap: bakeFoundryMap,
     background: foundryBackground,
+    weather: {
+        color: 0xffc06a,
+        shade: 0xff8a45,
+        slant: 0.1,
+        amount: 12,
+        splashColor: 0xff9a4a,
+        splashMs: 1400,
+        snow: { sway: 7, minSpeed: 0.006, maxSpeed: 0.012, embers: true },
+    },
     sizes: FOUNDRY_SIZES,
     skinColor: foundrySkinColor,
     character: foundryCharacter,

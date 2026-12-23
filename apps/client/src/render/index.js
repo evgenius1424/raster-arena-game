@@ -8,7 +8,8 @@ import {
     updateBotSprites,
     updatePlayerSprite,
 } from './sprites'
-import { renderMap, updateItemSprites } from './map'
+import { prepareTheme, renderMap, updateItemSprites, warmTheme } from './map'
+import { drawWipe, wipe } from './wipe'
 import {
     addBulletImpact,
     addExplosion,
@@ -21,6 +22,7 @@ import { initCamera, recalcCamera, setCameraFollow, setCameraHud, updateCamera }
 import { now } from './clock'
 import { createFpsMeter } from './hud'
 import { drawScenery } from './scenery'
+import { cheer } from './stands'
 import { playTerrainCue } from './terrain'
 import { nameTags, refreshNameTags, updateNameTags } from './nameTags'
 
@@ -43,7 +45,9 @@ export const Render = {
     setHudVisible,
     setCameraFollow,
     applyTheme,
-    snapshot,
+    prepareTheme,
+    warmTheme,
+    wipe,
     renderGame,
     setNetDebugOverlay,
     isFpsMeterVisible,
@@ -55,6 +59,7 @@ export const Render = {
     addBulletImpact,
     addGauntletSpark,
     addExplosion,
+    cheer,
     playTerrainCue,
 }
 
@@ -81,15 +86,6 @@ function applyTheme() {
     renderMap()
 }
 
-function snapshot() {
-    renderer.render(stage)
-    const copy = document.createElement('canvas')
-    copy.width = renderer.canvas.width
-    copy.height = renderer.canvas.height
-    copy.getContext('2d').drawImage(renderer.canvas, 0, 0)
-    return copy
-}
-
 function renderGame(player, bots = []) {
     const started = performance.now()
     startLights(player)
@@ -103,6 +99,7 @@ function renderGame(player, bots = []) {
     else nameTags.visible = false
     const camera = performance.now()
     updateHUD(player, hud)
+    drawWipe()
     const prepared = performance.now()
     renderer.render(stage)
     const drawn = performance.now()

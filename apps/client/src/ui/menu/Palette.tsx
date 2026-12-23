@@ -8,6 +8,7 @@ import { TEAM_COLORS } from '../matchHud'
 import { modeOf, scoreMatch } from './catalog'
 import { currentRow, pageSections, roomStatus, searchRows, type RowContext } from './rows'
 import { useMenu } from './store'
+import { warmThemeThumbs } from './thumbs'
 import type { MenuActions, Page, RoomInfo, Row } from './types'
 
 type Props = { actions: MenuActions; close(): void; play(): void }
@@ -119,6 +120,7 @@ export function Palette({ actions, close, play }: Props) {
 
     useEffect(() => {
         void probeServer()
+        warmThemeThumbs()
         input.current?.focus({ preventScroll: true })
         return () => actions.setTheme(savedThemeId())
     }, [actions])

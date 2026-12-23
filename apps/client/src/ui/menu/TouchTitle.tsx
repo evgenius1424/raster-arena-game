@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { activeTheme } from '../../themes/active'
 import { copyText } from '../clipboard'
 import { mapName } from './catalog'
 import { Icon } from './icons'
 import { stepMap, stepTheme } from './rows'
 import { toast, useMenu } from './store'
-import { mapThumb, themeThumb } from './thumbs'
+import { BLANK_THUMB, mapThumb, themeThumb } from './thumbs'
 import type { MenuActions } from './types'
 
 export function TouchTitle({ actions }: { actions: MenuActions }) {
@@ -68,9 +68,11 @@ function Trailer({ close }: { close(): void }) {
 type CardProps = { label: string; value: string; thumb: string; onClick(): void }
 
 function Card({ label, value, thumb, onClick }: CardProps) {
+    const shown = useRef(thumb)
+    if (thumb !== BLANK_THUMB) shown.current = thumb
     return (
         <button className="touch-card" onClick={onClick}>
-            <img src={thumb} alt="" draggable={false} />
+            <img src={shown.current} alt="" draggable={false} />
             <span className="title-pick">
                 <small>{label}</small>
                 <span key={value} className="pal-pop">
