@@ -5,12 +5,12 @@ import { hashString } from '../core/random'
 import { Map } from '../game/map'
 import { backdrop, items, renderer, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
-import { getView, isLargeMap, onDensityChange, recalcCamera } from './camera'
+import { getView, isLargeMap, mapDensity, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
 import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
 import { bakeMapArt, createGrid } from '../themes/bake'
-import { bakeAhead, isBaking, releaseArt, takeBake } from './bakeAhead'
+import { bakeAhead, isBaking, keepBakes, releaseArt, takeBake } from './bakeAhead'
 import { mountProps, drawProps } from './props'
 import { mountGarland, drawGarland } from './garland'
 import { mountFlyover, drawFlyover } from './flyover'
@@ -47,7 +47,7 @@ export function renderMap() {
     const density = getView().density
     const started = performance.now()
     const grid = createMapGrid()
-    const seed = mapSeed()
+    const seed = mapSeed(grid)
     setWeatherGrid(grid, seed)
     setLightGrid(grid)
     setEffectGrid(grid)
@@ -61,7 +61,7 @@ export function renderMap() {
         prepareWeapons(renderer, density)
     }
     onRigContact(contactDust)
-    const ahead = takeBake(bakeJob(theme.id))
+    const ahead = takeBake(bakeJob({ themeId: theme.id }))
     const art = ahead ?? bakeMapArt(theme, grid, seed, density, isLargeMap())
     const { canvas, live } = art
     mountProps(tiles, grid, live)
@@ -143,23 +143,28 @@ export function createMapGrid() {
     return createGrid(Map.getText(), PhysicsConstants.TILE_W, PhysicsConstants.TILE_H)
 }
 
-export function prepareTheme(themeId) {
-    return bakeAhead(bakeJob(themeId))
+export function prepareScene(scene) {
+    return bakeAhead(bakeJob(scene))
 }
 
-export function warmTheme(themeId) {
-    return isBaking() ? Promise.resolve() : prepareTheme(themeId)
+export function warmScene(scene) {
+    return isBaking() ? Promise.resolve() : prepareScene(scene)
 }
 
-function bakeJob(themeId) {
+export function keepScenes(scenes) {
+    keepBakes(scenes.map(bakeJob))
+}
+
+function bakeJob({ themeId = theme.id, text = Map.getText() }) {
+    const grid = createGrid(text, PhysicsConstants.TILE_W, PhysicsConstants.TILE_H)
     return {
         themeId,
-        text: Map.getText(),
+        text,
         tileW: PhysicsConstants.TILE_W,
         tileH: PhysicsConstants.TILE_H,
-        seed: mapSeed(),
-        density: getView().density,
-        layered: isLargeMap(),
+        seed: mapSeed(grid),
+        density: mapDensity(grid),
+        layered: isLargeMap(grid),
     }
 }
 
@@ -182,8 +187,11 @@ function respawnFlash(entry) {
     emit({ x: entry.x, y: entry.y, size0: 40, size1: 20, color: entry.color, alpha: 0.8, life: 16 })
 }
 
-function mapSeed() {
+function mapSeed({ cols, rows, tile }) {
     const param = new URLSearchParams(location.search).get('seed')
-    const source = param ?? `${Map.getCols()}x${Map.getRows()}:${Map.getTiles().join('')}`
+    const tiles = Array.from({ length: cols * rows }, (_, i) =>
+        tile(i % cols, Math.floor(i / cols)),
+    )
+    const source = param ?? `${cols}x${rows}:${tiles.join('')}`
     return hashString(source)
 }

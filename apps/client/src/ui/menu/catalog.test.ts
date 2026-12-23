@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cycle, parseInvite, parseQuickStart, scoreMatch } from './catalog'
+import { cycle, mapAfter, parseInvite, parseQuickStart, scoreMatch } from './catalog'
 
 const THEMES = [
     { id: 'foundry', name: 'Neon Foundry' },
@@ -66,4 +66,5 @@ test('search ranks names over keywords and needs every word', () => {
 test('cycle wraps both ways', () => {
     assert.equal(cycle(['a', 'b', 'c'], 'c', 1), 'a')
     assert.equal(cycle(['a', 'b', 'c'], 'a', -1), 'c')
+    assert.equal(mapAfter(mapAfter('crucible', -1)), 'crucible')
 })

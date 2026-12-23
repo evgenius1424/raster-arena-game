@@ -136,6 +136,11 @@ export function onlineMode(id: string) {
     return id === 'practice' ? 'ffa' : id
 }
 
+export function mapAfter(id: string, direction = 1): string {
+    const ids = MAPS.map((map) => map.id)
+    return cycle(ids, id, direction)
+}
+
 export function cycle<T>(list: T[], current: T, direction: number) {
     return list[(list.indexOf(current) + direction + list.length) % list.length]!
 }

@@ -51,6 +51,7 @@ export type MenuActions = {
     playerOutfit(): Outfit
     changeOutfit(changes: Partial<Outfit>): void
     currentMap(): string
+    wantedMap(): string
 }
 
 export type Row = {

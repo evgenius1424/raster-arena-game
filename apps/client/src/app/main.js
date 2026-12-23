@@ -2,7 +2,7 @@ import { Sound } from '../audio/sound'
 import { Settings } from '../core/settings'
 import { playerName, savePlayerName } from '../core/playerName'
 import { playerOutfit, savePlayerOutfit } from '../core/playerOutfit'
-import { Map } from '../game/map'
+import { loadMapText, Map } from '../game/map'
 import { Player } from '../game/player'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { Render } from '../render'
@@ -21,6 +21,7 @@ import { createTerrainWatch, findTerrain } from '../game/terrain'
 import { applyInput, applyMovementInput, applyWeaponInput, clearInputFrame } from '../game/input'
 import { mountOverlay, showMenu } from '../ui/overlay'
 import { isTouch } from '../ui/device'
+import { mapAfter } from '../ui/menu/catalog'
 import { hideLoader } from '../loader'
 import { themeAfter } from '../themes'
 import { activeTheme, onThemeChange, saveTheme, setActiveTheme } from '../themes/active'
@@ -44,7 +45,8 @@ const THEMES_AHEAD = isTouch ? 1 : 2
 const FAR_CHEER = 0.35
 let watchTerrain = null
 let wantedTheme = activeTheme.id
-let warmTimer = 0
+let loadingMap = null
+let warming = 0
 
 initFxTextures()
 await Promise.all([
@@ -132,12 +134,14 @@ Match.setActions({
     playerOutfit,
     changeOutfit,
     currentMap: room.currentMap,
+    wantedMap,
 })
 onThemeChange(() => {
     Render.applyTheme()
     Sound.applyTheme()
-    warmNextTheme()
+    void warmAhead()
 })
+Render.onDensityChange(() => void warmAhead())
 listenForMatchSounds()
 if (!readRoomParams()) startDemo()
 mountOverlay()
@@ -150,7 +154,7 @@ if (import.meta.env.DEV) {
 requestAnimationFrame((ts) => {
     gameLoop(ts, localPlayer)
     requestAnimationFrame(hideLoader)
-    warmNextTheme()
+    void warmAhead()
 })
 
 function setBots(count) {
@@ -168,25 +172,32 @@ function setBotLevel(level) {
 }
 
 async function loadMap(name) {
-    await preloadNavGraph(name)
-    return Render.wipe(async () => {
-        const loaded = await Map.loadFromName(name)
-        if (!loaded) return false
-        Physics.setMap(Map.getText())
-        readTerrain()
-        Render.renderMap()
-        warmNextTheme()
-        sim.loadMap()
-        restartMatch()
-        syncUrl({ mapfile: name })
-        return true
-    })
+    loadingMap = name
+    stopWarming()
+    const [text] = await Promise.all([loadMapText(name), preloadNavGraph(name)])
+    if (text) await Promise.race([Render.prepareScene({ text }), delay(LONGEST_WAIT_MS)])
+    if (name !== loadingMap) return false
+    loadingMap = null
+    if (text) {
+        await Render.wipe(() => {
+            Map.loadFromText(text)
+            Physics.setMap(text)
+            readTerrain()
+            Render.renderMap()
+            sim.loadMap()
+            restartMatch()
+            syncUrl({ mapfile: name })
+        })
+    }
+    void warmAhead()
+    return text !== null
 }
 
 async function setTheme(id) {
     wantedTheme = id
-    if (id === activeTheme.id) return
-    await Promise.race([Render.prepareTheme(id), delay(LONGEST_WAIT_MS)])
+    stopWarming()
+    if (id === activeTheme.id) return void warmAhead()
+    await Promise.race([Render.prepareScene({ themeId: id }), delay(LONGEST_WAIT_MS)])
     if (id !== wantedTheme || id === activeTheme.id) return
     void Render.wipe(() => setActiveTheme(id))
 }
@@ -195,12 +206,41 @@ function delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-function warmNextTheme() {
-    clearTimeout(warmTimer)
-    warmTimer = setTimeout(async () => {
-        for (let step = 1; step <= THEMES_AHEAD; step++)
-            await Render.warmTheme(themeAfter(wantedTheme, step))
-    }, WARM_DELAY_MS)
+async function warmAhead() {
+    const round = ++warming
+    const map = await nextMap()
+    if (round !== warming) return
+    const [nextTheme, ...laterThemes] = nextThemes()
+    const scenes = [nextTheme, map, ...laterThemes].filter(Boolean)
+    Render.keepScenes(scenes)
+    await delay(WARM_DELAY_MS)
+    for (const scene of scenes) {
+        if (round !== warming) return
+        await Render.warmScene(scene)
+    }
+}
+
+function stopWarming() {
+    warming++
+}
+
+function nextThemes() {
+    return Array.from({ length: THEMES_AHEAD }, (_, i) => ({
+        themeId: themeAfter(wantedTheme, i + 1),
+    }))
+}
+
+// Only the opening screen steps through maps, so a match keeps none ready.
+async function nextMap() {
+    if (!demo.active) return null
+    const name = mapAfter(room.currentMap())
+    void preloadNavGraph(name)
+    const text = await loadMapText(name)
+    return text && { text }
+}
+
+function wantedMap() {
+    return loadingMap ?? room.currentMap()
 }
 
 function startDemo() {
@@ -217,6 +257,7 @@ function endDemo() {
     Render.setHudVisible(true)
     Render.setCameraFollow(false)
     restartMatch()
+    void warmAhead()
 }
 
 function renamePlayer(name) {

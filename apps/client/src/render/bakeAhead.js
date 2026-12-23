@@ -1,5 +1,3 @@
-const KEPT = 2
-
 const finished = new Map()
 let worker = null
 let running = null
@@ -10,7 +8,10 @@ let broken = typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefi
 export function bakeAhead(job) {
     const key = keyOf(job)
     if (broken || finished.has(key)) return Promise.resolve()
-    if (running?.key === key) return running.promise
+    if (running?.key === key) {
+        running.dropped = false
+        return running.promise
+    }
     if (waiting?.key === key) return waiting.promise
     const next = { key, job }
     next.promise = new Promise((resolve) => (next.resolve = resolve))
@@ -18,6 +19,17 @@ export function bakeAhead(job) {
     waiting = next
     if (!running) startNext()
     return next.promise
+}
+
+// Frees every result that is not in the list, now or when the worker delivers it.
+export function keepBakes(jobs) {
+    const wanted = new Set(jobs.map(keyOf))
+    for (const [key, art] of finished) {
+        if (wanted.has(key)) continue
+        finished.delete(key)
+        releaseArt(art)
+    }
+    if (running) running.dropped = !wanted.has(running.key)
 }
 
 export function isBaking() {
@@ -51,21 +63,13 @@ function startWorker() {
     const started = new Worker(new URL('./bakeWorker.js', import.meta.url), { type: 'module' })
     started.onmessage = ({ data }) => {
         if (data.error) return giveUp(data.error)
-        keep(running.key, data.art)
+        if (running.dropped) releaseArt(data.art)
+        else finished.set(running.key, data.art)
         running.resolve()
         startNext()
     }
     started.onerror = (event) => giveUp(event.message)
     return started
-}
-
-function keep(key, art) {
-    finished.set(key, art)
-    for (const [old, stale] of finished) {
-        if (finished.size <= KEPT) break
-        finished.delete(old)
-        releaseArt(stale)
-    }
 }
 
 function giveUp(reason) {

@@ -14,7 +14,21 @@ globalThis.Worker = class {
     }
     terminate() {}
 }
-const { bakeAhead, isBaking, takeBake } = await import('./bakeAhead')
+const { bakeAhead, isBaking, keepBakes, takeBake } = await import('./bakeAhead')
+
+test('results that are no longer wanted are freed, even while they bake', async () => {
+    const first = bakeAhead(job('foundry'))
+    finish('foundry art')
+    await first
+    const second = bakeAhead(job('noir'))
+    keepBakes([job('foundry')])
+    finish('noir art')
+    await second
+    assert.equal(takeBake(job('noir')), undefined)
+    keepBakes([])
+    assert.equal(takeBake(job('foundry')), undefined)
+    posted.length = 0
+})
 
 test('a newer request replaces the waiting one, and each result is taken once', async () => {
     const first = bakeAhead(job('foundry'))
