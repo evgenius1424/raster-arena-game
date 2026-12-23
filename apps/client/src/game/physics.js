@@ -198,6 +198,18 @@ export const Physics = {
         }
     },
 
+    hitscanReach(from, to, target) {
+        return runtime.module.hitscan_reach(
+            from.x,
+            from.y,
+            to.x,
+            to.y,
+            target.x,
+            target.y,
+            !!target.crouch,
+        )
+    },
+
     fireOrigin(player, weaponId = player.currentWeapon) {
         if (!runtime.map) return { x: player.x, y: player.y }
         const kernel = runtime.weaponKernel

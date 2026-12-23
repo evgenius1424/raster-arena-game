@@ -30,6 +30,7 @@ export const get_tile_w: () => number;
 export const get_weapon_count: () => number;
 export const get_weapon_pivot_x: (a: number) => number;
 export const get_weapon_pivot_y: (a: number) => number;
+export const hitscan_reach: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
 export const wasmhost_connect: (a: number, b: number) => void;
 export const wasmhost_disconnect: (a: number, b: number) => void;
 export const wasmhost_drain: (a: number) => [number, number];

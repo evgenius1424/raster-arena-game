@@ -814,6 +814,21 @@ export function get_weapon_pivot_y(crouch) {
 }
 
 /**
+ * @param {number} start_x
+ * @param {number} start_y
+ * @param {number} end_x
+ * @param {number} end_y
+ * @param {number} player_x
+ * @param {number} player_y
+ * @param {boolean} crouch
+ * @returns {number}
+ */
+export function hitscan_reach(start_x, start_y, end_x, end_y, player_x, player_y, crouch) {
+    const ret = wasm.hitscan_reach(start_x, start_y, end_x, end_y, player_x, player_y, crouch);
+    return ret;
+}
+
+/**
  * @param {Uint8Array} buffer
  * @returns {any}
  */

@@ -15,7 +15,7 @@ import {
     addExplosion,
     addGauntletSpark,
     addRailShot,
-    addShaftShot,
+    holdBeam,
     renderEffects as renderFx,
 } from './effects'
 import { initCamera, recalcCamera, setCameraFollow, setCameraHud, updateCamera } from './camera'
@@ -55,7 +55,7 @@ export const Render = {
     renderMap,
     cleanupBotSprite,
     addRailShot,
-    addShaftShot,
+    holdBeam,
     addBulletImpact,
     addGauntletSpark,
     addExplosion,
@@ -91,7 +91,7 @@ function renderGame(player, bots = []) {
     startLights(player)
     renderPlayers(player, bots)
     const players = performance.now()
-    renderEffects(player)
+    renderEffects(player, bots)
     const effects = performance.now()
     updateCamera(cameraSubject(player, bots))
     drawScenery()
@@ -131,9 +131,9 @@ function renderPlayers(player, bots) {
     updateBotSprites(bots)
 }
 
-function renderEffects(player) {
+function renderEffects(player, bots) {
     updateItemSprites()
-    renderFx(player)
+    renderFx(player, bots)
 }
 
 function cameraSubject(player, bots) {
