@@ -11,3 +11,13 @@ requests to the source repositories are needed.
 | [RPG Audio](https://github.com/ismetcabbar9-oss/kenney-audio-assets/tree/b7729283e47d38f203d85560cfda5b2c1fd6fc7e)         | metalClick, metalLatch, drawKnife1 and drawKnife2              | bolt, rack                                                  |
 
 [Kenney](https://kenney.nl/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+## Orchestra
+
+The WAVs in `fortissimo/` are single notes, trimmed, levelled and faded at 24 kHz.
+
+| Source                                                                                           | Instruments                                                 | Licence                                                       |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- | ------------------------------------------------------------- |
+| [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios           | tuba, horn, violin, cello, piano, timpani, drum, gran cassa | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [Versilian Community Sample Library](https://github.com/sgossner/VCSL)                           | clave, wood                                                 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus P. Brosowsky | trumpet, accordion (a harmonium)                            | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)     |
