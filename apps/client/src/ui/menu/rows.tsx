@@ -13,7 +13,7 @@ import {
     saveTransportPreference,
     transportPreference,
 } from '../../net/transport'
-import { listThemes } from '../../themes'
+import { listThemes, themeAfter } from '../../themes'
 import { activeTheme, savedThemeId } from '../../themes/active'
 import { copyText } from '../clipboard'
 import { isFullscreen, toggleFullscreen } from '../fullscreen'
@@ -106,8 +106,7 @@ function matchLine(a: MenuActions) {
 }
 
 export function stepTheme(a: MenuActions, direction: number) {
-    const ids = listThemes().map((theme) => theme.id)
-    a.setTheme(cycle(ids, activeTheme.id, direction))
+    a.setTheme(themeAfter(a.wantedTheme(), direction))
     a.saveTheme()
     Sound.play('uiTick')
     refresh()

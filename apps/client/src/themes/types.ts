@@ -304,6 +304,7 @@ export interface ThemePack {
     bakeCombatArt?: boolean
     solidBackdrop?: boolean
     bakeMap(map: MapGrid, seed: number, density: number, live?: LiveMap): HTMLCanvasElement
+    scoreFace?(ctx: CanvasRenderingContext2D, face: ScoreFace): void
     background(width: number, height: number, density: number): HTMLCanvasElement
     sizes: CharacterSizes
     skinColor(skinId: string): string
@@ -377,7 +378,6 @@ export interface Scoreboard extends Point {
     width: number
     height: number
     depth: number
-    draw(ctx: CanvasRenderingContext2D, face: ScoreFace): void
 }
 
 export interface Stands {

@@ -37,6 +37,7 @@ export type MenuActions = {
     restartMatch(): void
     setTheme(id: string): void
     saveTheme(): void
+    wantedTheme(): string
     isDemo(): boolean
     play(): void
     isOnline(): boolean

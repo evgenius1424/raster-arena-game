@@ -3,6 +3,7 @@ import { BUZZER_SIZES, buzzerCharacter, buzzerSkinColor } from './character'
 import { BUZZER_FX, BUZZER_TERRAIN, BUZZER_UI, BUZZER_WEAPON_NAMES } from './fx'
 import { BUZZER_HARMONY } from './harmony'
 import { buzzerItem } from './items'
+import { buzzerScoreFace } from './jumbotron'
 import { bakeBuzzerMap, buzzerBackground } from './map'
 import { buzzerProjectile } from './projectiles'
 import { BUZZER_ROOM, BUZZER_SOUND } from './sound'
@@ -16,6 +17,7 @@ export const buzzer: ThemePack = {
     solidBackdrop: true,
     bakeMap: bakeBuzzerMap,
     background: buzzerBackground,
+    scoreFace: buzzerScoreFace,
     weather: {
         color: 0xdce6ff,
         shade: 0x8496c4,

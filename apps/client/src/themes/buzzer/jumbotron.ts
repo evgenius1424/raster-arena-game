@@ -75,8 +75,11 @@ export function scoreboard({ x, y }: Point, depth: number): Scoreboard {
         width,
         height,
         depth,
-        draw: (ctx, face) => drawFace(ctx, { x: -left, y: -top }, face),
     }
+}
+
+export function buzzerScoreFace(ctx: Ctx, face: ScoreFace) {
+    drawFace(ctx, { x: -SCREEN.left, y: -SCREEN.top }, face)
 }
 
 export function paintLastSecond(ctx: Ctx, spot: Point) {

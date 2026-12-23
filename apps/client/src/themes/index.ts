@@ -31,6 +31,11 @@ export function getTheme(id: string | null | undefined): ThemePack {
     return THEMES[id ?? DEFAULT_THEME] ?? (THEMES[DEFAULT_THEME] as ThemePack)
 }
 
+export function themeAfter(id: string, direction = 1): string {
+    const ids = Object.keys(THEMES)
+    return ids[(ids.indexOf(id) + direction + ids.length) % ids.length]!
+}
+
 export function listThemes(): ThemePack[] {
     return Object.values(THEMES)
 }
