@@ -112,7 +112,7 @@ export function illuminate(pool, time) {
 }
 
 // Fills a fan around the source: a centre, then one point per ray where it meets a wall.
-export function lightShape(grid, x, y, radius, positions, uvs) {
+export function lightShape(grid, x, y, radius, positions, uvs, spill = WALL_SPILL) {
     uvs[0] = uvs[1] = 0.5
     for (let i = 0; i < RAYS; i++) {
         const angle = (i / RAYS) * Math.PI * 2
@@ -120,7 +120,7 @@ export function lightShape(grid, x, y, radius, positions, uvs) {
             sin = Math.sin(angle)
         let reach = 0
         while (reach < radius && !solidAt(grid, x + cos * reach, y + sin * reach)) reach += RAY_STEP
-        reach = Math.min(radius, reach + WALL_SPILL)
+        reach = Math.min(radius, reach + spill)
         const at = (i + 1) * 2
         positions[at] = cos * reach
         positions[at + 1] = sin * reach

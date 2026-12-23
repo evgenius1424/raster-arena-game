@@ -21,7 +21,7 @@ const REVEAL_MS = 90
 const REVEAL_REACH = 24
 
 export function prepareInventory() {
-    for (const id of Object.values(WeaponId)) renderer.texture.bind(weaponTexture(id))
+    for (const id of Object.values(WeaponId)) renderer.texture.bind?.(weaponTexture(id))
 }
 
 export function createHUD() {

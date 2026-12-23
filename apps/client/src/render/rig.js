@@ -118,7 +118,7 @@ export function destroyRig(rig) {
 export function prepareWeapons(renderer, density) {
     for (const id of Object.values(WeaponId)) {
         const art = theme.weapon(id, density)
-        renderer.texture.bind(weaponTexture(id, art))
+        renderer.texture.bind?.(weaponTexture(id, art))
         for (let step = -(art.reach ?? 0); step <= art.muzzle.x; step += 0.5)
             croppedTexture(id, art, step)
     }

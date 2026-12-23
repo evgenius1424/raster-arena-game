@@ -1,4 +1,5 @@
 import { Mesh, MeshGeometry, Sprite } from 'pixi.js'
+import { surfaceLight, hasSurface, spill } from './surfaceLight'
 import { fxLight } from './app'
 import { now } from './clock'
 import { quality, PROFILES } from './quality'
@@ -21,13 +22,16 @@ const rigs = new Array(16)
 let count = 0
 
 export function prepareLight(renderer) {
-    renderer.texture.bind(texture)
+    renderer.texture.bind?.(texture)
 }
 
 export function setLightGrid(grid) {
     if (pool) {
         for (const f of pool.faces) f.sprite.destroy()
-        for (const s of pool.slots) s.glow.destroy()
+        for (const s of pool.slots) {
+            s.glow.destroy()
+            s.lit?.destroy()
+        }
     }
     pool = createLights(grid, PROFILES.ultra.maxLights)
     for (const f of pool.faces) {
@@ -75,6 +79,24 @@ export function flash(x, y, color, style, importance, angle = 0) {
     glow.tint = color
 }
 
+function drawSurfaceLight(slot) {
+    const lit = (slot.lit ??= fxLight.addChild(surfaceLight(createGeometry())))
+    lit.visible = slot.power > 0.004
+    if (!lit.visible) return
+    const radius = slot.style.radius * 1.35
+    if (slot.x !== lit.atX || slot.y !== lit.atY || slot.style !== lit.style) {
+        lit.atX = slot.x
+        lit.atY = slot.y
+        lit.style = slot.style
+        const { positions, uvs } = lit.geometry
+        lightShape(pool.grid, slot.x, slot.y, radius, positions, uvs, spill)
+        lit.geometry.getBuffer('aPosition').update()
+        lit.geometry.getBuffer('aUV').update()
+        lit.position.set(slot.x, slot.y)
+    }
+    lit.light(slot, radius)
+}
+
 export function registerRim(rig) {
     if (pool?.cap && count < rigs.length) rigs[count++] = rig
 }
@@ -102,7 +124,8 @@ export function drawLights() {
     for (let i = 0; i < pool.slots.length; i++) {
         const s = pool.slots[i]
         s.glow.visible = s.owner === null && s.power > 0.004
-        s.glow.alpha = s.power
+        s.glow.alpha = s.power * (hasSurface() ? 0.35 : 1)
+        if (hasSurface()) drawSurfaceLight(s)
     }
 }
 
@@ -131,15 +154,19 @@ function lightRig(rig) {
     }
 }
 
-function createGlow() {
+function createGeometry() {
     const indices = new Uint32Array(RAYS * 3)
     for (let i = 0; i < RAYS; i++) indices.set([0, i + 1, ((i + 1) % RAYS) + 1], i * 3)
     const size = (RAYS + 1) * 2
-    const geometry = new MeshGeometry({
+    return new MeshGeometry({
         positions: new Float32Array(size),
         uvs: new Float32Array(size),
         indices,
     })
+}
+
+function createGlow() {
+    const geometry = createGeometry()
     const glow = new Mesh({ geometry, texture: FX.glow })
     glow.blendMode = 'add'
     glow.visible = false

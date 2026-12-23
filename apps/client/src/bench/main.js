@@ -19,7 +19,14 @@ import { fxStats, initFxTextures, particleCount } from '../render/fx'
 import { quality } from '../render/quality'
 import { seedVisualRandom } from '../render/random'
 import { SCENARIOS } from './scenarios'
-import { countVisible, createGlProbe, describeGpu, heapBytes, settledHeap } from './probe'
+import {
+    countVisible,
+    createGlProbe,
+    createGpuProbe,
+    describeGpu,
+    heapBytes,
+    settledHeap,
+} from './probe'
 import { countOver, round, summarize } from './stats'
 
 const FRAME_MS = 1000 / 60
@@ -48,14 +55,14 @@ if (Object.hasOwn(SCENARIOS, scenarioId)) {
 }
 
 async function start(scenario) {
-    const probe = createGlProbe(renderer.gl)
+    const probe = renderer.gl ? createGlProbe(renderer.gl) : createGpuProbe(renderer.gpu)
     const ctx = await createScene(scenario)
     if (view) return play(ctx, scenario)
 
     for (let i = 0; i < WARMUP_FRAMES; i++) {
         await nextFrame()
         step(ctx)
-        probe.waitForGpu()
+        await probe.waitForGpu()
     }
     const result = await measure(ctx, scenario, probe)
     if (scenarioId === 'churn') result.bakes = await measureBakes()
@@ -198,7 +205,7 @@ async function measure(ctx, scenario, probe) {
         const heapStart = heapBytes()
         step(ctx)
         const drawn = performance.now()
-        probe.waitForGpu()
+        await probe.waitForGpu()
         const wait = performance.now() - drawn
         allocated += Math.max(0, heapBytes() - heapStart)
 
@@ -264,7 +271,12 @@ async function measure(ctx, scenario, probe) {
 
 function environment() {
     return {
-        ...describeGpu(renderer.gl),
+        ...(renderer.gl
+            ? describeGpu(renderer.gl)
+            : {
+                  renderer: 'WebGPU ' + JSON.stringify(renderer.gpu.adapter.info?.vendor ?? ''),
+                  rendering: 'hardware',
+              }),
         userAgent: navigator.userAgent,
         build: import.meta.env.DEV ? 'development' : 'production',
         viewport: `${innerWidth}x${innerHeight}`,

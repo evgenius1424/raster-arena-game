@@ -96,9 +96,9 @@ export function setEffectGrid(map) {
 }
 
 export function prepareEffects() {
-    for (const texture of Object.values(art)) renderer.texture.bind(texture)
-    for (const texture of Object.values(FX)) if (texture) renderer.texture.bind(texture)
-    renderer.texture.bind(marks.slots[0].sprite.texture)
+    for (const texture of Object.values(art)) renderer.texture.bind?.(texture)
+    for (const texture of Object.values(FX)) if (texture) renderer.texture.bind?.(texture)
+    renderer.texture.bind?.(marks.slots[0].sprite.texture)
 }
 
 export function addExplosion(x, y, type, proj) {

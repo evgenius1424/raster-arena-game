@@ -48,12 +48,15 @@ world.addChild(
 )
 
 async function initApp() {
-    try {
-        Object.defineProperty(Navigator.prototype, 'gpu', {
-            get: () => undefined,
-            configurable: true,
-        })
-    } catch {}
+    const lab = new URLSearchParams(location.search)
+    const gpu = lab.get('gpu') === '1'
+    if (!gpu)
+        try {
+            Object.defineProperty(Navigator.prototype, 'gpu', {
+                get: () => undefined,
+                configurable: true,
+            })
+        } catch {}
 
     await Assets.init({ skipDetections: true })
 
@@ -64,10 +67,10 @@ async function initApp() {
             height: innerHeight,
             background: activeTheme.clearColor,
             autoDensity: true,
-            resolution: Math.min(devicePixelRatio || 1, 3),
-            antialias: true,
+            resolution: Math.min(devicePixelRatio || 1, Number(lab.get('res')) || 3),
+            antialias: lab.get('aa') !== '0',
             autoStart: false,
-            preference: 'webgl',
+            preference: gpu ? 'webgpu' : 'webgl',
             skipExtensionImports: true,
         })
     } catch (err) {

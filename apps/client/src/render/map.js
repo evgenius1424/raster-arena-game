@@ -21,6 +21,7 @@ import { drawScoreboard, mountScoreboard } from './scoreboard'
 import { drawStands, mountStands } from './stands'
 import { drawTerrain, mountTerrain } from './terrain'
 import { prepareLight, setLightGrid } from './lights'
+import { setSurface } from './surfaceLight'
 import { setShadowGrid } from './shadows'
 import { onRigContact, prepareWeapons, setRigGrid, weaponSprite } from './rig'
 
@@ -67,6 +68,7 @@ export function renderMap() {
     mountProps(tiles, grid, live)
     mountGarland(live.bulbs)
     const sprite = new PIXI.Sprite(canvasTexture(canvas))
+    setSurface(sprite.texture, grid)
     sprite.scale.set(1 / density)
     tiles.addChildAt(sprite, 0)
     mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)

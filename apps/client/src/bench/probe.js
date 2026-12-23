@@ -48,6 +48,18 @@ function wrap(gl, name, before) {
     if (!original) return
     gl[name] = function (...args) {
         before()
-        return original.apply(gl, args)
+        return original.apply(this, args)
+    }
+}
+
+export function createGpuProbe({ device }) {
+    const counts = { draws: 0, binds: 0, uploads: 0 }
+    const pass = GPURenderPassEncoder.prototype
+    for (const name of ['draw', 'drawIndexed']) wrap(pass, name, () => counts.draws++)
+    wrap(pass, 'setBindGroup', () => counts.binds++)
+    return {
+        counts,
+        reset: () => (counts.draws = counts.binds = counts.uploads = 0),
+        waitForGpu: () => device.queue.onSubmittedWorkDone(),
     }
 }

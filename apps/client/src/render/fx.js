@@ -13,6 +13,9 @@ const particles = [],
 const pools = { glow: [], smoke: [] }
 const LAYERS = { glow: () => fxGlow, smoke: () => fxSmoke }
 let lastTime = 0
+const packed = new URLSearchParams(location.search).get('pc') === '1'
+const swarms = {}
+let atlas = null
 
 export function initFxTextures() {
     FX.strip = texture(64, 16, drawStrip)
@@ -87,8 +90,67 @@ export function updateFx() {
         p.rotation += p.spin * dt
         draw(p)
     }
+    if (packed) return flushSwarms()
     hideTail(pools.glow)
     hideTail(pools.smoke)
+}
+
+function flushSwarms() {
+    for (const name of ['glow', 'smoke']) {
+        const swarm = swarms[name]
+        if (!swarm) continue
+        const list = swarm.box.particleChildren
+        const count = pools[name].cursor
+        while (list.length < count) list.push(swarm.all[list.length])
+        list.length = count
+        swarm.box.update()
+    }
+}
+
+function takePacked(name) {
+    atlas ??= buildAtlas()
+    const swarm = (swarms[name] ??= createSwarm(name))
+    const index = pools[name].cursor++
+    return (swarm.all[index] ??= new PIXI.Particle({
+        texture: atlas.glow,
+        anchorX: 0.5,
+        anchorY: 0.5,
+    }))
+}
+
+function createSwarm(name) {
+    const box = new PIXI.ParticleContainer({
+        dynamicProperties: { vertex: true, position: true, rotation: true, uvs: true, color: true },
+        texture: atlas.glow,
+        roundPixels: false,
+    })
+    if (name === 'glow') box.blendMode = 'add'
+    LAYERS[name]().addChild(box)
+    return { box, all: [] }
+}
+
+function buildAtlas() {
+    const canvas = document.createElement('canvas')
+    canvas.width = 512
+    canvas.height = 256
+    const ctx = canvas.getContext('2d')
+    const spots = {
+        glow: [0, 0],
+        ring: [132, 0],
+        puff: [264, 0],
+        spark: [364, 0],
+        paper: [364, 20],
+    }
+    const source = PIXI.Texture.from(canvas).source
+    source.scaleMode = 'linear'
+    const out = {}
+    for (const [name, [x, y]] of Object.entries(spots)) {
+        const { resource, width, height } = FX[name].source
+        ctx.drawImage(resource, x, y)
+        out[name] = new PIXI.Texture({ source, frame: new PIXI.Rectangle(x, y, width, height) })
+    }
+    source.update()
+    return out
 }
 
 export function particleCount() {
@@ -101,8 +163,10 @@ export function rand(min, max) {
 
 function draw(p) {
     const t = p.age / p.life
-    const sprite = take(pools[p.layer], LAYERS[p.layer](), p.layer !== 'smoke')
-    const tex = FX[p.tex]
+    const sprite = packed
+        ? takePacked(p.layer)
+        : take(pools[p.layer], LAYERS[p.layer](), p.layer !== 'smoke')
+    const tex = packed ? atlas[p.tex] : FX[p.tex]
     if (sprite.texture !== tex) sprite.texture = tex
     const size = p.size0 + (p.size1 - p.size0) * easeOut(Math.min(1, t / p.expansion))
     const base = size / TEX_SIZE[p.tex]
@@ -114,11 +178,17 @@ function draw(p) {
     if (p.stretch > 0) {
         const speed = Math.hypot(p.vx, p.vy)
         sprite.rotation = Math.atan2(p.vy, p.vx)
-        sprite.scale.set(base * (1 + speed * p.stretch), base)
+        setScale(sprite, base * (1 + speed * p.stretch), base)
     } else {
         sprite.rotation = p.rotation
-        sprite.scale.set(base)
+        setScale(sprite, base, base)
     }
+}
+
+function setScale(sprite, x, y) {
+    if (!packed) return sprite.scale.set(x, y)
+    sprite.scaleX = x
+    sprite.scaleY = y
 }
 
 function take(pool, layer, additive) {
