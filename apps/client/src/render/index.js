@@ -99,7 +99,7 @@ function renderGame(player, bots = []) {
     else nameTags.visible = false
     const camera = performance.now()
     updateHUD(player, hud)
-    drawWipe()
+    drawWipe(player)
     const prepared = performance.now()
     renderer.render(stage)
     const drawn = performance.now()

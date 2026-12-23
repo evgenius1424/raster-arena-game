@@ -1,12 +1,10 @@
-import { Mesh, MeshGeometry, RenderTexture, Shader, UniformGroup } from 'pixi.js'
-import { renderer, stage } from './app'
+import { Color, Mesh, MeshGeometry, RenderTexture, Shader, UniformGroup } from 'pixi.js'
+import { renderer, stage, theme, world } from './app'
 import { now } from './clock'
 import { easeWipe } from './wipeEase'
 
-const WIPE_MS = 520
+const WIPE_MS = 640
 const FADE_MS = 120
-const TRAIL = 0.26
-const END = 1.27
 
 const vertex = `
 in vec2 aPosition;
@@ -21,22 +19,36 @@ void main() {
     gl_Position = vec4(at.xy, 0.0, 1.0);
 }`
 
-const fragment = `
+// Distances are in screen heights. The old picture bends ahead of the ring, tinted by the new theme.
+const fragment = `precision highp float;
 in vec2 vUV;
 out vec4 finalColor;
 uniform sampler2D uTexture;
 uniform vec2 uSize;
+uniform vec2 uOrigin;
+uniform vec3 uGlow;
 uniform float uWipe;
 uniform float uAlpha;
-const vec2 DIRECTION = vec2(0.98481, 0.17365);
+const float EDGE = 0.022;
 void main() {
-    float span = dot(uSize, DIRECTION);
-    float along = dot((vUV - 0.5) * uSize, DIRECTION);
-    float front = (0.5 - uWipe) * span + along;
-    float solid = clamp(front + 0.5, 0.0, 1.0);
-    float trail = clamp(front + ${TRAIL} * span + 0.5, 0.0, 1.0);
-    float stripe = step(mod((1.0 - vUV.y) * uSize.y, 8.0), 3.0);
-    finalColor = texture(uTexture, vUV) * max(solid, stripe * trail) * uAlpha;
+    vec2 at = vUV * uSize;
+    vec2 away = at - uOrigin;
+    float reach = length(max(uOrigin, uSize - uOrigin));
+    float dist = length(away);
+    vec2 dir = away / max(dist, 0.001);
+    float ahead = dist + EDGE - uWipe * (reach + 0.2);
+    float live = smoothstep(0.0, 0.08, uWipe) * (1.0 - smoothstep(0.75, 1.0, uWipe));
+    float swell = exp(-pow(max(ahead, 0.0) / 0.11, 2.0)) * live;
+    vec2 bend = dir * swell * 0.05 / uSize;
+    vec3 old = vec3(
+        texture(uTexture, vUV - bend * 1.1).r,
+        texture(uTexture, vUV - bend).g,
+        texture(uTexture, vUV - bend * 0.9).b
+    );
+    float keep = smoothstep(-EDGE, EDGE, ahead);
+    float line = exp(-abs(ahead) / 0.007) * 0.6 + exp(-abs(ahead) / 0.06) * 0.35;
+    vec3 light = mix(uGlow, vec3(1.0), exp(-abs(ahead) / 0.004) * 0.6) * line * live;
+    finalColor = vec4(old * keep + light, keep) * uAlpha;
 }`
 
 let cover = null
@@ -53,10 +65,11 @@ export async function wipe(change) {
 }
 
 // The first frame of the new scene uploads its art, so the clock starts on the second.
-export function drawWipe() {
+export function drawWipe(player) {
     if (!cover?.armed) return
     if (!cover.shown) {
         cover.shown = true
+        aim(cover, player)
         return
     }
     cover.start ??= now()
@@ -65,7 +78,7 @@ export function drawWipe() {
     if (t >= 1) return setCover(null)
     const { uniforms } = cover.style
     if (still) uniforms.uAlpha = 1 - t
-    else uniforms.uWipe = easeWipe(t) * END
+    else uniforms.uWipe = easeWipe(t)
 }
 
 addEventListener('resize', () => setCover(null))
@@ -80,9 +93,9 @@ function createCover() {
     })
     renderer.render({ container: stage, target: texture, clearColor: renderer.background.color })
     const style = new UniformGroup({
-        uSize: { value: new Float32Array([width, height]), type: 'vec2<f32>' },
-        uWipe: { value: 0, type: 'f32' },
-        uAlpha: { value: 1, type: 'f32' },
+        uSize: { value: new Float32Array([width / height, 1]), type: 'vec2<f32>' },
+        uOrigin: { value: new Float32Array(2), type: 'vec2<f32>' },
+        uGlow: { value: new Float32Array(3), type: 'vec3<f32>' },
     })
     const geometry = new MeshGeometry({
         positions: new Float32Array([0, 0, width, 0, width, height, 0, height]),
@@ -94,6 +107,14 @@ function createCover() {
         resources: { uTexture: texture.source, style },
     })
     return { mesh: new Mesh({ geometry, shader }), texture, style, armed: false, shown: false }
+}
+
+function aim({ style }, player) {
+    const { width, height } = renderer.screen
+    const { x, y } = world.toGlobal(player)
+    const inside = (value, size) => Math.min(size, Math.max(0, value)) / height
+    style.uniforms.uOrigin.set([inside(x, width), inside(y, height)])
+    style.uniforms.uGlow.set(new Color(theme.ui.accent).toRgbArray())
 }
 
 function setCover(next) {
