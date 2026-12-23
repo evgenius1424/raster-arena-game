@@ -51,7 +51,7 @@ html {
 #loader .menu-root b kbd {
     background: none;
 }
-#loader .menu-root :is(.title-play, .touch-send, .touch-card i) {
+#loader .menu-root :is(.title-play, .touch-watch, .touch-send, .touch-card i) {
     background: var(--bar);
 }
 #loader[data-only-title] .menu-root :is(.title-dock, .touch-panel, p) {

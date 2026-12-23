@@ -10,7 +10,7 @@
     ],
     "rewrites": [
         {
-            "source": "/((?!api/|assets/).*)",
+            "source": "/((?!api/|assets/|_vercel/).*)",
             "destination": "/index.html"
         }
     ]
