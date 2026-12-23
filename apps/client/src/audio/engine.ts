@@ -109,6 +109,18 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         primeOutput(ctx)
     }
 
+    function followVisibility() {
+        if (document.hidden) {
+            stopAll()
+            void state.ctx?.suspend()
+            return
+        }
+        // The first frame back replays every queued online event, so sound waits until it is done.
+        requestAnimationFrame(() => {
+            if (!document.hidden) void state.ctx?.resume()
+        })
+    }
+
     function build() {
         const Context =
             window.AudioContext ??
@@ -141,6 +153,7 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         state.masterFilter = masterFilter
         state.reverb = reverb
         state.wet = wet
+        document.addEventListener('visibilitychange', followVisibility)
         tuneRoom()
         loadRecordings()
     }
