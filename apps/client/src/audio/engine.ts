@@ -1,5 +1,6 @@
 import type { SoundId, ThemePack } from '../themes/types'
 import { BUSES, SOUND_META, type Bus } from './catalog'
+import { harmonySeconds, mixScore, pitchScore, transposition } from './harmony'
 import { impulseResponse } from './reverb'
 import { CENTRED, PathField, place, type Placement, type Point, type SoundGrid } from './spatial'
 import { SAMPLE_RATE, biquadStatic, renderPreset } from './synth'
@@ -49,6 +50,7 @@ interface Live {
     started: number
     follow: (() => Point | null) | null
     centred: boolean
+    scored: boolean
     ended: boolean
 }
 
@@ -167,6 +169,8 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
 
     function loadRecordings() {
         const paths = new Set(Object.values(theme.sound).flatMap((p) => p.samples ?? []))
+        for (const notes of Object.values(theme.harmony?.instruments ?? {}))
+            for (const [, path] of notes) paths.add(path)
         if (!paths.size) return
         if (typeof OfflineAudioContext === 'undefined') return
         const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE)
@@ -221,17 +225,19 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         state.recent.set(dedupeKey, now)
 
         const far = !!meta.far && placement.distance > FAR_FROM
-        const variant = nextVariant(id, meta.variants)
-        const vary = theme.sound[id].vary ?? DEFAULT_VARY
-        const rate = (opts.rate ?? 1) * (1 + (Math.random() * 2 - 1) * vary)
-        const live = voice(id, bufferFor(id, variant, far), placement, level, rate, false)
+        const round = nextRound(id)
+        const starts = now + (opts.delay ?? 0)
+        const scored = scoredBuffer(id, starts, round, far, opts.rate)
+        const buffer = scored ?? bufferFor(id, round % Math.max(1, meta.variants), far)
+        const rate = scored ? 1 : pitchedRate(id, starts, opts.rate)
+        const live = voice(id, buffer, placement, level, rate, false)
         live.score = score
         live.protect = meta.protect ?? false
         live.centred = centred
         live.follow = typeof opts.at === 'function' ? opts.at : at ? constant(at) : null
         state.voices.push(live)
         live.source.onended = () => release(live)
-        live.source.start(now + (opts.delay ?? 0))
+        live.source.start(starts)
         if (meta.duck) duck(meta.duck * placement.gain)
         return live
     }
@@ -240,7 +246,9 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         const { ctx } = state
         if (!ctx || ctx.state !== 'running') return
         const existing = state.loops.get(key)
-        if (existing) {
+        const scored = existing?.scored ? null : scoredBuffer(id, 0, 0, false)
+        if (existing && scored) stopLoop(key)
+        else if (existing) {
             existing.touched = true
             if (opts.at)
                 existing.follow = typeof opts.at === 'function' ? opts.at : constant(opts.at)
@@ -266,12 +274,13 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         }
         const live = voice(
             id,
-            bufferFor(id, 0, false),
+            scored ?? bufferFor(id, 0, false),
             placement,
             opts.gain ?? 1,
-            opts.rate ?? 1,
+            (opts.rate ?? 1) * tuning(id, ctx.currentTime),
             true,
         )
+        live.scored = !!scored
         live.centred = centred
         live.follow = typeof opts.at === 'function' ? opts.at : opts.at ? constant(opts.at) : null
         live.score = placement.gain * live.level * meta.priority
@@ -281,7 +290,9 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         live.source.loop = true
         const entry = Object.assign(live, { touched: true })
         live.source.onended = () => release(entry)
-        live.source.start(ctx.currentTime, Math.random() * (live.source.buffer?.duration ?? 0))
+        const { duration } = live.source.buffer!
+        const offset = scored ? ctx.currentTime % duration : Math.random() * duration
+        live.source.start(ctx.currentTime, offset)
         state.loops.set(key, entry)
     }
 
@@ -315,7 +326,23 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         if (!ctx) return
         const now = ctx.currentTime
         for (const live of state.voices) refresh(live, now)
-        for (const live of state.loops.values()) refresh(live, now)
+        for (const live of state.loops.values()) {
+            refresh(live, now)
+            if (theme.sound[live.id].tuned === undefined) continue
+            live.source.playbackRate.setTargetAtTime(tuning(live.id, now), now, SMOOTH)
+        }
+    }
+
+    function tuning(id: SoundId, time: number) {
+        const { tuned } = theme.sound[id]
+        if (tuned === undefined || !theme.harmony) return 1
+        return transposition(tuned, theme.harmony, time)
+    }
+
+    function pitchedRate(id: SoundId, time: number, rate = 1) {
+        const { tuned, vary = DEFAULT_VARY } = theme.sound[id]
+        if (tuned !== undefined) return rate * tuning(id, time)
+        return rate * (1 + (Math.random() * 2 - 1) * vary)
     }
 
     function refresh(live: Live, now: number) {
@@ -385,6 +412,7 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
             started: ctx.currentTime,
             follow: null,
             centred: false,
+            scored: false,
             ended: false,
         }
     }
@@ -432,23 +460,40 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         live.send.disconnect()
     }
 
-    function nextVariant(id: SoundId, variants: number) {
+    function nextRound(id: SoundId) {
         const n = state.rounds.get(id) ?? 0
         state.rounds.set(id, n + 1)
-        return n % Math.max(1, variants)
+        return n
+    }
+
+    function scoredBuffer(id: SoundId, time: number, step: number, far: boolean, rate = 1) {
+        const { score, loop, gain = 1 } = theme.sound[id]
+        const { harmony } = theme
+        if (!score || !harmony) return null
+        const parts = pitchScore(score, harmony, time, step, 12 * Math.log2(rate))
+        const key = `${id}:${parts.map(({ midi }) => midi).join()}:${far ? 1 : 0}:score`
+        const cached = state.buffers.get(key)
+        if (cached) return cached
+        const seconds = loop ? harmonySeconds(harmony) : 0
+        const out = mixScore(parts, harmony, state.recordings, SAMPLE_RATE, seconds)
+        if (!out) return null
+        if (far) muffle(out)
+        for (let i = 0; i < out.length; i++) out[i]! *= gain
+        return keep(key, out)
+    }
+
+    function keep(key: string, data: Float32Array) {
+        const buffer = state.ctx!.createBuffer(1, data.length, SAMPLE_RATE)
+        buffer.copyToChannel(data as Float32Array<ArrayBuffer>, 0)
+        state.buffers.set(key, buffer)
+        return buffer
     }
 
     function bufferFor(id: SoundId, variant: number, far: boolean) {
         const recorded = recordedBuffer(id, variant, far)
         if (recorded) return recorded
         const key = `${id}:${variant}:${far ? 1 : 0}`
-        let buffer = state.buffers.get(key)
-        if (buffer) return buffer
-        const data = samplesFor(id, variant, far)
-        buffer = state.ctx!.createBuffer(1, data.length, SAMPLE_RATE)
-        buffer.copyToChannel(data as Float32Array<ArrayBuffer>, 0)
-        state.buffers.set(key, buffer)
-        return buffer
+        return state.buffers.get(key) ?? keep(key, samplesFor(id, variant, far))
     }
 
     function recordedBuffer(id: SoundId, variant: number, far: boolean) {
@@ -459,22 +504,16 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         const recording = state.recordings.get(path)
         if (!recording) return null
         const key = `${id}:${variant}:${far ? 1 : 0}:rec`
-        let buffer = state.buffers.get(key)
-        if (buffer) return buffer
+        const cached = state.buffers.get(key)
+        if (cached) return cached
         const layer = samplesFor(id, variant, far)
         const out = new Float32Array(Math.max(recording.length, layer.length))
         const level = preset.sampleGain ?? 1
         for (let i = 0; i < recording.length; i++) out[i] = recording[i]! * level
-        if (far) {
-            biquadStatic(out, 'lowpass', FAR_CUTOFF, 0.6, SAMPLE_RATE)
-            for (let i = 0; i < out.length; i++) out[i]! *= FAR_BOOST
-        }
+        if (far) muffle(out)
         const dry = 1 - Math.min(0.45, level * 0.55)
         for (let i = 0; i < layer.length; i++) out[i]! += layer[i]! * dry
-        buffer = state.ctx.createBuffer(1, out.length, SAMPLE_RATE)
-        buffer.copyToChannel(out, 0)
-        state.buffers.set(key, buffer)
-        return buffer
+        return keep(key, out)
     }
 
     function samplesFor(id: SoundId, variant = 0, far = false) {
@@ -504,6 +543,11 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         }
         idle(next)
     }
+}
+
+function muffle(data: Float32Array) {
+    biquadStatic(data, 'lowpass', FAR_CUTOFF, 0.6, SAMPLE_RATE)
+    for (let i = 0; i < data.length; i++) data[i]! *= FAR_BOOST
 }
 
 function toMono(decoded: AudioBuffer) {
