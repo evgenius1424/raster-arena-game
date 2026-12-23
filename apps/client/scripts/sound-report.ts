@@ -1,5 +1,6 @@
 import { BUZZER_SOUND } from '../src/themes/buzzer/sound'
 import { CHRISTMAS_SOUND } from '../src/themes/christmas/sound'
+import { CORAL_SOUND } from '../src/themes/coral/sound'
 import { FOUNDRY_SOUND } from '../src/themes/foundry/sound'
 import { NOIR_SOUND } from '../src/themes/noir/sound'
 import { FOLKLORE_SOUND } from '../src/themes/folklore/sound'
@@ -20,6 +21,7 @@ const THEMES: Record<string, Record<SoundId, SoundPreset>> = {
     fortissimo: FORTISSIMO_SOUND,
     wedding: WEDDING_SOUND,
     buzzer: BUZZER_SOUND,
+    coral: CORAL_SOUND,
 }
 
 const only = process.argv[2]

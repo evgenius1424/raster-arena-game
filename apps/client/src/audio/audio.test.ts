@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { BUZZER_SOUND } from '../themes/buzzer/sound'
 import { CHRISTMAS_SOUND } from '../themes/christmas/sound'
+import { CORAL_SOUND } from '../themes/coral/sound'
 import { FOUNDRY_SOUND } from '../themes/foundry/sound'
 import { NOIR_SOUND } from '../themes/noir/sound'
 import { FOLKLORE_SOUND } from '../themes/folklore/sound'
@@ -25,6 +26,7 @@ const TABLES = [
     FORTISSIMO_SOUND,
     WEDDING_SOUND,
     BUZZER_SOUND,
+    CORAL_SOUND,
 ]
 const WALL = ['..........', '....#.....', '....#.....', '....#.....', '..........']
 

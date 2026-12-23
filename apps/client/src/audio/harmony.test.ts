@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { BUZZER_HARMONY } from '../themes/buzzer/harmony'
 import { BUZZER_SOUND } from '../themes/buzzer/sound'
+import { CORAL_HARMONY } from '../themes/coral/harmony'
+import { CORAL_SOUND } from '../themes/coral/sound'
 import { FORTISSIMO_HARMONY as HARMONY } from '../themes/fortissimo/harmony'
 import { FORTISSIMO_SOUND } from '../themes/fortissimo/sound'
 import { WEDDING_HARMONY } from '../themes/wedding/harmony'
@@ -14,6 +16,7 @@ const SCORES = [
     { harmony: HARMONY, sound: FORTISSIMO_SOUND },
     { harmony: WEDDING_HARMONY, sound: WEDDING_SOUND },
     { harmony: BUZZER_HARMONY, sound: BUZZER_SOUND },
+    { harmony: CORAL_HARMONY, sound: CORAL_SOUND },
 ].flatMap(({ harmony, sound }) =>
     Object.entries(sound).flatMap(([id, { score, loop }]) =>
         score ? [{ id, harmony, score, loop }] : [],
@@ -51,7 +54,7 @@ test('a tuned loop moves to the nearest chord tone', () => {
 
 test('scores wait for their recordings, then mix without clipping', () => {
     const recordings = new Map(
-        [HARMONY, WEDDING_HARMONY, BUZZER_HARMONY].flatMap(({ instruments }) =>
+        [HARMONY, WEDDING_HARMONY, BUZZER_HARMONY, CORAL_HARMONY].flatMap(({ instruments }) =>
             Object.values(instruments).flatMap((notes) =>
                 notes.map(([, path]) => [path, readWav(path)] as const),
             ),

@@ -33,3 +33,13 @@ brass notes, and the sneaker squeak is a rubbed bass drum played fast.
 | [Speech Commands](https://arxiv.org/abs/1804.03209) by Pete Warden, Google             | crowd murmur, cheer, roar and groan                       | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)     |
 | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios | organ, airhorn, buzzer                                    | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [Versilian Community Sample Library](https://github.com/sgossner/VCSL)                 | whistle, claps, ball, pop, rustle, shutter, squeak, swish | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+
+## Coral
+
+The WAVs in `coral/` are edits at 24 kHz. Weapons are bubbles, splashes and whooshes layered at
+different speeds. The deep sea bed is filtered noise with far bubbles.
+
+| Source                                                                                           | Sounds          | Licence                                                       |
+| ------------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------- |
+| [SFX Kit](https://www.npmjs.com/package/sfx-brain-kit) by Wyzowl                                 | everything else | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus P. Brosowsky | harp            | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)     |

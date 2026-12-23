@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { arsenal as buzzer } from './buzzer/weapons'
 import { arsenal as christmas } from './christmas/weapons'
+import { arsenal as coral } from './coral/weapons'
 import { arsenal as noir } from './noir/weapons'
 import { arsenal as folklore } from './folklore/weapons'
 import { arsenal as fortissimo } from './fortissimo/weapons'
@@ -23,6 +24,7 @@ test('every weapon reaches the muzzle the simulation fires from, with its hands 
         fortissimo,
         wedding,
         buzzer,
+        coral,
         wizard,
     ]) {
         assert.equal(arsenal.length, get_weapon_count())

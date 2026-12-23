@@ -10,6 +10,7 @@ export const materials = {
     fortissimo: ['walnut', 'keys', 'damask', 'spruce'],
     wedding: ['sponge', 'fondant', 'macarons', 'chocolate'],
     buzzer: ['padding', 'maple', 'truss', 'marquee'],
+    coral: ['reef', 'nacre', 'timber', 'branches', 'mosaic'],
 }
 
 const cache = new WeakMap()

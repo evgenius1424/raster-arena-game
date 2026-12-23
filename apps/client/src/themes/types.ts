@@ -295,6 +295,7 @@ export interface SnowStyle {
     maxSpeed: number
     petals?: boolean
     embers?: boolean
+    bubbles?: boolean
 }
 
 export interface ThemePack {
