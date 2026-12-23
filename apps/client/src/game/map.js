@@ -40,6 +40,7 @@ const ITEM_TOKENS = {
     B: 'weapon_bfg',
 }
 
+const texts = new globalThis.Map()
 const state = { text: '', rows: 0, cols: 0, tiles: [], colors: [], items: [] }
 
 export function tileFromChar(char) {
@@ -51,14 +52,14 @@ export const Map = {
         const params = new URLSearchParams(location.search)
         const mapText = params.has('maptext')
             ? params.get('maptext')
-            : await loadFromFile(params.get('mapfile') ?? 'crucible')
+            : await loadMapText(params.get('mapfile') ?? 'crucible')
 
         if (mapText) {
             parseMapText(mapText)
         }
     },
     async loadFromName(mapName) {
-        const mapText = await loadFromFile(mapName)
+        const mapText = await loadMapText(mapName)
         if (mapText) {
             parseMapText(mapText)
             return true
@@ -110,7 +111,8 @@ export const Map = {
     },
 }
 
-async function loadFromFile(mapFile) {
+export async function loadMapText(mapFile) {
+    if (texts.has(mapFile)) return texts.get(mapFile)
     const response = await fetch(`/maps/${mapFile}.txt`)
 
     if (!response.ok) {
@@ -118,7 +120,9 @@ async function loadFromFile(mapFile) {
         return null
     }
 
-    return response.text()
+    const text = await response.text()
+    texts.set(mapFile, text)
+    return text
 }
 
 function parseMapText(mapText) {

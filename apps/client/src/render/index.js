@@ -8,7 +8,7 @@ import {
     updateBotSprites,
     updatePlayerSprite,
 } from './sprites'
-import { prepareTheme, renderMap, updateItemSprites, warmTheme } from './map'
+import { keepScenes, prepareScene, renderMap, updateItemSprites, warmScene } from './map'
 import { drawWipe, wipe } from './wipe'
 import {
     addBulletImpact,
@@ -18,7 +18,14 @@ import {
     holdBeam,
     renderEffects as renderFx,
 } from './effects'
-import { initCamera, recalcCamera, setCameraFollow, setCameraHud, updateCamera } from './camera'
+import {
+    initCamera,
+    recalcCamera,
+    onDensityChange,
+    setCameraFollow,
+    setCameraHud,
+    updateCamera,
+} from './camera'
 import { now } from './clock'
 import { createFpsMeter } from './hud'
 import { drawScenery } from './scenery'
@@ -45,8 +52,10 @@ export const Render = {
     setHudVisible,
     setCameraFollow,
     applyTheme,
-    prepareTheme,
-    warmTheme,
+    prepareScene,
+    warmScene,
+    keepScenes,
+    onDensityChange,
     wipe,
     renderGame,
     setNetDebugOverlay,

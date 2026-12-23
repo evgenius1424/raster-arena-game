@@ -53,9 +53,12 @@ export function onDensityChange(fn) {
     return () => listeners.delete(fn)
 }
 
-export function isLargeMap() {
-    const [width, height] = mapSize()
-    return width > SCREENFUL.width || height > SCREENFUL.height
+export function isLargeMap(grid) {
+    return isLarge(...mapSize(grid))
+}
+
+export function mapDensity(grid) {
+    return densityAt(mapScale(...mapSize(grid)))
 }
 
 export function getView() {
@@ -68,20 +71,13 @@ export function recalcCamera() {
     const [mapW, mapH] = mapSize()
     if (!mapW || !mapH) return
 
-    view.scale = follow.menu
-        ? Math.max(innerWidth / mapW, innerHeight / mapH)
-        : isLargeMap()
-          ? Math.min(innerWidth / SCREENFUL.width, innerHeight / SCREENFUL.height)
-          : Math.min((innerWidth - MARGIN * 2) / mapW, (innerHeight - MARGIN * 2) / mapH)
+    view.scale = mapScale(mapW, mapH)
     view.offsetX = Math.round((innerWidth - mapW * view.scale) / 2)
     view.offsetY = Math.round((innerHeight - mapH * view.scale) / 2)
     worldRef.scale.set(view.scale)
     worldRef.position.set(view.offsetX, view.offsetY)
 
-    const density = Math.min(
-        MAX_DENSITY,
-        Math.max(1, Math.ceil(view.scale * rendererRef.resolution)),
-    )
+    const density = densityAt(view.scale)
     if (density !== view.density) {
         view.density = density
         for (const fn of listeners) fn(density)
@@ -159,8 +155,23 @@ function followPlayer(player, now) {
     )
 }
 
-function mapSize() {
-    return [Map.getCols() * PhysicsConstants.TILE_W, Map.getRows() * PhysicsConstants.TILE_H]
+function mapSize({ cols, rows } = { cols: Map.getCols(), rows: Map.getRows() }) {
+    return [cols * PhysicsConstants.TILE_W, rows * PhysicsConstants.TILE_H]
+}
+
+function mapScale(mapW, mapH) {
+    if (follow.menu) return Math.max(innerWidth / mapW, innerHeight / mapH)
+    if (isLarge(mapW, mapH))
+        return Math.min(innerWidth / SCREENFUL.width, innerHeight / SCREENFUL.height)
+    return Math.min((innerWidth - MARGIN * 2) / mapW, (innerHeight - MARGIN * 2) / mapH)
+}
+
+function isLarge(mapW, mapH) {
+    return mapW > SCREENFUL.width || mapH > SCREENFUL.height
+}
+
+function densityAt(scale) {
+    return Math.min(MAX_DENSITY, Math.max(1, Math.ceil(scale * rendererRef.resolution)))
 }
 
 function pan(offset, lowest) {

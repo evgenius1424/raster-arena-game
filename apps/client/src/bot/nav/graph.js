@@ -23,6 +23,7 @@ const PAD_SWITCH_TICKS = [50, 65, 80, 95]
 const TELEPORT_DISTANCE = TILE_W
 
 const baked = new globalThis.Map()
+const loaded = new Set()
 let cached = null
 
 export function getNavGraph() {
@@ -39,9 +40,12 @@ export function registerBakedGraph(data) {
 }
 
 export async function preloadNavGraph(mapName) {
+    if (loaded.has(mapName)) return
     try {
         const response = await fetch(`/maps/${mapName}.nav.json`)
-        if (response.ok) registerBakedGraph(await response.json())
+        if (!response.ok) return
+        registerBakedGraph(await response.json())
+        loaded.add(mapName)
     } catch {}
 }
 

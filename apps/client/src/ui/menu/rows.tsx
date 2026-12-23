@@ -24,6 +24,7 @@ import {
     MODES,
     THEME_NOTES,
     cycle,
+    mapAfter,
     mapName,
     modeOf,
     onlineMode,
@@ -113,9 +114,8 @@ export function stepTheme(a: MenuActions, direction: number) {
 }
 
 export function stepMap(a: MenuActions, direction: number) {
-    const ids = MAPS.map((map) => map.id)
     Sound.play('uiTick')
-    void a.loadMap(cycle(ids, a.currentMap(), direction)).then(refresh)
+    void a.loadMap(mapAfter(a.wantedMap(), direction)).then(refresh)
 }
 
 export function inviteFriends(a: MenuActions) {
