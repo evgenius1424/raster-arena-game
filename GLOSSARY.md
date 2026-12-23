@@ -52,7 +52,7 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 | Id  | Core id    | Kind       | Neon Foundry | Wizard Duel | Rain Noir  | Christmas Eve | Sakura Dawn | Firebird Vespers | Fortissimo |
 | --- | ---------- | ---------- | ------------ | ----------- | ---------- | ------------- | ----------- | ---------------- | ---------- |
-| 0   | `gauntlet` | melee      | Breaker      | Staff       | Cane       | Candy Cane    | Katana      | Mace             | Baton      |
+| 0   | `gauntlet` | melee      | Breaker      | Moonblade   | Cane       | Candy Cane    | Katana      | Mace             | Baton      |
 | 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter | Nutcracker    | Senbon      | Rattle           | Cello      |
 | 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   | Cracker       | Matchlock   | Samovar          | Trumpet    |
 | 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   | Gift          | Horoku      | Kolobok          | Metronome  |

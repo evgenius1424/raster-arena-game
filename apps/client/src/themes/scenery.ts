@@ -1,16 +1,7 @@
 import { createArt } from './canvas'
-import type { LiveMap, MapGrid } from './types'
+import type { LiveMap, MapGrid, Point } from './types'
 
 type Paint = (ctx: CanvasRenderingContext2D) => void
-
-export interface Opening {
-    x: number
-    y: number
-    width: number
-    height: number
-}
-
-const OPENING = { width: 208, height: 216, stepX: 304, stepY: 268, top: 22 }
 
 export function sceneryLayer(
     ctx: CanvasRenderingContext2D,
@@ -27,37 +18,24 @@ export function sceneryLayer(
     live.scenery.push({ canvas: art.canvas, density: layerDensity, depth })
 }
 
-export function wallOpenings(map: MapGrid): Opening[] {
-    const width = map.cols * map.tileW
-    const height = map.rows * map.tileH
-    const across = Math.floor((width - OPENING.width) / OPENING.stepX / 2)
-    const openings = []
-    for (let y = OPENING.top; y + OPENING.height < height; y += OPENING.stepY)
-        for (let i = -across; i <= across; i++)
-            openings.push({
-                x: width / 2 + i * OPENING.stepX - OPENING.width / 2,
-                y,
-                width: OPENING.width,
-                height: OPENING.height,
-            })
-    return openings
-}
-
-export function cutOpenings(
-    ctx: CanvasRenderingContext2D,
-    openings: Opening[],
-    outline: (opening: Opening) => Path2D,
-) {
-    ctx.save()
-    ctx.globalCompositeOperation = 'destination-out'
-    for (const opening of openings) ctx.fill(outline(opening))
-    ctx.restore()
-}
-
-export function insideOpening(openings: Opening[], x: number, y: number, margin = 0) {
-    return openings.some(
-        (o) =>
-            Math.abs(x - o.x - o.width / 2) < o.width / 2 + margin &&
-            Math.abs(y - o.y - o.height / 2) < o.height / 2 + margin,
-    )
+export function clearSpot(map: MapGrid, across: number, down: number): Point & { r: number } {
+    const h = map.rows * map.tileH
+    const r = Math.min(h * 0.112, 68)
+    const reach = r * 1.2
+    let best = { x: 0, y: 0, cost: Infinity }
+    for (let row = map.rows * 0.3; row < map.rows * 0.56; row++)
+        for (let col = 5; col < map.cols - 4; col++) {
+            const x = col * map.tileW
+            const y = row * map.tileH
+            let cost = Math.abs(col / map.cols - across) * 9 + Math.abs(row / map.rows - down) * 9
+            for (let ty = y - reach; ty <= y + reach; ty += map.tileH)
+                for (let tx = x - reach; tx <= x + reach; tx += map.tileW / 2)
+                    if (
+                        Math.hypot(tx - x, ty - y) < reach &&
+                        map.solid(Math.floor(tx / map.tileW), Math.floor(ty / map.tileH))
+                    )
+                        cost += 0.5
+            if (cost < best.cost) best = { x, y, cost }
+        }
+    return { x: best.x, y: best.y, r }
 }

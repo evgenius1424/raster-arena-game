@@ -1,5 +1,6 @@
 import type { Rng } from '../../core/random'
 import { disc, fill, hGradient, radial, rect, rgba, shade, vGradient } from '../canvas'
+import { clearSpot } from '../scenery'
 import type { MapGrid, Point } from '../types'
 import { line, type Ctx } from './draw'
 
@@ -40,7 +41,7 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng) {
             rng() * h * 0.36,
             0.3 + rng() * 0.4,
         )
-    const spot = clearSpot(map)
+    const spot = clearSpot(map, 0.64, 0.42)
     const glow = spot.r * 4.6
     ctx.fillStyle = radial(ctx, spot.x, spot.y, glow, [
         [0, rgba('#ff9d4c', 0.4)],
@@ -85,7 +86,7 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng) {
 export function paintWorks(ctx: Ctx, map: MapGrid, rng: Rng) {
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
-    const spot = clearSpot(map)
+    const spot = clearSpot(map, 0.64, 0.42)
     skyline(
         ctx,
         w,
@@ -116,28 +117,6 @@ export function drawFreighter(ctx: Ctx) {
     for (let x = 34; x < 90; x += 6) rect(ctx, x % 4 ? '#ffc777' : '#5fc6d4', x, 13, 2.6, 1.4)
     fill(ctx, '#7fe4ee', 'M106 11 L112 11.6 L116 14 H106Z')
     disc(ctx, '#ff5a66', 5.5, 5, 1.1)
-}
-
-export function clearSpot(map: MapGrid): Point & { r: number } {
-    const h = map.rows * map.tileH
-    const r = Math.min(h * 0.112, 68)
-    const reach = r * 1.2
-    let best = { x: 0, y: 0, cost: Infinity }
-    for (let row = map.rows * 0.3; row < map.rows * 0.56; row++)
-        for (let col = 5; col < map.cols - 4; col++) {
-            const x = col * map.tileW
-            const y = row * map.tileH
-            let cost = Math.abs(col / map.cols - 0.64) * 9 + Math.abs(row / map.rows - 0.42) * 9
-            for (let ty = y - reach; ty <= y + reach; ty += map.tileH)
-                for (let tx = x - reach; tx <= x + reach; tx += map.tileW / 2)
-                    if (
-                        Math.hypot(tx - x, ty - y) < reach &&
-                        map.solid(Math.floor(tx / map.tileW), Math.floor(ty / map.tileH))
-                    )
-                        cost += 0.5
-            if (cost < best.cost) best = { x, y, cost }
-        }
-    return { x: best.x, y: best.y, r }
 }
 
 function paintSmog(ctx: Ctx, w: number, h: number, rng: Rng) {

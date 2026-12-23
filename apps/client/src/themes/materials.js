@@ -2,7 +2,7 @@ import { surfaces } from './grid'
 
 export const materials = {
     foundry: ['steel', 'hazard', 'furnace', 'pipes'],
-    wizard: ['stone', 'wood', 'iron'],
+    wizard: ['stone', 'root', 'moonsilver', 'books'],
     noir: ['brick', 'concrete', 'iron'],
     christmas: ['brick', 'gingerbread', 'ice'],
     sakura: ['stone', 'lacquer', 'bamboo', 'indigo'],
@@ -36,13 +36,6 @@ export function paintPlatforms(ctx, map, theme, painters) {
 }
 
 const paint = {
-    wood(ctx, w, h) {
-        fill(ctx, '#78503b', 1, 2, w - 2, h - 3)
-        for (let y = 6; y < h - 1; y += 5) fill(ctx, '#4a3027', 1, y, w - 2, 1)
-        for (let x = 21; x < w - 8; x += 27) fill(ctx, '#4a3027', x, 2 + ((x * 5) % 2) * 5, 1, 5)
-        for (let x = 8; x < w - 13; x += 19) fill(ctx, '#97674a', x, 4 + (x % 8), 6, 1)
-        bands(ctx, w, h, '#363746', '#92909a')
-    },
     gingerbread(ctx, w, h) {
         fill(ctx, '#8f5636', 1, 2, w - 2, h - 3)
         fill(ctx, '#6d3d2b', 1, h - 4, w - 2, 2)
@@ -104,14 +97,6 @@ function assign(map, theme) {
         if (kind) for (let c = run.from; c <= run.to; c++) tiles.set(run.row * map.cols + c, kind)
     }
     return tiles
-}
-
-function bands(ctx, w, h, base, edge) {
-    for (const x of [1, w - 5]) {
-        fill(ctx, base, x, 2, 4, h - 3)
-        fill(ctx, edge, x + 1, 4, 1, 1)
-        fill(ctx, edge, x + 1, h - 5, 1, 1)
-    }
 }
 
 function fill(ctx, color, x, y, w, h) {

@@ -90,7 +90,7 @@ export const COLOR_NAMES = ['Blue', 'Red', 'White', 'Purple', 'Orange', 'Green']
 
 export const THEME_NOTES: Record<string, string> = {
     foundry: 'Soldiers, steel and rockets',
-    wizard: 'Robes, stone and fireballs',
+    wizard: 'Elves, witches and a dragon moon',
     noir: 'Trench coats, brass and rain',
     christmas: 'Santas, snowmen and fairy lights',
     sakura: 'Samurai, ninja and falling petals',
