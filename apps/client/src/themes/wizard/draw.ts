@@ -1,7 +1,24 @@
-import { hGradient, radial, shade, vGradient } from '../canvas'
+import { radial, shade, vGradient } from '../canvas'
 import { W } from './palette'
 
-type Ctx = CanvasRenderingContext2D
+export type Ctx = CanvasRenderingContext2D
+
+export function line(ctx: Ctx, color: string, path: string, width = 0.8) {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width
+    ctx.stroke(new Path2D(path))
+}
+
+export function leaf(ctx: Ctx, x: number, y: number, size: number, turn: number, color: string) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(turn)
+    ctx.scale(size, size)
+    ctx.fillStyle = color
+    ctx.fill(new Path2D('M0 0Q.4 -.5 1 0Q.4 .42 0 0Z'))
+    line(ctx, shade(color, 0.4), 'M.1 -.02L.85 0', 0.08)
+    ctx.restore()
+}
 
 export function outlined(ctx: Ctx, path: () => void, fill: string | CanvasGradient, line = 0.6) {
     ctx.beginPath()
@@ -26,13 +43,6 @@ export function gold(ctx: Ctx, y: number, h: number) {
         [0, W.goldHi],
         [0.4, W.gold],
         [1, W.goldDark],
-    ])
-}
-
-export function cloth(ctx: Ctx, x0: number, x1: number, base: string) {
-    return hGradient(ctx, x0, x1, [
-        [0, shade(base, 0.22)],
-        [1, shade(base, -0.38)],
     ])
 }
 
