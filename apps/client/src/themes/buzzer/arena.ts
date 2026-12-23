@@ -103,6 +103,10 @@ export function paintBowl(ctx: Ctx, map: MapGrid, rng: Rng, depth: number, live?
     if (live) addStands(live, map, depth, 5, seats.filter(inView))
 }
 
+export function buzzerScoreFace(ctx: Ctx, face: ScoreFace) {
+    drawFace(ctx, { x: -SCREEN.left, y: -SCREEN.top }, face)
+}
+
 export function scoreboardSpot(map: MapGrid): Point {
     const { cols, rows, tileW, tileH } = map
     const wide = Math.ceil(BOARD.width / tileW / 2)
@@ -326,7 +330,6 @@ function scoreboard({ x, y }: Point, depth: number): Scoreboard {
         width,
         height,
         depth,
-        draw: (ctx, face) => drawFace(ctx, { x: -left, y: -top }, face),
     }
 }
 

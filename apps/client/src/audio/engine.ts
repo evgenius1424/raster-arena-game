@@ -32,6 +32,7 @@ const STEAL_FADE = 0.02
 const LOOP_FADE_IN = 0.05
 const LOOP_FADE_OUT = 0.12
 const DUCK_HOLD = 0.3
+const PRERENDER_DELAY_MS = 700
 const RECORDINGS_URL = '/sounds/'
 const FAR_CUTOFF = 1500
 const OPEN_CUTOFF = 22000
@@ -151,7 +152,7 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         stopAll()
         state.samples.clear()
         state.buffers.clear()
-        prerender()
+        window.setTimeout(prerender, PRERENDER_DELAY_MS)
         if (!state.ctx) return
         tuneRoom()
         loadRecordings()
