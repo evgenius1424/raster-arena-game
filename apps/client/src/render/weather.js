@@ -13,6 +13,7 @@ const FLAKE_TEXTURE = 16
 const FLAKES = {
     flake: 'M1 8A7 7 0 1 0 15 8A7 7 0 1 0 1 8Z',
     petal: 'M1 8Q4 2 12 3.4L15 6L13.4 8L15 10L12 12.6Q4 14 1 8Z',
+    bubble: 'M1 8A7 7 0 1 0 15 8A7 7 0 1 0 1 8ZM2.6 8A5.400 5.400 0 1 1 13.400 8A5.400 5.400 0 1 1 2.600 8ZM4.400 6A1.600 1.600 0 1 0 7.600 6A1.600 1.600 0 1 0 4.400 6Z',
 }
 const point = {}
 const flakeTextures = {}
@@ -31,7 +32,7 @@ export function setWeatherGrid(map, seed) {
     grid = map
     floors = openFloors(map)
     paths = rainPaths(grid, seed, style)
-    if (style.snow) return addFlakes(style.snow.petals ? 'petal' : 'flake')
+    if (style.snow) return addFlakes(flakeKind(style.snow))
     drips = edgeDrips(weatherRandom(seed ^ 0x821))
     street = surfaces(grid).floors.filter((run) => run.row === grid.rows - 1)
     sprays = Array.from({ length: SPRAYS }, () => ({ start: -Infinity }))
@@ -131,9 +132,13 @@ function addFlakes(kind) {
         const sprite = new Sprite(texture)
         sprite.anchor.set(0.5)
         sprite.tint = path.color
-        path.size = kind === 'petal' ? 3 + path.alpha * 8 : 1.5 + path.alpha * 5
+        path.size = kind === 'flake' ? 1.5 + path.alpha * 5 : 3 + path.alpha * 8
         weather.addChild(sprite)
     }
+}
+
+function flakeKind({ petals, bubbles }) {
+    return petals ? 'petal' : bubbles ? 'bubble' : 'flake'
 }
 
 function drawSnow(style, time) {
@@ -142,6 +147,7 @@ function drawSnow(style, time) {
     for (let i = 0; i < paths.length; i++) {
         const path = paths[i]
         sampleFlake(path, time, style.snow.sway, point)
+        if (style.snow.bubbles) point.y = path.start + path.end - point.y
         const melt = Math.max(0, point.age) / style.splashMs
         const sprite = weather.children[i]
         sprite.position.set(point.x, point.y - path.size * 0.3)

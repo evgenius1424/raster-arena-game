@@ -58,6 +58,11 @@ const tones = {
     walnut: 0xc79a62,
     madder: 0xdc7954,
     malachite: 0x7fb8a6,
+    reef: 0xc3c7b6,
+    nacre: 0xd3d4c2,
+    timber: 0xa78463,
+    branches: 0xb8605a,
+    mosaic: 0x6fb0aa,
 }
 const marks = createMarks()
 const markLayer = new PIXI.Container()
