@@ -96,6 +96,8 @@ function createCover() {
         uSize: { value: new Float32Array([width / height, 1]), type: 'vec2<f32>' },
         uOrigin: { value: new Float32Array(2), type: 'vec2<f32>' },
         uGlow: { value: new Float32Array(3), type: 'vec3<f32>' },
+        uWipe: { value: 0, type: 'f32' },
+        uAlpha: { value: 1, type: 'f32' },
     })
     const geometry = new MeshGeometry({
         positions: new Float32Array([0, 0, width, 0, width, height, 0, height]),
