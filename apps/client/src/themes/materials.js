@@ -11,6 +11,7 @@ export const materials = {
     wedding: ['sponge', 'fondant', 'macarons', 'chocolate'],
     buzzer: ['padding', 'maple', 'truss', 'marquee'],
     coral: ['reef', 'nacre', 'timber', 'branches', 'mosaic'],
+    hospital: ['ceramic', 'monitor', 'films', 'mattress', 'counter'],
 }
 
 const cache = new WeakMap()

@@ -99,6 +99,7 @@ export const THEME_NOTES: Record<string, string> = {
     wedding: 'Cake, champagne and an uninvited ex',
     buzzer: 'One second left, and the fans join in',
     coral: 'A drowned city, armed by the deep',
+    hospital: 'Every fight is a second opinion',
 }
 
 const ONLINE_WORDS = ['friends', 'friend', 'online', 'invite', 'host', 'multiplayer']

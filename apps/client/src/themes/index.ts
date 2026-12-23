@@ -7,6 +7,7 @@ import { folklore } from './folklore'
 import { fortissimo } from './fortissimo'
 import { wedding } from './wedding'
 import { sakura } from './sakura'
+import { hospital } from './hospital'
 import { wizard } from './wizard'
 import type { ThemePack } from './types'
 
@@ -27,6 +28,7 @@ const THEMES: Record<string, ThemePack> = {
     wedding,
     buzzer,
     coral,
+    hospital,
 }
 
 export function getTheme(id: string | null | undefined): ThemePack {
