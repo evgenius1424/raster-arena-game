@@ -92,7 +92,7 @@ function foreArm(ctx: Ctx, { kind, tone, trim, hand }: Body) {
         line(ctx, shade(tone, -0.4), 'M-3.4 8.2h.1M-1.8 5h.1M1.6 5.4h.1M3 7.4h.1', 0.9)
         return
     }
-    if (kind === 'shark') shape(ctx, shade(tone, -0.22), 'M-2 -1.4L-7 -.4Q-4.4 2 -2 4.6Z')
+    if (kind === 'dolphin') shape(ctx, shade(tone, -0.22), 'M-2 -1.4L-7 -.4Q-4.4 2 -2 4.6Z')
     shape(ctx, tube(ctx, tone, 2.5), 'M-2.5 -1.6H2.5L2.2 5.6H-2.2Z')
     shape(ctx, hand, 'M-2.3 5.2Q-2.9 9.8 .4 10Q3.4 9.6 2.5 5.2Z')
     if (kind === 'king') {
