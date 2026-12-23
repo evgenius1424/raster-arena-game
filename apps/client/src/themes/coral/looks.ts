@@ -18,6 +18,7 @@ const HAIR = '#b9763f'
 const HAIR_HI = '#eebf80'
 const HAIR_DARK = '#5e3324'
 const BRONZE = '#b08a4c'
+const GREY = '#8296a6'
 const SILVER = '#dfe5dc'
 const SILVER_DARK = '#7d949b'
 
@@ -244,17 +245,17 @@ const mermaid: CoralLook = {
 
 const dolphin: CoralLook = {
     girth: 1.12,
-    body: (skin) => ({ kind: 'dolphin', tone: skin, cloth: '#3d312d', trim: BRONZE, hand: skin }),
+    body: (skin) => ({ kind: 'dolphin', tone: GREY, cloth: skin, trim: BRONZE, hand: GREY }),
     head: {
-        size: [42, 30],
+        size: [42, 32],
         pivot: { x: 16, y: 21 },
         draw({ ctx, skin, shape, line, disc }) {
             shape(
                 'M-7.6 3.6Q-10.4 -5 -5 -10.6Q.6 -14.8 7 -12.8Q12 -11 12.6 -6.8Q15.6 -7 18 -5.6Q19.6 -3.8 18 -2L12.6 .4Q9.6 3.8 5 4.8Q-1 6.2 -7.6 3.6Z',
                 vGradient(ctx, -13, 4, [
-                    [0, shade(skin, 0.2)],
-                    [0.5, skin],
-                    [1, shade(skin, -0.28)],
+                    [0, shade(GREY, 0.2)],
+                    [0.5, GREY],
+                    [1, shade(GREY, -0.28)],
                 ]),
             )
             shape(
@@ -263,15 +264,17 @@ const dolphin: CoralLook = {
                 0.7,
             )
             line('M18.6 -3.7Q14 -3.4 10.4 -1.7Q6.6 -.4 3.4 -2.6L3.6 -3.6', C.ink, 0.9)
-            line('M12.6 -6.8Q11.4 -6 11.2 -4.8', shade(skin, -0.45), 0.8)
+            line('M12.6 -6.8Q11.4 -6 11.2 -4.8', shade(GREY, -0.45), 0.8)
             disc(5.6, -5.6, 1.7, '#f0ebdf', 0.6)
             disc(6.2, -5.5, 1.05, '#0d2438', 0)
             disc(6.5, -6, 0.38, '#ffffff', 0)
-            line('M3.4 -8.2Q5.6 -9.2 8 -7.9', shade(skin, -0.5), 0.9)
-            line('M2.4 -5Q-1.4 -3.6 -5.8 -4', shade(skin, -0.38), 1)
-            line('M-4 -9.4Q1 -13.2 6.4 -11.2', shade(skin, 0.55), 0.9)
-            line('M14 -5.7Q16 -5.8 17.4 -5', shade(skin, 0.45), 0.6)
-            line('M-1.6 -11.8Q-.6 -12.6 .6 -12.6', shade(skin, -0.55), 0.8)
+            line('M3.4 -8.2Q5.6 -9.2 8 -7.9', shade(GREY, -0.5), 0.9)
+            line('M2.4 -5Q-1.4 -3.6 -5.8 -4', shade(GREY, -0.38), 1)
+            line('M-4 -9.4Q1 -13.2 6.4 -11.2', shade(GREY, 0.55), 0.9)
+            line('M14 -5.7Q16 -5.8 17.4 -5', shade(GREY, 0.45), 0.6)
+            line('M-1.6 -11.8Q-.6 -12.6 .6 -12.6', shade(GREY, -0.55), 0.8)
+            shape('M-8.6 1.2Q-1 4.6 6 2.6L6.6 5.4Q-1 9 -8.8 5Z', tube(ctx, skin, 9), 0.8)
+            line('M-7 3Q-1 5.8 5 4.4', shade(skin, 0.45), 0.6)
         },
     },
     torso: {
@@ -298,23 +301,23 @@ const dolphin: CoralLook = {
         size: [34, 38],
         pivot: { x: 25, y: 16 },
         at: { x: -5, y: -6 },
-        draw({ ctx, skin, shape, line }) {
+        draw({ ctx, shape, line }) {
             shape(
                 'M2 -8.6Q-3 -13.6 -11.6 -14Q-7.4 -9.6 -7.6 -4Q-7.4 1 -5 4L2 3Z',
-                tube(ctx, shade(skin, -0.1), 10),
+                tube(ctx, shade(GREY, -0.1), 10),
             )
-            line('M0 -7Q-4.4 -11 -8.4 -12', shade(skin, 0.4), 0.8)
+            line('M0 -7Q-4.4 -11 -8.4 -12', shade(GREY, 0.4), 0.8)
             shape(
                 'M3 2Q2 9.4 -7 12Q-7.4 17.6 -13.4 21Q-13.4 16.6 -14.6 14.2Q-17.6 13.4 -22.6 14.4Q-20 8.2 -12.4 7.6Q-4.4 6 -2 0Z',
                 hGradient(ctx, -20, 3, [
-                    [0, shade(skin, 0.16)],
-                    [0.6, skin],
-                    [1, shade(skin, -0.35)],
+                    [0, shade(GREY, 0.16)],
+                    [0.6, GREY],
+                    [1, shade(GREY, -0.35)],
                 ]),
             )
             line(
                 'M-19.6 12.6Q-15.4 10 -11.4 10.4M-12 18Q-11.4 14 -9.6 11.4',
-                shade(skin, -0.4),
+                shade(GREY, -0.4),
                 0.8,
             )
         },

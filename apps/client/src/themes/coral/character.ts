@@ -56,7 +56,7 @@ function limbs(body: Body, density: number) {
     }
 }
 
-function upperArm(ctx: Ctx, { kind, tone, trim }: Body) {
+function upperArm(ctx: Ctx, { kind, tone, cloth, trim }: Body) {
     if (kind === 'crab') {
         shape(ctx, tube(ctx, tone, 3), 'M-2.6 -2Q0 -4 2.6 -2Q3.4 3 2 7.6H-2Q-3.4 3 -2.6 -2Z')
         line(ctx, shade(tone, 0.45), 'M-1.2 -.6Q-1.8 2 -1 5.4')
@@ -76,6 +76,9 @@ function upperArm(ctx: Ctx, { kind, tone, trim }: Body) {
         )
         line(ctx, trim, 'M-3 1.2Q-1.6 2.4 0 1.2Q1.6 2.4 3 1.2', 0.6)
         line(ctx, shade(tone, 0.4), 'M-1.8 -1.6q.9 1.4 1.8 0q.9 1.4 1.8 0', 0.5)
+    } else {
+        shape(ctx, tube(ctx, cloth, 3.4), 'M-3.2 -1.2Q0 -4.8 3.2 -1.2L3.2 4H-3.2Z', 0.8)
+        line(ctx, trim, 'M-3 3.4H3', 1)
     }
 }
 
@@ -130,7 +133,7 @@ function thigh(ctx: Ctx, { kind, tone, cloth, trim }: Body) {
     line(ctx, shade(tone, 0.35), 'M-1.4 8Q-1.8 10 -1.2 11.6', 0.6)
 }
 
-function shin(ctx: Ctx, { kind, tone, trim }: Body) {
+function shin(ctx: Ctx, { kind, tone, cloth, trim }: Body) {
     if (kind === 'crab') {
         shape(
             ctx,
@@ -164,8 +167,8 @@ function shin(ctx: Ctx, { kind, tone, trim }: Body) {
         return
     }
     shape(ctx, tube(ctx, tone, 2.9), 'M-2.7 -2H2.7L2.7 8H-2.7Z')
-    shape(ctx, tube(ctx, shade(tone, -0.16), 8), 'M-3 6.6H2.6Q7 8 11.4 11L9.4 12.3H-3.2Z')
-    line(ctx, shade(tone, 0.4), 'M1.4 8.2L7.8 11.2M-.6 8.6L3.4 11.2', 0.8)
+    shape(ctx, tube(ctx, cloth, 8), 'M-3 6.6H2.6Q7 8 11.4 11L9.4 12.3H-3.2Z')
+    line(ctx, shade(cloth, 0.4), 'M1.4 8.2L7.8 11.2M-.6 8.6L3.4 11.2', 0.8)
     shape(ctx, tube(ctx, trim, 3.2), 'M-3 -1.6L0 -3.4L3 -1.6L2.8 5.6L0 7L-2.8 5.6Z', 0.7)
     line(ctx, C.goldHi, 'M-1.6 -.6V4.8', 0.6)
     line(ctx, C.goldDark, 'M-2.8 1H2.8M-2.6 3.6H2.6', 0.6)
