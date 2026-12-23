@@ -68,7 +68,14 @@ function upperArm(ctx: Ctx, { kind, tone, trim }: Body) {
         shape(ctx, tube(ctx, C.gold, 3), 'M-2.9 2.6H2.9V5H-2.9Z', 0.7)
         line(ctx, C.goldHi, 'M-1.8 3.4H1.6', 0.7)
     } else if (kind === 'mermaid') {
-        shape(ctx, tube(ctx, trim, 4), 'M-3 -1.6Q0 -5 3 -1.6L4.4 1.8L1.6 1L0 3.2L-1.6 1L-4.4 2Z')
+        shape(
+            ctx,
+            tube(ctx, tone, 4),
+            'M-3.1 -1.4Q0 -4.8 3.1 -1.4L3.6 1.4Q1.8 3 0 1.6Q-1.8 3 -3.6 1.4Z',
+            0.8,
+        )
+        line(ctx, trim, 'M-3 1.2Q-1.6 2.4 0 1.2Q1.6 2.4 3 1.2', 0.6)
+        line(ctx, shade(tone, 0.4), 'M-1.8 -1.6q.9 1.4 1.8 0q.9 1.4 1.8 0', 0.5)
     }
 }
 

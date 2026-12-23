@@ -1,4 +1,4 @@
-import { hGradient, shade, vGradient } from '../canvas'
+import { hGradient, rgba, shade, vGradient } from '../canvas'
 import { resizeLook, tube, type LookDraw, type LookPen } from '../looks'
 import { C } from './palette'
 
@@ -133,34 +133,40 @@ const mermaid: CoralLook = {
         pivot: { x: 15, y: 25 },
         draw(pen) {
             const { ctx, skin, shape, line, disc } = pen
-            shape('M-1 1.6Q-8 1 -7.4 -7L1 -9L0 -2Z', HAIR_DARK)
-            face(pen, C.skinSea)
-            line('M2.6 -7.2L5 -7', HAIR_DARK, 0.8)
-            line('M3.4 -5.9L5 -6.5', C.ink, 0.6)
-            line('M3.4 -1.6L4.8 -1.9', '#8f3a3c', 0.8)
-            line('M1 -4.4L3 -3.4', '#7fb0a8', 0.6)
+            shape('M-1 1.8Q-8.4 1.4 -8 -7L1 -9.4L0 -2Z', HAIR_DARK)
             shape(
-                'M6 -7.6Q6.4 -13.6 0 -14.6Q-7.6 -15 -9 -8Q-9.6 -2.6 -5 1.4Q-4 -3 -1.6 -6Q1.6 -9.6 6 -7.6Z',
-                tube(ctx, HAIR, 8),
-            )
-            line('M3.6 -10.6Q-2 -12.6 -5 -7.6M.6 -10Q-4 -8 -5.4 -2.4', HAIR_HI, 0.9)
-            line('M-1 -8.4Q-3.6 -5.8 -4.4 -1.6', HAIR_DARK, 0.7)
-            shape(
-                'M-8 -9.6L-8.4 -13.4L-5.8 -12L-5 -17L-2.4 -13.4L-.4 -19.4L1.4 -13.4L4 -16L4.2 -11.8L6.4 -12.4L6 -9Q-1 -13.6 -8 -9.6Z',
-                vGradient(ctx, -19, -9, [
-                    [0, C.goldHi],
-                    [0.6, C.gold],
-                    [1, C.goldDark],
+                'M-3.2 .8Q-4.8 -9 .4 -9.6Q4.6 -9.4 4.6 -5.8L5.8 -3.9L4.7 -3.2Q4.6 -.2 1.8 .9Z',
+                hGradient(ctx, -4, 6, [
+                    [0, shade(C.skinSea, -0.2)],
+                    [0.55, C.skinSea],
+                    [1, shade(C.skinSea, 0.2)],
                 ]),
-                0.6,
+                0.8,
             )
-            disc(-0.4, -12.8, 1, '#4f9c9c', 0.4)
+            line('M2.2 -7.6Q3.4 -8.2 4.6 -7.6', HAIR_DARK, 0.6)
+            disc(3.3, -5.4, 0.75, '#1c5a62', 0)
+            line('M1.8 -5.8Q3 -6.9 4.5 -6.2M1.8 -5.8L1 -6.3', C.ink, 0.55)
+            line('M3.2 -1.9Q4 -1.4 4.7 -2', '#b3524e', 0.75)
+            disc(1.7, -3.4, 0.9, rgba('#e59a86', 0.6), 0)
             shape(
-                'M-3 -5.4L-9.4 -8.4L-7.4 -4.8L-9.6 -2.4L-6.4 -2.4L-5.6 .4Q-3 -1.6 -3 -5.4Z',
-                skin,
-                0.6,
+                'M5.4 -8Q5.6 -13.4 -.4 -14Q-7.8 -14.2 -9.2 -7.6Q-10.2 -2.2 -5.4 2Q-4.6 -2.4 -2 -5Q-.6 -8.8 5.4 -8Z',
+                tube(ctx, HAIR, 8),
+                0.8,
             )
-            line('M-3.8 -4.6L-8 -7.2M-3.8 -3.8L-8.2 -3.2M-3.8 -3L-5.6 -.8', shade(skin, 0.45), 0.5)
+            line('M3.8 -10.4Q-2.6 -12 -5.6 -7Q-7.4 -3.4 -5.8 .2', HAIR_HI, 0.8)
+            line('M2 -9Q-3 -9.4 -4.4 -5.4M-7.6 -8Q-8.8 -4 -7 -1.4', HAIR_DARK, 0.6)
+            shape('M-3 -4.8L-7 -7.4L-6.2 -4.6L-7.6 -2.6L-3.4 -2.2Q-2.4 -3.4 -3 -4.8Z', skin, 0.5)
+            line('M-3.6 -4.2L-6 -6M-3.6 -3.2L-6.4 -3', shade(skin, 0.45), 0.45)
+            line('M-7.6 -11.2Q-1 -15 5.6 -9.6', C.goldDark, 1.9)
+            line('M-7.6 -11.4Q-1 -15.2 5.6 -9.8', C.goldHi, 0.9)
+            shape('M.4 -12.8Q.2 -15.4 2.4 -17.4Q4 -14.8 3.2 -11.4Z', C.gold, 0.6)
+            disc(2.1, -13.2, 0.9, C.pearl, 0.4)
+            for (const [x, y] of [
+                [-2.4, -13.6],
+                [-5.2, -12.8],
+                [4.8, -10.6],
+            ] as const)
+                disc(x, y, 0.75, C.pearl, 0.4)
         },
     },
     hair: {
@@ -262,20 +268,13 @@ const shark: CoralLook = {
                 '#d5dcd2',
                 0.7,
             )
-            shape('M3.4 -2.4Q10 -4.6 17.4 -4.4Q15 -1.4 13 .2Q8 1.6 3.4 -2.4Z', '#3a1620', 0.7)
-            shape(
-                'M4.6 -2.9L5.6 -1.2L6.5 -3.4L7.7 -1.2L8.7 -3.8L10 -1.4L11 -4L12.2 -1.7L13.2 -4.1L14.3 -2.2L15.2 -4.2L16.2 -3L17 -4.3Z',
-                '#f3f1e4',
-                0.3,
-            )
-            shape(
-                'M6 -.6L7 -1.7L7.9 .2L9 -1.4L10 .7L11.1 -1L12 .6L13 -1L13.4 0Q9 2 6 -.6Z',
-                '#f3f1e4',
-                0.3,
-            )
-            disc(7, -7.2, 1.25, '#05090f', 0.5)
-            disc(7.4, -7.6, 0.35, '#e9f2ea', 0)
-            shape('M3.6 -9.4Q7.4 -10 10.4 -7.4Q7 -8.2 4.2 -7.6Z', shade(skin, -0.35), 0.4)
+            line('M5 -1.4Q9 .2 13 -1.4Q16 -2.8 19 -4', C.ink, 1)
+            line('M4 -2.4Q4.2 -1.4 5.4 -1.2', C.ink, 0.8)
+            line('M6.4 .8Q9.6 2 12.6 .4', '#a9b6b0', 0.6)
+            disc(7, -6.9, 1.6, '#f0ebdf', 0.6)
+            disc(7.6, -6.8, 0.95, '#0d2438', 0)
+            disc(7.9, -7.2, 0.35, '#ffffff', 0)
+            shape('M4 -9.4Q7.4 -10.4 10.4 -8.2Q7 -9 4.4 -8.2Z', shade(skin, -0.35), 0.4)
             line(
                 'M-5.6 -5.4Q-4 -2.8 -5 .4M-3.6 -6Q-2 -3.4 -3 -.4M-1.6 -6.2Q-.2 -4 -1 -1.4M.4 -6Q1.6 -4.4 .9 -2.6',
                 shade(skin, -0.58),
@@ -365,21 +364,12 @@ const crab: CoralLook = {
             ] as const)
                 disc(x, y, r, shade(skin, 0.45), 0)
             shape(
-                'M-1.6 -3.4Q5.6 -5 13 -3.2Q11.6 2.4 5.6 3.4Q0 2.6 -1.6 -3.4Z',
-                shade(skin, -0.62),
-                0.7,
+                'M-1 -3.2Q5.6 -4.8 12.6 -3Q11.4 1.6 5.6 2.6Q.4 1.8 -1 -3.2Z',
+                shade(skin, 0.3),
+                0.6,
             )
-            for (const [x, lean] of [
-                [1.4, 0.6],
-                [4.4, 0.2],
-                [7.4, -0.4],
-                [10.2, -1],
-            ] as const)
-                shape(
-                    `M${x - 1.3} -3.6H${x + 1.3}L${x + lean + 0.8} 1.4L${x + lean} 2.8L${x + lean - 0.9} 1.2Z`,
-                    C.sand,
-                    0.5,
-                )
+            line('M2.4 -1.4Q6 1 9.8 -1.6', C.ink, 0.9)
+            line('M5 1.4L5.4 2.6M7.4 1.2L7.6 2.4', shade(skin, -0.45), 0.6)
         },
     },
     torso: {
