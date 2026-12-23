@@ -9,6 +9,8 @@ import { paintBricks } from './bricks'
 import type { Ctx } from './draw'
 import { FURNITURE, HANGING, cageLamp } from './furniture'
 
+const RAFTERS = 0.3
+const BOWL = 0.5
 const LAMP_CHANCE = 0.42
 const LAMP_REACH = 46
 
@@ -16,11 +18,11 @@ export function bakeBuzzerMap(map: MapGrid, seed: number, density: number, live?
     const w = map.cols * map.tileW,
         h = map.rows * map.tileH
     const { canvas, ctx } = createArt(w, h, density)
-    sceneryLayer(ctx, map, density, live, 0.3, (c) =>
-        paintRafters(c, map, createRandom(seed ^ 0xba1)),
+    sceneryLayer(ctx, map, density, live, RAFTERS, (c) =>
+        paintRafters(c, map, createRandom(seed ^ 0xba1), RAFTERS, live),
     )
-    sceneryLayer(ctx, map, density, live, 0.5, (c) =>
-        paintBowl(c, w, h, createRandom(seed ^ 0xba2)),
+    sceneryLayer(ctx, map, density, live, BOWL, (c) =>
+        paintBowl(c, map, createRandom(seed ^ 0xba2), BOWL, live),
     )
     const lamps = paintLamps(ctx, map, createRandom(seed ^ 0xba3), density, live)
     furnishBays(ctx, map, createRandom(seed ^ 0xba4), FURNITURE)

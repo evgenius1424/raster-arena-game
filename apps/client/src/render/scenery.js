@@ -23,6 +23,12 @@ export function mountScenery(art, width, height) {
     scenery.mask = frame
 }
 
+export function addToScenery(node, depth) {
+    const at = layers.findLastIndex((layer) => layer.depth === depth)
+    scenery.addChildAt(node, scenery.getChildIndex(layers[at].sprite) + 1)
+    layers.splice(at + 1, 0, { sprite: node, depth })
+}
+
 export function drawScenery() {
     if (!layers.length) return
     const view = getView()

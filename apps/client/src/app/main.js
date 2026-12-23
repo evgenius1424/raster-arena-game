@@ -38,6 +38,7 @@ const AUTOPILOT_LEVEL = 'veteran'
 const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
 const AUTOPILOT_MAX_CATCHUP = 3
+const FAR_CHEER = 0.35
 let watchTerrain = null
 
 initFxTextures()
@@ -254,6 +255,7 @@ function terrainGrid() {
 function listenForMatchSounds() {
     Match.onKill((event) => {
         if (event.attackerLocal) Sound.kill()
+        if (event.attacker) Render.cheer(event.attackerLocal ? 1 : FAR_CHEER)
     })
 }
 

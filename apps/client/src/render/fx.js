@@ -4,10 +4,10 @@ import { now as clockNow } from './clock'
 import { quality } from './quality'
 import { visualRandom } from './random'
 
-export const FX = { strip: null, glow: null, puff: null, spark: null, ring: null }
+export const FX = { strip: null, glow: null, puff: null, spark: null, ring: null, paper: null }
 export const fxStats = { emitted: 0, dropped: 0 }
 
-const TEX_SIZE = { glow: 128, puff: 96, spark: 64, ring: 128 }
+const TEX_SIZE = { glow: 128, puff: 96, spark: 64, ring: 128, paper: 16 }
 const particles = [],
     spare = []
 const pools = { glow: [], smoke: [] }
@@ -19,6 +19,7 @@ export function initFxTextures() {
     FX.glow = texture(TEX_SIZE.glow, TEX_SIZE.glow, drawGlow)
     FX.puff = texture(TEX_SIZE.puff, TEX_SIZE.puff, drawPuff)
     FX.spark = texture(TEX_SIZE.spark, 16, drawSpark)
+    FX.paper = texture(TEX_SIZE.paper, 10, drawPaper)
     FX.ring = texture(TEX_SIZE.ring, TEX_SIZE.ring, drawRing)
 }
 
@@ -190,6 +191,11 @@ function drawSpark(ctx, w, h) {
     ctx.beginPath()
     ctx.ellipse(w / 2, h / 2, w / 2, h / 4, 0, 0, Math.PI * 2)
     ctx.fill()
+}
+
+function drawPaper(ctx, w, h) {
+    ctx.fillStyle = 'white'
+    ctx.fillRect(1, 1, w - 2, h - 2)
 }
 
 function drawRing(ctx, w) {
