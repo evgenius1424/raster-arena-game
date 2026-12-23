@@ -14,7 +14,9 @@ import { mountGarland, drawGarland } from './garland'
 import { mountFlyover, drawFlyover } from './flyover'
 import { FX, emit } from './fx'
 import { setWeatherGrid } from './weather'
-import { mountScenery } from './scenery'
+import { addToScenery, mountScenery } from './scenery'
+import { drawScoreboard, mountScoreboard } from './scoreboard'
+import { drawStands, mountStands } from './stands'
 import { drawTerrain, mountTerrain } from './terrain'
 import { prepareLight, setLightGrid } from './lights'
 import { setShadowGrid } from './shadows'
@@ -67,6 +69,11 @@ export function renderMap() {
     sprite.scale.set(1 / density)
     tiles.addChildAt(sprite, 0)
     mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)
+    const place = live.scenery
+        ? addToScenery
+        : (node) => tiles.addChildAt(node, tiles.getChildIndex(sprite) + 1)
+    mountStands(live.stands ?? [], grid, place)
+    mountScoreboard(live.scoreboard, live.scenery ? null : grid, density, place)
     mountTerrain(grid, density)
     mountFlyover(tiles, grid, live.flyover, sprite.texture)
     console.info(
@@ -110,6 +117,8 @@ export function updateItemSprites() {
     drawProps()
     drawGarland()
     drawFlyover()
+    drawStands()
+    drawScoreboard()
     drawTerrain()
     for (const entry of itemSprites) {
         if (entry.item.active !== entry.active) {

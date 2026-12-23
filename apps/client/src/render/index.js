@@ -21,6 +21,7 @@ import { initCamera, recalcCamera, setCameraFollow, setCameraHud, updateCamera }
 import { now } from './clock'
 import { createFpsMeter } from './hud'
 import { drawScenery } from './scenery'
+import { cheer } from './stands'
 import { playTerrainCue } from './terrain'
 import { nameTags, refreshNameTags, updateNameTags } from './nameTags'
 
@@ -55,6 +56,7 @@ export const Render = {
     addBulletImpact,
     addGauntletSpark,
     addExplosion,
+    cheer,
     playTerrainCue,
 }
 

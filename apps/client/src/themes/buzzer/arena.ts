@@ -1,6 +1,6 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, radial, rect, rgba, vGradient } from '../canvas'
-import type { MapGrid, Point } from '../types'
+import { createArt, disc, fill, radial, rect, rgba, shade, vGradient } from '../canvas'
+import type { LiveMap, MapGrid, Point, ScoreFace, Scoreboard, Stands } from '../types'
 import { ballSeams, circle, line, type Ctx } from './draw'
 
 interface Deck {
@@ -9,6 +9,10 @@ interface Deck {
     person: number
     sag: number
     steps: [string, string]
+}
+
+interface Seat extends Point {
+    tint: string
 }
 
 const PEOPLE = [
@@ -21,9 +25,24 @@ const PEOPLE = [
     '#40394f',
     '#2f4862',
 ]
+const FANS = 60
 const COURT = 0.745
 const RIBBON = 8
 const BOARD = { width: 152, height: 70 }
+const SCREEN = { left: -46, top: -22, width: 92, height: 43 }
+const SIDE_COLORS = [
+    ['#bf8388', '#de837a', '#cf6249'],
+    ['#8098cc', '#84a6ea', '#5179c8'],
+]
+const LAST_SECOND: ScoreFace = {
+    clock: '0:01',
+    urgent: false,
+    over: false,
+    sides: [
+        { label: 'HOME', score: 104, fill: 1 },
+        { label: 'AWAY', score: 103, fill: 1 },
+    ],
+}
 const BANNERS: [string, (ctx: Ctx, x: number, y: number) => void][] = [
     ['#5a3140', cupMark],
     ['#2f477a', crownMark],
@@ -33,7 +52,7 @@ const BANNERS: [string, (ctx: Ctx, x: number, y: number) => void][] = [
     ['#2f477a', starMark],
 ]
 
-export function paintRafters(ctx: Ctx, map: MapGrid, rng: Rng) {
+export function paintRafters(ctx: Ctx, map: MapGrid, rng: Rng, depth: number, live?: LiveMap) {
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
     ctx.fillStyle = vGradient(ctx, 0, h, [
@@ -45,19 +64,30 @@ export function paintRafters(ctx: Ctx, map: MapGrid, rng: Rng) {
     ctx.fillRect(0, 0, w, h)
     paintTrusses(ctx, w, h)
     for (const side of [1, -1]) paintFloodlight(ctx, w, h, side)
-    paintDeck(
+    const seats = paintDeck(
         ctx,
         w,
         { top: h * 0.235, foot: h * 0.44, person: 3.9, sag: 8, steps: ['#172140', '#1a2545'] },
         rng,
     )
-    paintRibbon(ctx, w, h * 0.385, 8)
+    const ribbon = h * 0.385
+    paintRibbon(ctx, w, ribbon, 8)
     paintBanners(ctx, w, h)
-    paintScoreboard(ctx, scoreboardSpot(map))
+    const spot = scoreboardSpot(map)
+    paintScoreboard(ctx, spot)
+    if (!live) return drawFace(ctx, spot, LAST_SECOND)
+    live.scoreboard = scoreboard(spot, depth)
+    const inView = ({ x, y }: Point) =>
+        y < h * 0.43 &&
+        (y < ribbon - 8 || y > ribbon + 30) &&
+        (Math.abs(x - spot.x) > BOARD.width / 2 + 6 || Math.abs(y - spot.y) > BOARD.height / 2 + 6)
+    addStands(live, map, depth, 3.9, seats.filter(inView))
 }
 
-export function paintBowl(ctx: Ctx, w: number, h: number, rng: Rng) {
-    paintDeck(
+export function paintBowl(ctx: Ctx, map: MapGrid, rng: Rng, depth: number, live?: LiveMap) {
+    const w = map.cols * map.tileW
+    const h = map.rows * map.tileH
+    const seats = paintDeck(
         ctx,
         w,
         { top: h * 0.445, foot: h * 0.65, person: 5, sag: 8, steps: ['#19233f', '#1c2745'] },
@@ -68,6 +98,9 @@ export function paintBowl(ctx: Ctx, w: number, h: number, rng: Rng) {
     paintCourtside(ctx, w, h * COURT, rng)
     paintCourt(ctx, w, h, rng)
     for (const side of [1, -1]) paintBasket(ctx, w, h, side)
+    const inView = ({ x, y }: Point) =>
+        y < h * 0.63 && (y < h * 0.56 || Math.abs(x / w - 0.5) < 0.38)
+    if (live) addStands(live, map, depth, 5, seats.filter(inView))
 }
 
 export function scoreboardSpot(map: MapGrid): Point {
@@ -80,8 +113,9 @@ export function scoreboardSpot(map: MapGrid): Point {
             let cost = Math.abs(col / cols - 0.5) * 14 + Math.abs(row / rows - 0.14) * 20
             for (let r = row - tall; r < row + tall; r++)
                 for (let c = col - wide; c < col + wide; c++) {
-                    if (map.solid(c, r)) cost += 1
-                    else if (map.reserved?.(c, r)) cost += 3
+                    const onScreen = Math.abs(c + 0.5 - col) < wide - 1
+                    if (map.solid(c, r)) cost += onScreen ? 3 : 1
+                    else if (map.reserved?.(c, r)) cost += onScreen ? 12 : 3
                 }
             if (cost < best.cost) best = { x: col * tileW, y: row * tileH, cost }
         }
@@ -127,6 +161,7 @@ function paintFloodlight(ctx: Ctx, w: number, h: number, side: number) {
 }
 
 function paintDeck(ctx: Ctx, w: number, { top, foot, person, sag, steps }: Deck, rng: Rng) {
+    const seats: Seat[] = []
     const pitch = person * 2.25
     const curve = (x: number, y: number) => y + sag * (1 - ((x - w / 2) / (w / 2)) ** 2)
     const count = Math.ceil((foot - top) / pitch)
@@ -145,10 +180,47 @@ function paintDeck(ctx: Ctx, w: number, { top, foot, person, sag, steps }: Deck,
             const wearsHat = rng() < 0.12
             const aisle = Math.abs((((x / w) * 7) % 1) - 0.5) > 0.47
             if (aisle || rng() < 0.06) continue
-            paintFan(ctx, tint, seat, curve(seat, y) - rise, person, cheering, wearsHat)
+            const at = { x: seat, y: curve(seat, y) - rise, tint }
+            paintFan(ctx, tint, at.x, at.y, person, cheering, wearsHat)
+            if (rng() < 0.3) seats.push(at)
         }
         ctx.globalAlpha = 1
     }
+    return seats
+}
+
+function addStands(live: LiveMap, map: MapGrid, depth: number, person: number, seats: Seat[]) {
+    const open = (x: number, y: number) =>
+        !map.solid(Math.floor(x / map.tileW), Math.floor(y / map.tileH))
+    const clear = ({ x, y }: Point) =>
+        [-2.5, 0, 2].every((rise) =>
+            [-1, 1].every((side) => open(x + side * person, y + rise * person)),
+        )
+    const free = live.scenery ? seats : seats.filter(clear)
+    const step = Math.max(1, free.length / FANS)
+    const chosen = Array.from(
+        { length: Math.min(FANS, free.length) },
+        (_, i) => free[Math.floor(i * step)]!,
+    )
+    const stands: Stands = {
+        depth,
+        fan: cheeringFan(person),
+        seats: chosen.map(({ x, y, tint }) => ({
+            x,
+            y,
+            tint: parseInt(shade(tint, 0.15).slice(1), 16),
+        })),
+    }
+    live.stands = [...(live.stands ?? []), stands]
+}
+
+function cheeringFan(person: number) {
+    const density = 4
+    const size = person * 4
+    const { canvas, ctx } = createArt(size, size, density)
+    const pivot = { x: size / 2, y: size / 2 }
+    paintFan(ctx, '#ffffff', pivot.x, pivot.y, person, true, false)
+    return { canvas, density, pivot }
 }
 
 function paintFan(
@@ -243,21 +315,59 @@ function paintScoreboard(ctx: Ctx, { x, y }: Point) {
         [1, '#ff9a3a00'],
     ])
     ctx.fillRect(-36, -22, 72, 43)
-    ctx.textAlign = 'center'
-    lettering(ctx, '#bf8388', 'HOME', -31, -13, 6)
-    lettering(ctx, '#8098cc', 'AWAY', 31, -13, 6)
-    lettering(ctx, '#de837a', '104', -31, 1, 13)
-    lettering(ctx, '#84a6ea', '103', 31, 1, 13)
-    lettering(ctx, '#f5bb66', '0:01', 0, 15, 17)
-    rect(ctx, '#cf6249', -42, 14, 20, 2.2)
-    rect(ctx, '#5179c8', 22, 14, 20, 2.2)
     ctx.restore()
 }
 
-function lettering(ctx: Ctx, color: string, text: string, x: number, y: number, size: number) {
+function scoreboard({ x, y }: Point, depth: number): Scoreboard {
+    const { left, top, width, height } = SCREEN
+    return {
+        x: x + left,
+        y: y + top,
+        width,
+        height,
+        depth,
+        draw: (ctx, face) => drawFace(ctx, { x: -left, y: -top }, face),
+    }
+}
+
+function drawFace(ctx: Ctx, { x, y }: Point, { clock, urgent, over, sides }: ScoreFace) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.globalAlpha = 0.9
+    ctx.textAlign = 'center'
+    for (const [i, { label, score, fill: progress }] of sides.entries()) {
+        const at = i ? 31 : -31
+        const [name, digits, bar] = SIDE_COLORS[i]!
+        lettering(ctx, name!, label, at, -13, 6, 28)
+        lettering(ctx, digits!, String(score), at, 1, 13, 28)
+        rect(ctx, '#1d2745', at - 11, 17, 22, 2.2)
+        rect(ctx, bar!, at - 11, 17, 22 * progress, 2.2)
+    }
+    lettering(
+        ctx,
+        urgent || over ? '#ff5a4e' : '#f5bb66',
+        clock,
+        0,
+        15,
+        clock.length > 5 ? 9 : 17,
+        42,
+    )
+    if (over) line(ctx, '#ff4a40', 'M-45 -21H45V20H-45Z', 1.6)
+    ctx.restore()
+}
+
+function lettering(
+    ctx: Ctx,
+    color: string,
+    text: string,
+    x: number,
+    y: number,
+    size: number,
+    room: number,
+) {
     ctx.font = `800 ${size}px "Bahnschrift", "DIN Alternate", "Arial Narrow", Arial, sans-serif`
     ctx.fillStyle = color
-    ctx.fillText(text, x, y)
+    ctx.fillText(text, x, y, room)
 }
 
 function paintCourtside(ctx: Ctx, w: number, y: number, rng: Rng) {

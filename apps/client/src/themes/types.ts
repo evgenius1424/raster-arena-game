@@ -356,4 +356,32 @@ export interface LiveMap {
     lamps: (Point & { art: Art; add: boolean })[]
     bulbs: Bulb[]
     flyover?: Flyover
+    scoreboard?: Scoreboard
+    stands?: Stands[]
+}
+
+export interface ScoreSide {
+    label: string
+    score: number
+    fill: number
+}
+
+export interface ScoreFace {
+    clock: string
+    urgent: boolean
+    over: boolean
+    sides: [ScoreSide, ScoreSide]
+}
+
+export interface Scoreboard extends Point {
+    width: number
+    height: number
+    depth: number
+    draw(ctx: CanvasRenderingContext2D, face: ScoreFace): void
+}
+
+export interface Stands {
+    depth: number
+    fan: Art
+    seats: (Point & { tint: number })[]
 }
