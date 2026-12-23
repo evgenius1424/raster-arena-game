@@ -96,7 +96,7 @@ export const THEME_NOTES: Record<string, string> = {
     sakura: 'Samurai, ninja and falling petals',
     folklore: 'Heroes, bears and the firebird',
     fortissimo: 'An orchestra at war, always in key',
-    wedding: 'Cake, champagne and an uninvited ex',
+    wedding: 'A seaside party with an uninvited ex',
 }
 
 const ONLINE_WORDS = ['friends', 'friend', 'online', 'invite', 'host', 'multiplayer']

@@ -57,44 +57,39 @@ function limbs(o: Outfit, density: number) {
     }
 }
 
-function upperArm(ctx: Ctx, { sleeve, puff }: Outfit) {
-    if (puff) {
-        shape(ctx, W.skin, 'M-2 2 H2 V8 H-2Z')
-        shape(
-            ctx,
-            tube(ctx, sleeve, 4),
-            'M-2.4 -2.4 Q0 -4.6 2.4 -2.4 Q5.2 1 2.8 5.4 H-2.8 Q-5.2 1 -2.4 -2.4Z',
-        )
-        line(ctx, shade(sleeve, 0.4), 'M-1.8 -0.8 Q-2.6 1.6 -1.6 3.8')
-        return
-    }
-    shape(ctx, tube(ctx, sleeve, 2.9), 'M-3 -1 Q0 -4.2 3 -1 L2.8 8 L-2.8 8Z')
+function upperArm(ctx: Ctx, { sleeve }: Outfit) {
+    shape(ctx, tube(ctx, sleeve, 3.1), 'M-3.2 -1 Q0 -4.4 3.2 -1 L3 8 L-3 8Z')
     line(ctx, shade(sleeve, 0.34), 'M-1.8 0 L-1.6 6.6')
 }
 
-function foreArm(ctx: Ctx, { sleeve, cuff, glove }: Outfit) {
-    shape(ctx, tube(ctx, sleeve, 2.7), 'M-2.7 -1.6 L2.7 -1.6 L2.5 4.4 L-2.5 4.4Z')
-    shape(ctx, cuff, 'M-2.7 3.6 H2.7 V5.8 H-2.7Z', 0.7)
-    shape(ctx, glove, 'M-2.3 5.6 Q-2.9 9.8 0.4 10 Q3.4 9.6 2.6 5.6Z')
+function foreArm(ctx: Ctx, { sleeve, cuff, hand }: Outfit) {
+    shape(ctx, tube(ctx, sleeve, 2.9), 'M-2.9 -1.6 L2.9 -1.6 L2.7 4.4 L-2.7 4.4Z')
+    shape(ctx, cuff, 'M-2.8 3.6 H2.8 V5.6 H-2.8Z', 0.7)
+    shape(ctx, hand, 'M-2.3 5.4 Q-2.9 9.8 0.4 10 Q3.4 9.6 2.6 5.4Z')
 }
 
-function thigh(ctx: Ctx, { cloth, hem, flare }: Outfit) {
-    const half = 3 + flare
-    shape(ctx, tube(ctx, cloth, half), `M-3.4 -2 L3.4 -2 L${half} 12.4 L${-half} 12.4Z`)
-    if (flare) line(ctx, shade(cloth, -0.24), 'M-2 0 L-2.8 11 M1.4 0 L2 11')
-    else line(ctx, hem, 'M-1.4 0 L-1.2 11.6', 0.9)
+function thigh(ctx: Ctx, { cloth, seam, width, skirt }: Outfit) {
+    shape(
+        ctx,
+        tube(ctx, cloth, width),
+        skirt
+            ? 'M-3.8 -2 H3.8 L4.6 9.4 Q0 11.4 -5 9.8Z'
+            : `M-3.4 -2 H3.4 L${width} 12.4 H${-width}Z`,
+    )
+    line(ctx, seam, skirt ? 'M-1.6 0 L-2.2 8.6 M1.8 1 L2.2 8.4' : 'M-1.4 0 L-1.4 11.6', 0.8)
 }
 
-function shin(ctx: Ctx, { cloth, hem, shoe, flare, stocking }: Outfit) {
-    if (stocking) shape(ctx, stocking, 'M-2.2 -2 H2.2 L2 9.4 H-2Z')
-    else if (!flare) {
-        shape(ctx, tube(ctx, cloth, 2.9), 'M-2.8 -2 L2.8 -2 L3 9.4 L-3 9.4Z')
-        line(ctx, hem, 'M-1.2 -1.4 L-1.4 8.6', 0.9)
+function shin(ctx: Ctx, { cloth, seam, shoe, sole, width, skirt }: Outfit) {
+    if (skirt) shape(ctx, skirt, 'M-2.3 -2 H2.3 L2 9.4 H-2Z')
+    else {
+        shape(
+            ctx,
+            tube(ctx, cloth, width),
+            `M${-width} -2 H${width} L${width + 0.3} 9.2 H${-width - 0.3}Z`,
+        )
+        line(ctx, seam, 'M-1.4 -1.4 L-1.5 8.4', 0.8)
     }
-    shape(ctx, shoe, 'M-3 8.6 L2.4 8.6 Q8.2 8.8 8.4 12.3 L-3.2 12.3Z')
-    line(ctx, shade(shoe, 0.5), 'M3 9.8 Q5.8 10 6.8 11', 0.8)
-    if (!flare || stocking) return
-    shape(ctx, tube(ctx, cloth, 4.7), 'M-4.3 -2 L4.3 -2 L5.7 7.4 Q0 9.8 -5.7 7.4Z')
-    line(ctx, shade(cloth, -0.24), 'M-2.4 -1 L-3.2 7 M1.6 -1 L2.4 7.4')
-    line(ctx, hem, 'M-5.1 6 Q0 8.2 5.1 6', 1.9)
+    shape(ctx, shoe, 'M-3.4 7.8 L2 7.8 Q3.6 9 6.6 9.4 Q8.6 10.2 8.4 12.4 H-3.6Z')
+    line(ctx, shade(shoe, -0.36), 'M1.6 8.8 L2.6 10 M3.2 9.2 L4 10.2', 0.7)
+    shape(ctx, sole, 'M-3.8 11 H8.6 V13 H-3.8Z', 0.7)
 }

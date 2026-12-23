@@ -1,42 +1,44 @@
 import { collection } from '../illustration'
 import type { ProjectileKind } from '../types'
 import { W } from './palette'
-import { dove, rose, tier } from './weapons'
+import { drone, mirrorBall } from './weapons'
 
 export const weddingProjectile = collection<ProjectileKind>(W.ink, {
     grenade: [
         16,
-        15,
-        ({ shape, line }) => {
-            shape('M2 13V5Q1 1.4 5 2Q8 0.4 11 2Q15 1.4 14 5V13Q8 14.6 2 13Z', '#d9964e')
-            shape('M4 11.4V5.4Q8 3.4 12 5.4V11.4Q8 12.6 4 11.4Z', '#ffd999', '#b8783a', 0.7)
-            line('M6 7L7.4 8.4M9.4 9.4L10.4 8', '#c98a48', 1)
+        16,
+        ({ shape, line, disc }) => {
+            disc(8, 8, 6.8, '#d9964e')
+            shape(
+                'M2.4 8Q2 2.6 8 2.4Q14 2.6 13.6 8Q14 11 11.6 11.4Q10 14 8 12.6Q5.4 14 4.4 11.4Q2.2 11 2.4 8Z',
+                W.pink,
+                '#b8456f',
+                0.6,
+            )
+            line('M4.6 6Q5.4 4.2 7.6 4', W.pinkHi, 1.1)
+            for (const [x, y, color] of [
+                [10.6, 4.8, W.white],
+                [12, 8, W.marigold],
+                [4.6, 9.4, W.aqua],
+                [10, 11.2, W.white],
+                [6.4, 11, W.marigold],
+            ] as const)
+                line(`M${x} ${y}l.9 .7`, color, 1)
+            disc(8, 8, 2.1, '#5b3650')
         },
     ],
-    rocket: [
-        28,
-        15,
-        ({ shape, line }) => {
-            shape('M2 2.6Q0.8 7.5 2 12.4H13Q17 12 19.4 10H25V5H19.4Q17 3 13 2.6Z', W.glass)
-            shape('M18.8 5H25V10H18.8Z', W.gold, W.ink, 0.8)
-            shape('M24.4 4.2H27V10.8H24.4Z', '#d9ab74', W.ink, 0.8)
-            shape('M5 3H11.6V12H5Z', W.white, W.ink, 0.7)
-            line('M6.6 5.6H10M6.6 9.6H10', W.gold, 1)
-            line('M12.6 4.4Q15.4 4.6 17.4 6', W.glassHi, 1.2)
+    rocket: [28, 15, (pen) => drone(pen, 14, 8.6, 0.92)],
+    plasma: [
+        16,
+        14,
+        ({ shape, disc, line }) => {
+            shape('M1.6 1.4H14.4V12.6H1.6Z', W.white)
+            shape('M3 2.6H13V9.4H3Z', '#8a78dc', '#5f4fa8', 0.5)
+            shape('M3.4 9.2V8Q5.6 5.4 8 8Q10.4 5.4 12.6 8V9.2Z', '#4b3a86', '#4b3a86', 0.2)
+            disc(5.8, 5.6, 1.3, W.skinDeep, W.skinDeep)
+            disc(10.2, 5.4, 1.3, W.skinPale, W.skinPale)
+            line('M11.4 11H12.4', W.pink, 1)
         },
     ],
-    plasma: [18, 15, ({ shape, line, disc }) => dove(shape, line, disc, 9, 9.2, 0.66)],
-    bfg: [
-        36,
-        36,
-        (pen) => {
-            const { shape, disc } = pen
-            shape('M2 31H34V34H2Z', W.gold)
-            tier(pen, 4, 21, 28, 10)
-            tier(pen, 8.6, 12, 18.8, 9)
-            tier(pen, 13, 4.6, 10, 7.4)
-            for (const x of [8.6, 18, 27.4]) rose(pen, x, 28, 2.1, W.rose)
-            disc(18, 3.2, 1.9, W.red)
-        },
-    ],
+    bfg: [36, 36, (pen) => mirrorBall(pen, 18, 18, 16.4)],
 })

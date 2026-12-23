@@ -18,16 +18,16 @@ import { hit, low, note, run, score } from '../../audio/score'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 
 const LOOP_FADE = 0.02
-const MURMUR = [150, 188]
 
 export const WEDDING_ROOM: RoomStyle = { seconds: 0.5, tone: 0.5, early: 0.4, level: 0.1 }
 
 export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     melee: {
-        gain: 1.6,
+        gain: 1.5,
         voices: [
-            hiss(900, 3200, 0.14, 0.5, { attack: 0.03 }),
-            hiss(4200, 1800, 0.1, 0.2, { delay: 0.05 }),
+            hiss(1100, 3600, 0.12, 0.5, { attack: 0.02 }),
+            hiss(4600, 2000, 0.09, 0.2, { delay: 0.04 }),
+            metal(1900, 0.06, 0.05, { delay: 0.02 }),
         ],
     },
     meleeHit: {
@@ -40,16 +40,16 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     machine: {
-        ...layer('machine', 'bolt', 0.26),
+        ...layer('machine', 'bolt', 0.24),
         gain: 1.4,
         voices: [
-            thump(210, 0.04, 0.42),
-            wood(980, 0.03, 0.34),
-            wood(1420, 0.026, 0.22, { delay: 0.014 }),
-            crack(1500, 0.02, 0.26),
+            thump(230, 0.04, 0.44),
+            tone(430, 0.05, 0.2, { to: 920 }),
+            tone(610, 0.04, 0.12, { to: 1240, delay: 0.018 }),
+            crack(1300, 0.02, 0.26),
         ],
         limit: 4,
-        vary: 0.07,
+        vary: 0.09,
         spread: 0.05,
     },
     shotgun: {
@@ -66,22 +66,22 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
         voices: [crackle(3800, 0.18, 0.28), hiss(2600, 4200, 0.1, 0.12, { delay: 0.05 })],
     },
     grenade: {
-        ...layer('grenade', 'strike', 0.3),
+        ...layer('grenade', 'strike', 0.28),
         gain: 1.3,
         voices: [
-            metal(520, 0.1, 0.26),
             thump(150, 0.09, 0.5),
-            tone(210, 0.18, 0.2, { to: 520, vibrato: [26, 0.06], delay: 0.02 }),
+            hiss(900, 3400, 0.18, 0.34, { attack: 0.02 }),
+            wood(620, 0.05, 0.26),
         ],
     },
     rocket: {
         ...layer('rocket', 'tube', 0.75),
         gain: 1.75,
         voices: [
-            thump(190, 0.1, 0.8),
-            crack(900, 0.035, 0.6),
-            hiss(1200, 5200, 0.3, 0.36, { attack: 0.02, delay: 0.02 }),
-            rumble(700, 300, 0.24, 0.4),
+            thump(170, 0.1, 0.74),
+            crack(900, 0.035, 0.5),
+            hiss(900, 3800, 0.3, 0.42, { attack: 0.02, tremolo: [46, 0.7] }),
+            rumble(420, 760, 0.28, 0.44, { tremolo: [46, 0.6] }),
         ],
     },
     rail: score(
@@ -96,30 +96,32 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     plasma: {
         gain: 2.2,
         voices: [
-            hiss(1100, 2200, 0.05, 0.34),
-            hiss(1000, 2000, 0.05, 0.3, { delay: 0.045 }),
-            hiss(900, 1800, 0.05, 0.22, { delay: 0.09 }),
-            tone(420, 0.09, 0.14, { to: 330, tremolo: [34, 0.6] }),
+            crack(2300, 0.018, 0.42),
+            wood(1180, 0.026, 0.3, { delay: 0.012 }),
+            crack(1500, 0.02, 0.34, { delay: 0.055 }),
+            hiss(2600, 5200, 0.08, 0.14, { delay: 0.02 }),
             thump(200, 0.04, 0.3),
         ],
-        vary: 0.08,
+        vary: 0.05,
     },
     shaftStart: {
-        voices: [thump(170, 0.06, 0.34), tone(620, 0.16, 0.12, { to: 1240, attack: 0.03 })],
+        voices: [
+            crack(2100, 0.03, 0.34),
+            thump(170, 0.06, 0.34),
+            crack(1800, 0.03, 0.26, { delay: 0.05 }),
+        ],
     },
     shaftLoop: {
         ...bed(
             2,
-            ...MURMUR.flatMap((pitch, i) => [
-                speech(pitch, 620 + i * 260, 0.32, 5 + i),
-                speech(pitch, 1500 + i * 400, 0.14, 4 + i),
-            ]),
-            tone(1240, 0, 0.018, { tremolo: [2, 0.8] }),
-            rumble(420, 420, 0, 0.12),
+            hum(100, 420, 0.42),
+            hum(200, 1150, 0.16),
+            crack(2400, 0, 0.12, { tremolo: [25, 0.8] }),
+            crackle(3200, 0, 0.12),
         ),
         gain: 1.5,
     },
-    shaftStop: { voices: [thump(140, 0.08, 0.34), hiss(1600, 500, 0.12, 0.24)] },
+    shaftStop: { gain: 0.75, voices: [thump(140, 0.08, 0.34), hiss(1600, 500, 0.12, 0.24)] },
     bfg: {
         ...layer('bfg', 'quake', 0.4),
         gain: 1.45,
@@ -136,21 +138,22 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     },
     ricochet: { voices: [crack(1300, 0.035, 0.26), wood(900, 0.05, 0.16)] },
     rocketFly: {
-        ...bed(1.6, crack(2200, 0, 0.12, { tremolo: [20, 0.3] }), rumble(700, 700, 0, 0.3)),
-        gain: 1.4,
+        ...bed(
+            1.6,
+            hum(150, 480, 0.3, [40, 0.5]),
+            crack(1300, 0, 0.16, { tremolo: [40, 0.8] }),
+            rumble(500, 500, 0, 0.2),
+        ),
+        gain: 1,
     },
-    plasmaFly: { ...bed(1.5, crack(900, 0, 0.2, { tremolo: [10, 0.9] })), gain: 1.8 },
+    plasmaFly: { ...bed(1.5, crack(900, 0, 0.2, { tremolo: [10, 0.9] })), gain: 2.5 },
     bfgFly: {
         ...bed(2, rumble(520, 520, 0, 0.32, { tremolo: [3, 0.5] }), crack(700, 0, 0.1)),
         gain: 1.7,
     },
     grenadeBounce: {
-        gain: 1.3,
-        voices: [
-            metal(480, 0.09, 0.26),
-            thump(180, 0.06, 0.34),
-            metal(760, 0.06, 0.14, { delay: 0.03 }),
-        ],
+        gain: 1.15,
+        voices: [thump(160, 0.07, 0.42), hiss(1300, 600, 0.05, 0.3), wood(420, 0.05, 0.2)],
     },
     explodeRocket: {
         gain: 1.55,
@@ -182,9 +185,9 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
         ...layer('explodeBfg', 'quake', 0.55),
         voices: [
             ...blast(60, 0.34, 0.6),
-            hiss(1500, 260, 0.36, 0.3, { delay: 0.03 }),
-            thump(120, 0.14, 0.3, { delay: 0.1 }),
-            glass(0.12),
+            hiss(5200, 1800, 0.4, 0.22, { delay: 0.03 }),
+            crackle(5200, 0.5, 0.22, { delay: 0.06 }),
+            ...[0.05, 0.12, 0.2].map(glass),
         ],
     },
     footstep: {
@@ -246,12 +249,14 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     hit: { ...score(0.3, note('piano', 86, 0.8, { seconds: 0.14 })), limit: 3 },
     kill: score(
         0.6,
-        note('violin', 74, 0.6, { seconds: 0.3 }),
-        note('violin', 81, 0.7, { delay: 0.14, seconds: 0.7 }),
+        hit('drum', 0.4),
+        note('piano', 74, 0.6),
+        note('piano', 78, 0.6, { delay: 0.12 }),
+        note('piano', 81, 0.8, { delay: 0.24 }),
         note('cello', 50, 0.6),
-        note('cello', 57, 0.5, { delay: 0.14 }),
+        note('cello', 57, 0.5, { delay: 0.12 }),
     ),
-    matchStart: score(0.62, ...march([62, 67, 67, 67], [0, 0.42, 0.74, 0.86])),
+    matchStart: score(0.44, ...riff()),
     countdownTick: score(0.5, hit('clave', 0.9)),
     fight: score(
         0.55,
@@ -287,9 +292,9 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
     ambience: bed(
         10,
-        rumble(300, 300, 0, 0.12, { tremolo: [0.2, 0.45] }),
-        crack(4300, 0, 0.02, { bq: 14, tremolo: [13, 0.9] }),
-        crack(3700, 0, 0.014, { bq: 14, tremolo: [9, 0.9] }),
+        rumble(420, 420, 0, 0.12, { tremolo: [0.2, 0.85] }),
+        crack(1500, 0, 0.021, { bq: 0.5, tremolo: [0.2, 0.9] }),
+        crack(4300, 0, 0.012, { bq: 14, tremolo: [13, 0.9] }),
     ),
     uiTick: { ...score(0.34, hit('clave', 0.7)), limit: 2 },
 }
@@ -298,17 +303,13 @@ function bed(seconds: number, ...voices: Voice[]): SoundPreset {
     return { loop: true, voices: voices.map((v) => loopVoice(v, seconds + LOOP_FADE)) }
 }
 
-function speech(pitch: number, formant: number, volume: number, syllables: number): Voice {
-    return {
-        wave: 'saw',
-        freq: pitch,
-        bandpass: formant,
-        bq: 3.4,
-        release: 0,
-        volume,
-        vibrato: [2, 0.05],
-        tremolo: [syllables, 0.85],
-    }
+function hum(
+    pitch: number,
+    center: number,
+    volume: number,
+    tremolo: [number, number] = [50, 0.3],
+): Voice {
+    return { wave: 'saw', freq: pitch, bandpass: center, bq: 1.6, release: 0, volume, tremolo }
 }
 
 function glass(delay: number): Voice {
@@ -319,11 +320,15 @@ function pain(pitch: number, duration: number, level: number): SoundPreset {
     return { voices: [...grunt(pitch, 640, duration, level), thump(pitch, 0.07, level)], limit: 2 }
 }
 
-function march(pitches: number[], times: number[]) {
-    return pitches.flatMap((pitch, i) => {
-        const last = i === pitches.length - 1
-        const seconds = last ? 1.1 : (times[i + 1]! - times[i]!) * 1.2
-        const at = { fixed: true, delay: times[i], seconds }
-        return [note('horn', pitch, 0.45, at), note('violin', pitch + 12, 0.45, at)]
-    })
+function riff() {
+    const chords = [
+        [0, [62, 69, 74], 0.4],
+        [0.42, [62, 69, 76], 0.3],
+        [0.74, [62, 69, 78], 0.4],
+        [1.16, [55, 67, 74, 78], 1.2],
+    ] as const
+    return chords.flatMap(([delay, pitches, seconds]) => [
+        hit('drum', 0.4, delay),
+        ...pitches.map((pitch) => note('piano', pitch, 0.6, { fixed: true, delay, seconds })),
+    ])
 }

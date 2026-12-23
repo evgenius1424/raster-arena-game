@@ -50,17 +50,17 @@ Paths starting with `src/` are inside `apps/client/`.
 
 Code uses the core id. Theme names are display text and belong only in `src/themes` and `src/ui`.
 
-| Id  | Core id    | Kind       | Neon Foundry | Wizard Duel | Rain Noir  | Christmas Eve | Sakura Dawn | Firebird Vespers | Fortissimo | Speak Now |
-| --- | ---------- | ---------- | ------------ | ----------- | ---------- | ------------- | ----------- | ---------------- | ---------- | --------- |
-| 0   | `gauntlet` | melee      | Breaker      | Moonblade   | Cane       | Candy Cane    | Katana      | Mace             | Baton      | Bouquet   |
-| 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter | Nutcracker    | Senbon      | Rattle           | Cello      | Almonds   |
-| 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   | Cracker       | Matchlock   | Samovar          | Trumpet    | Rice      |
-| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   | Gift          | Horoku      | Kolobok          | Metronome  | Toaster   |
-| 4   | `rocket`   | projectile | Hornet       | Fireball    | Stovepipe  | Firework      | Fire Arrow  | Gorynych         | Tuba       | Champagne |
-| 5   | `rail`     | hitscan    | Lance        | Bolt        | Longshot   | Icicle        | Yumi        | Needle           | Violin     | Diamond   |
-| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  | Snowballs     | Shuriken    | Gusli            | Accordion  | Doves     |
-| 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   | Tinsel        | Foxfire     | Lantern          | Theremin   | Speech    |
-| 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   | North Star    | Dragon      | Firebird         | 1812       | Cake      |
+| Id  | Core id    | Kind       | Neon Foundry | Wizard Duel | Rain Noir  | Christmas Eve | Sakura Dawn | Firebird Vespers | Fortissimo | Plus One     |
+| --- | ---------- | ---------- | ------------ | ----------- | ---------- | ------------- | ----------- | ---------------- | ---------- | ------------ |
+| 0   | `gauntlet` | melee      | Breaker      | Moonblade   | Cane       | Candy Cane    | Katana      | Mace             | Baton      | Selfie Stick |
+| 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter | Nutcracker    | Senbon      | Rattle           | Cello      | Bubbles      |
+| 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   | Cracker       | Matchlock   | Samovar          | Trumpet    | Confetti     |
+| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   | Gift          | Horoku      | Kolobok          | Metronome  | Air Fryer    |
+| 4   | `rocket`   | projectile | Hornet       | Fireball    | Stovepipe  | Firework      | Fire Arrow  | Gorynych         | Tuba       | Drone        |
+| 5   | `rail`     | hitscan    | Lance        | Bolt        | Longshot   | Icicle        | Yumi        | Needle           | Violin     | Lab Diamond  |
+| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  | Snowballs     | Shuriken    | Gusli            | Accordion  | Photo Booth  |
+| 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   | Tinsel        | Foxfire     | Lantern          | Theremin   | Neon Sign    |
+| 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   | North Star    | Dragon      | Firebird         | 1812       | Disco Ball   |
 
 `src/core/weaponId.js` and `WeaponId` in `crates/game_sim/src/game.rs` hold the ids.
 

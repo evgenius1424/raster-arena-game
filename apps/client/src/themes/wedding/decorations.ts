@@ -1,166 +1,228 @@
-import { disc, fill, glow, rect, stroke } from '../canvas'
+import { disc, fill, glow, rect, stroke, vGradient } from '../canvas'
 
 type Ctx = CanvasRenderingContext2D
 
-export const FURNITURE = [flowerArch, champagneTower, gifts, chair]
+export const FURNITURE = [hoop, martiniTower, oliveTree, speakers, lounge]
 
 export const HANGING = [
     {
-        width: 26,
-        length: 32,
-        weight: 0.7,
-        paint(c: Ctx) {
-            stroke(c, 'M13 0V9', '#e9d3c0', 1)
-            const blooms = ['#f3b3c0', '#fbeee4', '#d97f95', '#fbeee4', '#f3b3c0']
-            disc(c, '#4c7d57', 13, 18, 9)
-            for (let i = 0; i < 16; i++) {
-                const a = i * 2.4
-                const r = Math.sqrt(i / 16) * 8.4
-                bloom(
-                    c,
-                    13 + Math.cos(a) * r,
-                    18 + Math.sin(a) * r,
-                    2.7,
-                    blooms[i % blooms.length]!,
-                )
-            }
-            stroke(c, 'M11 26Q10 29 11.4 31.4M15 26Q16.4 28.6 15 31.4', '#f3b3c0', 1.4)
-        },
-    },
-    {
-        width: 20,
-        length: 28,
-        weight: 0.9,
-        paint(c: Ctx) {
-            stroke(c, 'M10 0V7', '#c79a4c', 1)
-            glow(c, 10, 17, 10, '#ffca7a', 0.5)
-            fill(c, '#ffe2a052', 'M5 11H15L16.4 24H3.6Z')
-            stroke(c, 'M5 11H15L16.4 24H3.6ZM10 11V14', '#c79a4c', 1.3)
-            fill(c, '#c79a4c', 'M6 11Q6 6.4 10 6.4Q14 6.4 14 11Z')
-            rect(c, '#fbeee4', 8.4, 18, 3.2, 5.4)
-            fill(c, '#fff3c8', 'M10 12.8Q12 16 10 17.6Q8 16 10 12.8Z')
-        },
-    },
-    {
-        width: 34,
-        length: 24,
+        width: 24,
+        length: 30,
         weight: 0.8,
         paint(c: Ctx) {
-            stroke(c, 'M17 0V4', '#f3b3c0', 1.2)
-            for (const side of [-1, 1]) {
-                c.save()
-                c.translate(17, 5)
-                c.rotate(side * 0.42)
-                fill(c, '#d5a547', 'M-7 15Q-5 13 -4.6 6Q-4 0 0 0Q4 0 4.6 6Q5 13 7 15Z')
-                stroke(c, 'M-3 12Q-2.6 4 0 2.4', '#ffe6a6', 1.1)
-                rect(c, '#94672c', -7.4, 14, 14.8, 1.6)
-                disc(c, '#94672c', 0, 17, 1.8)
-                c.restore()
+            stroke(c, 'M12 0V8', '#b9a5a4', 0.9)
+            mirrorBall(c, 12, 17, 9)
+        },
+    },
+    {
+        width: 26,
+        length: 28,
+        weight: 0.8,
+        paint(c: Ctx) {
+            stroke(c, 'M13 0V8', '#8c7468', 1)
+            glow(c, 13, 18, 13, '#ffc288', 0.4)
+            fill(c, '#a87c56', 'M9 8H17Q25 12 23 22Q13 25 3 22Q1 12 9 8Z')
+            for (const bow of [-9, -4.5, 0, 4.5, 9])
+                stroke(c, `M13 8Q${13 + bow * 1.3} 13 ${13 + bow} 23`, '#e0b98a', 0.9)
+            stroke(c, 'M4 13Q13 15.6 22 13M2.6 18Q13 21 23.4 18', '#6f4c38', 0.8)
+            fill(c, '#ffe6bc', 'M8 23Q13 27 18 23Z')
+        },
+    },
+    {
+        width: 30,
+        length: 34,
+        weight: 0.6,
+        paint(c: Ctx) {
+            stroke(c, 'M15 0V6', '#b9a5a4', 0.9)
+            c.strokeStyle = '#d2a55c'
+            c.lineWidth = 1.2
+            c.beginPath()
+            c.arc(15, 18, 12, 0, Math.PI * 2)
+            c.stroke()
+            for (let i = 0; i < 9; i++) {
+                const a = 0.5 + i * 0.22
+                const [x, y] = [15 + Math.cos(a) * 12, 18 + Math.sin(a) * 12]
+                pampas(c, x, y, a + (i % 2 ? 0.7 : -0.5), 8)
             }
-            fill(c, '#f3b3c0', 'M17 5Q9 0 9 5Q9 10 17 6Q25 10 25 5Q25 0 17 5Z')
-            disc(c, '#d97f95', 17, 5.4, 1.7)
+            for (const [x, y, r, color] of [
+                [18, 29, 2.8, '#c4557e'],
+                [22, 27, 2.3, '#e0a06a'],
+                [13.6, 29.6, 2.2, '#f0dfd2'],
+            ] as const) {
+                disc(c, '#4b2038', x, y + 0.5, r)
+                disc(c, color, x, y, r * 0.86)
+                disc(c, '#6b2744', x, y, r * 0.3)
+            }
         },
     },
 ]
 
 export function candle(ctx: Ctx, x: number, y: number) {
-    rect(ctx, '#c79a4c', x - 3.4, y - 1.6, 6.8, 1.6)
+    fill(ctx, '#d9b08a50', `M${x - 4} ${y}V${y - 11}Q${x} ${y - 12} ${x + 4} ${y - 11}V${y}Z`)
+    rect(ctx, '#f0e2d4', x - 2.2, y - 5.4, 4.4, 5)
     fill(
         ctx,
-        '#ffe2a058',
-        `M${x - 3} ${y - 1.6}L${x - 3.6} ${y - 11}H${x + 3.6}L${x + 3} ${y - 1.6}Z`,
+        '#ffe9b4',
+        `M${x} ${y - 10}Q${x + 1.7} ${y - 7} ${x} ${y - 5.6}Q${x - 1.7} ${y - 7} ${x} ${y - 10}Z`,
     )
-    rect(ctx, '#f6e6d6', x - 1.5, y - 6, 3, 4.4)
-    fill(
-        ctx,
-        '#fff0bc',
-        `M${x} ${y - 10.4}Q${x + 1.6} ${y - 7.6} ${x} ${y - 6.4}Q${x - 1.6} ${y - 7.6} ${x} ${y - 10.4}Z`,
-    )
-    stroke(ctx, `M${x - 3} ${y - 1.6}L${x - 3.6} ${y - 11}`, '#fff4d870', 0.6)
+    stroke(ctx, `M${x - 4} ${y}V${y - 11}M${x + 4} ${y}V${y - 11}`, '#ffe9d670', 0.6)
 }
 
-function flowerArch(ctx: Ctx, x: number, y: number) {
+function mirrorBall(c: Ctx, x: number, y: number, r: number) {
+    disc(c, '#342c42', x, y, r + 0.8)
+    disc(c, '#7f7896', x, y, r)
+    const tones = ['#5f5a7a', '#9a93b4', '#c9c4dc', '#b48fae', '#7fa3bd', '#f4f0ff']
+    for (let row = -3; row <= 3; row++) {
+        const dy = (row / 3.6) * r
+        const half = Math.sqrt(r * r - dy * dy) - 0.5
+        const count = Math.max(2, Math.round(half * 0.9))
+        for (let i = 0; i < count; i++) {
+            const a = (Math.PI * (i + 0.5)) / count
+            const size = (Math.sin(a) * Math.PI * half) / count
+            rect(
+                c,
+                tones[(i * 5 + row * 7 + 28) % tones.length]!,
+                x - Math.cos(a) * half - size / 2 + 0.2,
+                y + dy - r * 0.12,
+                Math.max(0.5, size - 0.5),
+                r * 0.24,
+            )
+        }
+    }
+    disc(c, '#ffffff', x - r * 0.4, y - r * 0.4, 1)
+    rect(c, '#b9a5a4', x - 1.4, y - r - 1.6, 2.8, 2)
+}
+
+function hoop(ctx: Ctx, x: number, y: number) {
     ctx.save()
-    ctx.globalAlpha = 0.8
-    const arch = `M${x - 17} ${y}V${y - 34}Q${x - 17} ${y - 54} ${x} ${y - 54}Q${x + 17} ${y - 54} ${x + 17} ${y - 34}V${y}`
-    stroke(ctx, arch, '#8a7a6a', 2.4)
-    stroke(
-        ctx,
-        `M${x - 12} ${y}V${y - 34}Q${x - 12} ${y - 49} ${x} ${y - 49}Q${x + 12} ${y - 49} ${x + 12} ${y - 34}V${y}`,
-        '#6d6256',
-        1,
-    )
-    for (let i = 0; i < 26; i++) {
-        const t = i / 25
-        const a = Math.PI * (1 - t)
-        const bx = x + Math.cos(a) * 17 + Math.sin(i * 7) * 1.6
-        const by = y - 36 - Math.sin(a) * 18 + Math.cos(i * 5) * 1.6
-        disc(ctx, '#3f6b4e', bx, by, 3)
-        if (i % 2) bloom(ctx, bx, by, 2.2, ['#d995a6', '#e9d8ce', '#b9687e'][i % 3]!)
+    ctx.globalAlpha = 0.82
+    ctx.strokeStyle = '#a9824e'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(x, y - 26, 24, 0, Math.PI * 2)
+    ctx.stroke()
+    rect(ctx, '#7b5c40', x - 14, y - 2.4, 28, 2.4)
+    for (let i = 0; i < 13; i++) {
+        const a = 1.7 + i * 0.16
+        pampas(
+            ctx,
+            x + Math.cos(a) * 24,
+            y - 26 + Math.sin(a) * 24,
+            a + (i % 2 ? 0.8 : -0.4),
+            11 + (i % 3) * 3,
+        )
+    }
+    for (const [a, r, color] of [
+        [1.95, 3.6, '#a84a6c'],
+        [2.35, 4.2, '#c98a62'],
+        [2.7, 3.4, '#d9c4ba'],
+        [3.05, 3.8, '#a84a6c'],
+        [3.4, 2.8, '#c98a62'],
+    ] as const) {
+        const [bx, by] = [x + Math.cos(a) * 23, y - 26 + Math.sin(a) * 23]
+        disc(ctx, '#3f2036', bx, by + 0.6, r)
+        disc(ctx, color, bx, by, r * 0.88)
+        disc(ctx, '#5b2744', bx, by, r * 0.3)
     }
     ctx.restore()
 }
 
-function champagneTower(ctx: Ctx, x: number, y: number) {
+function pampas(ctx: Ctx, x: number, y: number, angle: number, length: number) {
     ctx.save()
-    ctx.globalAlpha = 0.78
-    fill(ctx, '#a89a96', `M${x - 17} ${y - 16}H${x + 17}L${x + 20} ${y}H${x - 20}Z`)
-    for (let i = -2; i <= 2; i++)
-        stroke(ctx, `M${x + i * 7} ${y - 15}L${x + i * 8} ${y}`, '#7e7072', 0.9)
-    for (let row = 0; row < 4; row++)
-        for (let i = 0; i < 4 - row; i++) {
-            const gx = x + (i - (3 - row) / 2) * 8
-            const gy = y - 17 - row * 8
-            stroke(ctx, `M${gx} ${gy}v-3.6M${gx - 2} ${gy}h4`, '#cfd8d4', 0.8)
-            fill(
-                ctx,
-                '#d9b566',
-                `M${gx - 3.6} ${gy - 7.4}H${gx + 3.6}Q${gx + 3} ${gy - 3.4} ${gx} ${gy - 3.4}Q${gx - 3} ${gy - 3.4} ${gx - 3.6} ${gy - 7.4}Z`,
-            )
-            stroke(ctx, `M${gx - 3.6} ${gy - 7.6}h7.2`, '#f4ecd6', 0.8)
+    ctx.translate(x, y)
+    ctx.rotate(angle)
+    fill(
+        ctx,
+        '#b99a84',
+        `M0 -.4Q${length * 0.5} ${-length * 0.24} ${length} 0Q${length * 0.5} ${length * 0.2} 0 .4Z`,
+    )
+    stroke(ctx, `M0 0Q${length * 0.5} ${-length * 0.1} ${length * 0.9} 0`, '#e6d0ba', 0.8)
+    ctx.restore()
+}
+
+function martiniTower(ctx: Ctx, x: number, y: number) {
+    ctx.save()
+    ctx.globalAlpha = 0.84
+    for (let i = 0; i < 9; i++)
+        rect(ctx, i % 2 ? '#7d6470' : '#8f7480', x - 18 + i * 4, y - 15, 4, 15)
+    rect(ctx, '#d9c4bc', x - 20, y - 17, 40, 2.4)
+    for (let row = 0; row < 3; row++)
+        for (let i = 0; i < 3 - row; i++) {
+            const gx = x + (i - (2 - row) / 2) * 11
+            const gy = y - 17 - row * 10.4
+            stroke(ctx, `M${gx} ${gy}v-5M${gx - 2.6} ${gy - 0.3}h5.2`, '#cbbcc8', 0.8)
+            fill(ctx, '#3d2422', `M${gx - 4.8} ${gy - 9.8}H${gx + 4.8}L${gx} ${gy - 4.6}Z`)
+            rect(ctx, '#dbb98f', gx - 4.8, gy - 10, 9.6, 1.5)
+            disc(ctx, '#3d2422', gx - 0.7, gy - 9.5, 0.6)
+            disc(ctx, '#3d2422', gx + 0.8, gy - 9.5, 0.6)
         }
     ctx.restore()
 }
 
-function gifts(ctx: Ctx, x: number, y: number) {
+function oliveTree(ctx: Ctx, x: number, y: number) {
     ctx.save()
-    ctx.globalAlpha = 0.8
-    for (const [dx, dy, w, h, box, band] of [
-        [-15, 0, 18, 13, '#7f4a5e', '#d8a9b4'],
-        [4, 0, 14, 17, '#3f6f74', '#cfe0d8'],
-        [-12, -13, 13, 10, '#a98a52', '#f0e0c0'],
-    ] as const) {
-        rect(ctx, box, x + dx, y + dy - h, w, h)
-        rect(ctx, '#00000022', x + dx + w * 0.7, y + dy - h, w * 0.3, h)
-        rect(ctx, band, x + dx + w / 2 - 1.2, y + dy - h, 2.4, h)
-        fill(
-            ctx,
-            band,
-            `M${x + dx + w / 2} ${y + dy - h}q-6 -5 -5 -.6q1 2 5 .6q6 -5 5 -.6q-1 2 -5 .6Z`,
-        )
-    }
-    ctx.restore()
-}
-
-function chair(ctx: Ctx, x: number, y: number) {
-    ctx.save()
-    ctx.globalAlpha = 0.8
+    ctx.globalAlpha = 0.84
     stroke(
         ctx,
-        `M${x - 7} ${y}V${y - 30}Q${x} ${y - 34} ${x + 7} ${y - 30}V${y}M${x - 7} ${y - 13}H${x + 7}M${x - 2.4} ${y - 14}V${y - 31}M${x + 2.4} ${y - 14}V${y - 31}`,
-        '#b9ab98',
-        1.7,
+        `M${x} ${y - 14}Q${x - 3} ${y - 24} ${x + 1} ${y - 33}M${x - 1} ${y - 24}Q${x + 7} ${y - 29} ${x + 8} ${y - 36}`,
+        '#6f5a58',
+        2,
     )
-    fill(
-        ctx,
-        '#c08593',
-        `M${x} ${y - 22}q-9 -7 -8 0q1 6 8 0q9 -7 8 0q-1 6 -8 0ZM${x - 1} ${y - 21}l-3 10h3l1 -9l2 9h3Z`,
-    )
+    for (let i = 0; i < 34; i++) {
+        const a = i * 2.4
+        const r = Math.sqrt(i / 34) * 14
+        const [lx, ly] = [x + 2 + Math.cos(a) * r, y - 41 + Math.sin(a) * r * 0.82]
+        disc(ctx, ['#59705f', '#6f8670', '#4b6056'][i % 3]!, lx, ly, 2.8)
+        if (i % 3 === 0) stroke(ctx, `M${lx - 2} ${ly + 1}l4 -2`, '#a3b397', 0.8)
+        if (i % 7 === 0) disc(ctx, '#3f2f48', lx + 1, ly + 2, 1.2)
+    }
+    ctx.fillStyle = vGradient(ctx, y - 15, y, [
+        [0, '#c08a72'],
+        [1, '#84564f'],
+    ])
+    ctx.fill(new Path2D(`M${x - 10} ${y - 15}H${x + 10}L${x + 7.6} ${y}H${x - 7.6}Z`))
+    rect(ctx, '#d3a38a', x - 11, y - 16, 22, 2.6)
     ctx.restore()
 }
 
-function bloom(ctx: Ctx, x: number, y: number, r: number, color: string) {
-    disc(ctx, '#6d3a4c70', x, y + 0.4, r)
-    disc(ctx, color, x, y, r * 0.88)
-    disc(ctx, '#7a2c4650', x, y, r * 0.34)
+function speakers(ctx: Ctx, x: number, y: number) {
+    ctx.save()
+    ctx.globalAlpha = 0.86
+    for (const [dx, h] of [
+        [-15, 34],
+        [2, 26],
+    ] as const) {
+        rect(ctx, '#3a3247', x + dx, y - h, 14, h)
+        rect(ctx, '#6b5f7c', x + dx, y - h, 14, 0.9)
+        for (const [cy, r] of [
+            [y - 7.4, 5.2],
+            [y - h + 5.4, 3],
+        ] as const) {
+            disc(ctx, '#211b2c', x + dx + 7, cy, r)
+            disc(ctx, '#584d68', x + dx + 7, cy, r * 0.66)
+            disc(ctx, '#2c2438', x + dx + 7, cy, r * 0.28)
+        }
+    }
+    disc(ctx, '#ff7fae', x + 4.4, y - 14.6, 0.8)
+    ctx.restore()
+}
+
+function lounge(ctx: Ctx, x: number, y: number) {
+    ctx.save()
+    ctx.globalAlpha = 0.84
+    fill(
+        ctx,
+        '#a8695f',
+        `M${x - 19} ${y - 3}V${y - 15}Q${x - 19} ${y - 24} ${x - 10} ${y - 24}H${x + 10}Q${x + 19} ${y - 24} ${x + 19} ${y - 15}V${y - 3}Z`,
+    )
+    for (let i = -2; i <= 2; i++) stroke(ctx, `M${x + i * 6.4} ${y - 23}V${y - 12}`, '#7f4a4b', 0.9)
+    fill(
+        ctx,
+        '#c4877a',
+        `M${x - 15} ${y - 3}V${y - 10}Q${x - 15} ${y - 13} ${x - 12} ${y - 13}H${x + 12}Q${x + 15} ${y - 13} ${x + 15} ${y - 10}V${y - 3}Z`,
+    )
+    fill(ctx, '#e2cfc2', `M${x - 12} ${y - 13}l2 -8l8 1.6l-2 7.4Z`)
+    rect(ctx, '#d2a55c', x - 15, y - 3, 2, 3)
+    rect(ctx, '#d2a55c', x + 13, y - 3, 2, 3)
+    ctx.restore()
 }

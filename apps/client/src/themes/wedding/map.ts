@@ -6,7 +6,7 @@ import { sceneryLayer } from '../scenery'
 import type { Bulb, LiveMap, MapGrid, Point } from '../types'
 import { paintCake } from './cake'
 import { FURNITURE, HANGING, candle } from './decorations'
-import { paintNight, paintParty } from './garden'
+import { paintDusk, paintTerrace } from './terrace'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -14,18 +14,18 @@ const CANDLE_CHANCE = 0.34
 const CANDLE_REACH = 32
 const STRING_CHANCE = 0.42
 const SWAG = 32
-const PER_SWAG = 3
-const BULBS = ['#ffd68c', '#ffe7b4', '#ffc49a']
+const PER_SWAG = 2
+const BULBS = ['#ffe2b8', '#ffd3a0', '#ffecd2']
 
 export function bakeWeddingMap(map: MapGrid, seed: number, density: number, live?: LiveMap) {
     const w = map.cols * map.tileW,
         h = map.rows * map.tileH
     const { canvas, ctx } = createArt(w, h, density)
     sceneryLayer(ctx, map, density, live, 0.3, (c) =>
-        paintNight(c, w, h, createRandom(seed ^ 0xc50)),
+        paintDusk(c, w, h, createRandom(seed ^ 0xc50)),
     )
     sceneryLayer(ctx, map, density, live, 0.5, (c) =>
-        paintParty(c, w, h, createRandom(seed ^ 0xc51)),
+        paintTerrace(c, w, h, createRandom(seed ^ 0xc51)),
     )
     const lamps = paintCandles(ctx, map, createRandom(seed ^ 0xc52), density, live)
     furnishBays(ctx, map, createRandom(seed ^ 0xc53), FURNITURE)
@@ -40,7 +40,7 @@ export function bakeWeddingMap(map: MapGrid, seed: number, density: number, live
 
 export function weddingBackground(w: number, h: number, density: number) {
     const { canvas, ctx } = createArt(w, h, density)
-    rect(ctx, '#0f1f28', 0, 0, w, h)
+    rect(ctx, '#1b1628', 0, 0, w, h)
     return canvas
 }
 
@@ -73,7 +73,7 @@ function paintFairyLights(ctx: Ctx, map: MapGrid, rng: Rng, taken: Point[], live
         if (to === from || rng() > STRING_CHANCE) continue
         for (let x = from * w; x < (to + 1) * w; x += SWAG) {
             if (near(x - SWAG / 2, x + SWAG * 1.5)) continue
-            stroke(ctx, `M${x} ${y}Q${x + SWAG / 2} ${y + 10} ${x + SWAG} ${y}`, '#40574f', 0.8)
+            stroke(ctx, `M${x} ${y}Q${x + SWAG / 2} ${y + 10} ${x + SWAG} ${y}`, '#5d4a5f', 0.8)
             for (let i = 0; i < PER_SWAG; i++) {
                 const t = (i + 0.5) / PER_SWAG
                 const bulb = {
@@ -90,6 +90,6 @@ function paintFairyLights(ctx: Ctx, map: MapGrid, rng: Rng, taken: Point[], live
 
 function paintBulb(ctx: Ctx, { x, y, color }: Bulb, lit: boolean) {
     if (lit) glow(ctx, x, y, 6, color, 0.5)
-    disc(ctx, shade(color, lit ? 0.3 : -0.14), x, y, 1.5)
-    rect(ctx, '#40574f', x - 0.7, y - 2.4, 1.4, 1.2)
+    disc(ctx, shade(color, lit ? 0.3 : -0.14), x, y, 1.8)
+    rect(ctx, '#5d4a5f', x - 0.9, y - 2.9, 1.8, 1.5)
 }
