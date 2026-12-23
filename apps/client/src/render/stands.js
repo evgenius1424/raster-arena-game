@@ -27,7 +27,7 @@ let nextHop = 0
 let size = null
 
 export function mountStands(list, map, place) {
-    for (const { texture } of stands) texture.destroy(true)
+    for (const { textures } of stands) for (const texture of textures) texture.destroy(true)
     size = { width: map.cols * map.tileW, height: map.rows * map.tileH }
     stands = list.map((stand) => createStand(stand, place))
     phase = Match.state.phase
@@ -54,8 +54,8 @@ export function drawStands() {
         if (won && !match.winner?.draw) celebrate(time)
         else keepWatching(time, isUrgent(match))
     }
-    for (const { fans, flashes, reach } of stands) {
-        for (const fan of fans) drawFan(fan, time, reach)
+    for (const { fans, flashes, reach, hop } of stands) {
+        for (const fan of fans) drawFan(fan, time, reach, !!hop)
         for (const light of flashes) drawFlash(light, time)
     }
 }
@@ -108,17 +108,18 @@ function throwConfetti() {
     }))
 }
 
-function createStand({ depth, fan, seats }, place) {
+function createStand({ depth, fans: art, seats, hop }, place) {
     const layer = new Container()
-    const texture = canvasTexture(fan.canvas)
-    const fans = seats.map(({ x, y, tint }) => {
-        const sprite = layer.addChild(artSprite(fan, texture))
+    const textures = art.map(({ canvas }) => canvasTexture(canvas))
+    const fans = seats.map(({ x, y, look, scale, tint }) => {
+        const sprite = layer.addChild(artSprite(art[look], textures[look]))
         sprite.position.set(x, y)
+        sprite.scale.set(scale / art[look].density)
         sprite.tint = tint
-        sprite.visible = false
+        sprite.visible = !!hop
         return { sprite, y, start: 0, end: 0 }
     })
-    const flashes = Array.from({ length: FLASHES }, () => {
+    const flashes = Array.from({ length: hop ? 0 : FLASHES }, () => {
         const sprite = layer.addChild(new Sprite(FX.glow))
         sprite.anchor.set(0.5)
         sprite.tint = FLASH_COLOR
@@ -127,7 +128,15 @@ function createStand({ depth, fan, seats }, place) {
         return { sprite, start: -Infinity }
     })
     place(layer, depth)
-    return { texture, seats, fans, flashes, cursor: 0, reach: fan.pivot.y * HOP * 0.5 }
+    return {
+        textures,
+        seats,
+        fans,
+        flashes,
+        cursor: 0,
+        hop,
+        reach: hop ?? art[0].pivot.y * HOP * 0.5,
+    }
 }
 
 function stir(fan, time, delay, duration) {
@@ -138,16 +147,18 @@ function stir(fan, time, delay, duration) {
 
 function flash(stand, start) {
     const seat = anyOf(stand.seats)
-    if (!seat) return
+    if (!seat || stand.hop) return
     const light = stand.flashes[stand.cursor++ % FLASHES]
     light.start = start
     light.sprite.position.set(seat.x, seat.y)
 }
 
-function drawFan({ sprite, y, start, end }, time, reach) {
-    sprite.visible = time >= start && time < end
-    if (!sprite.visible) return
-    sprite.alpha = Math.min(1, (time - start) / RISE_MS, (end - time) / RISE_MS)
+function drawFan({ sprite, y, start, end }, time, reach, stays) {
+    const active = time >= start && time < end
+    sprite.visible = active || stays
+    if (stays) sprite.y = y
+    if (!active) return
+    if (!stays) sprite.alpha = Math.min(1, (time - start) / RISE_MS, (end - time) / RISE_MS)
     sprite.y = y - Math.abs(Math.sin(((time - start) / HOP_MS) * Math.PI)) * reach
 }
 

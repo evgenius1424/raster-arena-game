@@ -4,146 +4,148 @@ import { forEachSolid, surfaces } from '../grid'
 import { paintPlatforms } from '../materials'
 import type { MapGrid } from '../types'
 import { ballSeams, line, type Ctx } from './draw'
+import { NICHES } from './niches'
 import { B } from './palette'
 
-type Detail = (ctx: Ctx, w: number, h: number) => void
-
-const PADDING = ['#3f4b6e', '#394566', '#475377', '#36405f', '#424a68', '#5e3a4a']
-const DETAILS: Detail[] = [stitchedStar, locker, courtArc, stripes, locker, ballBadge, courtArc]
-const DETAIL_CHANCE = 0.34
+const RED = ['#7e3536', '#873b38', '#75303a', '#8d4339', '#6d2c33', '#803a3e']
+const BLUE = ['#31507f', '#38588b', '#2b4673', '#3f6093', '#294069', '#345280']
+const MORTAR = '#10162a'
+const NICHE_CHANCE = 0.6
 
 export function paintBricks(ctx: Ctx, map: MapGrid, rng: Rng) {
     const { tileW: w, tileH: h } = map
+    const isBlue = patches(rng)
     for (let row = 0; row < map.rows; row++)
         for (let col = 0; col < map.cols; col++) {
             if (!map.solid(col, row)) continue
             const from = col
             while (map.solid(col + 1, row) && col + 1 < map.cols) col++
-            paintCourse(ctx, from * w, (col + 1) * w, row * h, h, rng)
+            for (const half of [0, 1])
+                paintCourse(
+                    ctx,
+                    from * w,
+                    (col + 1) * w,
+                    row * h + (half * h) / 2,
+                    h / 2,
+                    isBlue,
+                    rng,
+                )
         }
-    shadeMass(ctx, map)
+    paintNiches(ctx, map, rng)
     paintPlatforms(ctx, map, 'buzzer', { maple, truss, marquee })
-    paintTeams(ctx, map)
     paintBrackets(ctx, map)
-    paintBoards(ctx, map)
+    paintCaps(ctx, map, rng)
 }
 
-function paintCourse(ctx: Ctx, from: number, end: number, y: number, h: number, rng: Rng) {
-    rect(ctx, '#0d1428', from, y, end - from, h)
+function patches(rng: Rng) {
+    const phase = rng() * 9
+    return (x: number, y: number) =>
+        Math.sin(x * 0.017 + phase) + Math.sin(y * 0.031 + phase * 2) + Math.sin((x + y) * 0.011) >
+        0.15 + (rng() - 0.5) * 1.1
+}
+
+function paintCourse(
+    ctx: Ctx,
+    from: number,
+    end: number,
+    y: number,
+    h: number,
+    isBlue: (x: number, y: number) => boolean,
+    rng: Rng,
+) {
+    rect(ctx, MORTAR, from, y, end - from, h)
     for (let x = from; x < end; ) {
-        const width = end - x < 50 ? end - x : 22 + Math.floor(rng() * 22)
+        const width = end - x < 25 ? end - x : 14 + Math.floor(rng() * 7)
+        const tones = isBlue(x, y) ? BLUE : RED
+        const tone = shade(tones[Math.floor(rng() * tones.length)]!, rng() * 0.12 - 0.07)
         ctx.save()
         ctx.translate(x, y)
-        paintPad(ctx, width, h, rng)
-        if (width >= 24 && rng() < DETAIL_CHANCE)
-            DETAILS[Math.floor(rng() * DETAILS.length)]!(ctx, width, h)
+        paintBrick(ctx, width, h, tone, rng)
         ctx.restore()
         x += width
     }
 }
 
-function paintPad(ctx: Ctx, w: number, h: number, rng: Rng) {
-    const tone = shade(PADDING[Math.floor(rng() * PADDING.length)]!, rng() * 0.1 - 0.06)
+function paintBrick(ctx: Ctx, w: number, h: number, tone: string, rng: Rng) {
+    const cut = 0.7 + rng() * 0.9
+    fill(ctx, shade(tone, -0.5), `M.4 1.200H${w - 0.4}V${h - 0.2}H.4Z`)
     ctx.fillStyle = vGradient(ctx, 0, h, [
-        [0, shade(tone, 0.24)],
-        [0.22, shade(tone, 0.04)],
-        [0.7, shade(tone, -0.12)],
-        [1, shade(tone, -0.42)],
+        [0, shade(tone, 0.2)],
+        [0.3, tone],
+        [1, shade(tone, -0.2)],
     ])
-    ctx.beginPath()
-    ctx.roundRect(0.5, 0.5, w - 1, h - 1, 2)
-    ctx.fill()
-    line(ctx, '#c9d8ff4a', `M2.6 1.4H${w - 2.6}`, 0.7)
-    ctx.save()
-    ctx.setLineDash([1.8, 1.5])
-    ctx.lineCap = 'butt'
-    line(ctx, '#a9bdf046', `M2.8 3.4H${w - 2.8}V${h - 3.2}H2.8Z`, 0.5)
-    ctx.restore()
-    line(
-        ctx,
-        '#0e163044',
-        `M${w * (0.2 + rng() * 0.3)} ${h - 4}q3 -2.6 7 -2.4M${w * (0.5 + rng() * 0.3)} 5q2 2 5 1.8`,
-        0.6,
+    ctx.fill(
+        new Path2D(
+            `M.5 ${cut}L${cut + 0.3} .5H${w - 1.2}L${w - 0.5} 1.300V${h - 1.6}L${w - cut - 0.4} ${h - 0.9}H1.200L.5 ${h - 1.6}Z`,
+        ),
     )
-}
-
-function stitchedStar(ctx: Ctx, w: number, h: number) {
-    let path = ''
-    for (let i = 0; i < 10; i++) {
-        const a = (i * Math.PI) / 5 - Math.PI / 2
-        const r = i % 2 ? 1.9 : 4.6
-        path += `${i ? 'L' : 'M'}${w / 2 + Math.cos(a) * r} ${h / 2 + 0.4 + Math.sin(a) * r}`
-    }
-    fill(ctx, '#c98d4c', `${path}Z`)
-    line(ctx, '#ffd9a0a0', `${path}Z`, 0.5)
-}
-
-function locker(ctx: Ctx, w: number, h: number) {
-    const count = Math.max(2, Math.floor(w / 13))
-    const wide = (w - 2) / count
-    for (let i = 0; i < count; i++) {
-        const x = 1 + i * wide
-        ctx.fillStyle = vGradient(ctx, 0, h, [
-            [0, '#4d5c86'],
-            [1, '#2c3858'],
-        ])
-        ctx.fillRect(x + 0.4, 1, wide - 0.8, h - 2)
-        line(
+    line(ctx, `${shade(tone, 0.45)}90`, `M.9 ${h - 2.4}V1.300L1.500 .9H${w - 1.8}`, 0.55)
+    for (let i = 0; i < w * 0.45; i++)
+        rect(
             ctx,
-            '#18223f',
-            `M${x + 3} 4.6h${wide - 6}M${x + 3} 6.6h${wide - 6}M${x + 3} 8.6h${wide - 6}`,
-            0.8,
+            rng() < 0.45 ? '#ffdcb822' : '#0c102033',
+            1 + rng() * (w - 3),
+            1 + rng() * (h - 3),
+            0.3 + rng() * 1.3,
+            0.3 + rng() * 0.5,
         )
-        rect(ctx, '#8ea3d6', x + 0.8, 1.4, wide - 1.6, 0.6)
-        disc(ctx, '#d79a55', x + wide - 3, 11.4, 0.9)
-    }
-}
-
-function courtArc(ctx: Ctx, w: number, h: number) {
-    boards(ctx, 1, 1, w - 2, h - 2)
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(1, 1, w - 2, h - 2)
-    ctx.clip()
-    line(ctx, '#f3dfbf', `M${w / 2 - 9} ${h}a9 9.6 0 0 1 18 0M1 ${h - 2.4}H${w - 1}`, 1.2)
-    ctx.restore()
-}
-
-function stripes(ctx: Ctx, w: number, h: number) {
-    rect(ctx, '#c98d4c', 0.8, 5, w - 1.6, 1.8)
-    rect(ctx, '#d9d2c4', 0.8, 7.6, w - 1.6, 1)
-    rect(ctx, '#c98d4c', 0.8, 9.4, w - 1.6, 1.8)
-    rect(ctx, '#0d142840', 0.8, h - 4.6, w - 1.6, 0.6)
-}
-
-function ballBadge(ctx: Ctx, w: number, h: number) {
-    const x = w / 2,
-        y = h / 2 + 0.2
-    disc(ctx, '#1b2544', x, y, 5.6)
-    disc(ctx, '#c4642c', x, y, 4.6)
-    line(ctx, B.seam, ballSeams(x, y, 4.4), 0.7)
-    line(ctx, '#ffc08a90', `M${x - 3.2} ${y - 1.6}Q${x - 2} ${y - 3.6} ${x} ${y - 3.8}`, 0.8)
-}
-
-function boards(ctx: Ctx, x: number, y: number, w: number, h: number) {
-    ctx.fillStyle = vGradient(ctx, y, y + h, [
-        [0, '#b97f49'],
-        [0.5, '#a56d3d'],
-        [1, '#7a4c2c'],
-    ])
-    ctx.fillRect(x, y, w, h)
-    const rows = 3
-    for (let i = 0; i < rows; i++) {
-        const top = y + (h / rows) * i
-        if (i) rect(ctx, '#5d381f90', x, top, w, 0.5)
-        for (let at = x + 6 + ((i * 11) % 17); at < x + w - 2; at += 19)
-            rect(ctx, '#5d381f90', at, top, 0.5, h / rows)
+    if (rng() < 0.13)
         line(
             ctx,
-            '#ffd9a02a',
-            `M${x + 2} ${top + 1.6}h${w * 0.4}M${x + w * 0.55} ${top + 2.6}h${w * 0.35}`,
+            '#0c102088',
+            `M${w * (0.3 + rng() * 0.4)} .7l-1.400 1.900 1.200 1 -1.500 2.200`,
             0.5,
         )
+    if (rng() < 0.09)
+        fill(ctx, MORTAR, `M${w - 0.4} ${h - 0.8}h-3.200q.6 -1.600 1.700 -1.500q.3 -1 1.500 -1Z`)
+}
+
+function paintNiches(ctx: Ctx, map: MapGrid, rng: Rng) {
+    const { tileW: w, tileH: h, cols, rows } = map
+    let next = Math.floor(rng() * NICHES.length)
+    let last = -9
+    for (const { row, from, to } of surfaces(map).floors) {
+        if (row + 2 >= rows) continue
+        for (let col = Math.max(1, from); col <= Math.min(cols - 2, to); col++) {
+            const inside =
+                map.solid(col, row + 1) &&
+                map.team(col, row) === 'neutral' &&
+                map.team(col, row + 1) === 'neutral'
+            const spot = row * cols + col
+            if (!inside || spot - last < 2 || rng() > NICHE_CHANCE) continue
+            last = spot
+            ctx.save()
+            ctx.translate((col + 0.5) * w, row * h + 4.5)
+            NICHES[next++ % NICHES.length]!(ctx)
+            ctx.restore()
+        }
+    }
+}
+
+function paintCaps(ctx: Ctx, map: MapGrid, rng: Rng) {
+    const { tileW: w, tileH: h } = map
+    for (const { row, from, to } of surfaces(map).floors) {
+        const x = from * w
+        const y = row * h
+        const width = (to - from + 1) * w
+        rect(ctx, '#241712', x, y, width, 5.2)
+        for (let at = x; at < x + width; ) {
+            const next = Math.min(x + width, at + 20 + rng() * 16)
+            const long = x + width - next < 9 ? x + width - at : next - at
+            const tone = shade('#c98f50', rng() * 0.16 - 0.1)
+            rect(ctx, tone, at + 0.3, y, long - 0.6, 4.2)
+            rect(ctx, B.mapleHi, at + 0.3, y, long - 0.6, 0.9)
+            rect(ctx, shade(tone, -0.3), at + 0.3, y + 3.3, long - 0.6, 0.9)
+            line(
+                ctx,
+                '#7a4c2c88',
+                `M${at + 3} ${y + 2}h${long * 0.35}M${at + long * 0.5} ${y + 2.7}h${long * 0.3}`,
+                0.4,
+            )
+            for (const nail of [at + 1.8, at + long - 1.8])
+                disc(ctx, '#5b371f', nail, y + 2.2, 0.45)
+            at += long
+        }
     }
 }
 
@@ -196,17 +198,29 @@ function marquee(ctx: Ctx, w: number, h: number) {
     }
 }
 
-function shadeMass(ctx: Ctx, map: MapGrid) {
-    const { tileW: w, tileH: h, cols, rows } = map
-    forEachSolid(map, (col, row) => {
-        for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++)
-            for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++)
-                if (!map.solid(c, r)) return
-        rect(ctx, '#0a10223a', col * w, row * h, w, h)
-    })
+function boards(ctx: Ctx, x: number, y: number, w: number, h: number) {
+    ctx.fillStyle = vGradient(ctx, y, y + h, [
+        [0, '#b97f49'],
+        [0.5, '#a56d3d'],
+        [1, '#7a4c2c'],
+    ])
+    ctx.fillRect(x, y, w, h)
+    const rows = 3
+    for (let i = 0; i < rows; i++) {
+        const top = y + (h / rows) * i
+        if (i) rect(ctx, '#5d381f90', x, top, w, 0.5)
+        for (let at = x + 6 + ((i * 11) % 17); at < x + w - 2; at += 19)
+            rect(ctx, '#5d381f90', at, top, 0.5, h / rows)
+        line(
+            ctx,
+            '#ffd9a02a',
+            `M${x + 2} ${top + 1.6}h${w * 0.4}M${x + w * 0.55} ${top + 2.6}h${w * 0.35}`,
+            0.5,
+        )
+    }
 }
 
-function paintTeams(ctx: Ctx, map: MapGrid) {
+export function paintTeams(ctx: Ctx, map: MapGrid) {
     const { tileW: w, tileH: h } = map
     forEachSolid(map, (col, row) => {
         const team = map.team(col, row)
@@ -228,19 +242,4 @@ function paintBrackets(ctx: Ctx, map: MapGrid) {
             disc(ctx, '#c3cee6', 1.6, 12.4, 1.2)
             ctx.restore()
         }
-}
-
-function paintBoards(ctx: Ctx, map: MapGrid) {
-    const { tileW: w, tileH: h } = map
-    for (const { row, from, to } of surfaces(map).floors) {
-        const x = from * w,
-            y = row * h,
-            width = (to - from + 1) * w
-        rect(ctx, '#2c1a14', x, y, width, 4.4)
-        rect(ctx, '#d39a58', x, y, width, 3.5)
-        rect(ctx, B.mapleHi, x, y, width, 1)
-        rect(ctx, '#a06a3a', x, y + 2.8, width, 0.7)
-        for (let at = x + 10.6, i = 0; at < x + width - 1; at += 10.6, i++)
-            rect(ctx, i % 3 ? '#8a562e90' : '#6d4022', at, y + 0.8, 0.6, 2.8)
-    }
 }
