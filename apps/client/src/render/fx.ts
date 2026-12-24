@@ -1,4 +1,4 @@
-import { beams, fxGlow, fxLight, fxSmoke, renderer, shadows, trails, weather } from './app'
+import { beams, fxGlow, fxLight, fxSmoke, garland, renderer, shadows, trails, weather } from './app'
 import { packAtlas, type Atlas, type Frame } from './atlas'
 import { now as clockNow } from './clock'
 import { pen } from './quads'
@@ -103,7 +103,7 @@ export function initFxTextures() {
     Object.assign(FX, textures)
     Object.assign(FRAMES, frames)
     PARTICLES.forEach((name, i) => (particleFrames[i] = frames[name]))
-    for (const layer of [weather, shadows, fxLight, fxSmoke, trails, fxGlow, beams])
+    for (const layer of [garland, weather, shadows, fxLight, fxSmoke, trails, fxGlow, beams])
         layer.setSource(source)
 }
 

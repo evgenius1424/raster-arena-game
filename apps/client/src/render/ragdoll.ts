@@ -146,7 +146,8 @@ function step(d: Ragdoll) {
     // Resolve the remaining contact error without changing any segment.
     for (let pass = 0; pass < 8; pass++) {
         let clear = true
-        for (const p of points) {
+        for (let i = 0; i < points.length; i++) {
+            const p = points[i]
             const x = p.x,
                 y = p.y
             if (!collide(d.grid, p)) continue

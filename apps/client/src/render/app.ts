@@ -8,14 +8,14 @@ const app = await initApp()
 export const { renderer, stage } = app
 
 export const backdrop = new PIXI.Container()
-export const world = new PIXI.Container()
+export const world = new PIXI.Container({ isRenderGroup: true })
 stage.addChild(backdrop, world)
 
 export const weather = new Quads(1024)
 export const shadows = new Quads(64)
 export const scenery = new PIXI.Container()
 export const tiles = new PIXI.Container()
-export const garland = new PIXI.Container()
+export const garland = new Quads(1024)
 export const ragdolls = new Quads(256)
 export const items = new Quads(256)
 export const fxSmoke = new Quads(2048)

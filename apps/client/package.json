@@ -13,6 +13,7 @@
         "format": "prettier --write .",
         "lab:shots": "node --import tsx scripts/lab-shots.ts",
         "bench": "node --import tsx scripts/bench.ts",
+        "gc": "node --import tsx scripts/gc.ts",
         "glows:bake": "node --import tsx scripts/bake-glows.ts",
         "guide:shoot": "node --import tsx scripts/shoot-guide.ts",
         "bots:bake": "node --import tsx botlab/bake.ts",
