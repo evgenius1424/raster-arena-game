@@ -13,6 +13,7 @@ import {
     saveTransportPreference,
     transportPreference,
 } from '../../net/transport'
+import { isShakeEnabled, setShakeEnabled } from '../../render/camera'
 import { listThemes, themeAfter } from '../../themes'
 import { activeTheme, savedThemeId } from '../../themes/active'
 import { copyText } from '../clipboard'
@@ -523,6 +524,11 @@ function settingRows(ctx: RowContext): Row[] {
         Sound.play('uiTick')
         refresh()
     }
+    const toggleShake = () => {
+        setShakeEnabled(!isShakeEnabled())
+        Sound.play('uiTick')
+        refresh()
+    }
     const stepTransport = (direction: number) => {
         saveTransportPreference(cycle(TRANSPORTS, transportPreference(), direction))
         Sound.play('uiTick')
@@ -581,6 +587,16 @@ function settingRows(ctx: RowContext): Row[] {
             keywords: ['auto', 'gun'],
             step: stepPickup,
             run: () => stepPickup(1),
+        },
+        {
+            id: 'shake',
+            label: 'Screen shake',
+            value: isShakeEnabled() ? 'On' : 'Off',
+            action: 'toggle',
+            icon: <Icon name="screen" />,
+            keywords: ['motion', 'calm', 'reduce', 'camera', 'accessibility'],
+            step: toggleShake,
+            run: toggleShake,
         },
         {
             id: 'connection',

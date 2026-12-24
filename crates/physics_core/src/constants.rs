@@ -59,7 +59,7 @@ pub const BOOST_MULTIPLIER: f32 = 3.0;
 pub const BOOST_DURATION: i32 = 900;
 pub const LAVA_DAMAGE: i32 = 10;
 pub const LAVA_DAMAGE_TICKS: u64 = 10;
-pub const RESPAWN_TIME: i32 = 180;
+pub const RESPAWN_TIME: i32 = 75;
 pub const SPAWN_PROTECTION: i32 = 120;
 
 // Weapon pivot (shoulder grip) relative to the body centre, facing right

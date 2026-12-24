@@ -82,7 +82,10 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
         noteHit(target, attacker)
         onDamage(target, attacker)
         if (event.killed) {
-            Match.announceKill(target.id, event.attacker_id, attacker?.currentWeapon ?? null)
+            Match.announceKill(target.id, event.attacker_id, attacker?.currentWeapon ?? null, {
+                attackerHealth: Math.max(0, attacker?.health ?? 0),
+                respawnMs: target.respawnTimer * Physics.getTickMs(),
+            })
             Sound.death(target, event.amount)
         } else {
             Sound.pain(target, event.amount)

@@ -14,10 +14,16 @@ const EDGE = 4
 export const nameTags = new PIXI.Container()
 
 const tags = new Map<number, PIXI.Text>()
+const rival = { id: null as number | null, until: 0 }
 let peeking = false
 
 export function peekNameTags(held: boolean) {
     peeking = held
+}
+
+export function markRival(id: number, ms: number) {
+    rival.id = id
+    rival.until = performance.now() + ms
 }
 
 export function refreshNameTags() {
@@ -25,7 +31,9 @@ export function refreshNameTags() {
 }
 
 export function updateNameTags(remotes: Remote[]) {
-    nameTags.visible = Settings.showNames || peeking
+    const showAll = Settings.showNames || peeking
+    const rivalId = performance.now() < rival.until ? rival.id : null
+    nameTags.visible = showAll || rivalId !== null
     if (!nameTags.visible) return
     const teams = Match.state.teams
     const seen = new Set<number>()
@@ -35,8 +43,11 @@ export function updateNameTags(remotes: Remote[]) {
         seen.add(player.id)
         // Keep the same text texture across deaths and release it when the player leaves.
         const tag = tagFor(player.id)
-        tag.visible = !player.dead
-        if (tag.visible) place(tag, player, name, teams)
+        const isRival = player.id === rivalId
+        tag.visible = !player.dead && (showAll || isRival)
+        if (!tag.visible) continue
+        place(tag, player, name, teams)
+        if (isRival) tag.tint = theme.ui.danger
     }
     for (const id of [...tags.keys()]) if (!seen.has(id)) remove(id)
 }
