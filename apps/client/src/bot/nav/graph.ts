@@ -109,13 +109,13 @@ const TELEPORT_DISTANCE = TILE_W
 
 const baked = new globalThis.Map<string, BakedGraph>()
 const loaded = new Set<string>()
-let cached: { key: string; graph: NavGraph } | null = null
+let cached: { text: string; graph: NavGraph } | null = null
 
 export function getNavGraph(): NavGraph {
-    const key = mapKey()
-    if (cached?.key !== key) {
-        const data = baked.get(key)
-        cached = { key, graph: (data && restoreNavGraph(data)) || buildNavGraph() }
+    const text = Map.getText()
+    if (cached?.text !== text) {
+        const data = baked.get(mapKey())
+        cached = { text, graph: (data && restoreNavGraph(data)) || buildNavGraph() }
     }
     return cached.graph
 }
@@ -330,7 +330,8 @@ export function nearestNode(graph: NavGraph, x: number, y: number, maxRows = 40)
     let best = -1
     let bestDist = Infinity
     for (let dr = 0; dr <= maxRows; dr++) {
-        for (const row of dr === 0 ? [startRow] : [startRow + dr, startRow - dr]) {
+        for (let side = dr === 0 ? 0 : 1; side >= -1; side -= 2) {
+            const row = startRow + dr * side
             if (row < 0 || row > graph.rows) continue
             for (let dc = -2; dc <= 2; dc++) {
                 const id = nodeIndex(graph, col + dc, row)

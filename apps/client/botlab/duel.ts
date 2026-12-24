@@ -18,7 +18,7 @@ for (let t = 0; t < Number(ticks); t++) {
     arena.step()
     for (const bot of arena.bots) {
         if (bot.executor.event === 2) failures++
-        if (bot.executor.script?.edge.hop && bot.executor.script.tick === 1) hops++
+        if (bot.executor.script?.hop && bot.executor.script.tick === 1) hops++
         if (bot.evasion?.tick === 1) evasions++
         if (bot.player.input.up && bot.player.isOnGround()) jumps++
     }

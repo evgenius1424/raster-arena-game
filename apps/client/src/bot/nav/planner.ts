@@ -1,22 +1,39 @@
 import { Start, type NavEdge, type NavGraph } from './graph'
 
-export type Paths = ReturnType<typeof shortestPaths>
+export interface Paths {
+    source: number
+    dist: Float64Array
+    via: Int32Array
+    done: Uint8Array
+}
 
 const STILL_START_COST = 6
 const RUN_START_COST = 3
 const TRAP_COST = 1e6
 const LAVA_COST = 250
 
+export function createPaths(nodes: number): Paths {
+    return {
+        source: -1,
+        dist: new Float64Array(nodes),
+        via: new Int32Array(nodes),
+        done: new Uint8Array(nodes),
+    }
+}
+
 export function shortestPaths(
+    paths: Paths,
     graph: NavGraph,
     source: number,
     penalty: ((edge: NavEdge) => number) | null = null,
 ) {
     const n = graph.nodes.length
-    const dist = new Float64Array(n).fill(Infinity)
-    const via = new Int32Array(n).fill(-1)
-    const done = new Uint8Array(n)
-    if (source < 0) return { source, dist, via }
+    const { dist, via, done } = paths
+    paths.source = source
+    dist.fill(Infinity)
+    via.fill(-1)
+    done.fill(0)
+    if (source < 0) return
     dist[source] = 0
 
     for (;;) {
@@ -42,7 +59,6 @@ export function shortestPaths(
             }
         }
     }
-    return { source, dist, via }
 }
 
 export function routeTo(graph: NavGraph, paths: Paths, target: number) {

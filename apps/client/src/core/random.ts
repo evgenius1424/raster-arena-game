@@ -11,10 +11,10 @@ export function seedRandom(seed: number) {
 }
 
 export function createRandom(seed: number): Rng {
-    let state = seed | 0
+    const state = Int32Array.of(seed)
     return () => {
-        state = (state + 0x6d2b79f5) | 0
-        let t = state
+        state[0] += 0x6d2b79f5
+        let t = state[0]
         t = Math.imul(t ^ (t >>> 15), t | 1)
         t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296

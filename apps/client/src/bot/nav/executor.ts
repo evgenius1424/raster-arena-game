@@ -20,13 +20,12 @@ export interface MoveKeys {
     down: boolean
 }
 
-interface Plan {
+interface RunningScript {
+    edge: NavEdge
+    hop: boolean
     keys: Uint8Array
     path: Float32Array
-}
-
-interface RunningScript extends Plan {
-    edge: NavEdge & { hop?: boolean }
+    length: number
     tick: number
 }
 
@@ -43,6 +42,7 @@ const REPAIR_SHIFTS = [1, -1, 2, -2, 3, -3, 4, -4]
 const MAX_REPAIRS = 24
 const GROUND_ACCEL = 0.35
 const LANDING_SLACK = 8
+const MAX_ROLLOUT_TICKS = MAX_SCRIPT_TICKS + LANDING_SLACK + 8
 const HOP_MIN_AIR = 3
 const REVERSE_DECEL = 1.15
 const GROUND_FRICTION = 1.14
@@ -54,7 +54,9 @@ export class Executor {
     event: number = ExecEvent.NONE
     failedEdge: NavEdge | null = null
     rolloutsUsed = 0
-    private readonly rollout = Physics.createRollout(MAX_SCRIPT_TICKS + LANDING_SLACK + 8)
+    private readonly rollout = Physics.createRollout(MAX_ROLLOUT_TICKS)
+    private readonly scriptKeys = new Uint8Array(MAX_ROLLOUT_TICKS)
+    private readonly scriptPath = new Float32Array(MAX_ROLLOUT_TICKS * 2)
     script: RunningScript | null = null
     private backingUp = false
     private backupStall = NaN
@@ -111,19 +113,14 @@ export class Executor {
             air = 0
         }
         if (landing < 0) return false
-        const keys = rollout.keys.slice(0, landing + 1)
-        keys[landing] = mask & ~KeyBit.UP
-        const path = new Float32Array((landing + 1) * 2)
-        for (let t = 0; t <= landing; t++) {
-            path[t * 2] = out[t * ROLLOUT_STRIDE]
-            path[t * 2 + 1] = out[t * ROLLOUT_STRIDE + 1]
-        }
+        this.recordRollout(landing + 1)
+        this.scriptKeys[landing] = mask & ~KeyBit.UP
         const to = locateNode(
             graph,
             out[landing * ROLLOUT_STRIDE],
             out[landing * ROLLOUT_STRIDE + 1],
         )
-        this.script = { edge: { ...first, to, hop: true }, keys, path, tick: 0 }
+        this.startScript({ ...first, to }, landing + 1, true)
         return true
     }
 
@@ -231,16 +228,16 @@ export class Executor {
     }
 
     launch(graph: NavGraph, edge: AirEdge) {
-        const plan = this.verify(graph, edge, edge.keys) ?? this.repair(graph, edge)
-        if (!plan) {
+        const length = this.verify(graph, edge, edge.keys) || this.repair(graph, edge)
+        if (!length) {
             this.fail(edge)
             return
         }
-        this.script = { edge, keys: plan.keys, path: plan.path, tick: 0 }
+        this.startScript(edge, length, false)
         this.stepScript(graph)
     }
 
-    verify(graph: NavGraph, edge: AirEdge, keys: Uint8Array): Plan | null {
+    verify(graph: NavGraph, edge: AirEdge, keys: Uint8Array) {
         const rollout = this.rollout
         const tail = keys[keys.length - 1] & ~KeyBit.UP
         const ticks = Math.min(rollout.keys.length, keys.length + LANDING_SLACK)
@@ -249,16 +246,11 @@ export class Executor {
         Physics.rolloutFromPlayer(rollout, this.player, ticks)
         this.rolloutsUsed++
         const landing = findFinalLanding(rollout.out, ticks, lastUpTick(keys))
-        if (landing < 0) return null
+        if (landing < 0) return 0
         const base = landing * ROLLOUT_STRIDE
-        if (locateNode(graph, rollout.out[base], rollout.out[base + 1]) !== edge.to) return null
-        const length = landing + 1
-        const path = new Float32Array(length * 2)
-        for (let t = 0; t < length; t++) {
-            path[t * 2] = rollout.out[t * ROLLOUT_STRIDE]
-            path[t * 2 + 1] = rollout.out[t * ROLLOUT_STRIDE + 1]
-        }
-        return { keys: rollout.keys.slice(0, length), path }
+        if (locateNode(graph, rollout.out[base], rollout.out[base + 1]) !== edge.to) return 0
+        this.recordRollout(landing + 1)
+        return landing + 1
     }
 
     repair(graph: NavGraph, edge: AirEdge) {
@@ -266,14 +258,29 @@ export class Executor {
         let tries = 0
         for (const shift of REPAIR_SHIFTS) {
             for (const point of changes) {
-                if (tries++ >= MAX_REPAIRS) return null
+                if (tries++ >= MAX_REPAIRS) return 0
                 const keys = shiftChange(edge.keys, point, shift)
                 if (!keys) continue
-                const plan = this.verify(graph, edge, keys)
-                if (plan) return plan
+                const length = this.verify(graph, edge, keys)
+                if (length) return length
             }
         }
-        return null
+        return 0
+    }
+
+    startScript(edge: NavEdge, length: number, hop: boolean) {
+        const { scriptKeys: keys, scriptPath: path } = this
+        this.script = { edge, hop, keys, path, length, tick: 0 }
+    }
+
+    recordRollout(length: number) {
+        const { scriptKeys, scriptPath } = this
+        const { keys, out } = this.rollout
+        for (let t = 0; t < length; t++) {
+            scriptKeys[t] = keys[t]
+            scriptPath[t * 2] = out[t * ROLLOUT_STRIDE]
+            scriptPath[t * 2 + 1] = out[t * ROLLOUT_STRIDE + 1]
+        }
     }
 
     stepScript(graph: NavGraph) {
@@ -289,10 +296,10 @@ export class Executor {
                 return this.keys
             }
         }
-        if (script.tick >= script.keys.length) {
+        if (script.tick >= script.length) {
             this.script = null
             const node = locateNode(graph, player.x, player.y)
-            if (script.edge.hop) {
+            if (script.hop) {
                 this.route = []
                 this.index = 0
                 this.event = ExecEvent.ARRIVED

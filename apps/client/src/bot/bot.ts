@@ -24,7 +24,7 @@ import {
     type NavEdge,
     type NavGraph,
 } from './nav/graph'
-import { shortestPaths, routeTo, type Paths } from './nav/planner'
+import { createPaths, shortestPaths, routeTo, type Paths } from './nav/planner'
 import {
     Mode,
     bestGoal,
@@ -45,7 +45,7 @@ import {
     shotWindow,
     weaponValue,
 } from './combat'
-import type { Point, ProjectileKind } from '../themes/types'
+import type { Point } from '../themes/types'
 
 const EDGE_PENALTY_TICKS = 150
 const EDGE_PENALTY_COST = 400
@@ -93,7 +93,6 @@ interface Threat {
     id: number
     path: Float32Array
     ticks: number
-    type: ProjectileKind
 }
 
 export class Bot {
@@ -111,8 +110,10 @@ export class Bot {
     goalOverride: GoalOverride | null
     passive: boolean
     trace: Trace | null
-    lastPaths?: Paths
+    paths: Paths = createPaths(0)
     private readonly random: Rng
+    private readonly enemies: Sighting[] = []
+    private readonly penaltyOf = (edge: NavEdge) => this.penalty(edge)
     private readonly perception: Perception
     private readonly motor: AimMotor
     private readonly noiseSeed: number
@@ -144,7 +145,9 @@ export class Bot {
     private lead = 1
     private evadeRollout?: Rollout
     private evasionKeys?: MoveKeys
-    private threatBuffer?: Float32Array
+    private readonly threats: Threat[] = []
+    private threatPool: Threat[] = []
+    private candidates?: Uint8Array[]
 
     constructor(options: BotOptions = {}) {
         this.player = options.player ?? new Player()
@@ -163,6 +166,9 @@ export class Bot {
     setLevel(level: string, overrides?: Partial<BotParams>) {
         this.level = level
         this.params = resolveParams(level, overrides)
+        this.threatPool = []
+        this.candidates = undefined
+        this.evadeRollout = undefined
         this.motor.params = this.params
     }
 
@@ -224,9 +230,12 @@ export class Bot {
         const graph = getNavGraph()
         const view = this.perception.observe(this.reaction)
         const team = Match.teamOf(player.id)
-        const enemies = view.filter(
-            (e) => !e.dead && !e.protected && (team === 0 || Match.teamOf(e.id) !== team),
-        )
+        const { enemies } = this
+        enemies.length = 0
+        for (const e of view) {
+            if (e.dead || e.protected) continue
+            if (team === 0 || Match.teamOf(e.id) !== team) enemies.push(e)
+        }
         const target = this.pickTarget(enemies)
 
         this.updateFight(target)
@@ -260,7 +269,7 @@ export class Bot {
 
         const source = this.currentNode(graph)
         if (source < 0) return
-        const paths = shortestPaths(graph, source, (edge) => this.penalty(edge))
+        const paths = this.pathsFrom(graph, source)
         let goal
         if (this.goalOverride) {
             goal = this.goalOverride(graph, this)
@@ -285,7 +294,13 @@ export class Bot {
         }
         this.trackProgress(paths.dist[goal])
         if (!this.executor.inScript) this.executor.follow(routeTo(graph, paths, goal))
-        this.lastPaths = paths
+    }
+
+    pathsFrom(graph: NavGraph, source: number) {
+        const nodes = graph.nodes.length
+        if (this.paths.dist.length !== nodes) this.paths = createPaths(nodes)
+        shortestPaths(this.paths, graph, source, this.penaltyOf)
+        return this.paths
     }
 
     move(graph: NavGraph, target: Sighting | null) {
@@ -324,10 +339,9 @@ export class Bot {
         if (this.goal < 0) return
         const source = this.currentNode(graph)
         if (source < 0) return
-        const paths = shortestPaths(graph, source, (edge) => this.penalty(edge))
+        const paths = this.pathsFrom(graph, source)
         this.executor.follow(routeTo(graph, paths, this.goal))
         if (!this.executor.route.length && source !== this.goal) this.nextThink = this.tick
-        this.lastPaths = paths
     }
 
     juke(graph: NavGraph, target: Sighting | null) {
@@ -419,8 +433,7 @@ export class Bot {
         const aim = aimPoint(weapon, origin, target, this.leadFor(target))
         let targetPitch
         if (aim.lob) {
-            const solved = grenadePitch(origin, facingLeft, target)
-            targetPitch = solved.pitch ?? 0
+            targetPitch = grenadePitch(origin, facingLeft, target) ?? 0
         } else {
             targetPitch = Math.atan2(aim.y - origin.y, Math.abs(aim.x - origin.x))
         }
@@ -508,8 +521,9 @@ export class Bot {
         }
         if (!target) return
         const distance = Math.hypot(target.x - player.x, target.y - player.y)
-        const { weapon, value } = mostValuableWeapon(player, distance, target)
+        const weapon = mostValuableWeapon(player, distance, target)
         if (weapon === player.currentWeapon) return
+        const value = weaponValue(player, weapon, distance, target)
         const current = weaponValue(player, player.currentWeapon, distance, target)
         if (value <= current * (1 + this.params.weaponSwitchMargin) && current > 0) return
         this.pendingWeapon = weapon
@@ -527,21 +541,24 @@ export class Bot {
         const horizon = p.dodgeHorizon
         const candidates = this.evasionCandidates(horizon)
         const rollout = (this.evadeRollout ??= Physics.createRollout(horizon + 2))
-        let best: { keys: Uint8Array; clearance: number } | null = null
-        let baseline: number | null = null
+        let best: Uint8Array | null = null
+        let bestClearance = 0
+        let baseline = 0
         for (const keys of candidates) {
-            rollout.keys.set(keys.subarray(0, horizon))
+            rollout.keys.set(keys)
             Physics.rolloutFromPlayer(rollout, this.player, horizon)
             const clearance = endsInLava(rollout.out, horizon)
                 ? 0
                 : threatClearance(rollout.out, horizon, threats)
             if (!baseline) baseline = clearance
-            if (!best || clearance > best.clearance) best = { keys, clearance }
+            if (best && clearance <= bestClearance) continue
+            best = keys
+            bestClearance = clearance
         }
-        if (!best || baseline! >= DANGER_SPLASH || best.clearance < baseline! + 16) return
+        if (!best || baseline >= DANGER_SPLASH || bestClearance < baseline + 16) return
         for (const threat of threats) this.evadedProjectiles.add(threat.id)
         if (this.random() > p.dodgeSkill) return
-        this.evasion = { keys: best.keys, tick: 0, length: Math.min(horizon, 18) }
+        this.evasion = { keys: best, tick: 0, length: Math.min(horizon, 18) }
         this.executor.follow([])
     }
 
@@ -570,27 +587,25 @@ export class Bot {
                 : this.player.facingLeft
                   ? -1
                   : 1
-        const make = (fn: (t: number) => number) => {
-            const keys = new Uint8Array(horizon)
-            for (let t = 0; t < horizon; t++) keys[t] = fn(t)
-            return keys
-        }
-        const side = (d: number) => (d < 0 ? KeyBit.LEFT : d > 0 ? KeyBit.RIGHT : 0)
-        return [
-            make(() => side(current.left === current.right ? 0 : dir)),
-            make((t) => side(dir) | (t === 0 ? KeyBit.UP : 0)),
-            make(() => side(-dir)),
-            make((t) => side(-dir) | (t === 0 ? KeyBit.UP : 0)),
-            make((t) => (t === 0 ? KeyBit.UP : 0)),
-            make(() => KeyBit.DOWN),
-        ].slice(0, EVADE_CANDIDATES)
+        const side = dir < 0 ? KeyBit.LEFT : KeyBit.RIGHT
+        const back = dir < 0 ? KeyBit.RIGHT : KeyBit.LEFT
+        const candidates = (this.candidates ??= Array.from(
+            { length: EVADE_CANDIDATES },
+            () => new Uint8Array(horizon),
+        ))
+        fillKeys(candidates[0], current.left === current.right ? 0 : side)
+        fillKeys(candidates[1], side, KeyBit.UP)
+        fillKeys(candidates[2], back)
+        fillKeys(candidates[3], back, KeyBit.UP)
+        fillKeys(candidates[4], 0, KeyBit.UP)
+        fillKeys(candidates[5], KeyBit.DOWN)
+        return candidates
     }
 
     observedThreats() {
-        const threats: Threat[] = []
-        const buffer = (this.threatBuffer ??= new Float32Array(
-            this.params.dodgeHorizon * FORECAST_STRIDE,
-        ))
+        const { threats, threatPool } = this
+        const horizon = this.params.dodgeHorizon
+        threats.length = 0
         for (const proj of Projectiles.getAll()) {
             if (!proj.active || proj.ownerId === this.player.id) continue
             if (proj.age < this.reaction) continue
@@ -599,13 +614,14 @@ export class Bot {
             const dy = this.player.y - proj.y
             if (dx * proj.velocityX + dy * proj.velocityY <= 0 && proj.type !== 'grenade') continue
             if (Math.hypot(dx, dy) > 420) continue
-            const n = predictProjectile(proj, this.params.dodgeHorizon, buffer)
-            threats.push({
-                id: proj.id,
-                path: buffer.slice(0, n * FORECAST_STRIDE),
-                ticks: n,
-                type: proj.type,
+            const threat = (threatPool[threats.length] ??= {
+                id: 0,
+                path: new Float32Array(horizon * FORECAST_STRIDE),
+                ticks: 0,
             })
+            threat.id = proj.id
+            threat.ticks = predictProjectile(proj, horizon, threat.path)
+            threats.push(threat)
         }
         return threats
     }
@@ -687,9 +703,11 @@ export class Bot {
     updateItemMemory() {
         for (const item of itemsByNode(getNavGraph()).values()) {
             const seen = this.itemSeen.get(item)
-            if (!item.active && seen?.active !== false)
-                this.itemSeen.set(item, { active: false, at: this.tick })
-            else if (item.active) this.itemSeen.set(item, { active: true, at: this.tick })
+            if (!seen) this.itemSeen.set(item, { active: item.active, at: this.tick })
+            else if (item.active || seen.active) {
+                seen.active = item.active
+                seen.at = this.tick
+            }
         }
     }
 
@@ -720,6 +738,11 @@ export class Bot {
 
 function respawnTicks(item: Item) {
     return RESPAWN_TICKS[item.type] ?? 600
+}
+
+function fillKeys(keys: Uint8Array, mask: number, first = 0) {
+    keys.fill(mask)
+    keys[0] |= first
 }
 
 function endsInLava(out: Float32Array, horizon: number) {

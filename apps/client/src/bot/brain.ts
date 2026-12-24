@@ -21,6 +21,9 @@ export const Mode = Object.freeze({
 
 export type ModeName = (typeof Mode)[keyof typeof Mode]
 
+let scores = new Float64Array(0)
+let placed: { graph: NavGraph; items: Item[]; byNode: globalThis.Map<number, Item> } | null = null
+
 export function chooseMode(bot: Bot, target: Sighting | null): ModeName {
     const p = bot.player
     const params = bot.params
@@ -31,6 +34,7 @@ export function chooseMode(bot: Bot, target: Sighting | null): ModeName {
     return Mode.ENGAGE
 }
 
+// The scores are one shared array, valid until the next call.
 export function scoreGoals(
     bot: Bot,
     graph: NavGraph,
@@ -42,7 +46,8 @@ export function scoreGoals(
     const weapon = bot.player.currentWeapon
     const profile = WEAPON_PROFILE[weapon]
     const items = itemsByNode(graph)
-    const scores = new Float64Array(graph.nodes.length).fill(-Infinity)
+    if (scores.length < graph.nodes.length) scores = new Float64Array(graph.nodes.length)
+    scores.fill(-Infinity)
     const hotspots = bot.dangerMap
 
     for (const node of graph.nodes) {
@@ -93,21 +98,10 @@ export function bestGoal(scores: Float64Array, current: number, stickiness: numb
 }
 
 export function itemsByNode(graph: NavGraph) {
-    const byNode = new globalThis.Map<number, Item>()
-    for (const item of Map.getItems()) {
-        const pos = itemPosition(item)
-        let best = -1
-        let bestDist = ITEM_REACH
-        for (const node of graph.nodes) {
-            const d = Math.hypot(node.x - pos.x, node.y - pos.y)
-            if (d < bestDist) {
-                bestDist = d
-                best = node.id
-            }
-        }
-        if (best >= 0) byNode.set(best, item)
-    }
-    return byNode
+    const items = Map.getItems()
+    if (placed?.graph !== graph || placed.items !== items)
+        placed = { graph, items, byNode: placeItems(graph, items) }
+    return placed.byNode
 }
 
 export function itemBenefit(player: Player, item: Item) {
@@ -129,6 +123,24 @@ export function itemBenefit(player: Player, item: Item) {
         default:
             return 0
     }
+}
+
+function placeItems(graph: NavGraph, items: Item[]) {
+    const byNode = new globalThis.Map<number, Item>()
+    for (const item of items) {
+        const pos = itemPosition(item)
+        let best = -1
+        let bestDist = ITEM_REACH
+        for (const node of graph.nodes) {
+            const d = Math.hypot(node.x - pos.x, node.y - pos.y)
+            if (d < bestDist) {
+                bestDist = d
+                best = node.id
+            }
+        }
+        if (best >= 0) byNode.set(best, item)
+    }
+    return byNode
 }
 
 function clamp(v: number, min: number, max: number) {

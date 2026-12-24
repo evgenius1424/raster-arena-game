@@ -7,7 +7,7 @@ import type { Sighting } from './perception'
 import type { Projectile } from '../game/projectiles'
 
 export interface AimPoint extends Point {
-    lob?: boolean
+    lob: boolean
 }
 
 interface WeaponProfile {
@@ -81,14 +81,17 @@ export function mostValuableWeapon(player: Player, distance: number, target: Sig
             bestValue = value
         }
     }
-    return { weapon: best, value: bestValue }
+    return best
 }
 
+const aimed: AimPoint = { x: 0.5, y: 0.5, lob: false }
+
+// The result is one shared object, valid until the next call.
 export function aimPoint(weaponId: number, origin: Point, target: Sighting, lead = 1): AimPoint {
     const speed = PhysicsConstants.getProjectileSpeed(weaponId)
-    if (weaponId === WeaponId.GRENADE) return { x: target.x, y: target.y + 16, lob: true }
+    if (weaponId === WeaponId.GRENADE) return aimAt(target.x, target.y + 16, true)
     if (!speed)
-        return { x: target.x + target.vx * 0.5 * lead, y: target.y - (target.crouch ? -6 : 4) }
+        return aimAt(target.x + target.vx * 0.5 * lead, target.y - (target.crouch ? -6 : 4), false)
 
     let x = target.x
     let y = target.y
@@ -99,7 +102,7 @@ export function aimPoint(weaponId: number, origin: Point, target: Sighting, lead
     }
     const splash = PhysicsConstants.getSplashRadius(weaponId)
     if (splash > 0 && target.grounded) y += 18
-    return { x, y }
+    return aimAt(x, y, false)
 }
 
 export function grenadePitch(origin: Point, facingLeft: boolean, target: Sighting) {
@@ -113,7 +116,7 @@ export function grenadePitch(origin: Point, facingLeft: boolean, target: Sightin
             best = pitch
         }
     }
-    return { pitch: best, miss: bestMiss }
+    return best
 }
 
 export function lineClear(fromX: number, fromY: number, toX: number, toY: number, slack = 6) {
@@ -152,6 +155,13 @@ export function shotWindow(
 export function predictProjectile(projectile: Projectile, ticks: number, out: Float32Array) {
     const kind = PROJECTILE_KIND_OF[weaponOfType(projectile.type)] ?? 0
     return Physics.forecast(kind, projectile, ticks, out)
+}
+
+function aimAt(x: number, y: number, lob: boolean) {
+    aimed.x = x
+    aimed.y = y
+    aimed.lob = lob
+    return aimed
 }
 
 function weaponOfType(type: ProjectileKind) {
