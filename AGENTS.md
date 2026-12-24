@@ -23,6 +23,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 | `apps/client/src/themes` | Art, sound and names per theme                          |
 | `apps/client/src/ui`     | Menu, match HUD, dev panel                              |
 | `apps/client/src/guide`  | The `/guide` page and `llms.txt`, built from game data  |
+| `apps/desktop`           | Mac app: the live website in its own window             |
 | `api/turn.ts`            | Vercel function for TURN credentials                    |
 | `formal/*.tla`           | TLA+ models: match, turns, inputs, rooms, friends       |
 | `crates/state_graph`     | Compares the code's states with a model's               |
@@ -32,6 +33,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 ```sh
 npm run play                                 # client on :8080, no server needed
 npm run lan                                  # client and server for the local network
+npm run app -w @game/desktop                 # Mac app and disk image, on a Mac
 cargo run -p raster-arena-server             # server on :3001, from the repo root
 npm run check                                # lint, types and every test; run before a PR
 npm run prove                                # model checks; after changing what formal/ models
@@ -60,4 +62,5 @@ scripts/update-vps.sh                        # deploy the server from main
 - The bake worker's build has no theme sounds. A theme's `bakeMap` must not read `sound` or `room`.
 - Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.
 - No comments that restate code. Public functions and constants first, helpers last.
+- The desktop app opens the live website, so a merge updates it too. Its bundle is only for offline play.
 - Design notes and plans live in [GitHub issues](https://github.com/evgenius1424/raster-arena-game/issues?q=label%3Adocumentation), not in the repo.

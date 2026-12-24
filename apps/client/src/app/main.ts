@@ -15,6 +15,7 @@ import { MAX_BOTS } from '../bot/params'
 import { preloadNavGraph } from '../bot/nav/graph'
 import { NetworkClient } from '../net/client'
 import type { Replica } from '../net/replica'
+import { holdClock } from '../render/clock'
 import type { getView } from '../render/camera'
 import type { Scene } from '../render/map'
 import type { Remote } from '../render/sprites'
@@ -457,6 +458,7 @@ function setupPointerLock() {
 function gameLoop(timestamp: number) {
     requestAnimationFrame(gameLoop)
     const player = localPlayer
+    holdClock(Match.paused && !network.isActive())
     if (network.isActive()) {
         stepNetworkFrame(timestamp, player)
         return
@@ -465,7 +467,7 @@ function gameLoop(timestamp: number) {
     if (replayScreen.active) return replayScreen.frame(timestamp)
 
     if (Match.paused) {
-        Physics.consumeTicks(slowMotionTime(timestamp))
+        Physics.hold(slowMotionTime(timestamp))
         Render.renderGame(player, BotManager.getBots())
         playFrameSounds(BotManager.getAllPlayers())
         return

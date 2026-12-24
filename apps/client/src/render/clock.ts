@@ -1,5 +1,7 @@
-const realTime = () => performance.now()
-let source = realTime
+const gameTime = () => (heldAt ?? performance.now()) - heldFor
+let source = gameTime
+let heldAt: number | null = null
+let heldFor = 0
 
 export interface Timed {
     life: number
@@ -11,12 +13,23 @@ export function now() {
     return source()
 }
 
+// Runs on while the game is paused, for menu effects such as a wipe.
+export function screenNow() {
+    return source === gameTime ? performance.now() : source()
+}
+
+export function holdClock(hold: boolean) {
+    if (hold === (heldAt !== null)) return
+    if (heldAt !== null) heldFor += performance.now() - heldAt
+    heldAt = hold ? performance.now() : null
+}
+
 export function setClock(fn: () => number) {
     source = fn
 }
 
 export function resetClock() {
-    source = realTime
+    source = gameTime
 }
 
 export function drawTimed<T extends Timed>(list: T[], draw: (item: T, first: boolean) => void) {
