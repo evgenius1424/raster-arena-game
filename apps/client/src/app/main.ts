@@ -14,11 +14,10 @@ import { BotManager } from '../bot/manager'
 import { MAX_BOTS } from '../bot/params'
 import { preloadNavGraph } from '../bot/nav/graph'
 import { NetworkClient } from '../net/client'
-import type { InputMessage } from '../net/protocol'
+import type { Replica } from '../net/replica'
 import type { getView } from '../render/camera'
 import type { Scene } from '../render/map'
 import type { Remote } from '../render/sprites'
-import { createInputSender } from '../net/inputSender'
 import { readRoomParams } from '../net/p2p/room'
 import { Match } from '../game/match'
 import { createSim } from '../game/sim'
@@ -28,7 +27,7 @@ import {
     type TerrainGrid,
     type TerrainWatch,
 } from '../game/terrain'
-import { applyInput, applyMovementInput, applyWeaponInput, clearInputFrame } from '../game/input'
+import { applyMovementInput, clearInputFrame } from '../game/input'
 import { mountOverlay, showMenu } from '../ui/overlay'
 import { isTouch } from '../ui/device'
 import { mapAfter } from '../ui/menu/catalog'
@@ -87,10 +86,10 @@ if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)
 const localPlayer = new Player()
 Sound.attach(localPlayer, PhysicsConstants.PLAYER_HALF_H)
 const recorder = setupRecorder()
-const network = new NetworkClient()
-let lastAppliedWorldSnapshotTick = -1
+const network = new NetworkClient(localPlayer)
+let onlineResets = -1
+let lastFrameAt = 0
 const demo = { active: false }
-const inputSender = createInputSender(network, localPlayer)
 const netStats = createNetStats(network)
 const sim = createSim()
 const simEvents = createSimEvents({
@@ -101,7 +100,6 @@ const simEvents = createSimEvents({
 let botLevel = readBotLevel()
 const room = createRoomControl({
     network,
-    predict: predictNetworkInput,
     botLevel: () => botLevel,
 })
 const remoteBotWrappers: Remote[] = []
@@ -128,7 +126,6 @@ afterReset()
 setupPointerLock()
 mountDevPanel(
     devSections({
-        network,
         autopilot: () => (autopilot.enabled ? autopilot.level : 'off'),
         setAutopilot: (level) =>
             level === 'off' ? setAutopilotEnabled(false) : setAutopilotEnabled(true, level),
@@ -450,31 +447,21 @@ function stepLocalTick(player: Player) {
 }
 
 function stepNetworkFrame(timestamp: number, player: Player) {
-    network.flushSnapshots()
     player.prevAimAngle = player.aimAngle
+    const others = network.getRemotePlayers()
+    if (autopilot.enabled) stepAutopilot(timestamp, [player, ...others])
+    else readHumanInput(player)
+    applyMovementInput(player, player.input)
+    player.input.pitchDelta = 0
+
+    const steps = Physics.consumeTicks(timestamp)
+    network.step(steps)
+    room.stepBots(timestamp, steps)
 
     const remotePlayers = network.getRemotePlayers()
-    for (const remote of remotePlayers) {
-        remote.prevAimAngle = remote.aimAngle
-    }
+    for (const p of [player, ...remotePlayers]) p.decayVisualCorrection(timestamp - lastFrameAt)
+    lastFrameAt = timestamp
 
-    if (autopilot.enabled) stepAutopilot(timestamp, [player, ...remotePlayers])
-    else readHumanInput(player)
-
-    inputSender.collect()
-    applyInput(player)
-    const steps = Physics.consumeTicks(timestamp)
-    inputSender.send(steps)
-
-    for (let i = 0; i < steps; i++) {
-        Physics.stepPlayers([player], 1)
-        player.update()
-        Projectiles.update(1)
-    }
-    room.stepBots(timestamp, steps)
-    player.decayVisualCorrection(0.85)
-
-    network.updateInterpolation()
     netStats.update(timestamp)
     Match.dress([player, ...remotePlayers])
     Render.renderGame(player, getRemoteBotWrappers(remotePlayers))
@@ -497,7 +484,6 @@ function getRemoteBotWrappers(remotePlayers: Player[]) {
 }
 
 function initNetwork() {
-    network.setLocalPlayer(localPlayer)
     network.setHandlers({
         onOpen: () => {
             BotManager.removeAllBots()
@@ -514,7 +500,7 @@ function initNetwork() {
             Match.leaveRemote()
             sim.loadMap()
             afterReset()
-            lastAppliedWorldSnapshotTick = -1
+            onlineResets = -1
             netStats.update()
             room.closed(recipe)
         },
@@ -531,49 +517,27 @@ function initNetwork() {
                 }
             }
         },
-        onSnapshot: (snapshot) => {
-            const tick = Number(snapshot?.tick ?? -1)
-            if (Number.isFinite(tick)) {
-                if (tick <= lastAppliedWorldSnapshotTick) return
-                lastAppliedWorldSnapshotTick = tick
-            }
-            if (snapshot?.items) simEvents.watchItems(() => Map.setItemStates(snapshot.items!))
-            if (snapshot?.events) simEvents.apply(snapshot.events)
-        },
+        onTick: applyOnlineTick,
         onPlayerLeft: (playerId) => {
             Render.cleanupBotSprite(playerId)
         },
     })
-    network.setPredictor(predictNetworkInput)
 }
 
-function predictNetworkInput(player: Player, input: InputMessage) {
-    applyPredictedInput(player, input)
-    Physics.stepPlayers([player], 1)
-    player.update()
+function applyOnlineTick(replica: Replica) {
+    simEvents.apply(replica.takeEvents())
+    Projectiles.sync(replica.projectiles())
+    if (replica.resets() !== onlineResets) {
+        onlineResets = replica.resets()
+        simEvents.forgetItems()
+    }
+    simEvents.watchItems(() => Map.setItemTimers(replica.itemTimers()))
 }
 
 function syncTickRate(tickRate: number) {
     const hz = Number(tickRate)
     if (!Number.isFinite(hz) || hz <= 0) return
     Physics.setTickRateHz(hz)
-    network.setServerTickRateHz(hz)
-}
-
-function applyPredictedInput(player: Player, input: InputMessage) {
-    if (!input) return
-    player.keyUp = !!input.key_up
-    player.keyDown = !!input.key_down
-    player.keyLeft = !!input.key_left
-    player.keyRight = !!input.key_right
-    if (Number.isFinite(input.aim_angle)) {
-        player.aimAngle = input.aim_angle
-    }
-    if (typeof input.facing_left === 'boolean') {
-        player.facingLeft = input.facing_left
-    }
-
-    applyWeaponInput(player, input.weapon_switch, input.weapon_scroll)
 }
 
 function setAutopilotEnabled(enabled: boolean, level = autopilot.level) {

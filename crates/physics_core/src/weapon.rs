@@ -34,7 +34,10 @@ pub fn fire_origin(
         return (muzzle_x, muzzle_y);
     }
     let back = (trace.distance - MUZZLE_WALL_GAP).max(0.0);
-    (x + crate::trig::cos(angle) * back, y + crate::trig::sin(angle) * back)
+    (
+        x + crate::trig::cos(angle) * back,
+        y + crate::trig::sin(angle) * back,
+    )
 }
 pub fn compute_projectile_spawn(
     weapon_id: i32,
@@ -198,7 +201,11 @@ fn muzzle_point(x: f32, y: f32, crouch: bool, aim_angle: f32, weapon_id: i32) ->
     } else {
         WEAPON_PIVOT_STAND
     };
-    let facing = if crate::trig::cos(aim_angle) < 0.0 { -1.0 } else { 1.0 };
+    let facing = if crate::trig::cos(aim_angle) < 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
     let barrel = usize::try_from(weapon_id)
         .ok()
         .and_then(|i| BARREL_LENGTH.get(i).copied())

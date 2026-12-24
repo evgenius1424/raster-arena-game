@@ -6,7 +6,6 @@ members = [
   "crates/game_sim",
   "crates/match_rules",
   "crates/physics_core",
-  "labs/netcode",
 ]
 resolver = "2"
 

@@ -1,4 +1,5 @@
 import { loadIceServers, loadRtcConfig, waitForIceGatheringComplete } from '../rtc'
+import { MAX_UNSENT_BYTES } from '../client'
 import { startHostSim, type HostRecipe } from './hostSim'
 import type { Channel, Link } from '../rtc'
 import type { Signaling } from '../p2p/signaling'
@@ -15,7 +16,7 @@ interface HostSessionOptions {
     onPeersChange?(): void
 }
 
-type HostChannel = Pick<Channel, 'readyState' | 'send'>
+type HostChannel = Pick<Channel, 'readyState' | 'bufferedAmount' | 'send'>
 
 interface HostPeer {
     pc?: RTCPeerConnection
@@ -48,7 +49,10 @@ export async function startHostSession({
         onSend: (peer, bytes, reliable) => {
             const entry = peers.get(peer)
             const channel = reliable ? entry?.control : entry?.game
-            if (channel?.readyState === 'open') channel.send(bytes.slice())
+            if (channel?.readyState !== 'open') return
+            if (reliable || (channel.bufferedAmount ?? 0) <= MAX_UNSENT_BYTES) {
+                channel.send(bytes.slice())
+            }
         },
     })
 

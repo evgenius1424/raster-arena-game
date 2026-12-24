@@ -5,7 +5,7 @@ import { Map } from '../game/map'
 import { Match } from '../game/match'
 import { Physics, PhysicsConstants } from '../game/physics'
 import type { Player } from '../game/player'
-import { Projectiles, type Projectile } from '../game/projectiles'
+import { Projectiles } from '../game/projectiles'
 import { Render } from '../render'
 import type { SimEvent, SimEventOf } from '../net/protocol'
 import type { RailShot } from '../render/effects'
@@ -13,10 +13,7 @@ import { noteHit } from '../render/motion'
 import type { Point } from '../themes/types'
 
 const GAUNTLET_SPARK_OFFSET = PhysicsConstants.GAUNTLET_RANGE
-const IMPACTS_PER_SHOT: Record<number, number> = {
-    [WeaponId.MACHINE]: 1,
-    [WeaponId.SHOTGUN]: PhysicsConstants.SHOTGUN_PELLETS,
-}
+const MELEE_HIT_DISTANCE = PhysicsConstants.GAUNTLET_RANGE * 2
 
 interface SimEventOptions {
     getPlayers(): Player[]
@@ -32,49 +29,35 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
     return { apply, watchItems, forgetItems }
 
     function apply(events: SimEvent[]) {
-        const bulletShooters: (Player | null)[] = []
-        const meleeAttackers: (Player | null)[] = []
-        const meleeHits = new Set<number>()
-        const removed = new globalThis.Map<string, Projectile | null | undefined>()
-
-        events.forEach((event, i) => {
+        for (const event of events) {
             switch (event.type) {
                 case 'weapon_fired': {
                     const player = playerById(event.player_id)
                     if (player) Sound.fire(player, event.weapon_id)
                     if (player && event.weapon_id === WeaponId.SHAFT) Render.holdBeam(player)
-                    for (let n = IMPACTS_PER_SHOT[event.weapon_id] ?? 0; n > 0; n--)
-                        bulletShooters.push(player)
-                    if (event.weapon_id === WeaponId.GAUNTLET) {
-                        meleeAttackers.push(player)
-                        meleeHits.add(event.player_id)
-                    }
                     break
                 }
                 case 'projectile_spawn':
                     Projectiles.spawnFromEvent(event)
                     break
-                case 'projectile_remove':
-                    removed.set(spot(event), Projectiles.remove(event.id))
-                    break
                 case 'explosion':
-                    Render.addExplosion(event.x, event.y, event.kind, removed.get(spot(event)))
+                    Render.addExplosion(event.x, event.y, event.kind, Projectiles.remove(event.id))
                     Sound.explode(event.kind, event.x, event.y)
                     break
                 case 'rail':
                     Render.addRailShot(beam(event))
                     break
                 case 'bullet_impact':
-                    addBulletImpact(event, bulletShooters.shift(), events[i + 1])
+                    addBulletImpact(event)
                     break
                 case 'gauntlet':
-                    addGauntletSpark(event, meleeAttackers.shift())
+                    addGauntletSpark(event, playerById(event.player_id))
                     break
                 case 'damage':
-                    applyDamage(event, meleeHits)
+                    applyDamage(event)
                     break
             }
-        })
+        }
     }
 
     function watchItems(update: () => void) {
@@ -88,12 +71,12 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
         seenItems = false
     }
 
-    function applyDamage(event: SimEventOf<'damage'>, meleeHits: Set<number>) {
+    function applyDamage(event: SimEventOf<'damage'>) {
         const target = playerById(event.target_id)
         if (!target) return
         const attacker = playerById(event.attacker_id)
         if (attacker === localPlayer && target !== localPlayer) Sound.hit(event.amount)
-        if (attacker && attacker !== target && meleeHits.has(event.attacker_id)) {
+        if (attacker && attacker !== target && isMeleeHit(attacker, target)) {
             Sound.meleeHit(attacker)
         }
         noteHit(target, attacker)
@@ -104,6 +87,16 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
         } else {
             Sound.pain(target, event.amount)
         }
+    }
+
+    function addBulletImpact(event: SimEventOf<'bullet_impact'>) {
+        const shooter = playerById(event.player_id)
+        Render.addBulletImpact(event.x, event.y, {
+            radius: event.radius,
+            dx: shooter ? event.x - shooter.x : undefined,
+            dy: shooter ? event.y - shooter.y : undefined,
+        })
+        if (!getPlayers().some((player) => isStruck(player, event))) Sound.impact(event.x, event.y)
     }
 
     function playerById(id: number) {
@@ -126,17 +119,19 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
     }
 }
 
-function addBulletImpact(
-    event: SimEventOf<'bullet_impact'>,
-    shooter: Player | null | undefined,
-    next?: SimEvent,
-) {
-    Render.addBulletImpact(event.x, event.y, {
-        radius: event.radius,
-        dx: shooter ? event.x - shooter.x : undefined,
-        dy: shooter ? event.y - shooter.y : undefined,
-    })
-    if (next?.type !== 'damage') Sound.impact(event.x, event.y)
+function isStruck(player: Player, { x, y }: Point) {
+    return (
+        !player.dead &&
+        Math.abs(player.x - x) < PhysicsConstants.TILE_W / 2 &&
+        Math.abs(player.y - y) <= PhysicsConstants.PLAYER_HALF_H
+    )
+}
+
+function isMeleeHit(attacker: Player, target: Player) {
+    return (
+        attacker.currentWeapon === WeaponId.GAUNTLET &&
+        Math.hypot(attacker.x - target.x, attacker.y - target.y) < MELEE_HIT_DISTANCE
+    )
 }
 
 function addGauntletSpark(event: SimEventOf<'gauntlet'>, attacker?: Player | null) {
@@ -154,8 +149,4 @@ function addGauntletSpark(event: SimEventOf<'gauntlet'>, attacker?: Player | nul
 
 function beam({ start_x, start_y, end_x, end_y }: SimEventOf<'rail' | 'shaft'>): RailShot {
     return { startX: start_x, startY: start_y, trace: { x: end_x, y: end_y } }
-}
-
-function spot({ x, y }: Point) {
-    return `${x},${y}`
 }

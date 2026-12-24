@@ -1,5 +1,4 @@
 import type { ItemId } from '../themes/types'
-import type { ItemSnapshot } from '../net/protocol'
 
 type TileColor = 'neutral' | 'red' | 'blue'
 
@@ -124,15 +123,6 @@ export const Map = {
             item.active = timers[i] === 0
             item.respawnTimer = timers[i]
         })
-    },
-    setItemStates(itemStates: ItemSnapshot[]) {
-        if (!Array.isArray(itemStates) || itemStates.length !== state.items.length) return
-        for (let i = 0; i < state.items.length; i++) {
-            const src = itemStates[i]
-            if (!src) continue
-            state.items[i].active = !!src.active
-            state.items[i].respawnTimer = src.respawn_timer ?? state.items[i].respawnTimer
-        }
     },
 }
 

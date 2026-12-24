@@ -1,14 +1,20 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, VecDeque};
 
-use bytes::Bytes;
-use match_rules::Outfit;
-
-use crate::game::WeaponId;
-use crate::map::GameMap;
-use crate::sim::{PlayerId, PlayerInput, Sim, SimConfig};
-use crate::snapshot::{
-    decode_client_message, encode_join_rejected, encode_pong, encode_welcome, ClientMsg,
+use binary_protocol::{
+    decode_client_message, encode_join_rejected, encode_keyframe, encode_pong, encode_room_state,
+    encode_turns, encode_welcome, ClientMsg, Command, InputPacket, MatchCmd, Turn,
+    PROTOCOL_VERSION,
 };
+use bytes::Bytes;
+
+use crate::input_stream::InputStream;
+use crate::map::GameMap;
+use crate::sim::{JoinError, PlayerId, Sim, SimConfig};
+
+pub const CHECKSUM_INTERVAL: u32 = 25;
+const MAX_TURNS_KEPT: usize = 250;
+const KEYFRAME_RETRY_TICKS: u32 = 100;
+const MAX_PACKET_BYTES: usize = 1000;
 
 pub struct Outgoing {
     pub peer: PlayerId,
@@ -18,12 +24,24 @@ pub struct Outgoing {
 
 struct Peer {
     username: String,
-    outfit: Outfit,
+    look: Option<u8>,
+    color: Option<u8>,
+    joined: bool,
+    stream: InputStream,
+    ack: u32,
+    keyframe: Option<u32>,
+}
+
+struct PastTurn {
+    turn: Turn,
+    consumed: Vec<(PlayerId, u32)>,
 }
 
 pub struct Host {
     sim: Sim,
-    peers: HashMap<PlayerId, Peer>,
+    peers: BTreeMap<PlayerId, Peer>,
+    commands: Vec<Command>,
+    past: VecDeque<PastTurn>,
     outbox: Vec<Outgoing>,
 }
 
@@ -31,7 +49,9 @@ impl Host {
     pub fn new(map: GameMap, config: SimConfig) -> Self {
         Self {
             sim: Sim::new(map, config),
-            peers: HashMap::new(),
+            peers: BTreeMap::new(),
+            commands: Vec::new(),
+            past: VecDeque::new(),
             outbox: Vec::new(),
         }
     }
@@ -40,30 +60,33 @@ impl Host {
         &self.sim
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.joined_count() == 0
+    }
+
     pub fn set_recipe(&mut self, recipe: match_rules::Recipe) {
         self.sim.set_recipe(recipe);
     }
 
     pub fn connect(&mut self, peer: PlayerId) {
-        self.peers.entry(peer).or_insert_with(|| Peer {
-            username: format!("player{}", peer.0),
-            outfit: Outfit::default(),
-        });
-        self.push(peer, true, Bytes::from(encode_welcome(peer.0)));
+        self.add_peer(peer);
+        self.push(peer, true, encode_welcome(peer.0));
     }
 
     pub fn disconnect(&mut self, peer: PlayerId) {
-        self.peers.remove(&peer);
-        if let Some(left) = self.sim.leave(peer) {
-            self.push_all(true, left);
+        if self.peers.remove(&peer).is_some_and(|gone| gone.joined) {
+            self.commands.push(Command::Leave { id: peer.0 });
         }
     }
 
-    pub fn receive(&mut self, peer: PlayerId, bytes: &[u8], now_ms: u64) {
-        if !self.peers.contains_key(&peer) {
-            return;
+    pub fn receive(&mut self, peer: PlayerId, bytes: &[u8]) {
+        if let Ok(msg) = decode_client_message(bytes) {
+            self.handle(peer, msg);
         }
-        let Ok(msg) = decode_client_message(bytes) else {
+    }
+
+    pub fn handle(&mut self, id: PlayerId, msg: ClientMsg) {
+        let Some(peer) = self.peers.get_mut(&id) else {
             return;
         };
         match msg {
@@ -73,98 +96,210 @@ impl Host {
                 color,
             } => {
                 if !username.is_empty() {
-                    let outfit = Outfit::new(look, color);
-                    self.sim.rename(peer, username.clone());
-                    self.sim.set_outfit(peer, outfit);
-                    self.peers.insert(peer, Peer { username, outfit });
+                    peer.username = username;
+                    peer.look = look;
+                    peer.color = color;
+                    self.dress(id);
                 }
             }
-            ClientMsg::JoinRoom { .. } => self.join(peer),
-            ClientMsg::Input {
-                seq,
-                key_up,
-                key_down,
-                key_left,
-                key_right,
-                mouse_down,
-                weapon_switch,
-                weapon_scroll,
-                aim_angle,
-                facing_left,
-            } => {
-                let input = PlayerInput {
-                    key_up,
-                    key_down,
-                    key_left,
-                    key_right,
-                    mouse_down,
-                    weapon_switch: WeaponId::try_from(weapon_switch).ok(),
-                    weapon_scroll: weapon_scroll.clamp(-1, 1) as i8,
-                    aim_angle,
-                    facing_left,
+            ClientMsg::JoinRoom { version, .. } => {
+                let joined = if version == PROTOCOL_VERSION {
+                    self.join(id).map_err(JoinError::reason)
+                } else {
+                    Err("reload the page to update the game")
                 };
-                self.sim.set_input(peer, seq, input);
+                if let Err(reason) = joined {
+                    self.push(id, true, encode_join_rejected(reason));
+                }
             }
-            ClientMsg::MatchCmd(cmd) => self.sim.match_command(peer, cmd),
+            ClientMsg::Inputs(packet) => self.take_inputs(id, &packet),
+            ClientMsg::MatchCmd(cmd) => self.match_command(id, cmd),
             ClientMsg::Ping { client_time_ms } => {
-                self.push(
-                    peer,
-                    false,
-                    Bytes::from(encode_pong(client_time_ms, now_ms)),
-                );
+                self.push(id, false, encode_pong(client_time_ms));
             }
         }
     }
 
-    pub fn step(&mut self, now_ms: u64) {
-        if let Some(snapshot) = self.sim.step(now_ms) {
-            self.push_all(false, snapshot);
+    pub fn admit(
+        &mut self,
+        id: PlayerId,
+        username: String,
+        look: Option<u8>,
+        color: Option<u8>,
+    ) -> Result<(), JoinError> {
+        let peer = self.add_peer(id);
+        peer.username = username;
+        peer.look = look;
+        peer.color = color;
+        let result = self.join(id);
+        if result.is_err() {
+            self.peers.remove(&id);
         }
-        if let Some(update) = self.sim.take_match_update() {
-            self.push_all(true, update);
+        result
+    }
+
+    pub fn step(&mut self) {
+        let commands = std::mem::take(&mut self.commands);
+        for command in &commands {
+            self.sim.command(command);
         }
+        if self.sim.is_empty() {
+            self.past.clear();
+            return;
+        }
+        let ids: Vec<PlayerId> = self.sim.player_ids().collect();
+        let mut turn = Turn {
+            commands,
+            ..Turn::default()
+        };
+        let mut consumed = Vec::with_capacity(ids.len());
+        for id in ids {
+            let stream = self.peers.get_mut(&id).map(|peer| &mut peer.stream);
+            let (input, seq) = stream.map_or_else(Default::default, |stream| {
+                (stream.next_input(), stream.consumed())
+            });
+            turn.inputs.push(input);
+            consumed.push((id, seq));
+        }
+        self.sim.drive_all(&turn.inputs);
+        self.sim.advance();
+        turn.checksum = (self.tick() % CHECKSUM_INTERVAL == 0).then(|| self.sim.checksum());
+        self.past.push_back(PastTurn { turn, consumed });
+        if self.past.len() > MAX_TURNS_KEPT {
+            self.past.pop_front();
+        }
+        self.send_turns();
     }
 
     pub fn drain(&mut self) -> std::vec::Drain<'_, Outgoing> {
         self.outbox.drain(..)
     }
 
-    fn join(&mut self, peer: PlayerId) {
-        let Some(Peer { username, outfit }) = self.peers.get(&peer) else {
-            return;
+    #[cfg(test)]
+    pub fn last_turn(&self) -> &Turn {
+        &self.past.back().unwrap().turn
+    }
+
+    fn add_peer(&mut self, id: PlayerId) -> &mut Peer {
+        self.peers.entry(id).or_insert_with(|| Peer {
+            username: format!("player{}", id.0),
+            look: None,
+            color: None,
+            joined: false,
+            stream: InputStream::default(),
+            ack: 0,
+            keyframe: None,
+        })
+    }
+
+    fn join(&mut self, id: PlayerId) -> Result<(), JoinError> {
+        let has_space = self.joined_count() < self.sim.max_players();
+        let Some(peer) = self.peers.get_mut(&id) else {
+            return Err(JoinError::RoomClosing);
         };
-        match self.sim.join(peer, username.clone()) {
-            Ok(outcome) => {
-                self.sim.set_outfit(peer, *outfit);
-                self.push(peer, true, outcome.room_state);
-                if let Some(joined) = outcome.joined_broadcast {
-                    self.push_all_except(peer, true, joined);
-                }
+        if !peer.joined {
+            if !has_space {
+                return Err(JoinError::RoomFull);
             }
-            Err(err) => self.push(peer, true, Bytes::from(encode_join_rejected(err.reason()))),
+            peer.joined = true;
+            self.commands.push(Command::Join {
+                id: id.0,
+                username: peer.username.clone(),
+            });
+        }
+        self.dress(id);
+        let tick_rate = self.sim.tick_rate().min(u16::MAX as u64) as u16;
+        self.push(id, true, encode_room_state(self.sim.map_name(), tick_rate));
+        Ok(())
+    }
+
+    fn dress(&mut self, id: PlayerId) {
+        if let Some(peer) = self.peers.get(&id).filter(|peer| peer.joined) {
+            self.commands.push(Command::Dress {
+                id: id.0,
+                username: peer.username.clone(),
+                look: peer.look,
+                color: peer.color,
+            });
         }
     }
 
-    fn push(&mut self, peer: PlayerId, reliable: bool, bytes: Bytes) {
+    fn match_command(&mut self, id: PlayerId, cmd: MatchCmd) {
+        if self.peers.get(&id).is_some_and(|peer| peer.joined) {
+            self.commands.push(Command::Match { id: id.0, cmd });
+        }
+    }
+
+    fn take_inputs(&mut self, id: PlayerId, packet: &InputPacket) {
+        let tick = self.tick();
+        if let Some(peer) = self.peers.get_mut(&id).filter(|peer| peer.joined) {
+            peer.stream.receive(packet.first_seq, &packet.inputs);
+            peer.ack = match packet.ack {
+                0 => 0,
+                ack => peer.ack.max(ack.min(tick)),
+            };
+        }
+    }
+
+    fn send_turns(&mut self) {
+        let tick = self.tick();
+        let oldest = tick + 1 - self.past.len() as u32;
+        let mut keyframe = None;
+        for (id, peer) in self.peers.iter_mut().filter(|(_, peer)| peer.joined) {
+            let lost = peer.ack == 0 || peer.ack + 1 < oldest;
+            let waited = |sent| tick - sent >= KEYFRAME_RETRY_TICKS;
+            if lost && peer.keyframe.is_none_or(waited) {
+                let bytes = keyframe.get_or_insert_with(|| {
+                    Bytes::from(encode_keyframe(&self.sim.state().to_bytes()))
+                });
+                peer.keyframe = Some(tick);
+                self.outbox.push(Outgoing {
+                    peer: *id,
+                    reliable: true,
+                    bytes: bytes.clone(),
+                });
+                continue;
+            }
+            let first = peer.ack.max(peer.keyframe.unwrap_or(0)) + 1;
+            if first < oldest || first > tick {
+                continue;
+            }
+            let turns = self
+                .past
+                .iter()
+                .skip((first - oldest) as usize)
+                .map(|past| (&past.turn, past.consumed_by(*id)));
+            self.outbox.push(Outgoing {
+                peer: *id,
+                reliable: false,
+                bytes: Bytes::from(encode_turns(first, turns, MAX_PACKET_BYTES)),
+            });
+        }
+    }
+
+    fn push(&mut self, peer: PlayerId, reliable: bool, bytes: Vec<u8>) {
         self.outbox.push(Outgoing {
             peer,
             reliable,
-            bytes,
+            bytes: Bytes::from(bytes),
         });
     }
 
-    fn push_all(&mut self, reliable: bool, bytes: Bytes) {
-        let peers: Vec<PlayerId> = self.sim.player_ids().collect();
-        for peer in peers {
-            self.push(peer, reliable, bytes.clone());
-        }
+    fn joined_count(&self) -> usize {
+        self.peers.values().filter(|peer| peer.joined).count()
     }
 
-    fn push_all_except(&mut self, skip: PlayerId, reliable: bool, bytes: Bytes) {
-        let peers: Vec<PlayerId> = self.sim.player_ids().filter(|id| *id != skip).collect();
-        for peer in peers {
-            self.push(peer, reliable, bytes.clone());
-        }
+    fn tick(&self) -> u32 {
+        self.sim.current_tick() as u32
+    }
+}
+
+impl PastTurn {
+    fn consumed_by(&self, id: PlayerId) -> u32 {
+        self.consumed
+            .iter()
+            .find(|(player, _)| *player == id)
+            .map_or(0, |(_, seq)| *seq)
     }
 }
 
@@ -172,9 +307,10 @@ impl Host {
 mod tests {
     use super::*;
     use binary_protocol::{
-        encode_hello, encode_input, encode_join_room, encode_match_cmd, encode_ping, MatchCmd,
-        MSG_MATCH, MSG_SNAPSHOT,
+        encode_hello, encode_inputs, encode_join_room, encode_match_cmd, encode_ping,
+        MSG_JOIN_REJECTED, MSG_KEYFRAME, MSG_ROOM_STATE, MSG_TURNS, MSG_WELCOME,
     };
+    use match_rules::Outfit;
 
     fn host() -> Host {
         Host::new(
@@ -195,80 +331,66 @@ mod tests {
 
     fn join(host: &mut Host, peer: u64, name: &str) {
         host.connect(PlayerId(peer));
-        host.receive(PlayerId(peer), &encode_hello(name, None, None), 0);
-        host.receive(PlayerId(peer), &encode_join_room("p2p", ""), 0);
+        host.receive(PlayerId(peer), &encode_hello(name, None, None));
+        host.receive(PlayerId(peer), &encode_join_room("p2p", ""));
     }
 
     #[test]
-    fn join_sends_welcome_room_state_and_announces_to_others() {
+    fn joining_is_answered_reliably_and_then_turns_flow() {
         let mut host = host();
         join(&mut host, 1, "alice");
-        let first = drained(&mut host);
-        assert_eq!(first.len(), 2);
-        assert!(first
-            .iter()
-            .all(|(peer, reliable, _)| *peer == 1 && *reliable));
-
-        join(&mut host, 2, "bob");
-        let second = drained(&mut host);
-        assert_eq!(second.iter().filter(|(peer, ..)| *peer == 1).count(), 1);
-        assert_eq!(second.iter().filter(|(peer, ..)| *peer == 2).count(), 2);
+        host.step();
+        assert_eq!(
+            drained(&mut host),
+            [
+                (1, true, MSG_WELCOME),
+                (1, true, MSG_ROOM_STATE),
+                (1, true, MSG_KEYFRAME)
+            ]
+        );
+        host.step();
+        assert_eq!(drained(&mut host), [(1, false, MSG_TURNS)]);
     }
 
     #[test]
-    fn full_room_rejects_and_unknown_peers_are_ignored() {
+    fn a_full_room_an_old_page_and_strangers_are_turned_away() {
         let mut host = host();
         join(&mut host, 1, "a");
+        host.connect(PlayerId(2));
+        let mut old_page = encode_join_room("p2p", "");
+        old_page.pop();
+        host.receive(PlayerId(2), &old_page);
+        assert_eq!(
+            drained(&mut host).last(),
+            Some(&(2, true, MSG_JOIN_REJECTED))
+        );
         join(&mut host, 2, "b");
-        drained(&mut host);
         join(&mut host, 3, "c");
-        let rejected = drained(&mut host);
-        assert_eq!(rejected.len(), 2);
+        assert_eq!(
+            drained(&mut host).last(),
+            Some(&(3, true, MSG_JOIN_REJECTED))
+        );
+        host.step();
         assert_eq!(host.sim().player_count(), 2);
-
-        host.receive(PlayerId(9), &encode_ping(5), 0);
+        drained(&mut host);
+        host.receive(PlayerId(9), &encode_ping(5));
         assert!(drained(&mut host).is_empty());
     }
 
     #[test]
-    fn snapshots_go_to_every_player_unreliably() {
+    fn a_keyframe_is_repeated_only_when_it_seems_lost() {
         let mut host = host();
         join(&mut host, 1, "a");
-        join(&mut host, 2, "b");
-        drained(&mut host);
-        host.receive(
-            PlayerId(1),
-            &encode_input(1, 0.0, false, false, false, true, false, false, -1, 0),
-            0,
-        );
-        host.step(20);
-        host.step(40);
-        let out = drained(&mut host);
-        let snapshots: Vec<_> = out
-            .iter()
-            .filter(|(_, _, kind)| *kind == MSG_SNAPSHOT)
-            .collect();
-        assert_eq!(snapshots.len(), 2);
-        assert!(snapshots.iter().all(|(_, reliable, _)| !reliable));
-    }
-
-    #[test]
-    fn match_state_goes_to_every_player_reliably() {
-        let mut host = host();
-        join(&mut host, 1, "a");
-        join(&mut host, 2, "b");
-        drained(&mut host);
-        host.step(20);
-        let updates: Vec<_> = drained(&mut host)
-            .into_iter()
-            .filter(|(_, _, kind)| *kind == MSG_MATCH)
-            .collect();
-        assert_eq!(updates.len(), 2);
-        assert!(updates.iter().all(|(_, reliable, _)| *reliable));
-        host.step(40);
-        assert!(drained(&mut host)
-            .iter()
-            .all(|(_, _, kind)| *kind != MSG_MATCH));
+        let mut keyframes = 0;
+        for _ in 0..=KEYFRAME_RETRY_TICKS {
+            host.receive(PlayerId(1), &encode_inputs(0, 1, []));
+            host.step();
+            keyframes += drained(&mut host)
+                .iter()
+                .filter(|(_, _, kind)| *kind == MSG_KEYFRAME)
+                .count();
+        }
+        assert_eq!(keyframes, 2);
     }
 
     #[test]
@@ -281,62 +403,52 @@ mod tests {
             time_limit_s: 60,
             frag_limit: 5,
         };
-        host.receive(PlayerId(2), &encode_match_cmd(&rail), 0);
+        host.receive(PlayerId(2), &encode_match_cmd(&rail));
+        host.step();
         assert_eq!(host.sim().game().recipe().mode, match_rules::Mode::Ffa);
-        host.receive(PlayerId(1), &encode_match_cmd(&rail), 0);
-        assert_eq!(host.sim().game().recipe().mode, match_rules::Mode::Rail);
+        host.receive(PlayerId(1), &encode_match_cmd(&rail));
         for peer in [1, 2] {
-            host.receive(PlayerId(peer), &encode_match_cmd(&MatchCmd::Ready(true)), 0);
+            host.receive(PlayerId(peer), &encode_match_cmd(&MatchCmd::Ready(true)));
         }
-        host.step(20);
+        host.step();
+        assert_eq!(host.sim().game().recipe().mode, match_rules::Mode::Rail);
         assert_eq!(host.sim().game().phase(), match_rules::Phase::Countdown);
     }
 
     #[test]
-    fn hello_after_joining_renames_the_player_for_everyone() {
+    fn hello_dresses_and_renames_a_player_before_and_after_joining() {
         let mut host = host();
-        join(&mut host, 1, "player-ab3d");
-        join(&mut host, 2, "b");
-        host.step(20);
-        drained(&mut host);
-        host.receive(PlayerId(1), &encode_hello("Evgenii", Some(2), Some(4)), 0);
-        host.receive(PlayerId(1), &encode_hello("", None, None), 0);
-        host.step(40);
-        let updates: Vec<_> = host
-            .drain()
-            .filter(|out| out.bytes[0] == MSG_MATCH)
-            .map(|out| String::from_utf8_lossy(&out.bytes).into_owned())
-            .collect();
-        assert_eq!(updates.len(), 2);
-        assert!(updates
-            .iter()
-            .all(|json| json.contains("Evgenii") && !json.contains("player-ab3d")));
-        assert!(updates
-            .iter()
-            .all(|json| json.contains("\"look\":2,\"color\":4")));
+        host.connect(PlayerId(1));
+        host.receive(PlayerId(1), &encode_hello("player-ab3d", Some(3), Some(1)));
+        host.receive(PlayerId(1), &encode_join_room("p2p", ""));
+        host.step();
+        let worn = |host: &Host| {
+            let entry = &host.sim().game().entries()[0];
+            (entry.name.clone(), entry.outfit)
+        };
+        assert_eq!(
+            worn(&host),
+            ("player-ab3d".to_string(), Outfit::new(Some(3), Some(1)))
+        );
+        host.receive(PlayerId(1), &encode_hello("Evgenii", Some(2), Some(4)));
+        host.receive(PlayerId(1), &encode_hello("", None, None));
+        host.step();
+        assert_eq!(
+            worn(&host),
+            ("Evgenii".to_string(), Outfit::new(Some(2), Some(4)))
+        );
     }
 
     #[test]
-    fn an_outfit_sent_before_joining_reaches_everyone() {
-        let mut host = host();
-        join(&mut host, 1, "a");
-        host.connect(PlayerId(2));
-        host.receive(PlayerId(2), &encode_hello("b", Some(3), Some(1)), 0);
-        host.receive(PlayerId(2), &encode_join_room("p2p", ""), 0);
-        let entry = &host.sim().game().entries()[1];
-        assert_eq!(entry.outfit, Outfit::new(Some(3), Some(1)));
-    }
-
-    #[test]
-    fn disconnect_announces_leave() {
+    fn a_disconnected_player_leaves_and_frees_the_place() {
         let mut host = host();
         join(&mut host, 1, "a");
         join(&mut host, 2, "b");
-        drained(&mut host);
+        host.step();
         host.disconnect(PlayerId(2));
-        let out = drained(&mut host);
-        assert_eq!(out.len(), 1);
-        assert_eq!(out[0].0, 1);
-        assert_eq!(host.sim().player_count(), 1);
+        join(&mut host, 3, "c");
+        host.step();
+        let ids: Vec<u64> = host.sim().player_ids().map(|id| id.0).collect();
+        assert_eq!(ids, [1, 3]);
     }
 }

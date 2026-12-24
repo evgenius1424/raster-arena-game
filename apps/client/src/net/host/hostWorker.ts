@@ -39,7 +39,7 @@ self.onmessage = async (event: MessageEvent<HostCommand>) => {
             flush()
             break
         case 'receive':
-            host?.receive(msg.peer, new Uint8Array(msg.bytes), now())
+            host?.receive(msg.peer, new Uint8Array(msg.bytes))
             flush()
             break
         case 'disconnect':
@@ -76,7 +76,7 @@ function loop() {
     if (due - ticksDone > MAX_CATCH_UP_TICKS) ticksDone = due - MAX_CATCH_UP_TICKS
     while (ticksDone < due) {
         ticksDone++
-        host.step(ticksDone * tickMillis)
+        host.step()
     }
     flush()
 }

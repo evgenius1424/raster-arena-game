@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use crate::constants::{
     BFG_LIFETIME_TICKS, BOUNDS_MARGIN, GRENADE_AIR_DRAG, GRENADE_FLOOR_RESTITUTION, GRENADE_FUSE,
     GRENADE_GRAVITY, GRENADE_GROUND_FRICTION, GRENADE_MAX_FALL_SPEED, GRENADE_REST_SPEED,
@@ -6,7 +8,7 @@ use crate::constants::{
 };
 use crate::tilemap::TileMap;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum ProjectileKind {
     Rocket = 0,
@@ -40,7 +42,7 @@ impl ProjectileKind {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Projectile {
     pub id: u64,
     pub kind: ProjectileKind,
@@ -83,6 +85,7 @@ impl Projectile {
 
 #[derive(Clone, Debug)]
 pub struct Explosion {
+    pub projectile_id: u64,
     pub x: f32,
     pub y: f32,
     pub kind: ProjectileKind,
@@ -166,6 +169,7 @@ pub fn step_grenade(proj: &mut Projectile, map: &impl TileMap) {
 fn explode(proj: &mut Projectile) -> Explosion {
     proj.active = false;
     Explosion {
+        projectile_id: proj.id,
         x: proj.x,
         y: proj.y,
         kind: proj.kind,

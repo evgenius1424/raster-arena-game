@@ -9,7 +9,6 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
 
 use axum::extract::{ConnectInfo, State};
 use axum::http::StatusCode;
@@ -25,6 +24,7 @@ use webrtc::api::media_engine::MediaEngine;
 use webrtc::api::setting_engine::SettingEngine;
 use webrtc::api::APIBuilder;
 use webrtc::data_channel::data_channel_message::DataChannelMessage;
+use webrtc::data_channel::RTCDataChannel;
 use webrtc::ice::mdns::MulticastDnsMode;
 use webrtc::ice::network_type::NetworkType;
 use webrtc::ice_transport::ice_credential_type::RTCIceCredentialType;
@@ -38,25 +38,27 @@ mod constants;
 mod room;
 mod room_manager;
 
-use game_sim::sim::Outfit;
-use game_sim::snapshot::{decode_client_message, encode_pong, encode_welcome, ClientMsg};
-use game_sim::{GameMap, WeaponId};
+use binary_protocol::{
+    decode_client_message, encode_join_rejected, encode_pong, encode_welcome, ClientMsg,
+    PROTOCOL_VERSION,
+};
+use game_sim::GameMap;
 
 use crate::constants::{
-    DEFAULT_MAP_DIR, DEFAULT_MAP_NAME, DEFAULT_PORT, DEFAULT_ROOM_ID, OUTBOUND_CHANNEL_CAPACITY,
-    ROOM_COMMAND_CAPACITY,
+    CONTROL_QUEUE_PACKETS, DEFAULT_MAP_DIR, DEFAULT_MAP_NAME, DEFAULT_PORT, DEFAULT_ROOM_ID,
+    GAME_QUEUE_PACKETS, MAX_UNSENT_BYTES, ROOM_COMMAND_CAPACITY,
 };
-use crate::room::{PlayerId, PlayerInput, RoomConfig, RoomHandle};
+use crate::room::{Links, PlayerCard, PlayerId, RoomConfig, RoomHandle};
 use crate::room_manager::RoomManager;
 
 const SETUP_FAILED: &str = "rtc setup failed";
 const INVALID_OFFER: &str = "invalid offer sdp";
+const OLD_PAGE: &str = "reload the page to update the game";
 
 struct AppState {
     room_manager: Arc<RoomManager>,
     next_player_id: AtomicU64,
     map_dir: PathBuf,
-    started_at: Instant,
     max_connections_per_ip: usize,
     max_message_bytes: usize,
     max_players_per_room: usize,
@@ -111,14 +113,9 @@ async fn main() -> std::io::Result<()> {
         .unwrap_or(65536);
 
     let state = Arc::new(AppState {
-        room_manager: Arc::new(RoomManager::new(
-            Instant::now(),
-            max_rooms,
-            max_players_per_room,
-        )),
+        room_manager: Arc::new(RoomManager::new(max_rooms, max_players_per_room)),
         next_player_id: AtomicU64::new(1),
         map_dir,
-        started_at: Instant::now(),
         max_connections_per_ip,
         max_message_bytes,
         max_players_per_room,
@@ -363,34 +360,37 @@ async fn negotiate(
     };
     let (pc_closed_tx, pc_closed_rx) = mpsc::channel::<()>(1);
 
-    let (game_outbound_tx, game_outbound_rx) = mpsc::channel::<Bytes>(OUTBOUND_CHANNEL_CAPACITY);
-    let game_outbound_rx = Arc::new(Mutex::new(Some(game_outbound_rx)));
+    let (control_tx, control_rx) = mpsc::channel::<Bytes>(CONTROL_QUEUE_PACKETS);
+    let (game_tx, game_rx) = mpsc::channel::<Bytes>(GAME_QUEUE_PACKETS);
+    let outbound = Arc::new(Mutex::new((Some(control_rx), Some(game_rx))));
+    let links = Links {
+        control: control_tx,
+        game: game_tx,
+    };
     let (rtc_cmd_tx, mut rtc_cmd_rx) = mpsc::channel::<RtcCmd>(ROOM_COMMAND_CAPACITY);
 
     let player_id = PlayerId(state.next_player_id.fetch_add(1, Ordering::Relaxed));
     let state_for_session = Arc::clone(&state);
-    let game_outbound_tx_for_session = game_outbound_tx.clone();
     let session_task = tokio::spawn(async move {
         let mut current_room: Option<Arc<RoomHandle>> = None;
-        let mut username = format!("player{}", player_id.0);
-        let mut outfit = Outfit::default();
+        let mut card = PlayerCard {
+            username: format!("player{}", player_id.0),
+            look: None,
+            color: None,
+        };
 
         while let Some(cmd) = rtc_cmd_rx.recv().await {
             match cmd {
                 RtcCmd::Client(client_msg) => {
-                    let keep_running = handle_client_msg(
+                    handle_client_msg(
                         &state_for_session,
                         &mut current_room,
-                        &mut username,
-                        &mut outfit,
+                        &mut card,
                         player_id,
                         client_msg,
-                        &game_outbound_tx_for_session,
+                        &links,
                     )
                     .await;
-                    if !keep_running {
-                        break;
-                    }
                 }
                 RtcCmd::Shutdown => break,
             }
@@ -414,14 +414,13 @@ async fn negotiate(
     }));
 
     let max_message_bytes = state.max_message_bytes;
-    let game_outbound_rx_for_dc = Arc::clone(&game_outbound_rx);
     let rtc_cmd_tx_for_dc = rtc_cmd_tx.clone();
     peer_connection.on_data_channel(Box::new(move |dc| {
         let label = dc.label().to_string();
         if label != "control" && label != "game" {
             return Box::pin(async {});
         }
-        let game_outbound_rx_for_msg = Arc::clone(&game_outbound_rx_for_dc);
+        let outbound = Arc::clone(&outbound);
         let rtc_cmd_tx_for_msg = rtc_cmd_tx_for_dc.clone();
 
         Box::pin(async move {
@@ -453,18 +452,14 @@ async fn negotiate(
                 })
             }));
 
-            if label == "game" {
-                let mut maybe_rx = game_outbound_rx_for_msg.lock().await;
-                if let Some(mut rx) = maybe_rx.take() {
-                    let dc_for_send = Arc::clone(&dc);
-                    tokio::spawn(async move {
-                        while let Some(payload) = rx.recv().await {
-                            if dc_for_send.send(&payload).await.is_err() {
-                                break;
-                            }
-                        }
-                    });
-                }
+            let mut waiting = outbound.lock().await;
+            let queue = if label == "control" {
+                waiting.0.take()
+            } else {
+                waiting.1.take()
+            };
+            if let Some(queue) = queue {
+                tokio::spawn(forward(dc, queue, label == "game"));
             }
         })
     }));
@@ -509,124 +504,103 @@ async fn negotiate(
     ))
 }
 
-async fn handle_client_msg(
-    state: &Arc<AppState>,
-    current_room: &mut Option<Arc<crate::room::RoomHandle>>,
-    username: &mut String,
-    outfit: &mut Outfit,
-    player_id: PlayerId,
-    msg: ClientMsg,
-    outbound_tx: &mpsc::Sender<Bytes>,
-) -> bool {
-    match msg {
-        ClientMsg::Hello {
-            username: requested_name,
-            look,
-            color,
-        } => {
-            if requested_name.is_empty() {
-                return true;
-            }
-            *outfit = Outfit::new(look, color);
-            if let Some(room) = current_room.as_ref() {
-                room.rename(player_id, requested_name.clone()).await;
-                room.set_outfit(player_id, *outfit).await;
-            }
-            *username = requested_name;
-            true
+async fn forward(dc: Arc<RTCDataChannel>, mut queue: mpsc::Receiver<Bytes>, may_skip: bool) {
+    while let Some(payload) = queue.recv().await {
+        if may_skip && dc.buffered_amount().await > MAX_UNSENT_BYTES {
+            continue;
         }
-        ClientMsg::JoinRoom { room_id, map } => {
-            let room_ref = room_id.unwrap_or_else(|| DEFAULT_ROOM_ID.to_string());
-            let map_name = map.unwrap_or_else(|| DEFAULT_MAP_NAME.to_string());
-            let Some(game_map) = load_map(&state.map_dir, &map_name) else {
-                warn!(
-                    player_id = player_id.0,
-                    room_ref, "join rejected: room map unavailable"
-                );
-                return true;
-            };
-            let config = RoomConfig {
-                name: room_ref.clone(),
-                max_players: state.max_players_per_room,
-                tick_rate: crate::constants::TICK_RATE_HZ,
-            };
-            let Ok(target_room) = state
-                .room_manager
-                .get_or_create_room(config, game_map)
-                .await
-            else {
-                warn!(
-                    player_id = player_id.0,
-                    room_ref, "join rejected: room create failed"
-                );
-                return true;
-            };
-
-            match state
-                .room_manager
-                .join_room(
-                    player_id,
-                    username.clone(),
-                    Arc::clone(&target_room),
-                    outbound_tx.clone(),
-                )
-                .await
-            {
-                Ok(success) => {
-                    if outbound_tx.try_send(success.room_state).is_err() {
-                        return false;
-                    }
-                    success.room.set_outfit(player_id, *outfit).await;
-                    *current_room = Some(success.room);
-                    true
-                }
-                Err(rejection) => {
-                    let _ = outbound_tx.try_send(rejection);
-                    true
-                }
-            }
-        }
-        ClientMsg::Input {
-            seq,
-            key_up,
-            key_down,
-            key_left,
-            key_right,
-            mouse_down,
-            weapon_switch,
-            weapon_scroll,
-            aim_angle,
-            facing_left,
-        } => {
-            let Some(room) = current_room.as_ref() else {
-                return true;
-            };
-            let input = PlayerInput {
-                key_up,
-                key_down,
-                key_left,
-                key_right,
-                mouse_down,
-                weapon_switch: WeaponId::try_from(weapon_switch).ok(),
-                weapon_scroll: weapon_scroll as i8,
-                aim_angle,
-                facing_left,
-            };
-            room.set_input(player_id, seq, input);
-            true
-        }
-        ClientMsg::MatchCmd(cmd) => {
-            if let Some(room) = current_room.as_ref() {
-                room.match_command(player_id, cmd);
-            }
-            true
-        }
-        ClientMsg::Ping { client_time_ms } => {
-            let server_time_ms = state.started_at.elapsed().as_millis() as u64;
-            let _ = outbound_tx.try_send(Bytes::from(encode_pong(client_time_ms, server_time_ms)));
-            true
+        if dc.send(&payload).await.is_err() {
+            break;
         }
     }
+}
+
+async fn handle_client_msg(
+    state: &Arc<AppState>,
+    current_room: &mut Option<Arc<RoomHandle>>,
+    card: &mut PlayerCard,
+    player_id: PlayerId,
+    msg: ClientMsg,
+    links: &Links,
+) {
+    match msg {
+        ClientMsg::JoinRoom {
+            room_id,
+            map,
+            version,
+        } => {
+            let room_ref = room_id.unwrap_or_else(|| DEFAULT_ROOM_ID.to_string());
+            let map_name = map.unwrap_or_else(|| DEFAULT_MAP_NAME.to_string());
+            match join_room(state, player_id, card, links, version, &room_ref, &map_name).await {
+                Ok(room) => *current_room = Some(room),
+                Err(reason) => {
+                    warn!(player_id = player_id.0, room_ref, reason, "join rejected");
+                    let rejection = encode_join_rejected(&reason);
+                    let _ = links.control.send(Bytes::from(rejection)).await;
+                }
+            }
+        }
+        ClientMsg::Ping { client_time_ms } => {
+            let pong = encode_pong(client_time_ms);
+            let _ = links.game.try_send(Bytes::from(pong));
+        }
+        ClientMsg::Inputs(_) => {
+            if let Some(room) = current_room {
+                room.deliver_or_drop(player_id, msg);
+            }
+        }
+        ClientMsg::Hello { .. } | ClientMsg::MatchCmd(_) => {
+            if let ClientMsg::Hello {
+                username,
+                look,
+                color,
+            } = &msg
+            {
+                if username.is_empty() {
+                    return;
+                }
+                *card = PlayerCard {
+                    username: username.clone(),
+                    look: *look,
+                    color: *color,
+                };
+            }
+            if let Some(room) = current_room {
+                room.deliver(player_id, msg).await;
+            }
+        }
+    }
+}
+
+async fn join_room(
+    state: &AppState,
+    player_id: PlayerId,
+    card: &PlayerCard,
+    links: &Links,
+    version: u8,
+    room_ref: &str,
+    map_name: &str,
+) -> Result<Arc<RoomHandle>, String> {
+    if version != PROTOCOL_VERSION {
+        return Err(OLD_PAGE.to_string());
+    }
+    let map = load_map(&state.map_dir, map_name).ok_or("the server does not have this map")?;
+    let config = RoomConfig {
+        name: room_ref.to_string(),
+        max_players: state.max_players_per_room,
+        tick_rate: crate::constants::TICK_RATE_HZ,
+    };
+    let room = state
+        .room_manager
+        .get_or_create_room(config, map)
+        .await
+        .map_err(|err| err.to_string())?;
+    state
+        .room_manager
+        .join_room(player_id, card.clone(), &room, links.clone())
+        .await
+        .map_err(|err| err.reason().to_string())?;
+    Ok(room)
 }
 
 fn load_map(map_dir: &Path, map_name: &str) -> Option<GameMap> {

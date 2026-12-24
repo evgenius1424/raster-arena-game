@@ -1,12 +1,14 @@
 mod json;
 mod recipe;
 
+use serde::{Deserialize, Serialize};
+
 pub use recipe::{Loadout, Mode, Recipe, Rules, DRAIN_HP_PER_S};
 
 const LOOK_LIMIT: u8 = 8;
 const COLOR_COUNT: u8 = 6;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
     Warmup,
     Countdown,
@@ -15,20 +17,20 @@ pub enum Phase {
     Ended,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Winner {
     Player(u64),
     Team(u8),
     Draw,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outfit {
     pub look: Option<u8>,
     pub color: Option<u8>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entry {
     pub id: u64,
     pub name: String,
@@ -42,6 +44,7 @@ pub struct Entry {
     pub outfit: Outfit,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Match {
     recipe: Recipe,
     phase: Phase,

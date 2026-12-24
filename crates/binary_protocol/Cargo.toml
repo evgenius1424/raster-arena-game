@@ -9,9 +9,9 @@ crate-type = ["rlib"]
 [features]
 default = []
 wasm = ["dep:wasm-bindgen", "dep:js-sys"]
-server = ["dep:bytes"]
 
 [dependencies]
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+serde = { version = "1", features = ["derive"] }
 wasm-bindgen = { version = "0.2", optional = true }
 js-sys = { version = "0.3", optional = true }
-bytes = { version = "1", optional = true }

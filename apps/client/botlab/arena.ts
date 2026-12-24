@@ -78,7 +78,7 @@ export function createArena({ mapText, seed = 1 }: { mapText: string; seed?: num
 
     function record(event: SimEvent) {
         if (event.type === 'projectile_spawn') Projectiles.spawnFromEvent(event)
-        else if (event.type === 'projectile_remove') Projectiles.remove(event.id)
+        else if (event.type === 'explosion') Projectiles.remove(event.id)
         else if (event.type === 'damage') recordDamage(event)
     }
 

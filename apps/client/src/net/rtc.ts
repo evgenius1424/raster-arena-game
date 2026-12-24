@@ -8,6 +8,7 @@ let iceServersFetchedAt = 0
 
 export interface Channel {
     readonly readyState: RTCDataChannelState
+    readonly bufferedAmount?: number
     send(bytes: Uint8Array<ArrayBuffer>): void
     close(): void
     addEventListener(type: 'message', listener: (event: MessageEvent) => void): void

@@ -5,7 +5,7 @@ edition = "2021"
 
 [dependencies]
 axum = "0.7"
-binary_protocol = { path = "../../crates/binary_protocol", features = ["server"] }
+binary_protocol = { path = "../../crates/binary_protocol" }
 bytes = "1"
 game_sim = { path = "../../crates/game_sim" }
 physics_core = { path = "../../crates/physics_core" }

@@ -5,8 +5,9 @@ use crate::game::WeaponId;
 use physics_core::constants::{BFG_INITIAL_DELAY, PLAYER_HALF_H, TILE_H, TILE_W, WEAPON_RESPAWN};
 use physics_core::tilemap::{FlatTileMap, Tile, TileMap};
 use rand::Rng;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ItemKind {
     Health5,
     Health25,
@@ -82,7 +83,7 @@ pub struct GameMap {
     pub name: String,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct MapItem {
     pub kind: ItemKind,
     pub row: i32,

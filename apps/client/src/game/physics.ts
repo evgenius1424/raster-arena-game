@@ -49,7 +49,6 @@ const runtime = {
     alpha: 1,
     kernel: new module.WasmPhysicsKernel(),
     map: null as WasmMap | null,
-    scratchInput: new module.WasmPlayerInput(),
     scratchOutput: new Float32Array(PLAYER_EXPORT_LEN),
     scratchStatus: new Int32Array(8 + 2 * module.get_weapon_count()),
     rayTracer: new module.WasmRayTracer(),
@@ -95,16 +94,6 @@ export const Physics = {
 
     getTickMs() {
         return runtime.tickMs
-    },
-
-    stepPlayers(players: Player[], ticks = 1) {
-        if (!runtime.map) return
-        let remaining = Math.max(0, ticks | 0)
-        while (remaining-- > 0) {
-            for (const player of players) {
-                stepPlayer(player)
-            }
-        }
     },
 
     getAlpha() {
@@ -295,15 +284,6 @@ function entryOf(player: Player) {
         runtime.playerStates.set(player.id, entry)
     }
     return entry
-}
-
-function stepPlayer(player: Player) {
-    const entry = syncedEntry(player)
-    runtime.scratchInput.set(player.keyUp, player.keyDown, player.keyLeft, player.keyRight)
-    runtime.kernel.step_player(entry.state, runtime.scratchInput, runtime.map!)
-
-    entry.state.export_to_host(runtime.scratchOutput)
-    applyOutput(player, entry.mirror, runtime.scratchOutput)
 }
 
 function createEntry(player: Player) {

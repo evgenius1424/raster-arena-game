@@ -1,6 +1,8 @@
+use serde::{Deserialize, Serialize};
+
 const MINUTE_MS: u64 = 60_000;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mode {
     Practice,
     Ffa,
@@ -26,7 +28,7 @@ pub struct Rules {
     pub rounds: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Recipe {
     pub mode: Mode,
     pub time_limit_ms: u64,

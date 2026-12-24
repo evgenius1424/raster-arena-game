@@ -8,7 +8,7 @@ use crate::constants::{
 use crate::tilemap::{Tile, TileMap};
 use crate::types::{trunc_i32, PlayerInput, PlayerState};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Contacts {
     pub floor: bool,
     pub ceiling: bool,

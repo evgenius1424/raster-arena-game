@@ -1,14 +1,11 @@
 import { LEVELS } from '../bot/levels'
 import { Settings } from '../core/settings'
 import { Render } from '../render'
-import { TUNING_PROFILES } from '../net/tuning'
 import { PROFILES, quality, setQuality, type QualityProfile } from '../render/quality'
-import type { NetworkClient } from '../net/client'
 import type { Control, DevSection } from '../ui/devPanel'
 import { isShakeEnabled, setShakeEnabled } from '../render/camera'
 
 interface DevHooks {
-    network: NetworkClient
     autopilot(): string
     setAutopilot(level: string): void
     netStats(): boolean
@@ -18,7 +15,6 @@ interface DevHooks {
 const AUTOPILOT_LEVELS = ['off', ...LEVELS.map((level) => level.id)]
 
 export function devSections({
-    network,
     autopilot,
     setAutopilot,
     netStats,
@@ -70,23 +66,6 @@ export function devSections({
                     'Linear fade',
                     () => Settings.railProgressiveAlpha,
                     (v) => Settings.setRailProgressiveAlpha(v),
-                ),
-            ],
-        },
-        {
-            title: 'Network',
-            visible: () => network.isActive(),
-            controls: [
-                toggle(
-                    'Adaptive tuning',
-                    () => network.playback.autoTune,
-                    (v) => network.playback.setAutoTune(v),
-                ),
-                choice(
-                    'Profile',
-                    TUNING_PROFILES,
-                    () => network.playback.profile,
-                    (name) => network.playback.setProfile(name),
                 ),
             ],
         },

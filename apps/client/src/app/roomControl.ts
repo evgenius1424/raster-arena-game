@@ -10,7 +10,7 @@ import {
     readRoomParams,
     type RoomParams,
 } from '../net/p2p/room'
-import type { NetworkClient, Predictor } from '../net/client'
+import type { NetworkClient } from '../net/client'
 import type { HostSession } from '../net/host/hostSession'
 import type { HostRecipe } from '../net/host/hostSim'
 import type { RoomInfo } from '../ui/menu/types'
@@ -35,18 +35,17 @@ type RoomAddress = Pick<RoomParams, 'via' | 'code' | 'mode' | 'mapName'>
 
 interface RoomControlOptions {
     network: NetworkClient
-    predict: Predictor
     botLevel(): string
 }
 
-export function createRoomControl({ network, predict, botLevel }: RoomControlOptions) {
+export function createRoomControl({ network, botLevel }: RoomControlOptions) {
     const active = {
         room: null as ActiveRoom | null,
         session: null as HostSession | null,
         moved: false,
         mapName: null as string | null,
     }
-    const botPeers = createBotPeers({ openLink: openBotLink, predict, level: botLevel })
+    const botPeers = createBotPeers({ openLink: openBotLink, level: botLevel })
     const botFill = { target: readBotFill(), adding: false }
     let pendingRecipe: HostRecipe | null = null
     setInterval(syncBotFill, BOT_FILL_CHECK_MS)
