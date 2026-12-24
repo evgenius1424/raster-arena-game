@@ -14,10 +14,6 @@ export interface PlayOptions {
     delay?: number
 }
 
-interface EngineOptions {
-    flat?: boolean
-}
-
 export type Engine = ReturnType<typeof createEngine>
 
 const MAX_VOICES = 32
@@ -75,7 +71,7 @@ interface LatePlay {
     until: number
 }
 
-export function createEngine(initialTheme: ThemePack, options: EngineOptions = {}) {
+export function createEngine(initialTheme: ThemePack) {
     const worker = new Worker(new URL('./studioWorker.ts', import.meta.url), { type: 'module' })
     let theme = initialTheme
     const state = {
@@ -217,7 +213,7 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         if (!ctx || !wet) return
         const { room } = theme
         post({ type: 'room', round, key: ROOM_KEY, room, rate: ctx.sampleRate, urgent: true })
-        wet.gain.value = options.flat ? 0 : room.level
+        wet.gain.value = room.level
     }
 
     function loadRecordings() {
@@ -475,7 +471,6 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
     // The result is one shared object, valid until the next call.
     function placementOf(at: Point, reach: number): Placement {
         const { placement, listener, grid, field } = state
-        if (options.flat) return Object.assign(placement, CENTRED, { wet: 0 })
         return place(listener, at, reach, grid, field, placement)
     }
 

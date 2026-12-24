@@ -42,7 +42,6 @@ interface SoundProjectile {
 
 const VOLUME_KEY = 'volume'
 const DEFAULT_VOLUME = 0.7
-const params = new URLSearchParams(location.search)
 
 const FIRE: Record<number, SoundId> = {
     0: 'melee',
@@ -116,9 +115,7 @@ interface Shaft {
     player: SoundPlayer
 }
 
-const engine = createEngine(activeTheme, {
-    flat: params.get('mix') === 'flat',
-})
+const engine = createEngine(activeTheme)
 
 const state = {
     volume: readVolume(),
@@ -132,7 +129,7 @@ const state = {
     shafts: [] as Shaft[],
     players: [] as SoundPlayer[],
     lastFrame: 0,
-    ambience: params.get('ambience') !== '0',
+    ambience: new URLSearchParams(location.search).get('ambience') !== '0',
 }
 
 engine.setVolume(state.volume)
