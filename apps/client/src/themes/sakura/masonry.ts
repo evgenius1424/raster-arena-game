@@ -20,7 +20,7 @@ export function paintStonework(ctx: Ctx, map: MapGrid, rng: Rng) {
     for (const { row, from, to } of solidRuns(map)) {
         const end = (to + 1) * w
         rect(ctx, MORTAR, from * w, row * h, end - from * w, h)
-        for (let x = from * w; x < end; ) {
+        for (let x = from * w; x < end;) {
             const width = end - x < 44 ? end - x : 18 + Math.floor(rng() * 20)
             paintStone(ctx, x, row * h, width, h, rng)
             x += width

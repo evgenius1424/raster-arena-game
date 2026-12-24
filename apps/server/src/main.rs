@@ -15,6 +15,7 @@ use axum::extract::{ConnectInfo, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
+use axum::serve::ListenerExt;
 use axum::Router;
 use bytes::{Bytes, BytesMut};
 use rtc::ice::mdns::MulticastDnsMode;
@@ -129,12 +130,13 @@ async fn main() -> std::io::Result<()> {
     let addr = format!("0.0.0.0:{port}");
     info!("listening on {addr}");
 
-    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    let listener = tokio::net::TcpListener::bind(&addr)
+        .await?
+        .tap_io(|stream| drop(stream.set_nodelay(true)));
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .tcp_nodelay(true)
     .await
 }
 

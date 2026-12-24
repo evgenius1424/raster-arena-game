@@ -69,7 +69,7 @@ export function paintTier(ctx: Ctx, bowl: Bowl, crowd: Crowd, tier: Tier, rng: R
         fill(ctx, row % 2 ? '#161e37' : '#19223d', band(level, level + pitch * 2.2))
         line(ctx, '#263050', edge(level + pitch * 0.92), 0.5)
         const stairs = aisles.map((at) => stair(at, row))
-        for (let x = (row % 2) * person; x < w + person; ) {
+        for (let x = (row % 2) * person; x < w + person;) {
             const size = near(x)
             const step = person * 1.72 * size
             const at = x + (rng() - 0.5) * person * 0.5

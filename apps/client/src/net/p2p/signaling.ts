@@ -2,8 +2,7 @@ const EXCHANGE_TIMEOUT_MS = 15000
 const REPEAT_OFFER_MS = 1000
 
 export type SignalMessage =
-    | { type: 'offer' | 'answer'; id: string; sdp: string }
-    | { type: 'hosting' | 'moved' }
+    { type: 'offer' | 'answer'; id: string; sdp: string } | { type: 'hosting' | 'moved' }
 
 export interface SignalTransport {
     post(message: SignalMessage): void

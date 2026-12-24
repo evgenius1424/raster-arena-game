@@ -29,7 +29,7 @@ export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng, density: number) 
             const end = (col + 1) * w
             rect(ctx, W.mortar, start, row * h, end - start, h)
             for (const half of [0, h / 2])
-                for (let x = start; x < end; ) {
+                for (let x = start; x < end;) {
                     const width = end - x < 25 ? end - x : Math.floor(11 + rng() * 14)
                     stone(ctx, x, row * h + half, width, h / 2, rng)
                     x += width

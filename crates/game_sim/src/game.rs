@@ -1,4 +1,4 @@
-use rand::Rng;
+use rand::RngExt;
 
 use crate::constants::{
     ARMOR_ABSORPTION, BOOST_DURATION, BOOST_MULTIPLIER, DAMAGE, FIRE_RATE, GAUNTLET_PLAYER_RADIUS,
@@ -113,7 +113,7 @@ pub fn try_fire(
             let (x, y) = fire_origin(map, player);
             let mut rng = dice.roll(player.id);
             for _ in 0..SHOTGUN_PELLETS {
-                let angle = player.aim_angle + (rng.gen::<f32>() - 0.5) * SHOTGUN_SPREAD;
+                let angle = player.aim_angle + (rng.random::<f32>() - 0.5) * SHOTGUN_SPREAD;
                 let trace = physics_core::weapon::ray_trace(map, x, y, angle, SHOTGUN_RANGE);
                 hitscan_actions.push(HitAction::Hitscan {
                     attacker_id: player.id,

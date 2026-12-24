@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::game::WeaponId;
 use physics_core::constants::{BFG_INITIAL_DELAY, PLAYER_HALF_H, TILE_H, TILE_W, WEAPON_RESPAWN};
 use physics_core::tilemap::{FlatTileMap, Tile, TileMap};
-use rand::Rng;
+use rand::{Rng, RngExt};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,7 +139,7 @@ impl GameMap {
         } else {
             ranked.len().div_ceil(2)
         };
-        (choices > 0).then(|| ranked[rng.gen_range(0..choices as u32) as usize].1)
+        (choices > 0).then(|| ranked[pick_below(choices as u32, rng) as usize].1)
     }
 
     pub fn take_items(&mut self) -> Vec<MapItem> {
@@ -199,10 +199,24 @@ fn parse_map(map_text: &str, map_name: &str) -> GameMap {
     }
 }
 
+// Own code, because a new `rand` may pick other spawns from the same seed. That would break
+// shared frag links and matches between two versions of the game.
+fn pick_below<R: Rng + ?Sized>(count: u32, rng: &mut R) -> u32 {
+    let limit = (count << count.leading_zeros()) - 1;
+    loop {
+        let wide = rng.random::<u32>() as u64 * count as u64;
+        if wide as u32 <= limit {
+            return (wide >> 32) as u32;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::parse_map;
+    use super::{parse_map, pick_below};
     use physics_core::tilemap::TileMap;
+    use rand::SeedableRng;
+    use rand_chacha::ChaCha8Rng;
 
     const STOCK_MAPS: [&str; 6] = [
         include_str!("../../../apps/client/public/maps/crucible.txt"),
@@ -212,6 +226,12 @@ mod tests {
         include_str!("../../../apps/client/public/maps/overlook.txt"),
         include_str!("../../../apps/client/public/maps/caldera.txt"),
     ];
+
+    #[test]
+    fn a_seed_always_picks_the_same_spawn() {
+        let picks = (0..12).map(|seed| pick_below(12, &mut ChaCha8Rng::seed_from_u64(seed)));
+        assert!(picks.eq([8, 6, 2, 1, 8, 2, 3, 1, 3, 6, 4, 4]));
+    }
 
     #[test]
     fn stock_map_spawns_stand_on_solid_ground_with_headroom() {

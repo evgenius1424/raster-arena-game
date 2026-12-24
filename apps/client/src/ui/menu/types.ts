@@ -2,15 +2,7 @@ import type { ReactNode } from 'react'
 import type { Outfit } from '../../core/playerOutfit'
 
 export type Page =
-    | 'root'
-    | 'look'
-    | 'theme'
-    | 'map'
-    | 'mode'
-    | 'level'
-    | 'settings'
-    | 'controls'
-    | 'name'
+    'root' | 'look' | 'theme' | 'map' | 'mode' | 'level' | 'settings' | 'controls' | 'name'
 
 export type RoomInfo = {
     role: 'host' | 'guest' | 'member'

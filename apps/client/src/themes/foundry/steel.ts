@@ -17,7 +17,7 @@ export function paintSteel(ctx: Ctx, map: MapGrid, rng: Rng) {
     const { tileW: w, tileH: h } = map
     for (const { row, from, to } of solidRuns(map)) {
         const end = (to + 1) * w
-        for (let x = from * w; x < end; ) {
+        for (let x = from * w; x < end;) {
             const left = end - x
             const width = left < 40 ? left : Math.floor(18 + rng() * 22)
             plate(ctx, x, row * h, width, h, rng)

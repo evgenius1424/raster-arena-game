@@ -5,7 +5,7 @@ use binary_protocol::MatchCmd;
 use match_rules::{Mode, Phase, Winner};
 use physics_core::constants::{MAX_AMMO, MAX_ARMOR, MEGA_HEALTH, TICK_RATE_HZ};
 use physics_core::types::PlayerState;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
 use crate::{GameMap, PlayerId, PlayerInput, Sim, SimConfig, SimEvent, WeaponId};
@@ -89,15 +89,15 @@ fn change_crowd(
     seen: &mut Seen,
 ) {
     let ids = ids(sims[0]);
-    if ids.len() < 2 || rng.gen_ratio(1, 200) {
+    if ids.len() < 2 || rng.random_ratio(1, 200) {
         let id = PlayerId(*next_id);
         *next_id += 1;
         sims.iter_mut().for_each(|sim| {
             let _ = sim.join(id, "p");
         });
     }
-    if ids.len() > 2 && rng.gen_ratio(1, 300) {
-        let id = ids[rng.gen_range(0..ids.len())];
+    if ids.len() > 2 && rng.random_ratio(1, 300) {
+        let id = ids[rng.random_range(0..ids.len())];
         let owned = |sim: &Sim| {
             sim.projectiles()
                 .iter()
@@ -110,9 +110,9 @@ fn change_crowd(
         });
     }
     for &id in &ids {
-        let command = if rng.gen_ratio(1, 20) {
-            MatchCmd::Ready(rng.gen_ratio(9, 10))
-        } else if rng.gen_ratio(1, 4_000) {
+        let command = if rng.random_ratio(1, 20) {
+            MatchCmd::Ready(rng.random_ratio(9, 10))
+        } else if rng.random_ratio(1, 4_000) {
             recipe(mode)
         } else {
             continue;
@@ -121,9 +121,9 @@ fn change_crowd(
             sim.match_command(PlayerId(id), &command);
         }
     }
-    if rng.gen_ratio(1, 10) {
+    if rng.random_ratio(1, 10) {
         let id = PlayerId(ids.first().copied().unwrap_or(1));
-        let weapon = WeaponId::try_from(rng.gen_range(0..9)).unwrap();
+        let weapon = WeaponId::try_from(rng.random_range(0..9)).unwrap();
         if sims[0].player_state(id).is_some_and(|player| !player.dead) {
             sims.iter_mut().for_each(|sim| sim.equip(id, weapon));
         }
@@ -131,18 +131,18 @@ fn change_crowd(
 }
 
 fn change_input(input: &mut PlayerInput, rng: &mut ChaCha8Rng) {
-    input.weapon_switch = rng.gen_ratio(1, 40).then(|| rng.gen_range(0..12));
-    input.weapon_scroll = if rng.gen_ratio(1, 60) { 1 } else { 0 };
-    if !rng.gen_ratio(1, 15) {
+    input.weapon_switch = rng.random_ratio(1, 40).then(|| rng.random_range(0..12));
+    input.weapon_scroll = if rng.random_ratio(1, 60) { 1 } else { 0 };
+    if !rng.random_ratio(1, 15) {
         return;
     }
-    input.key_up = rng.gen();
-    input.key_down = rng.gen_ratio(1, 4);
-    input.key_left = rng.gen();
-    input.key_right = rng.gen();
-    input.mouse_down = rng.gen_ratio(3, 4);
-    input.facing_left = rng.gen();
-    input.aim_angle = rng.gen_range(-3.2..3.2);
+    input.key_up = rng.random();
+    input.key_down = rng.random_ratio(1, 4);
+    input.key_left = rng.random();
+    input.key_right = rng.random();
+    input.mouse_down = rng.random_ratio(3, 4);
+    input.facing_left = rng.random();
+    input.aim_angle = rng.random_range(-3.2..3.2);
 }
 
 fn check(before: &Before, sim: &Sim, events: &[SimEvent], seen: &mut Seen) {

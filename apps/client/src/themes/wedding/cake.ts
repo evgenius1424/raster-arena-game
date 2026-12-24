@@ -56,7 +56,7 @@ export function paintCake(ctx: Ctx, map: MapGrid, rng: Rng) {
 
 function paintCourse(ctx: Ctx, from: number, end: number, y: number, h: number, rng: Rng) {
     rect(ctx, '#6e472f', from, y, end - from, h)
-    for (let x = from; x < end; ) {
+    for (let x = from; x < end;) {
         const width = end - x < 54 ? end - x : 24 + Math.floor(rng() * 24)
         ctx.save()
         ctx.translate(x, y)
@@ -272,7 +272,7 @@ function paintIcing(ctx: Ctx, map: MapGrid, rng: Rng) {
         const y = row * h
         const [left, right] = [from * w, (to + 1) * w]
         const drips: [number, number, number][] = []
-        for (let x = left; x < right - 1; ) {
+        for (let x = left; x < right - 1;) {
             const width = Math.min(right - x, 5 + rng() * 4)
             const long = rng() < 0.3 ? 4 + rng() * 3 : 1 + rng() * 2
             drips.push([x, right - x - width < 4 ? right - x : width, long])

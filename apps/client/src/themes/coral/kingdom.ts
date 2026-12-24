@@ -147,7 +147,7 @@ function paintShafts(ctx: Ctx, w: number, h: number, x: number, rng: Rng) {
 }
 
 function crags(ctx: Ctx, w: number, base: number, rise: number, color: string, rng: Rng) {
-    for (let x = -30; x < w + 30; ) {
+    for (let x = -30; x < w + 30;) {
         const width = rise * (0.3 + rng() * 0.5)
         const tall = rise * (0.3 + rng() * 0.7)
         const steps = 5
@@ -175,7 +175,7 @@ function crags(ctx: Ctx, w: number, base: number, rise: number, color: string, r
 
 function skyline(ctx: Ctx, w: number, base: number, u: number, color: string, rng: Rng) {
     rect(ctx, color, 0, base - 4 * u, w, base)
-    for (let x = -10; x < w + 20; ) {
+    for (let x = -10; x < w + 20;) {
         const half = (3 + rng() * 5) * u
         const tall = (16 + rng() * 44) * u
         const top = base - tall
