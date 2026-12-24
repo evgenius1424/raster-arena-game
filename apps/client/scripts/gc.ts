@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
+import { createInterface } from 'node:readline'
 import { parseArgs } from 'node:util'
 import { build, preview } from 'vite'
 
@@ -68,8 +69,11 @@ const url = `${server.resolvedUrls!.local[0]}?${options.query}`
 const seconds = Number(options.seconds)
 
 console.log(options.query)
-printFrames(await inMatch(measureFrames))
-const bytes = printAllocations(await inMatch(sampleAllocations))
+const [frames, allocations] = options.hardware
+    ? [await inMatch(measureFrames), await inMatch(sampleAllocations)]
+    : await Promise.all([inMatch(measureFrames), inMatch(sampleAllocations)])
+printFrames(frames)
+const bytes = printAllocations(allocations)
 await server.close()
 if (options.limit && bytes > Number(options.limit)) {
     console.error(`more than the limit of ${options.limit} bytes per frame`)
@@ -79,18 +83,17 @@ process.exit(0)
 
 async function inMatch<T>(measure: (page: any, collections: Collection[]) => Promise<T>) {
     const collections: Collection[] = []
-    const browser = await chromium.launch({
+    const host = await chromium.launchServer({
         channel: options.channel,
         headless: !options.hardware,
         args: [...STEADY_ARGS, ...(options.hardware ? [] : SOFTWARE_ARGS)],
-        logger: {
-            isEnabled: () => true,
-            log: (_name: string, _severity: string, message: string | Error) => {
-                const [, thread, kind, ms] = COLLECTION.exec(String(message)) ?? []
-                if (thread) collections.push({ thread, kind, ms: Number(ms) })
-            },
-        },
     })
+    for (const output of [host.process().stdout, host.process().stderr])
+        createInterface(output).on('line', (line) => {
+            const [, thread, kind, ms] = COLLECTION.exec(line) ?? []
+            if (thread) collections.push({ thread, kind, ms: Number(ms) })
+        })
+    const browser = await chromium.connect(host.wsEndpoint())
     const page = await browser.newPage({ viewport: VIEWPORT })
     page.on('pageerror', (error: Error) => console.error('page error', error.message))
     await page.addInitScript(countFrames)
@@ -102,7 +105,7 @@ async function inMatch<T>(measure: (page: any, collections: Collection[]) => Pro
     void playAlong(page)
     await page.waitForTimeout(Number(options.warmup) * 1000)
     const result = await measure(page, collections)
-    await browser.close()
+    await host.close()
     return result
 }
 
