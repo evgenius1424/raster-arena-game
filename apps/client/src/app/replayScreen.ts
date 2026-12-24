@@ -5,7 +5,7 @@ import { Projectiles } from '../game/projectiles'
 import type { Replay } from '../game/replay'
 import { Render } from '../render'
 import { getView, setShot } from '../render/camera'
-import { resetClock, setClock } from '../render/clock'
+import { now, resetClock, setClock } from '../render/clock'
 import { createSimEvents, type SimEvents } from './simEvents'
 
 const MAX_FRAME_MS = 50
@@ -57,7 +57,7 @@ export function createReplayScreen({ localPlayer, onLeave }: ReplayScreenOptions
         state.replay = replay
         state.onEnd = onEnd
         state.last = state.behind = state.held = 0
-        state.clock = performance.now()
+        state.clock = now()
         state.phase = 'playing'
         state.events = createSimEvents({
             getPlayers: () => replay.cast,

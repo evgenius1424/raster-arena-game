@@ -28,8 +28,12 @@
 }
 
 .menu-root,
-.menu-root * {
-    cursor: none !important;
+:is(.ra-demo, .watching) #game canvas {
+    cursor: default;
+}
+
+.menu-root :is(button, [cmdk-item]) {
+    cursor: pointer;
 }
 
 .menu-root button {

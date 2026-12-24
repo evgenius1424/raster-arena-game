@@ -1,5 +1,13 @@
 import { Command } from 'cmdk'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import {
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type PointerEvent,
+    type ReactNode,
+} from 'react'
 import { MAX_NAME_LENGTH } from '../../core/playerName'
 import { Match } from '../../game/match'
 import { probeServer } from '../../net/transport'
@@ -138,11 +146,9 @@ export function Palette({ actions, close, play }: Props) {
         return () => window.clearTimeout(timer)
     }, [page, selected, actions])
 
-    const showsArena =
-        page === 'theme' || page === 'look' || ['look', 'color', 'theme', 'map'].includes(selected)
     return (
         <div
-            className={`pal-scrim${showsArena ? ' pal-clear' : ''}`}
+            className="pal-scrim"
             onMouseDown={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
@@ -164,6 +170,7 @@ export function Palette({ actions, close, play }: Props) {
                 value={selected}
                 onValueChange={setSelected}
                 onKeyDown={onKeyDown}
+                onPointerMoveCapture={ignoreStillPointer}
             >
                 <div className="pal-head">
                     {page !== 'root' && (
@@ -199,7 +206,7 @@ export function Palette({ actions, close, play }: Props) {
                         </Command.Group>
                     ))}
                 </Command.List>
-                <Footer page={page} row={row} demo={actions.isDemo()} />
+                <Footer page={page} row={row} demo={actions.isDemo()} back={back} />
             </Command>
         </div>
     )
@@ -300,7 +307,9 @@ function Controls() {
     )
 }
 
-function Footer({ page, row, demo }: { page: Page; row?: Row; demo: boolean }) {
+type FooterProps = { page: Page; row?: Row; demo: boolean; back(): void }
+
+function Footer({ page, row, demo, back }: FooterProps) {
     const enter =
         page === 'name'
             ? 'save'
@@ -325,16 +334,21 @@ function Footer({ page, row, demo }: { page: Page; row?: Row; demo: boolean }) {
                     {enter}
                 </span>
             )}
-            <span className="pal-foot-end">
+            <button className="pal-foot-end" tabIndex={-1} onClick={back}>
                 <Key>esc</Key>
                 {page !== 'root' ? 'back' : demo ? 'close' : 'resume'}
-            </span>
+            </button>
         </div>
     )
 }
 
 function Key({ children }: { children: ReactNode }) {
     return <kbd>{children}</kbd>
+}
+
+// Rows that scroll under a resting pointer must not take the selection from the keyboard.
+function ignoreStillPointer(e: PointerEvent) {
+    if (!e.movementX && !e.movementY) e.stopPropagation()
 }
 
 function arrow(key: string) {

@@ -1,6 +1,6 @@
 import { Mesh, MeshGeometry, RenderTexture, Shader, UniformGroup } from 'pixi.js'
 import { renderer, stage } from './app'
-import { now } from './clock'
+import { screenNow } from './clock'
 import { easeWipe } from './wipeEase'
 
 const WIPE_MS = 520
@@ -58,9 +58,9 @@ export function drawWipe() {
         cover.shown = true
         return
     }
-    cover.start ??= now()
+    cover.start ??= screenNow()
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const t = (now() - cover.start) / (still ? FADE_MS : WIPE_MS)
+    const t = (screenNow() - cover.start) / (still ? FADE_MS : WIPE_MS)
     if (t >= 1) return setCover(null)
     const { uniforms } = cover.style
     if (still) uniforms.uAlpha = 1 - t

@@ -123,6 +123,10 @@ export const Physics = {
         return ticks
     },
 
+    hold(timestamp: number) {
+        runtime.time = timestamp - runtime.alpha * runtime.tickMs
+    },
+
     setTickRateHz(tickRateHz: number) {
         const hz = Number(tickRateHz)
         if (!Number.isFinite(hz) || hz <= 0) return
