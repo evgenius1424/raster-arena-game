@@ -12,13 +12,14 @@ interface Flick {
 
 export class AimMotor {
     params!: BotParams
-    private move: Flick | null = null
+    private readonly move: Flick = { amplitude: 0.5, duration: 0, tick: 0 }
+    private moving = false
     private dwell = 0
 
     constructor(private readonly random: Rng) {}
 
     reset() {
-        this.move = null
+        this.moving = false
         this.dwell = 0
     }
 
@@ -27,19 +28,19 @@ export class AimMotor {
         let delta = targetSpeed * p.trackingGain
         const error = targetPitch - pitch
 
-        if (!this.move && this.dwell > 0) this.dwell--
-        if (!this.move && this.dwell === 0 && Math.abs(error) > p.aimSettle) {
-            this.move = this.plan(error)
+        if (!this.moving && this.dwell > 0) this.dwell--
+        if (!this.moving && this.dwell === 0 && Math.abs(error) > p.aimSettle) {
+            this.plan(error)
         }
 
-        if (this.move) {
+        if (this.moving) {
             const m = this.move
             m.tick++
             const now = minimumJerk(m.tick / m.duration)
             const before = minimumJerk((m.tick - 1) / m.duration)
             delta += m.amplitude * (now - before)
             if (m.tick >= m.duration) {
-                this.move = null
+                this.moving = false
                 this.dwell = p.correctionDelay
             }
         }
@@ -48,7 +49,7 @@ export class AimMotor {
         return clamp(delta, -p.aimMaxSpeed, p.aimMaxSpeed)
     }
 
-    plan(error: number): Flick {
+    plan(error: number) {
         const p = this.params
         const size = Math.abs(error)
         const gain =
@@ -56,7 +57,10 @@ export class AimMotor {
         const duration = Math.round(
             clamp(MIN_DURATION + 2.2 * Math.log2(1 + size / 0.04), MIN_DURATION, MAX_DURATION),
         )
-        return { amplitude: error * gain, duration, tick: 0 }
+        this.move.amplitude = error * gain
+        this.move.duration = duration
+        this.move.tick = 0
+        this.moving = true
     }
 }
 

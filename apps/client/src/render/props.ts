@@ -1,3 +1,4 @@
+import { hypot } from '../core/math'
 import type { Container, Sprite } from 'pixi.js'
 import { artSprite } from './textures'
 import { visualRandom } from './random'
@@ -61,7 +62,7 @@ export function blastProps(x: number, y: number, radius: number) {
     if (!quality.fx.props) return
     const time = now()
     for (const lamp of lamps) {
-        const d = Math.hypot(lamp.x - x, lamp.y - y)
+        const d = hypot(lamp.x - x, lamp.y - y)
         if (d < radius * 1.6) dip(lamp, time, 0.5 - (0.18 * d) / radius, 390)
     }
     for (const p of props) push(p, grid, x, y, radius * 1.8, radius / 64)
@@ -70,7 +71,8 @@ export function blastProps(x: number, y: number, radius: number) {
 export function nudgeProps(x: number, y: number) {
     if (!quality.fx.props) return
     const time = now()
-    for (const p of props) {
+    for (let i = 0; i < props.length; i++) {
+        const p = props[i]
         if (
             time < p.nextNudge ||
             Math.abs(x - p.x) > 30 ||
@@ -102,7 +104,8 @@ export function drawProps() {
         lamp.sprite.alpha = lamp.depth * remaining * remaining
     }
     const rain = activeTheme.weather && quality.fx.rain
-    for (const p of props) {
+    for (let i = 0; i < props.length; i++) {
+        const p = props[i]
         if (!quality.fx.props) p.angle = p.speed = 0
         else if (p.speed || p.angle) swing(p, dt)
         const a = p.angle + (rain && quality.fx.props ? 0.015 * Math.sin(time * 0.002 + p.x) : 0)

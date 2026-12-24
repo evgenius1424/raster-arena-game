@@ -3,6 +3,7 @@ import { Physics, PhysicsConstants } from '../src/game/physics'
 import { Player } from '../src/game/player'
 import { createSim } from '../src/game/sim'
 import { Projectiles } from '../src/game/projectiles'
+import { readEvents } from '../src/game/simRows'
 import { Bot, type BotOptions } from '../src/bot/bot'
 import type { SimEvent, SimEventOf } from '../src/net/protocol'
 import type { Point } from '../src/themes/types'
@@ -71,9 +72,10 @@ export function createArena({ mapText, seed = 1 }: { mapText: string; seed?: num
         arena.tick++
         for (const bot of arena.bots) bot.update(arena.players)
         for (const entry of arena.scripted) entry.script?.(entry.player, arena.tick)
-        for (const event of sim.step()) record(event)
-        Projectiles.update(1)
-        Map.setItemTimers(sim.itemTimers())
+        sim.step()
+        readEvents(sim.rows, record)
+        Projectiles.sync(sim.rows)
+        Map.syncItems(sim.rows)
     }
 
     function record(event: SimEvent) {
@@ -95,5 +97,6 @@ export function createArena({ mapText, seed = 1 }: { mapText: string; seed?: num
     }
 }
 
+export { readEvents }
 export { DEFAULT_PARAMS } from '../src/bot/params'
 export { createRecorder } from '../src/game/recorder'

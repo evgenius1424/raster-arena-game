@@ -1,10 +1,8 @@
 use binary_protocol::MatchCmd;
-use game_sim::map::MapItem;
 use game_sim::{GameMap, PlayerId, PlayerInput, Sim, SimConfig, WeaponId};
-use js_sys::Array;
 use wasm_bindgen::prelude::*;
 
-use crate::events::events_to_js;
+use crate::mirror::Mirror;
 use crate::{WasmPlayerState, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP};
 
 const MAX_PLAYERS: usize = 16;
@@ -12,6 +10,7 @@ const MAX_PLAYERS: usize = 16;
 #[wasm_bindgen]
 pub struct WasmSim {
     sim: Sim,
+    mirror: Mirror,
 }
 
 #[wasm_bindgen]
@@ -25,6 +24,7 @@ impl WasmSim {
         };
         Self {
             sim: Sim::new(GameMap::parse(map_text, map_name), config),
+            mirror: Mirror::default(),
         }
     }
 
@@ -70,9 +70,32 @@ impl WasmSim {
         self.sim.drive(player_id(id), input);
     }
 
-    pub fn step(&mut self) -> Array {
+    pub fn step(&mut self) {
         self.sim.advance();
-        events_to_js(&self.sim.take_events())
+    }
+
+    pub fn write_events(&mut self) -> usize {
+        self.mirror.write_events(self.sim.take_events())
+    }
+
+    pub fn events_ptr(&self) -> *const f64 {
+        self.mirror.events.as_ptr()
+    }
+
+    pub fn write_projectiles(&mut self) -> usize {
+        self.mirror.write_projectiles(self.sim.projectiles())
+    }
+
+    pub fn projectiles_ptr(&self) -> *const f64 {
+        self.mirror.projectiles.as_ptr()
+    }
+
+    pub fn write_items(&mut self) -> usize {
+        self.mirror.write_items(self.sim.items())
+    }
+
+    pub fn items_ptr(&self) -> *const f64 {
+        self.mirror.items.as_ptr()
     }
 
     pub fn read_player(&self, id: u32, out: &mut WasmPlayerState) -> bool {
@@ -81,10 +104,6 @@ impl WasmSim {
         };
         out.inner = state.clone();
         true
-    }
-
-    pub fn item_timers(&self) -> Vec<i32> {
-        item_timers(self.sim.items())
     }
 
     pub fn place(&mut self, id: u32, x: f32, y: f32) {
@@ -145,19 +164,6 @@ pub(crate) fn player_input(
         aim_angle,
         facing_left,
     }
-}
-
-pub(crate) fn item_timers(items: &[MapItem]) -> Vec<i32> {
-    items
-        .iter()
-        .map(|item| {
-            if item.active {
-                0
-            } else {
-                item.respawn_timer.max(1)
-            }
-        })
-        .collect()
 }
 
 fn player_id(id: u32) -> PlayerId {

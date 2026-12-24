@@ -1,4 +1,4 @@
-import type { Sprite } from 'pixi.js'
+import { hypot } from '../core/math'
 import { materialAt } from '../themes/materials'
 import type { Point, SolidGrid } from '../themes/types'
 
@@ -15,7 +15,6 @@ export interface MarkSlot extends Point {
     width: number
     height: number
     time: number
-    sprite?: Sprite
 }
 
 export interface Marks {
@@ -36,7 +35,7 @@ export function hitFace(
     const { tileW: w, tileH: h } = grid
     let best = reach + 0.001,
         found = false
-    const speed = Math.hypot(dx, dy) || 1
+    const speed = hypot(dx, dy) || 1
     for (
         let r = Math.max(0, Math.floor((y - reach) / h));
         r <= Math.min(grid.rows - 1, Math.floor((y + reach) / h));
@@ -58,7 +57,7 @@ export function hitFace(
                 const py = ny
                     ? (r + (ny > 0 ? 1 : 0)) * h
                     : Math.max(r * h, Math.min(y, (r + 1) * h))
-                const score = Math.hypot(x - px, y - py) + (0.001 * (nx * dx + ny * dy)) / speed
+                const score = hypot(x - px, y - py) + (0.001 * (nx * dx + ny * dy)) / speed
                 if (score >= best) continue
                 best = score
                 found = true

@@ -92,7 +92,7 @@ test('each strip has identical shape after the same travel at 30, 60 and 144 Hz'
 })
 
 test('corrections, removal and reuse cannot join disconnected positions', () => {
-    const slot = { id: null as number | null, sprite: { visible: true } } as Strip,
+    const slot = { id: null as number | null } as Strip,
         pool = [slot]
     advance(slot, 2, 'rocket', 0, 0, 4, 0, 0)
     advance(slot, 2, 'rocket', 5, 0, 4, 0, 25)
@@ -102,7 +102,7 @@ test('corrections, removal and reuse cannot join disconnected positions', () => 
     releaseMissing(pool)
     assert.equal(acquire(pool, 2), slot)
     releaseMissing(pool)
-    assert.equal(slot.sprite.visible, false)
+    assert.equal(slot.length, 0)
     assert.equal(slot.id, null)
     assert.equal(acquire(pool, 3), slot)
     advance(slot, 3, 'rocket', 605, 0, 4, 0, 60)

@@ -1,3 +1,4 @@
+import { hypot } from '../core/math'
 import type { Point, SolidTiles } from '../themes/types'
 
 export interface Pendulum extends Point {
@@ -19,7 +20,7 @@ export function push(
 ) {
     const dx = p.x - x,
         dy = p.y + p.length * 0.75 - y
-    const distance = Math.hypot(dx, dy)
+    const distance = hypot(dx, dy)
     if (distance >= radius || blocked(grid, x, y, dx, dy)) return
     p.speed += ((dx < 0 ? 1 : -1) * strength * (1 - distance / radius)) / p.weight
     // Bound the entire oscillation, including the next peak.

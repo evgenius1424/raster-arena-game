@@ -1,5 +1,5 @@
-mod events;
 mod host;
+mod mirror;
 mod replica;
 mod sim;
 
@@ -17,8 +17,8 @@ pub use binary_protocol::wasm::{
     wasm_decode_server_message, wasm_encode_hello, wasm_encode_join_room, wasm_encode_ping,
 };
 
-const PLAYER_EXPORT_LEN: usize = 10;
-const STATUS_EXPORT_LEN: usize = 8 + 2 * constants::WEAPON_COUNT;
+const PLAYER_ROW_LEN: usize = 21 + 2 * constants::WEAPON_COUNT;
+const FORECAST_STRIDE: usize = 5;
 const ROLLOUT_STRIDE: usize = 5;
 const KEY_UP: u8 = 1;
 const KEY_DOWN: u8 = 2;
@@ -43,14 +43,16 @@ impl WasmMap {
 #[wasm_bindgen]
 pub struct WasmPlayerState {
     pub(crate) inner: PlayerState,
+    row: [f64; PLAYER_ROW_LEN],
 }
 
 #[wasm_bindgen]
 impl WasmPlayerState {
     #[wasm_bindgen(constructor)]
-    pub fn new(id: u64) -> Self {
+    pub fn new(id: u32) -> Self {
         Self {
-            inner: PlayerState::new(id),
+            inner: PlayerState::new(id as u64),
+            row: [0.0; PLAYER_ROW_LEN],
         }
     }
 
@@ -83,98 +85,82 @@ impl WasmPlayerState {
         self.inner = other.inner.clone();
     }
 
-    pub fn aim_angle(&self) -> f32 {
-        self.inner.aim_angle
-    }
-
-    pub fn facing_left(&self) -> bool {
-        self.inner.facing_left
-    }
-
-    pub fn key_mask(&self) -> u8 {
+    pub fn write_row(&mut self) -> *const f64 {
         let p = &self.inner;
-        [
-            (p.key_up, KEY_UP),
-            (p.key_down, KEY_DOWN),
-            (p.key_left, KEY_LEFT),
-            (p.key_right, KEY_RIGHT),
-        ]
-        .iter()
-        .filter(|(pressed, _)| *pressed)
-        .fold(0, |mask, (_, bit)| mask | bit)
-    }
-
-    pub fn export_to_host(&self, out: &mut [f32]) {
-        if out.len() < PLAYER_EXPORT_LEN {
-            return;
+        let motion = [p.x, p.y, p.prev_x, p.prev_y, p.velocity_x, p.velocity_y];
+        let status = [
+            p.crouch as i32,
+            p.doublejump_countdown,
+            p.speed_jump,
+            p.is_on_ground() as i32,
+            p.health,
+            p.armor,
+            p.respawn_timer,
+            p.spawn_protection,
+            p.current_weapon,
+            p.fire_cooldown,
+            if p.boosted { p.boost_timer } else { 0 },
+            p.dead as i32,
+        ];
+        let values = (motion.iter().map(|v| *v as f64))
+            .chain(status.iter().map(|v| *v as f64))
+            .chain([
+                p.aim_angle as f64,
+                p.facing_left as u8 as f64,
+                key_mask(p) as f64,
+            ])
+            .chain(p.ammo.iter().map(|v| *v as f64))
+            .chain(p.weapons.iter().map(|v| *v as u8 as f64));
+        for (slot, value) in self.row.iter_mut().zip(values) {
+            *slot = value;
         }
-        out[0] = self.inner.x;
-        out[1] = self.inner.y;
-        out[2] = self.inner.prev_x;
-        out[3] = self.inner.prev_y;
-        out[4] = self.inner.velocity_x;
-        out[5] = self.inner.velocity_y;
-        out[6] = if self.inner.crouch { 1.0 } else { 0.0 };
-        out[7] = self.inner.doublejump_countdown as f32;
-        out[8] = self.inner.speed_jump as f32;
-        out[9] = if self.inner.is_on_ground() { 1.0 } else { 0.0 };
-    }
-
-    pub fn export_status(&self, out: &mut [i32]) {
-        if out.len() < STATUS_EXPORT_LEN {
-            return;
-        }
-        let p = &self.inner;
-        out[0] = p.health;
-        out[1] = p.armor;
-        out[2] = p.respawn_timer;
-        out[3] = p.spawn_protection;
-        out[4] = p.current_weapon;
-        out[5] = p.fire_cooldown;
-        out[6] = if p.boosted { p.boost_timer } else { 0 };
-        out[7] = p.dead as i32;
-        for weapon in 0..constants::WEAPON_COUNT {
-            out[8 + weapon] = p.ammo[weapon];
-            out[8 + constants::WEAPON_COUNT + weapon] = p.weapons[weapon] as i32;
-        }
+        self.row.as_ptr()
     }
 }
 
 #[wasm_bindgen]
-pub struct WasmPhysicsKernel;
+pub struct WasmRollout {
+    state: PlayerState,
+    keys: Vec<u8>,
+    out: Vec<f32>,
+}
 
 #[wasm_bindgen]
-impl WasmPhysicsKernel {
+impl WasmRollout {
     #[wasm_bindgen(constructor)]
-    pub fn new() -> Self {
-        Self
+    pub fn new(max_ticks: usize) -> Self {
+        Self {
+            state: PlayerState::new(0),
+            keys: vec![0; max_ticks],
+            out: vec![0.0; max_ticks * ROLLOUT_STRIDE],
+        }
     }
 
-    pub fn rollout(
-        &self,
-        state: &mut WasmPlayerState,
-        keys: &[u8],
-        map: &WasmMap,
-        out: &mut [f32],
-    ) -> usize {
-        let ticks = keys.len().min(out.len() / ROLLOUT_STRIDE);
-        for (tick, &mask) in keys.iter().take(ticks).enumerate() {
+    pub fn keys_ptr(&self) -> *const u8 {
+        self.keys.as_ptr()
+    }
+
+    pub fn out_ptr(&self) -> *const f32 {
+        self.out.as_ptr()
+    }
+
+    pub fn run(&mut self, start: &WasmPlayerState, ticks: usize, map: &WasmMap) {
+        self.state.clone_from(&start.inner);
+        let steps = self
+            .keys
+            .iter()
+            .zip(self.out.chunks_exact_mut(ROLLOUT_STRIDE));
+        for (&mask, out) in steps.take(ticks) {
             let input = PlayerInput {
                 key_up: mask & KEY_UP != 0,
                 key_down: mask & KEY_DOWN != 0,
                 key_left: mask & KEY_LEFT != 0,
                 key_right: mask & KEY_RIGHT != 0,
             };
-            step_player(&mut state.inner, input, &map.inner);
-            let p = &state.inner;
-            let base = tick * ROLLOUT_STRIDE;
-            out[base] = p.x;
-            out[base + 1] = p.y;
-            out[base + 2] = p.velocity_x;
-            out[base + 3] = p.velocity_y;
-            out[base + 4] = rollout_flags(p);
+            step_player(&mut self.state, input, &map.inner);
+            let p = &self.state;
+            out.copy_from_slice(&[p.x, p.y, p.velocity_x, p.velocity_y, rollout_flags(p)]);
         }
-        ticks
     }
 }
 
@@ -270,93 +256,65 @@ impl WasmWeaponKernel {
 }
 
 #[wasm_bindgen]
-pub struct WasmProjectile {
-    inner: Projectile,
-    exploded: bool,
-    explosion_x: f32,
-    explosion_y: f32,
+pub struct WasmForecast {
+    rows: Vec<f32>,
 }
 
 #[wasm_bindgen]
-impl WasmProjectile {
+impl WasmForecast {
     #[wasm_bindgen(constructor)]
-    pub fn new(
-        id: u64,
+    pub fn new(max_ticks: usize) -> Self {
+        Self {
+            rows: vec![0.0; max_ticks * FORECAST_STRIDE],
+        }
+    }
+
+    pub fn ptr(&self) -> *const f32 {
+        self.rows.as_ptr()
+    }
+
+    pub fn run(
+        &mut self,
         kind: u8,
         x: f32,
         y: f32,
         velocity_x: f32,
         velocity_y: f32,
-        owner_id: u64,
-    ) -> Self {
-        let proj_kind = ProjectileKind::from_u8(kind).unwrap_or(ProjectileKind::Rocket);
-        Self {
-            inner: Projectile::new(id, proj_kind, x, y, velocity_x, velocity_y, owner_id),
-            exploded: false,
-            explosion_x: 0.0,
-            explosion_y: 0.0,
-        }
-    }
-    pub fn step(&mut self, map: &WasmMap) -> bool {
-        self.exploded = false;
-
-        let bounds = calculate_bounds(map.inner.cols(), map.inner.rows());
-        if let Some(explosion) = step_projectile(&mut self.inner, &map.inner, bounds) {
-            self.exploded = true;
-            self.explosion_x = explosion.x;
-            self.explosion_y = explosion.y;
-            true
-        } else {
-            false
-        }
-    }
-    pub fn import_host_state(
-        &mut self,
-        x: f32,
-        y: f32,
-        velocity_x: f32,
-        velocity_y: f32,
         age: i32,
-        active: bool,
-    ) {
-        self.inner.prev_x = self.inner.x;
-        self.inner.prev_y = self.inner.y;
-        self.inner.x = x;
-        self.inner.y = y;
-        self.inner.velocity_x = velocity_x;
-        self.inner.velocity_y = velocity_y;
-        self.inner.age = age;
-        self.inner.active = active;
-        self.exploded = false;
-    }
-    pub fn export_to_host(&self, out: &mut [f32]) {
-        if out.len() < 12 {
-            return;
+        ticks: usize,
+        map: &WasmMap,
+    ) -> usize {
+        let kind = ProjectileKind::from_u8(kind).unwrap_or(ProjectileKind::Rocket);
+        let mut shot = Projectile::new(0, kind, x, y, velocity_x, velocity_y, 0);
+        shot.age = age;
+        let bounds = calculate_bounds(map.inner.cols(), map.inner.rows());
+        let rows = self.rows.chunks_exact_mut(FORECAST_STRIDE).take(ticks);
+        let mut count = 0;
+        for row in rows {
+            step_projectile(&mut shot, &map.inner, bounds);
+            row.copy_from_slice(&[
+                shot.x,
+                shot.y,
+                !shot.active as u8 as f32,
+                shot.velocity_x,
+                shot.velocity_y,
+            ]);
+            count += 1;
+            if !shot.active {
+                break;
+            }
         }
-        out[0] = self.inner.kind.as_u8() as f32;
-        out[1] = self.inner.x;
-        out[2] = self.inner.y;
-        out[3] = self.inner.prev_x;
-        out[4] = self.inner.prev_y;
-        out[5] = self.inner.velocity_x;
-        out[6] = self.inner.velocity_y;
-        out[7] = self.inner.age as f32;
-        out[8] = if self.inner.active { 1.0 } else { 0.0 };
-        out[9] = if self.exploded { 1.0 } else { 0.0 };
-        out[10] = self.explosion_x;
-        out[11] = self.explosion_y;
+        count
     }
+}
 
-    pub fn is_active(&self) -> bool {
-        self.inner.active
-    }
-
-    pub fn get_x(&self) -> f32 {
-        self.inner.x
-    }
-
-    pub fn get_y(&self) -> f32 {
-        self.inner.y
+#[wasm_bindgen]
+pub fn wall_distance(map: &WasmMap, x: f32, y: f32, angle: f32, max_distance: f32) -> f32 {
+    let hit = weapon::ray_trace(&map.inner, x, y, angle, max_distance);
+    if hit.hit_wall {
+        hit.distance
+    } else {
+        f32::INFINITY
     }
 }
 
@@ -526,6 +484,13 @@ pub fn get_mega_health() -> i32 {
 #[wasm_bindgen]
 pub fn get_boost_duration() -> i32 {
     constants::BOOST_DURATION
+}
+
+fn key_mask(p: &PlayerState) -> u8 {
+    (p.key_up as u8 * KEY_UP)
+        | (p.key_down as u8 * KEY_DOWN)
+        | (p.key_left as u8 * KEY_LEFT)
+        | (p.key_right as u8 * KEY_RIGHT)
 }
 
 fn rollout_flags(p: &PlayerState) -> f32 {

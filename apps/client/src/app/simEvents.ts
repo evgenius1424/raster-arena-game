@@ -1,12 +1,14 @@
+import { hypot } from '../core/math'
 import { Sound } from '../audio/sound'
 import { WeaponId } from '../core/weaponId'
 import { itemPosition } from '../game/items'
-import { Map } from '../game/map'
+import { Map, type Item } from '../game/map'
 import { Match } from '../game/match'
 import { Physics, PhysicsConstants } from '../game/physics'
 import type { Player } from '../game/player'
 import { Projectiles } from '../game/projectiles'
 import { Render } from '../render'
+import { readEvents, type SimRows } from '../game/simRows'
 import type { SimEvent, SimEventOf } from '../net/protocol'
 import type { RailShot } from '../render/effects'
 import { noteHit } from '../render/motion'
@@ -26,45 +28,43 @@ export type SimEvents = ReturnType<typeof createSimEvents>
 export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }: SimEventOptions) {
     let seenItems = false
 
-    return { apply, watchItems, forgetItems }
+    return { read, forgetItems }
 
-    function apply(events: SimEvent[]) {
-        for (const event of events) {
-            switch (event.type) {
-                case 'weapon_fired': {
-                    const player = playerById(event.player_id)
-                    if (player) Sound.fire(player, event.weapon_id)
-                    if (player && event.weapon_id === WeaponId.SHAFT) Render.holdBeam(player)
-                    break
-                }
-                case 'projectile_spawn':
-                    Projectiles.spawnFromEvent(event)
-                    break
-                case 'explosion':
-                    Render.addExplosion(event.x, event.y, event.kind, Projectiles.remove(event.id))
-                    Sound.explode(event.kind, event.x, event.y)
-                    break
-                case 'rail':
-                    Render.addRailShot(beam(event))
-                    break
-                case 'bullet_impact':
-                    addBulletImpact(event)
-                    break
-                case 'gauntlet':
-                    addGauntletSpark(event, playerById(event.player_id))
-                    break
-                case 'damage':
-                    applyDamage(event)
-                    break
-            }
-        }
+    function read(rows: SimRows) {
+        readEvents(rows, apply)
+        Projectiles.sync(rows)
+        Map.syncItems(rows, seenItems ? announceItem : undefined)
+        seenItems = true
     }
 
-    function watchItems(update: () => void) {
-        const before = Map.getItems().map((item) => item.active)
-        update()
-        if (seenItems) announceItemChanges(before)
-        seenItems = true
+    function apply(event: SimEvent) {
+        switch (event.type) {
+            case 'weapon_fired': {
+                const player = playerById(event.player_id)
+                if (player) Sound.fire(player, event.weapon_id)
+                if (player && event.weapon_id === WeaponId.SHAFT) Render.holdBeam(player)
+                break
+            }
+            case 'projectile_spawn':
+                Projectiles.spawnFromEvent(event)
+                break
+            case 'explosion':
+                Render.addExplosion(event.x, event.y, event.kind, Projectiles.remove(event.id))
+                Sound.explode(event.kind, event.x, event.y)
+                break
+            case 'rail':
+                Render.addRailShot(beam(event))
+                break
+            case 'bullet_impact':
+                addBulletImpact(event)
+                break
+            case 'gauntlet':
+                addGauntletSpark(event, playerById(event.player_id))
+                break
+            case 'damage':
+                applyDamage(event)
+                break
+        }
     }
 
     function forgetItems() {
@@ -98,26 +98,22 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
             dx: shooter ? event.x - shooter.x : undefined,
             dy: shooter ? event.y - shooter.y : undefined,
         })
-        if (!getPlayers().some((player) => isStruck(player, event))) Sound.impact(event.x, event.y)
+        for (const player of getPlayers()) if (isStruck(player, event)) return
+        Sound.impact(event.x, event.y)
     }
 
     function playerById(id: number) {
-        return getPlayers().find((player) => player.id === id) ?? null
+        for (const player of getPlayers()) if (player.id === id) return player
+        return null
     }
 
-    function announceItemChanges(before: boolean[]) {
-        Map.getItems().forEach((item, i) => {
-            if (before[i] === item.active) return
-            const at = itemPosition(item)
-            if (item.active) {
-                Sound.itemRespawn(item.type, at)
-                return
-            }
-            const near =
-                Math.hypot(localPlayer.x - at.x, localPlayer.y - at.y) <=
-                PhysicsConstants.PICKUP_RADIUS * 1.5
-            Sound.pickup(item.type, at, near ? localPlayer : null)
-        })
+    function announceItem(item: Item) {
+        const at = itemPosition(item)
+        if (item.active) return Sound.itemRespawn(item.type, at)
+        const near =
+            hypot(localPlayer.x - at.x, localPlayer.y - at.y) <=
+            PhysicsConstants.PICKUP_RADIUS * 1.5
+        Sound.pickup(item.type, at, near ? localPlayer : null)
     }
 }
 
@@ -132,7 +128,7 @@ function isStruck(player: Player, { x, y }: Point) {
 function isMeleeHit(attacker: Player, target: Player) {
     return (
         attacker.currentWeapon === WeaponId.GAUNTLET &&
-        Math.hypot(attacker.x - target.x, attacker.y - target.y) < MELEE_HIT_DISTANCE
+        hypot(attacker.x - target.x, attacker.y - target.y) < MELEE_HIT_DISTANCE
     )
 }
 

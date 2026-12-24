@@ -1,4 +1,5 @@
 import * as PIXI from 'pixi.js'
+import { hypot } from '../core/math'
 import { Map } from '../game/map'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { now as clockNow } from './clock'
@@ -37,15 +38,20 @@ type SizedGrid = Pick<SolidGrid, 'cols' | 'rows'>
 const view = { scale: 1, density: 1, offsetX: 0, offsetY: 0 }
 const follow = {
     menu: false,
-    x: null as number | null,
-    y: 0,
-    seen: null as Point | null,
-    fall: 0,
-    last: 0,
+    placed: false,
+    x: 0.5,
+    y: 0.5,
+    seenX: 0.5,
+    seenY: 0.5,
+    fall: 0.5,
+    last: 0.5,
 }
-const tremor = { amount: 0, last: 0 }
+const drawn: RenderPosition = { x: 0.5, y: 0.5, aimAngle: 0.5 }
+const tremor = { amount: 0.5, last: 0.5 }
+tremor.amount = 0
 const listeners = new Set<(density: number) => void>()
 let shakeEnabled = readShake()
+let largeMap = false
 
 let rendererRef: PIXI.WebGLRenderer
 let worldRef: PIXI.Container | null = null
@@ -66,7 +72,7 @@ export function setCameraHud(hud: Hud) {
 
 export function setCameraFollow(on: boolean) {
     follow.menu = on
-    follow.x = null
+    follow.placed = false
     recalcCamera()
 }
 
@@ -93,6 +99,7 @@ export function recalcCamera() {
     const [mapW, mapH] = mapSize()
     if (!mapW || !mapH) return
 
+    largeMap = isLarge(mapW, mapH)
     view.scale = mapScale(mapW, mapH)
     view.offsetX = Math.round((innerWidth - mapW * view.scale) / 2)
     view.offsetY = Math.round((innerHeight - mapH * view.scale) / 2)
@@ -125,7 +132,7 @@ export function shake(amount: number) {
 export function updateCamera(player: Player) {
     if (!worldRef) return
     const now = clockNow()
-    if (player && (follow.menu || isLargeMap())) followPlayer(player, now)
+    if (player && (follow.menu || largeMap)) followPlayer(player, now)
     const dt = tremor.last ? Math.min(50, now - tremor.last) / 16.67 : 1
     tremor.last = now
     tremor.amount = tremor.amount < 0.05 ? 0 : tremor.amount * Math.pow(SHAKE_DECAY, dt)
@@ -136,28 +143,28 @@ export function updateCamera(player: Player) {
     )
 }
 
+// Returns one shared object, valid until the next call.
 export function getRenderPosition(player: Player): RenderPosition {
     const prevX = Number.isFinite(player.prevX) ? player.prevX : player.x
     const prevY = Number.isFinite(player.prevY) ? player.prevY : player.y
     const prevAim = Number.isFinite(player.prevAimAngle) ? player.prevAimAngle : player.aimAngle
     const alpha = Math.min(1, Math.max(0, Physics.getAlpha()))
-    const renderX = prevX + (player.x - prevX) * alpha + (player.visualCorrectionX ?? 0)
-    const renderY = prevY + (player.y - prevY) * alpha + (player.visualCorrectionY ?? 0)
-    return {
-        x: renderX,
-        y: renderY,
-        aimAngle: lerpAngle(prevAim, player.aimAngle, alpha),
-    }
+    drawn.x = prevX + (player.x - prevX) * alpha + (player.visualCorrectionX ?? 0)
+    drawn.y = prevY + (player.y - prevY) * alpha + (player.visualCorrectionY ?? 0)
+    drawn.aimAngle = lerpAngle(prevAim, player.aimAngle, alpha)
+    return drawn
 }
 
 function followPlayer(player: Player, now: number) {
     const { ms, height, below, slackX, slackY, fallView } = follow.menu ? MENU_FOLLOW : PLAY_FOLLOW
     const target = getRenderPosition(player)
     const dt = Math.min(50, now - follow.last)
-    const moved = follow.seen ? Math.hypot(target.x - follow.seen.x, target.y - follow.seen.y) : 0
+    const moved = hypot(target.x - follow.seenX, target.y - follow.seenY)
     follow.last = now
-    follow.seen = target
-    if (follow.x === null || (moved > CUT_DISTANCE && !player.dead)) {
+    follow.seenX = target.x
+    follow.seenY = target.y
+    if (!follow.placed || (moved > CUT_DISTANCE && !player.dead)) {
+        follow.placed = true
         follow.x = target.x
         follow.y = target.y
         follow.fall = 0
@@ -169,7 +176,8 @@ function followPlayer(player: Player, now: number) {
         const falling = clamp((player.velocityY - from) / (full - from), 0, 1)
         follow.fall += (falling * fallView - follow.fall) * (1 - Math.exp(-dt / FALL_VIEW_MS))
     }
-    const [mapW, mapH] = mapSize()
+    const mapW = Map.getCols() * PhysicsConstants.TILE_W
+    const mapH = Map.getRows() * PhysicsConstants.TILE_H
     view.offsetX = pan(innerWidth / 2 - follow.x * view.scale, innerWidth - mapW * view.scale)
     view.offsetY = pan(
         innerHeight * height - (follow.y + follow.fall) * view.scale,

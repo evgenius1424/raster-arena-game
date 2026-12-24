@@ -1,10 +1,10 @@
-import { Sprite, Texture } from 'pixi.js'
 import { openFloors, surfaces, type Run } from '../themes/grid'
 import { weather, theme } from './app'
 import { now } from './clock'
+import { FRAMES } from './fx'
+import { pen } from './quads'
 import { quality } from './quality'
 import { rainPaths, sampleDrop, sampleFlake, type DropPoint, type RainPath } from './rain'
-import { canvasTexture } from './textures'
 import { weatherRandom } from './random'
 import type { Point, SnowStyle, SolidGrid } from '../themes/types'
 import type { Face } from './combat'
@@ -14,14 +14,8 @@ import type { Rng } from '../core/random'
 
 const MAX_STREAKS = 16
 const SPRAYS = 12
-const FLAKE_TEXTURE = 16
-const FLAKES = {
-    flake: 'M1 8A7 7 0 1 0 15 8A7 7 0 1 0 1 8Z',
-    petal: 'M1 8Q4 2 12 3.4L15 6L13.4 8L15 10L12 12.6Q4 14 1 8Z',
-    bubble: 'M1 8A7 7 0 1 0 15 8A7 7 0 1 0 1 8ZM2.6 8A5.400 5.400 0 1 1 13.400 8A5.400 5.400 0 1 1 2.600 8ZM4.400 6A1.600 1.600 0 1 0 7.600 6A1.600 1.600 0 1 0 4.400 6Z',
-}
 
-type FlakeKind = keyof typeof FLAKES
+type FlakeKind = 'flake' | 'petal' | 'bubble'
 
 interface Drip extends Point {
     height: number
@@ -35,42 +29,35 @@ interface Spray extends Point {
 }
 
 const point: DropPoint = { x: 0, y: 0, age: 0, length: 0 }
-const flakeTextures: Partial<Record<FlakeKind, Texture>> = {}
 let ready = false
+let fresh = false
 let street: Run[] | null = null
 let grid: SolidGrid, floors: Int32Array, paths: RainPath[], drips: Drip[], sprays: Spray[]
-let used = 0,
-    next = 0,
-    streaks = 0
+let next = 0,
+    streaks = 0,
+    flakes: FlakeKind = 'flake'
 
 export function setWeatherGrid(map: SolidGrid, seed: number) {
-    for (const sprite of weather.removeChildren()) sprite.destroy()
-    weather.visible = true
+    weather.clear()
     ready = false
     street = null
-    used = next = streaks = 0
+    next = streaks = 0
     const style = theme.weather
     if (!style) return
     grid = map
     ready = true
     floors = openFloors(map)
     paths = rainPaths(grid, seed, style)
-    if (style.snow) return addFlakes(flakeKind(style.snow))
+    if (style.snow) return sizeFlakes(style.snow)
     drips = edgeDrips(weatherRandom(seed ^ 0x821))
     street = surfaces(grid).floors.filter((run) => run.row === grid.rows - 1)
     sprays = Array.from({ length: SPRAYS }, () => ({ start: -Infinity, x: 0, y: 0, size: 0 }))
-    const capacity =
-        paths.length * 2 + drips.length + SPRAYS * 6 + MAX_STREAKS * 6 + street.length * 2
-    for (let i = 0; i < capacity; i++) {
-        const sprite = new Sprite(Texture.WHITE)
-        sprite.anchor.set(0.5)
-        sprite.visible = false
-        weather.addChild(sprite)
-    }
 }
 
 export function reflectPlayer(x: number, feet: number, color: number) {
-    if (street) streak(x, feet, color, 0.55, now())
+    if (!street) return
+    begin()
+    streak(x, feet, color, 0.55, now())
 }
 
 export function waterSpray(face: Face, event: ContactEvent) {
@@ -92,6 +79,7 @@ export function drawWeather(lights: LightPool | undefined) {
     if (!ready || !style) return
     if (style.snow) return drawSnow(style.snow, style.splashMs, time)
     if (!street) return
+    begin()
     for (let i = 0; lights && i < lights.cap && streaks < MAX_STREAKS; i++) {
         const s = lights.slots[i]
         if (s.power > 0.08) streak(s.x, s.y, s.color, Math.min(0.78, s.power * 2.7), time)
@@ -145,57 +133,50 @@ export function drawWeather(lights: LightPool | undefined) {
             if (age < 1 && age >= 0) spray(s.x, s.y, age, s.size, 6, style.splashColor)
         }
     }
-    for (let i = used; i < weather.children.length && weather.children[i].visible; i++)
-        weather.children[i].visible = false
-    used = streaks = 0
+    weather.upload()
+    streaks = 0
+    fresh = false
 }
 
-function addFlakes(kind: FlakeKind) {
-    const texture = (flakeTextures[kind] ??= drawFlake(FLAKES[kind]))
-    for (const path of paths) {
-        const sprite = new Sprite(texture)
-        sprite.anchor.set(0.5)
-        sprite.tint = path.color
-        path.size = kind === 'flake' ? 1.5 + path.alpha * 5 : 3 + path.alpha * 8
-        weather.addChild(sprite)
-    }
-}
-
-function flakeKind({ petals, bubbles }: SnowStyle) {
-    return petals ? 'petal' : bubbles ? 'bubble' : 'flake'
+function sizeFlakes({ petals, bubbles }: SnowStyle) {
+    flakes = petals ? 'petal' : bubbles ? 'bubble' : 'flake'
+    for (const path of paths)
+        path.size = flakes === 'flake' ? 1.5 + path.alpha * 5 : 3 + path.alpha * 8
 }
 
 function drawSnow(snow: SnowStyle, meltMs: number, time: number) {
-    weather.visible = quality.fx.rain
-    if (!weather.visible) return
+    weather.clear()
+    if (!quality.fx.rain) return
     for (let i = 0; i < paths.length; i++) {
         const path = paths[i]
         sampleFlake(path, time, snow.sway, point)
         if (snow.bubbles) point.y = path.start + path.end - point.y
         const melt = Math.max(0, point.age) / meltMs
-        const sprite = weather.children[i] as Sprite
-        sprite.position.set(point.x, point.y - path.size * 0.3)
-        sprite.scale.set(path.size / FLAKE_TEXTURE)
-        if (snow.petals) flutter(sprite, path, point)
-        sprite.alpha = melt < 1 ? (0.3 + path.alpha * 1.7) * (1 - melt) : 0
+        if (melt >= 1) continue
+        pen.x = point.x
+        pen.y = point.y - path.size * 0.3
+        pen.width = pen.height = path.size
+        pen.anchorX = pen.anchorY = 0.5
+        pen.rotation = 0
+        pen.alpha = (0.3 + path.alpha * 1.7) * (1 - melt)
+        if (snow.petals) flutter(path)
+        weather.quad(FRAMES[flakes], path.color, false)
     }
+    weather.upload()
 }
 
-function flutter(sprite: Sprite, { offset, end }: RainPath, { y }: Point) {
-    const height = end - y
+function flutter({ offset, end }: RainPath) {
+    const height = end - point.y
     const phase = height * 0.05 + offset
     const settle = Math.min(1, height / 12)
-    sprite.rotation = Math.sin(phase * 0.6) * 1.1 * settle
-    sprite.scale.y *= 1 - settle * (0.4 + 0.4 * Math.sin(phase))
+    pen.rotation = Math.sin(phase * 0.6) * 1.1 * settle
+    pen.height *= 1 - settle * (0.4 + 0.4 * Math.sin(phase))
 }
 
-function drawFlake(path: string) {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = FLAKE_TEXTURE
-    const c = canvas.getContext('2d')!
-    c.fillStyle = 'white'
-    c.fill(new Path2D(path))
-    return canvasTexture(canvas)
+// Player reflections arrive before the weather of the same frame.
+function begin() {
+    if (!fresh) weather.clear()
+    fresh = true
 }
 
 function bar(
@@ -207,13 +188,14 @@ function bar(
     alpha: number,
     rotation = 0,
 ) {
-    const s = weather.children[used++]
-    s.visible = true
-    s.position.set(x, y)
-    s.scale.set(width / Texture.WHITE.width, height / Texture.WHITE.height)
-    s.rotation = rotation
-    s.tint = color
-    s.alpha = alpha
+    pen.x = x
+    pen.y = y
+    pen.width = width
+    pen.height = height
+    pen.anchorX = pen.anchorY = 0.5
+    pen.rotation = rotation
+    pen.alpha = alpha
+    weather.quad(FRAMES.white, color, false)
 }
 
 function spray(

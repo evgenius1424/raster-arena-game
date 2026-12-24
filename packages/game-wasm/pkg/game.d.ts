@@ -1,6 +1,14 @@
 /* tslint:disable */
 /* eslint-disable */
 
+export class WasmForecast {
+    free(): void;
+    [Symbol.dispose](): void;
+    constructor(max_ticks: number);
+    ptr(): number;
+    run(kind: number, x: number, y: number, velocity_x: number, velocity_y: number, age: number, ticks: number, map: WasmMap): number;
+}
+
 export class WasmHost {
     free(): void;
     [Symbol.dispose](): void;
@@ -20,36 +28,13 @@ export class WasmMap {
     constructor(text: string);
 }
 
-export class WasmPhysicsKernel {
-    free(): void;
-    [Symbol.dispose](): void;
-    constructor();
-    rollout(state: WasmPlayerState, keys: Uint8Array, map: WasmMap, out: Float32Array): number;
-}
-
 export class WasmPlayerState {
     free(): void;
     [Symbol.dispose](): void;
-    aim_angle(): number;
     copy_from(other: WasmPlayerState): void;
-    export_status(out: Int32Array): void;
-    export_to_host(out: Float32Array): void;
-    facing_left(): boolean;
     import_host_state(x: number, y: number, prev_x: number, prev_y: number, velocity_x: number, velocity_y: number, crouch: boolean, doublejump_countdown: number, speed_jump: number, dead: boolean, map: WasmMap): void;
-    key_mask(): number;
-    constructor(id: bigint);
-}
-
-export class WasmProjectile {
-    free(): void;
-    [Symbol.dispose](): void;
-    export_to_host(out: Float32Array): void;
-    get_x(): number;
-    get_y(): number;
-    import_host_state(x: number, y: number, velocity_x: number, velocity_y: number, age: number, active: boolean): void;
-    is_active(): boolean;
-    constructor(id: bigint, kind: number, x: number, y: number, velocity_x: number, velocity_y: number, owner_id: bigint);
-    step(map: WasmMap): boolean;
+    constructor(id: number);
+    write_row(): number;
 }
 
 export class WasmRayTracer {
@@ -66,22 +51,37 @@ export class WasmRayTracer {
 export class WasmReplica {
     free(): void;
     [Symbol.dispose](): void;
-    item_timers(): Int32Array;
+    corrections_ptr(): number;
+    events_ptr(): number;
+    items_ptr(): number;
     match_json(): string;
     match_version(): number;
     constructor(map_text: string, map_name: string, tick_rate: number, player_id: number);
-    packet(): Uint8Array;
-    player_ids(): Uint32Array;
-    projectiles(): Float64Array;
+    packet_ptr(): number;
+    player_ids_ptr(): number;
+    projectiles_ptr(): number;
     read_player(id: number, out: WasmPlayerState): boolean;
     receive(bytes: Uint8Array): void;
     recoveries(): number;
     resets(): number;
     step(keys: number, fire: boolean, aim_angle: number, facing_left: boolean, weapon_switch: number, weapon_scroll: number): boolean;
-    take_corrections(): Float64Array;
-    take_events(): Array<any>;
     tick(): number;
     ticks_ahead(): number;
+    write_corrections(): number;
+    write_events(): number;
+    write_items(): number;
+    write_packet(): number;
+    write_player_ids(): number;
+    write_projectiles(): number;
+}
+
+export class WasmRollout {
+    free(): void;
+    [Symbol.dispose](): void;
+    keys_ptr(): number;
+    constructor(max_ticks: number);
+    out_ptr(): number;
+    run(start: WasmPlayerState, ticks: number, map: WasmMap): void;
 }
 
 export class WasmSim {
@@ -89,7 +89,8 @@ export class WasmSim {
     [Symbol.dispose](): void;
     drive(id: number, keys: number, fire: boolean, aim_angle: number, facing_left: boolean, weapon_switch: number, weapon_scroll: number): void;
     equip(id: number, weapon: number): void;
-    item_timers(): Int32Array;
+    events_ptr(): number;
+    items_ptr(): number;
     join(id: number, name: string): boolean;
     leave(id: number): void;
     load_map(map_text: string, map_name: string): void;
@@ -97,6 +98,7 @@ export class WasmSim {
     match_version(): number;
     constructor(map_text: string, map_name: string, seed: string, tick_rate: number);
     place(id: number, x: number, y: number): void;
+    projectiles_ptr(): number;
     read_player(id: number, out: WasmPlayerState): boolean;
     rename(id: number, name: string): void;
     resets(): number;
@@ -104,7 +106,10 @@ export class WasmSim {
     set_outfit(id: number, look?: number | null, color?: number | null): void;
     set_ready(id: number, ready: boolean): void;
     set_recipe(mode: string, time_limit_s: number, frag_limit: number): void;
-    step(): Array<any>;
+    step(): void;
+    write_events(): number;
+    write_items(): number;
+    write_projectiles(): number;
 }
 
 export class WasmWeaponKernel {
@@ -168,6 +173,8 @@ export function get_weapon_pivot_y(crouch: boolean): number;
 
 export function hitscan_reach(start_x: number, start_y: number, end_x: number, end_y: number, player_x: number, player_y: number, crouch: boolean): number;
 
+export function wall_distance(map: WasmMap, x: number, y: number, angle: number, max_distance: number): number;
+
 export function wasm_decode_server_message(bytes: Uint8Array): any;
 
 export function wasm_encode_hello(username: string, look?: number | null, color?: number | null): Uint8Array;
@@ -180,13 +187,13 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_wasmforecast_free: (a: number, b: number) => void;
     readonly __wbg_wasmhost_free: (a: number, b: number) => void;
     readonly __wbg_wasmmap_free: (a: number, b: number) => void;
-    readonly __wbg_wasmphysicskernel_free: (a: number, b: number) => void;
     readonly __wbg_wasmplayerstate_free: (a: number, b: number) => void;
-    readonly __wbg_wasmprojectile_free: (a: number, b: number) => void;
     readonly __wbg_wasmraytracer_free: (a: number, b: number) => void;
     readonly __wbg_wasmreplica_free: (a: number, b: number) => void;
+    readonly __wbg_wasmrollout_free: (a: number, b: number) => void;
     readonly __wbg_wasmsim_free: (a: number, b: number) => void;
     readonly __wbg_wasmweaponkernel_free: (a: number, b: number) => void;
     readonly get_barrel_length: (a: number) => number;
@@ -211,6 +218,10 @@ export interface InitOutput {
     readonly get_weapon_pivot_x: (a: number) => number;
     readonly get_weapon_pivot_y: (a: number) => number;
     readonly hitscan_reach: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
+    readonly wall_distance: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly wasmforecast_new: (a: number) => number;
+    readonly wasmforecast_ptr: (a: number) => number;
+    readonly wasmforecast_run: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly wasmhost_connect: (a: number, b: number) => void;
     readonly wasmhost_disconnect: (a: number, b: number) => void;
     readonly wasmhost_drain: (a: number) => [number, number];
@@ -220,52 +231,52 @@ export interface InitOutput {
     readonly wasmhost_step: (a: number) => void;
     readonly wasmhost_tick: (a: number) => number;
     readonly wasmmap_new: (a: number, b: number) => number;
-    readonly wasmphysicskernel_rollout: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: any) => number;
-    readonly wasmplayerstate_aim_angle: (a: number) => number;
     readonly wasmplayerstate_copy_from: (a: number, b: number) => void;
-    readonly wasmplayerstate_export_status: (a: number, b: number, c: number, d: any) => void;
-    readonly wasmplayerstate_export_to_host: (a: number, b: number, c: number, d: any) => void;
-    readonly wasmplayerstate_facing_left: (a: number) => number;
     readonly wasmplayerstate_import_host_state: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
-    readonly wasmplayerstate_key_mask: (a: number) => number;
-    readonly wasmplayerstate_new: (a: bigint) => number;
-    readonly wasmprojectile_export_to_host: (a: number, b: number, c: number, d: any) => void;
-    readonly wasmprojectile_get_x: (a: number) => number;
-    readonly wasmprojectile_get_y: (a: number) => number;
-    readonly wasmprojectile_import_host_state: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
-    readonly wasmprojectile_is_active: (a: number) => number;
-    readonly wasmprojectile_new: (a: bigint, b: number, c: number, d: number, e: number, f: number, g: bigint) => number;
-    readonly wasmprojectile_step: (a: number, b: number) => number;
+    readonly wasmplayerstate_new: (a: number) => number;
+    readonly wasmplayerstate_write_row: (a: number) => number;
     readonly wasmraytracer_distance: (a: number) => number;
     readonly wasmraytracer_hit_wall: (a: number) => number;
     readonly wasmraytracer_new: () => number;
     readonly wasmraytracer_trace: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasmraytracer_x: (a: number) => number;
     readonly wasmraytracer_y: (a: number) => number;
-    readonly wasmreplica_item_timers: (a: number) => [number, number];
+    readonly wasmreplica_corrections_ptr: (a: number) => number;
+    readonly wasmreplica_events_ptr: (a: number) => number;
+    readonly wasmreplica_items_ptr: (a: number) => number;
     readonly wasmreplica_match_json: (a: number) => [number, number];
     readonly wasmreplica_match_version: (a: number) => number;
     readonly wasmreplica_new: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
-    readonly wasmreplica_packet: (a: number) => [number, number];
-    readonly wasmreplica_player_ids: (a: number) => [number, number];
-    readonly wasmreplica_projectiles: (a: number) => [number, number];
+    readonly wasmreplica_packet_ptr: (a: number) => number;
+    readonly wasmreplica_player_ids_ptr: (a: number) => number;
+    readonly wasmreplica_projectiles_ptr: (a: number) => number;
     readonly wasmreplica_read_player: (a: number, b: number, c: number) => number;
     readonly wasmreplica_receive: (a: number, b: number, c: number) => void;
     readonly wasmreplica_recoveries: (a: number) => number;
     readonly wasmreplica_resets: (a: number) => number;
     readonly wasmreplica_step: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
-    readonly wasmreplica_take_corrections: (a: number) => [number, number];
-    readonly wasmreplica_take_events: (a: number) => any;
     readonly wasmreplica_ticks_ahead: (a: number) => number;
+    readonly wasmreplica_write_corrections: (a: number) => number;
+    readonly wasmreplica_write_events: (a: number) => number;
+    readonly wasmreplica_write_items: (a: number) => number;
+    readonly wasmreplica_write_packet: (a: number) => number;
+    readonly wasmreplica_write_player_ids: (a: number) => number;
+    readonly wasmreplica_write_projectiles: (a: number) => number;
+    readonly wasmrollout_keys_ptr: (a: number) => number;
+    readonly wasmrollout_new: (a: number) => number;
+    readonly wasmrollout_out_ptr: (a: number) => number;
+    readonly wasmrollout_run: (a: number, b: number, c: number, d: number) => void;
     readonly wasmsim_drive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly wasmsim_equip: (a: number, b: number, c: number) => void;
-    readonly wasmsim_item_timers: (a: number) => [number, number];
+    readonly wasmsim_events_ptr: (a: number) => number;
+    readonly wasmsim_items_ptr: (a: number) => number;
     readonly wasmsim_join: (a: number, b: number, c: number, d: number) => number;
     readonly wasmsim_leave: (a: number, b: number) => void;
     readonly wasmsim_load_map: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasmsim_match_json: (a: number) => [number, number];
     readonly wasmsim_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly wasmsim_place: (a: number, b: number, c: number, d: number) => void;
+    readonly wasmsim_projectiles_ptr: (a: number) => number;
     readonly wasmsim_read_player: (a: number, b: number, c: number) => number;
     readonly wasmsim_rename: (a: number, b: number, c: number, d: number) => void;
     readonly wasmsim_resets: (a: number) => number;
@@ -273,10 +284,12 @@ export interface InitOutput {
     readonly wasmsim_set_outfit: (a: number, b: number, c: number, d: number) => void;
     readonly wasmsim_set_ready: (a: number, b: number, c: number) => void;
     readonly wasmsim_set_recipe: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly wasmsim_step: (a: number) => any;
+    readonly wasmsim_step: (a: number) => void;
+    readonly wasmsim_write_events: (a: number) => number;
+    readonly wasmsim_write_items: (a: number) => number;
+    readonly wasmsim_write_projectiles: (a: number) => number;
     readonly wasmweaponkernel_fire_origin: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly wasmweaponkernel_new: () => number;
-    readonly wasmphysicskernel_new: () => number;
     readonly wasmreplica_tick: (a: number) => number;
     readonly wasmsim_match_version: (a: number) => number;
     readonly get_max_health: () => number;

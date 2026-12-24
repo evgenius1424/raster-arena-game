@@ -9,21 +9,24 @@ import type { ItemId, Point, MapGrid } from '../themes/types'
 import { getView, isLargeMap, mapDensity, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
 import { now as clockNow } from './clock'
-import { artSprite, canvasTexture } from './textures'
+import { canvasTexture } from './textures'
+import { gearFor, type Gear } from './gear'
+import { pen } from './quads'
 import { bakeMapArt, createGrid, type MapArt } from '../themes/bake'
 import { bakeAhead, isBaking, keepBakes, releaseArt, takeBake } from './bakeAhead'
 import { mountProps, drawProps } from './props'
 import { mountGarland, drawGarland } from './garland'
 import { mountFlyover, drawFlyover } from './flyover'
-import { FX, emit } from './fx'
+import type { Frame } from './atlas'
+import { FRAMES, FX, emit } from './fx'
 import { setWeatherGrid } from './weather'
 import { addToScenery, mountScenery, type PlaceInScene } from './scenery'
 import { drawScoreboard, mountScoreboard } from './scoreboard'
 import { drawStands, mountStands } from './stands'
 import { drawTerrain, mountTerrain } from './terrain'
-import { prepareLight, setLightGrid } from './lights'
+import { setLightGrid } from './lights'
 import { setShadowGrid } from './shadows'
-import { onRigContact, prepareWeapons, setRigGrid, weaponSprite } from './rig'
+import { onRigContact, setRigGrid } from './rig'
 
 const ITEM_BOB = 1.5
 const ITEM_GLOW = 43
@@ -35,8 +38,12 @@ export interface Scene {
 
 interface ItemSprite extends Point {
     item: Item
-    sprite: PIXI.Sprite
-    glow: PIXI.Sprite
+    frame: Frame
+    width: number
+    height: number
+    anchorX: number
+    anchorY: number
+    sways: boolean
     color: number
     phase: number
     active: boolean
@@ -45,6 +52,7 @@ interface ItemSprite extends Point {
 const itemSprites: ItemSprite[] = []
 let rendering = false
 let mounted: MapArt | null = null
+let gear: Gear
 
 onDensityChange(() => {
     if (!rendering && Map.getCols()) renderMap()
@@ -56,7 +64,6 @@ export function renderMap() {
     rendering = false
     for (const child of tiles.removeChildren())
         child.destroy({ texture: true, textureSource: true })
-    for (const child of items.removeChildren()) child.destroy()
     itemSprites.length = 0
 
     const density = getView().density
@@ -70,10 +77,9 @@ export function renderMap() {
     setRigGrid(grid)
     backdrop.visible = !theme.solidBackdrop
     if (theme.bakeCombatArt) {
-        prepareLight(renderer)
         prepareInventory()
         prepareEffects()
-        prepareWeapons(renderer, density)
+        renderer.texture.bind(gearFor(density).textures.weapon1)
     }
     onRigContact(contactDust)
     const ahead = takeBake(bakeJob({ themeId: theme.id }))
@@ -98,61 +104,18 @@ export function renderMap() {
         `[map] ${ahead ? 'mounted' : 'baked'} ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
     )
 
-    for (const item of Map.getItems()) {
-        const weaponId = WEAPON_ITEM_MAP[item.type]
-        const isWeapon = weaponId !== undefined
-        const sprite = isWeapon
-            ? weaponSprite(weaponId)
-            : artSprite(theme.item(item.type as ItemId, density))
-        const color = isWeapon
-            ? (theme.fx.muzzle[weaponId]?.color ?? 0xffffff)
-            : (theme.fx.item[item.type as ItemId] ?? 0xffffff)
-        const glow = new PIXI.Sprite(FX.glow)
-        glow.anchor.set(0.5)
-        glow.blendMode = 'add'
-        glow.tint = color
-        const x = item.col * PhysicsConstants.TILE_W + PhysicsConstants.TILE_W / 2
-        const y = item.row * PhysicsConstants.TILE_H + PhysicsConstants.TILE_H / 2
-        glow.position.set(x, y)
-        sprite.position.set(x, y)
-        const entry: ItemSprite = {
-            item,
-            sprite,
-            glow,
-            x,
-            y,
-            color,
-            phase: (item.col * 7 + item.row * 13) % 10,
-            active: item.active,
-        }
-        itemSprites.push(entry)
-        items.addChild(glow, sprite)
-        showItem(entry)
-    }
+    gear = gearFor(density)
+    for (const item of Map.getItems()) itemSprites.push(itemSprite(item, gear))
 }
 
 export function updateItemSprites() {
-    const t = clockNow() / 1000
     drawProps()
     drawGarland()
     drawFlyover()
     drawStands()
     drawScoreboard()
     drawTerrain()
-    for (const entry of itemSprites) {
-        if (entry.item.active !== entry.active) {
-            entry.active = entry.item.active
-            if (entry.active) respawnFlash(entry)
-        }
-        showItem(entry)
-        if (!entry.active) continue
-        const wave = Math.sin(t * 2.2 + entry.phase)
-        entry.sprite.y = entry.y + wave * ITEM_BOB
-        entry.glow.alpha = 0.72 + wave * 0.09
-        entry.glow.scale.set((ITEM_GLOW + wave * 2) / 128)
-        if (entry.item.type === 'boost' || entry.item.type === 'health100')
-            entry.sprite.rotation = Math.sin(t * 1.3) * 0.15
-    }
+    drawItems()
 }
 
 export function createMapGrid() {
@@ -184,9 +147,64 @@ function bakeJob({ themeId = theme.id, text = Map.getText() }) {
     }
 }
 
-function showItem(entry: ItemSprite) {
-    entry.sprite.visible = entry.item.active
-    entry.glow.visible = entry.item.active
+function itemSprite(item: Item, { weapons, items, frames }: Gear): ItemSprite {
+    const weaponId = WEAPON_ITEM_MAP[item.type]
+    const isWeapon = weaponId !== undefined
+    const id = item.type as ItemId
+    const { canvas, density, pivot } = isWeapon ? weapons[weaponId] : items[id]
+    const width = canvas.width / density
+    const height = canvas.height / density
+    return {
+        item,
+        x: (item.col + 0.5) * PhysicsConstants.TILE_W,
+        y: (item.row + 0.5) * PhysicsConstants.TILE_H,
+        frame: isWeapon ? frames[`weapon${weaponId}`] : frames[id],
+        width,
+        height,
+        anchorX: isWeapon ? 0.5 : pivot.x / width,
+        anchorY: isWeapon ? 0.5 : pivot.y / height,
+        sways: id === 'boost' || id === 'health100',
+        color: (isWeapon ? theme.fx.muzzle[weaponId]?.color : theme.fx.item[id]) ?? 0xffffff,
+        phase: (item.col * 7 + item.row * 13) % 10,
+        active: item.active,
+    }
+}
+
+function drawItems() {
+    const t = clockNow() / 1000
+    items.clear()
+    items.use(FX.glow.source)
+    pen.anchorX = pen.anchorY = 0.5
+    pen.rotation = 0
+    for (let i = 0; i < itemSprites.length; i++) {
+        const entry = itemSprites[i]
+        if (entry.item.active !== entry.active) {
+            entry.active = entry.item.active
+            if (entry.active) respawnFlash(entry)
+        }
+        if (!entry.active) continue
+        const wave = Math.sin(t * 2.2 + entry.phase)
+        pen.x = entry.x
+        pen.y = entry.y
+        pen.width = pen.height = ITEM_GLOW + wave * 2
+        pen.alpha = 0.72 + wave * 0.09
+        items.quad(FRAMES.glow, entry.color, true)
+    }
+    items.use(gear.source)
+    pen.alpha = 1
+    for (let i = 0; i < itemSprites.length; i++) {
+        const entry = itemSprites[i]
+        if (!entry.active) continue
+        pen.x = entry.x
+        pen.y = entry.y + Math.sin(t * 2.2 + entry.phase) * ITEM_BOB
+        pen.width = entry.width
+        pen.height = entry.height
+        pen.anchorX = entry.anchorX
+        pen.anchorY = entry.anchorY
+        pen.rotation = entry.sways ? Math.sin(t * 1.3) * 0.15 : 0
+        items.quad(entry.frame, 0xffffff, false)
+    }
+    items.upload()
 }
 
 function respawnFlash(entry: ItemSprite) {

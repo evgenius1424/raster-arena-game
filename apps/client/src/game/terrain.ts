@@ -1,3 +1,4 @@
+import { hypot } from '../core/math'
 import { Tile } from './map'
 import type { Point } from '../themes/types'
 import type { Player } from './player'
@@ -70,29 +71,47 @@ export function findTerrain({ cols, rows, tileW, tileH, tile }: TerrainGrid) {
 
 export function createTerrainWatch(terrain: Terrain, feet: number) {
     const seen = new Map<number, Sighting>()
+    const cues: TerrainCue[] = []
+    // The result is one shared list, valid until the next call.
     return (players: Player[], now: number) => {
-        const cues: TerrainCue[] = []
-        for (const player of players) {
-            const { x, y, velocityY: vy, dead } = player
+        if (cues.length) cues.length = 0
+        for (let i = 0; i < players.length; i++) {
+            const player = players[i]
             const last = seen.get(player.id)
-            const next = { x, y, vy, dead, sizzledAt: last?.sizzledAt ?? -Infinity }
-            seen.set(player.id, next)
-            if (!last || dead || last.dead) continue
-            if (inPool(terrain.pools, x, y + feet) && now - next.sizzledAt > SIZZLE_MS) {
-                next.sizzledAt = now
-                cues.push({ type: 'burn', player, x, y: y + feet })
+            if (!last) {
+                seen.set(player.id, sight(player))
+                continue
             }
-            const pad = vy < LAUNCH_SPEED && last.vy >= LAUNCH_SPEED && padUnder(terrain, x, y)
-            if (pad) cues.push({ type: 'launch', player, pad })
-            const trip = findTrip(terrain, last, player)
-            if (trip) cues.push({ type: 'teleport', player, ...trip })
+            if (!player.dead && !last.dead) look(player, last, now)
+            last.x = player.x
+            last.y = player.y
+            last.vy = player.velocityY
+            last.dead = player.dead
         }
         return cues
     }
+
+    function look(player: Player, last: Sighting, now: number) {
+        const { x, y } = player
+        if (now - last.sizzledAt > SIZZLE_MS && inPool(terrain.pools, x, y + feet)) {
+            last.sizzledAt = now
+            cues.push({ type: 'burn', player, x, y: y + feet })
+        }
+        if (player.velocityY < LAUNCH_SPEED && last.vy >= LAUNCH_SPEED) {
+            const pad = padUnder(terrain, x, y)
+            if (pad) cues.push({ type: 'launch', player, pad })
+        }
+        if (hypot(x - last.x, y - last.y) < PORTAL_REACH) return
+        const trip = findTrip(terrain, last, player)
+        if (trip) cues.push({ type: 'teleport', player, ...trip })
+    }
+}
+
+function sight({ x, y, velocityY: vy, dead }: Player): Sighting {
+    return { x, y, vy, dead, sizzledAt: -1e9 }
 }
 
 function findTrip({ entrances, exits }: Terrain, last: Point, { x, y }: Point) {
-    if (Math.hypot(x - last.x, y - last.y) < PORTAL_REACH) return null
     const from = closeTo(entrances, last.x, last.y)
     const to = closeTo(exits, x, y)
     return from && to && from.pair === to.pair ? { from, to } : null
@@ -109,7 +128,9 @@ function closeTo(portals: Portal[], x: number, y: number) {
 }
 
 function inPool(pools: Pool[], x: number, y: number) {
-    return pools.some((p) => x >= p.x && x < p.x + p.width && y >= p.y && y < p.y + p.height)
+    for (const p of pools)
+        if (x >= p.x && x < p.x + p.width && y >= p.y && y < p.y + p.height) return true
+    return false
 }
 
 function measurePool(

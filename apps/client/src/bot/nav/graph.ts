@@ -1,3 +1,4 @@
+import { hypot } from '../../core/math'
 import { Map, Tile } from '../../game/map'
 import { Physics, PhysicsConstants, ROLLOUT_STRIDE, type Rollout } from '../../game/physics'
 import { KeyBit } from '../../game/input'
@@ -109,13 +110,13 @@ const TELEPORT_DISTANCE = TILE_W
 
 const baked = new globalThis.Map<string, BakedGraph>()
 const loaded = new Set<string>()
-let cached: { key: string; graph: NavGraph } | null = null
+let cached: { text: string; graph: NavGraph } | null = null
 
 export function getNavGraph(): NavGraph {
-    const key = mapKey()
-    if (cached?.key !== key) {
-        const data = baked.get(key)
-        cached = { key, graph: (data && restoreNavGraph(data)) || buildNavGraph() }
+    const text = Map.getText()
+    if (cached?.text !== text) {
+        const data = baked.get(mapKey())
+        cached = { text, graph: (data && restoreNavGraph(data)) || buildNavGraph() }
     }
     return cached.graph
 }
@@ -330,13 +331,14 @@ export function nearestNode(graph: NavGraph, x: number, y: number, maxRows = 40)
     let best = -1
     let bestDist = Infinity
     for (let dr = 0; dr <= maxRows; dr++) {
-        for (const row of dr === 0 ? [startRow] : [startRow + dr, startRow - dr]) {
+        for (let side = dr === 0 ? 0 : 1; side >= -1; side -= 2) {
+            const row = startRow + dr * side
             if (row < 0 || row > graph.rows) continue
             for (let dc = -2; dc <= 2; dc++) {
                 const id = nodeIndex(graph, col + dc, row)
                 if (id < 0) continue
                 const node = graph.nodes[id]
-                const dist = Math.hypot(node.x - x, (node.y - y) * 1.5)
+                const dist = hypot(node.x - x, (node.y - y) * 1.5)
                 if (dist < bestDist) {
                     bestDist = dist
                     best = id
@@ -371,7 +373,10 @@ function findNodes(graph: NavGraph, rollout: Rollout) {
                 continue
             const id = graph.nodes.length
             const lava = Map.getTile(col, row - 1) === Tile.LAVA
-            graph.nodes.push({ id, col, row, x, y, crouch, lava })
+            const node = { id, col, row, x: 0.5, y: 0.5, crouch, lava }
+            node.x = x
+            node.y = y
+            graph.nodes.push(node)
             graph.nodeAt[row * graph.cols + col] = id
         }
     }
@@ -583,7 +588,7 @@ function teleportedAt(out: Float32Array, t: number) {
     const base = t * ROLLOUT_STRIDE
     const dx = out[base] - out[base - ROLLOUT_STRIDE]
     const dy = out[base + 1] - out[base + 1 - ROLLOUT_STRIDE]
-    return Math.hypot(dx, dy) > TELEPORT_DISTANCE
+    return hypot(dx, dy) > TELEPORT_DISTANCE
 }
 
 function besidePad({ col, row }: NavNode) {
