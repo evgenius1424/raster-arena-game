@@ -9,9 +9,9 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use axum::extract::{ConnectInfo, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
@@ -40,7 +40,8 @@ use game_sim::GameMap;
 
 use crate::constants::{
     CONTROL_QUEUE_PACKETS, DEFAULT_MAP_DIR, DEFAULT_MAP_NAME, DEFAULT_PORT, DEFAULT_ROOM_ID,
-    GAME_QUEUE_PACKETS, MAX_UNSENT_BYTES, ROOM_COMMAND_CAPACITY,
+    GAME_QUEUE_PACKETS, MAX_MESSAGES_PER_SECOND, MAX_MESSAGE_BYTES, MAX_OFFER_BYTES,
+    MAX_OFFER_CANDIDATES, MAX_UNSENT_BYTES, ROOM_COMMAND_CAPACITY,
 };
 use crate::room::{Links, PlayerCard, PlayerId, RoomConfig, RoomHandle};
 use crate::room_manager::RoomManager;
@@ -105,7 +106,7 @@ async fn main() -> std::io::Result<()> {
     let max_message_bytes: usize = std::env::var("MAX_MESSAGE_BYTES")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(65536);
+        .unwrap_or(MAX_MESSAGE_BYTES);
 
     let state = Arc::new(AppState {
         room_manager: Arc::new(RoomManager::new(max_rooms, max_players_per_room)),
@@ -120,7 +121,9 @@ async fn main() -> std::io::Result<()> {
     let app = Router::new()
         .route(
             "/rtc",
-            post(rtc_post_handler).options(rtc_preflight_handler),
+            post(rtc_post_handler)
+                .options(rtc_preflight_handler)
+                .layer(DefaultBodyLimit::max(MAX_OFFER_BYTES)),
         )
         .route("/health", get(health_handler))
         .with_state(state);
@@ -198,9 +201,11 @@ fn client_ip(peer: IpAddr, headers: &axum::http::HeaderMap) -> IpAddr {
         return peer;
     }
     headers
-        .get("x-forwarded-for")
+        .get_all("x-forwarded-for")
+        .iter()
+        .next_back()
         .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.split(',').next())
+        .and_then(|v| v.rsplit(',').next())
         .and_then(|v| v.trim().parse().ok())
         .unwrap_or(peer)
 }
@@ -240,6 +245,9 @@ fn parse_offer(text: &str) -> Result<String, String> {
     let signal: RtcSignalIn =
         serde_json::from_str(text).map_err(|err| format!("invalid rtc signal: {err}"))?;
     match (signal.msg_type.as_str(), signal.sdp) {
+        ("offer", Some(sdp)) if sdp.matches("a=candidate").count() > MAX_OFFER_CANDIDATES => {
+            Err("too many candidates in the offer".to_string())
+        }
         ("offer", Some(sdp)) => Ok(sdp),
         _ => Err("expected offer with sdp".to_string()),
     }
@@ -362,6 +370,7 @@ impl PeerConnectionEventHandler for Peer {
                     greeting,
                     may_skip,
                     max_message_bytes: self.max_message_bytes,
+                    allowance: Allowance::new(),
                     rtc_cmd_tx: self.rtc_cmd_tx.clone(),
                     closed: Arc::clone(&self.closed),
                 }
@@ -377,8 +386,33 @@ struct ChannelTask {
     greeting: Option<Vec<u8>>,
     may_skip: bool,
     max_message_bytes: usize,
+    allowance: Allowance,
     rtc_cmd_tx: mpsc::Sender<RtcCmd>,
     closed: Arc<Notify>,
+}
+
+struct Allowance {
+    left: u32,
+    since: Instant,
+}
+
+impl Allowance {
+    fn new() -> Self {
+        Self {
+            left: MAX_MESSAGES_PER_SECOND,
+            since: Instant::now(),
+        }
+    }
+
+    fn take(&mut self, now: Instant) -> bool {
+        if now.duration_since(self.since) >= Duration::from_secs(1) {
+            self.left = MAX_MESSAGES_PER_SECOND;
+            self.since = now;
+        }
+        let allowed = self.left > 0;
+        self.left = self.left.saturating_sub(1);
+        allowed
+    }
 }
 
 impl ChannelTask {
@@ -409,7 +443,10 @@ impl ChannelTask {
         self.closed.notify_one();
     }
 
-    fn receive(&self, message: &RTCDataChannelMessage) {
+    fn receive(&mut self, message: &RTCDataChannelMessage) {
+        if !self.allowance.take(Instant::now()) {
+            return;
+        }
         if message.is_string || message.data.len() > self.max_message_bytes {
             return;
         }
@@ -672,7 +709,7 @@ mod tests {
             next_player_id: AtomicU64::new(1),
             map_dir: PathBuf::from("../client/public/maps"),
             max_connections_per_ip: 1,
-            max_message_bytes: 65536,
+            max_message_bytes: MAX_MESSAGE_BYTES,
             max_players_per_room: 8,
             ip_connections: tokio::sync::Mutex::new(HashMap::new()),
         })
@@ -707,6 +744,45 @@ mod tests {
         assert!(tokio::time::timeout(Duration::from_secs(5), freed)
             .await
             .is_ok());
+    }
+
+    #[test]
+    fn the_last_forwarded_address_counts_and_only_from_a_local_proxy() {
+        let mut headers = axum::http::HeaderMap::new();
+        headers.append(
+            "x-forwarded-for",
+            "1.1.1.1, 2.2.2.2".parse().expect("header"),
+        );
+        let local = IpAddr::from([127, 0, 0, 1]);
+        let outside = IpAddr::from([3, 3, 3, 3]);
+        assert_eq!(client_ip(local, &headers), IpAddr::from([2, 2, 2, 2]));
+        assert_eq!(client_ip(outside, &headers), outside);
+    }
+
+    #[test]
+    fn an_offer_can_not_list_endless_addresses() {
+        let offer = |count: usize| {
+            let sdp = "a=candidate:1 1 udp 1 10.0.0.1 9 typ host\r\n".repeat(count);
+            serde_json::json!({ "type": "offer", "sdp": sdp }).to_string()
+        };
+        assert!(parse_offer(&offer(MAX_OFFER_CANDIDATES)).is_ok());
+        assert!(parse_offer(&offer(MAX_OFFER_CANDIDATES + 1)).is_err());
+    }
+
+    #[test]
+    fn a_flood_of_messages_waits_for_the_next_second() {
+        let mut allowance = Allowance::new();
+        let start = allowance.since;
+        let taken = |allowance: &mut Allowance, now| {
+            (0..MAX_MESSAGES_PER_SECOND * 2)
+                .filter(|_| allowance.take(now))
+                .count()
+        };
+        let limit = MAX_MESSAGES_PER_SECOND as usize;
+        assert_eq!(taken(&mut allowance, start), limit);
+        assert_eq!(taken(&mut allowance, start), 0);
+        let later = start + Duration::from_secs(1);
+        assert_eq!(taken(&mut allowance, later), limit);
     }
 
     #[test]

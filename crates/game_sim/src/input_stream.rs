@@ -47,7 +47,8 @@ impl InputStream {
     }
 
     pub fn receive(&mut self, first_seq: u32, inputs: &[PlayerInput]) {
-        for (seq, input) in (first_seq..=u32::MAX).zip(inputs) {
+        let outdated = inputs.len().saturating_sub(MAX_PENDING);
+        for (seq, input) in (first_seq..=u32::MAX).zip(inputs).skip(outdated) {
             if seq > self.consumed {
                 self.pending.entry(seq).or_insert(*input);
             }

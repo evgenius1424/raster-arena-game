@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite'
 import viteReact from '@vitejs/plugin-react'
 import { guidePlugin } from './src/guide/plugin'
 import { loaderPlugin } from './src/loader/plugin'
+import { scriptPolicyPlugin } from './src/security/plugin'
 
 const PIXI_WITHOUT_WEBGL =
     /\/renderers\/(gpu|canvas)\/(pipeline\/|renderTarget\/(?=Gpu|Canvas))?\w+\.mjs$|\/(Gpu|Canvas)(Batch|Graphics|Mesh)Adapt[eo]r\.mjs$/
@@ -23,7 +24,7 @@ export default defineConfig({
             },
         },
     },
-    plugins: [viteReact(), loaderPlugin(), guidePlugin()],
+    plugins: [viteReact(), loaderPlugin(), guidePlugin(), scriptPolicyPlugin()],
     worker: { plugins: () => [silentThemes()] },
     publicDir: 'public',
 })
