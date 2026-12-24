@@ -10,7 +10,7 @@
     ],
     "scripts": {
         "play": "npm run dev -w @game/client",
-        "lan": "node scripts/lan.mjs",
+        "lan": "node scripts/lan.mts",
         "build": "turbo run build",
         "dev": "turbo run dev",
         "preview": "turbo run preview",

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { createSignaling } from './signaling.js'
+import { createSignaling, type SignalMessage } from './signaling'
 
 function bus() {
-    const listeners: ((msg: unknown) => void)[] = []
+    const listeners: ((msg: SignalMessage) => void)[] = []
     return () => ({
-        post: (msg: unknown) => listeners.forEach((l) => setTimeout(() => l(msg))),
-        listen: (l: (msg: unknown) => void) => listeners.push(l),
+        post: (msg: SignalMessage) => listeners.forEach((l) => setTimeout(() => l(msg))),
+        listen: (l: (msg: SignalMessage) => void) => listeners.push(l),
         close: () => {},
     })
 }
@@ -15,7 +15,7 @@ function bus() {
 test('guest offers reach the host and each guest gets only its own answer', async () => {
     const transport = bus()
     const host = createSignaling(transport())
-    host.serve(async (sdp: string) => `answer-for-${sdp}`)
+    host.serve(async (sdp) => `answer-for-${sdp}`)
     const a = createSignaling(transport())
     const b = createSignaling(transport())
     const [answerA, answerB] = await Promise.all([a.exchange('a'), b.exchange('b')])

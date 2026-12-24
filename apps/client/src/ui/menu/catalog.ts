@@ -141,7 +141,7 @@ export function mapAfter(id: string, direction = 1): string {
     return cycle(ids, id, direction)
 }
 
-export function cycle<T>(list: T[], current: T, direction: number) {
+export function cycle<T>(list: readonly T[], current: T, direction: number) {
     return list[(list.indexOf(current) + direction + list.length) % list.length]!
 }
 

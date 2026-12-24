@@ -4,6 +4,7 @@ import { getView } from '../render/camera'
 import { setClock } from '../render/clock'
 import { createRig, destroyRig, updateRig } from '../render/rig'
 import { labTime } from './time'
+import type { Player } from '../game/player'
 
 const ZOOM = 4
 const CELL = { w: 64, h: 76, x: 32, y: 46 }
@@ -82,7 +83,7 @@ function draw(renderer: PIXI.Renderer, look: number, skin: string, pose: Pose, w
         fireCooldown: 0,
         spawnProtection: 0,
         isOnGround: () => !pose.air,
-    }
+    } as unknown as Player
     let time = 1000
     setClock(() => time)
     for (let i = 0; i < SETTLE_FRAMES; i++) {

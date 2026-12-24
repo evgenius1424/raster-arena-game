@@ -3,7 +3,7 @@ import { createArt } from './canvas'
 import { surfaces } from './grid'
 import type { LiveMap, MapGrid, Point, Prop } from './types'
 
-type Design = Pick<Prop, 'length' | 'weight' | 'cable'> & {
+export type Design = Pick<Prop, 'length' | 'weight' | 'cable'> & {
     width: number
     chains?: number
     paint(ctx: CanvasRenderingContext2D): void

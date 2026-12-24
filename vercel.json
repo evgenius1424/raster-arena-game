@@ -2,16 +2,11 @@
     "installCommand": "npm install",
     "buildCommand": "cd apps/client && npx vite build",
     "outputDirectory": "apps/client/dist",
+    "cleanUrls": true,
     "headers": [
         {
             "source": "/assets/(.*)",
             "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
-        }
-    ],
-    "rewrites": [
-        {
-            "source": "/((?!api/|assets/|_vercel/).*)",
-            "destination": "/index.html"
         }
     ]
 }

@@ -1,6 +1,6 @@
 # Raster Arena for agents
 
-Browser arena shooter. Rust owns physics, match rules and online play; JavaScript owns input, rendering, sound, menus and bots.
+Browser arena shooter. Rust owns physics, match rules and online play; TypeScript owns input, rendering, sound, menus and bots.
 
 Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when you introduce a concept.
 
@@ -22,6 +22,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 | `apps/client/src/audio`  | Sound engine                                             |
 | `apps/client/src/themes` | Art, sound and names per theme                           |
 | `apps/client/src/ui`     | Menu, match HUD, dev panel                               |
+| `apps/client/src/guide`  | The `/guide` page and `llms.txt`, built from game data   |
 | `api/turn.ts`            | Vercel function for TURN credentials                     |
 | `formal/Match.tla`       | TLA+ model of the match phases, run by `formal/check.sh` |
 
@@ -36,6 +37,7 @@ npm run build:wasm                           # after any change in crates/ or pa
 npm run bots:bake -w @game/client            # after a map or movement change
 npm run bots:ladder -w @game/client          # how the bot levels score against each other
 npm run glows:bake -w @game/client           # after a theme's opening screen changes (loader)
+npm run guide:shoot -w @game/client coral    # after a theme is added or redrawn
 npm run bench -w @game/client                # rendering cost
 scripts/update-vps.sh                        # deploy the server from main
 ```
@@ -45,10 +47,10 @@ scripts/update-vps.sh                        # deploy the server from main
 ## Rules
 
 - `packages/game-wasm/pkg` is generated but committed, because Vercel builds without Rust. Rebuild and commit it with the Rust change.
-- Every rule lives in `crates/game_sim`. Offline play, browser hosts and the server all run that `Sim`. JavaScript mirrors its state and never decides damage, pickups or spawns.
+- Every rule lives in `crates/game_sim`. Offline play, browser hosts and the server all run that `Sim`. TypeScript mirrors its state and never decides damage, pickups or spawns.
 - Baked nav graphs replay exact movement. If `movement_matches_the_paths_baked_into_the_nav_graphs` fails, movement changed: rebake, then update its digest.
 - Bots never write player state. They fill an `InputFrame`, like a human.
-- Art and sound never change the simulation. Visual randomness comes from `render/random.js`, not `core/random.ts`.
+- Art and sound never change the simulation. Visual randomness comes from `render/random.ts`, not `core/random.ts`.
 - Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.
 - No comments that restate code. Public functions and constants first, helpers last.
 - Design notes and plans live in [GitHub issues](https://github.com/evgenius1424/raster-arena-game/issues?q=label%3Adocumentation), not in the repo.

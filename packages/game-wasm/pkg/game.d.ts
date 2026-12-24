@@ -102,6 +102,8 @@ export class WasmWeaponKernel {
 
 export function get_barrel_length(weapon_id: number): number;
 
+export function get_boost_duration(): number;
+
 export function get_damage(weapon_id: number): number;
 
 export function get_default_ammo(weapon_id: number): number;
@@ -174,6 +176,7 @@ export interface InitOutput {
     readonly __wbg_wasmsim_free: (a: number, b: number) => void;
     readonly __wbg_wasmweaponkernel_free: (a: number, b: number) => void;
     readonly get_barrel_length: (a: number) => number;
+    readonly get_boost_duration: () => number;
     readonly get_damage: (a: number) => number;
     readonly get_default_ammo: (a: number) => number;
     readonly get_fire_rate: (a: number) => number;

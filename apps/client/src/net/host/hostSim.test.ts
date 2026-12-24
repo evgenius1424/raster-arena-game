@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { parseFrames } from './hostSim.js'
+import { parseFrames } from './hostSim'
 
 test('parseFrames splits the host frame stream into per-peer messages', () => {
     const bytes = new Uint8Array([

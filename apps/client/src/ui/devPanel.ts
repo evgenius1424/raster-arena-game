@@ -21,9 +21,9 @@ type Slider = {
     get: () => number
     set: (value: number) => void
 }
-type Control = Toggle | Choice | Slider
+export type Control = Toggle | Choice | Slider
 type Row = { control: Control; node: HTMLElement; sync: () => void }
-type DevSection = { title: string; visible?: () => boolean; controls: Control[] }
+export type DevSection = { title: string; visible?: () => boolean; controls: Control[] }
 
 const REFRESH_MS = 400
 const OPEN_CODES = new Set(['Backquote', 'IntlBackslash'])
