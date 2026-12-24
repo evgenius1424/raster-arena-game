@@ -6,12 +6,16 @@
         <meta name="theme-color" content="#000000" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <title>Raster Arena: 2D arena shooter in your browser</title>
+        <title>Raster Arena: free 2D arena shooter in your browser</title>
         <meta
             name="description"
-            content="A fast 2D arena shooter. Open the link, press Enter, and you are fighting. No install, no account."
+            content="A free, fast 2D arena shooter. Open the link, press Enter, and you are fighting bots, or send the link to friends. No install, no account."
         />
         <link rel="canonical" href="https://raster-arena.vercel.app/" />
+        <link rel="help" href="/guide" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="Raster Arena" />
         <meta property="og:title" content="Raster Arena" />
@@ -28,10 +32,67 @@
             content="One rocket fight, drawn in four different worlds side by side"
         />
         <meta name="twitter:card" content="summary_large_image" />
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": ["VideoGame", "WebApplication"],
+                "name": "Raster Arena",
+                "url": "https://raster-arena.vercel.app/",
+                "description": "A fast 2D arena shooter in your browser. Fight bots, or send friends a link and play together.",
+                "image": "https://raster-arena.vercel.app/preview.jpg",
+                "genre": ["Arena shooter", "Action"],
+                "applicationCategory": "GameApplication",
+                "operatingSystem": "Any",
+                "browserRequirements": "A desktop browser with WebGL and WebAssembly, and a keyboard",
+                "gamePlatform": "Web browser",
+                "playMode": ["SinglePlayer", "MultiPlayer"],
+                "numberOfPlayers": {
+                    "@type": "QuantitativeValue",
+                    "minValue": 1,
+                    "maxValue": 8
+                },
+                "inLanguage": "en",
+                "isAccessibleForFree": true,
+                "offers": {
+                    "@type": "Offer",
+                    "price": 0,
+                    "priceCurrency": "USD"
+                },
+                "license": "https://opensource.org/license/mit",
+                "softwareHelp": {
+                    "@type": "CreativeWork",
+                    "url": "https://raster-arena.vercel.app/guide"
+                },
+                "sameAs": "https://github.com/evgenius1424/raster-arena-game"
+            }
+        </script>
     </head>
     <body>
         <!--loader-->
         <div id="root"></div>
+        <noscript>
+            <style>
+                #loader,
+                #root {
+                    display: none;
+                }
+                noscript {
+                    display: block;
+                    padding: 24px;
+                    font: 18px/1.5 system-ui;
+                    color: #fff;
+                }
+                noscript a {
+                    color: #ffb366;
+                }
+            </style>
+            <p>
+                Raster Arena is a free 2D arena shooter that runs in a desktop web browser. Fight
+                bots, or send friends a link and play together. No install, no account. The game
+                needs JavaScript.
+            </p>
+            <p><a href="/guide">How to play: controls, weapons, modes, maps and themes</a></p>
+        </noscript>
         <script type="module" src="/src/main.tsx"></script>
     </body>
 </html>

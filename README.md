@@ -2,7 +2,7 @@
 
 **A fast 2D arena shooter that runs in your browser. Open the link, press Enter, and you are fighting.**
 
-### [Play now](https://raster-arena.vercel.app)
+### [Play now](https://raster-arena.vercel.app) · [How to play](https://raster-arena.vercel.app/guide)
 
 ![A rocket flies past the molten crucible in the Neon Foundry theme](.github/hero.jpg)
 

@@ -14,6 +14,7 @@
         "lab:shots": "node scripts/lab-shots.mjs",
         "bench": "node scripts/bench.mjs",
         "glows:bake": "node scripts/bake-glows.mjs",
+        "guide:shoot": "node --import tsx scripts/shoot-guide.ts",
         "bots:bake": "node botlab/bake.mjs",
         "bots:pursuit": "node botlab/pursuit.mjs",
         "bots:duel": "node botlab/duel.mjs",

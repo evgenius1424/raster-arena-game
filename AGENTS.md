@@ -22,6 +22,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 | `apps/client/src/audio`  | Sound engine                                             |
 | `apps/client/src/themes` | Art, sound and names per theme                           |
 | `apps/client/src/ui`     | Menu, match HUD, dev panel                               |
+| `apps/client/src/guide`  | The `/guide` page and `llms.txt`, built from game data   |
 | `api/turn.ts`            | Vercel function for TURN credentials                     |
 | `formal/Match.tla`       | TLA+ model of the match phases, run by `formal/check.sh` |
 
@@ -36,6 +37,7 @@ npm run build:wasm                           # after any change in crates/ or pa
 npm run bots:bake -w @game/client            # after a map or movement change
 npm run bots:ladder -w @game/client          # how the bot levels score against each other
 npm run glows:bake -w @game/client           # after a theme's opening screen changes (loader)
+npm run guide:shoot -w @game/client coral    # after a theme is added or redrawn
 npm run bench -w @game/client                # rendering cost
 scripts/update-vps.sh                        # deploy the server from main
 ```
