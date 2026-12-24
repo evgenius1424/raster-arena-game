@@ -12,7 +12,7 @@ interface Best {
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 
-export const SHOTS_TO_JUDGE_AIM = 30
+const SHOTS_TO_JUDGE_AIM = 30
 
 const KEY = 'ra-bests'
 

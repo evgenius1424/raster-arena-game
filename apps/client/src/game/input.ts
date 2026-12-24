@@ -1,5 +1,4 @@
 import { KeyBit } from './keyBits'
-import { cycleWeapon } from './weaponChoice'
 import type { Player } from './player'
 
 export type InputFrame = ReturnType<typeof createInputFrame>
@@ -51,15 +50,6 @@ export function applyMovementInput(player: Player, frame: InputFrame) {
     if (frame.pitchDelta) setAimPitch(player, aimPitch(player) + frame.pitchDelta)
 }
 
-export function applyInput(player: Player) {
-    const input = player.input
-    applyMovementInput(player, input)
-    input.pitchDelta = 0
-    applyWeaponInput(player, input.weaponSwitch, input.weaponScroll)
-    input.weaponSwitch = -1
-    input.weaponScroll = 0
-}
-
 export function nextFacing(player: Player, { left, right, lookLeft, lookRight }: Steering) {
     if (left !== right) return left
     const wasRunning = player.keyLeft !== player.keyRight
@@ -67,16 +57,6 @@ export function nextFacing(player: Player, { left, right, lookLeft, lookRight }:
     const glides = player.velocityX !== 0
     if (glides && (wasRunning || wanted !== player.facingLeft)) return player.velocityX < 0
     return wanted
-}
-
-export function applyWeaponInput(player: Player, weaponSwitch: number, weaponScroll: number) {
-    if (Number.isInteger(weaponSwitch) && weaponSwitch >= 0) {
-        if (player.weapons[weaponSwitch]) player.switchWeapon(weaponSwitch)
-        return
-    }
-    if (!weaponScroll) return
-    const next = cycleWeapon(player, weaponScroll < 0 ? -1 : 1)
-    if (next >= 0) player.switchWeapon(next)
 }
 
 export function aimPitch(player: Player) {

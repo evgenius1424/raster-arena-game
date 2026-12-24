@@ -14,7 +14,7 @@ const WEAPON_HEIGHT = 20
 const MUZZLE_Y = 10
 const GRIP_Y = 12
 
-export function illustration(w: number, h: number, density: number, ink: string) {
+function illustration(w: number, h: number, density: number, ink: string) {
     const { canvas, ctx } = createArt(w, h, density)
     function shape(path: string, fill: string, edge = ink, width = 1) {
         const p = new Path2D(path)

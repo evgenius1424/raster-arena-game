@@ -2,8 +2,8 @@ const DEGREE = Math.PI / 180
 
 export const FINE_AIM_SPEED = 45 * DEGREE
 export const STEADY_AIM_SPEED = 149 * DEGREE
-export const FINE_AIM_SECONDS = 0.1
-export const AIM_RAMP_SECONDS = 0.05
+const FINE_AIM_SECONDS = 0.1
+const AIM_RAMP_SECONDS = 0.05
 
 export function createKeyboardAim() {
     let direction = 0

@@ -1,4 +1,4 @@
-import { hashString, seedRandom } from '../core/random'
+import { hashString } from '../core/random'
 import { Bot } from '../bot/bot'
 import { BotManager } from '../bot/manager'
 import { getNavGraph, preloadNavGraph } from '../bot/nav/graph'
@@ -94,7 +94,6 @@ async function start(scenario: Scenario) {
 
 async function createScene(scenario: Scenario) {
     const seed = hashString(seedText)
-    seedRandom(seed)
     seedVisualRandom(seed ^ 0x5f3759df)
     initFxTextures()
     await Map.loadFromQuery()

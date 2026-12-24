@@ -16,7 +16,7 @@ export interface HostSimOptions {
     onSend(peer: number, bytes: Uint8Array<ArrayBuffer>, reliable: boolean): void
 }
 
-export interface HostFrame {
+interface HostFrame {
     reliable: boolean
     peer: number
     bytes: Uint8Array<ArrayBuffer>
@@ -33,7 +33,6 @@ export async function startHostSim({
     const worker = new Worker(new URL('./hostWorker.ts', import.meta.url), { type: 'module' })
     const post = (command: HostCommand, transfer: Transferable[] = []) =>
         worker.postMessage(command, transfer)
-    let tick = 0
 
     const ready = new Promise<number>((resolve, reject) => {
         worker.onerror = (event) => reject(new Error(event.message || 'host worker failed'))
@@ -44,7 +43,6 @@ export async function startHostSim({
                 return
             }
             if (msg.type === 'frames') {
-                tick = msg.tick
                 for (const frame of parseFrames(msg.frames))
                     onSend(frame.peer, frame.bytes, frame.reliable)
             }
@@ -56,9 +54,6 @@ export async function startHostSim({
 
     return {
         tickMillis,
-        get tick() {
-            return tick
-        },
         connect: (peer: number) => post({ type: 'connect', peer }),
         receive: (peer: number, bytes: Uint8Array<ArrayBuffer>) => {
             const copy = bytes.slice().buffer

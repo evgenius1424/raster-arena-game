@@ -44,10 +44,6 @@ impl WasmHost {
         self.host.step();
     }
 
-    pub fn tick(&self) -> f64 {
-        self.host.sim().current_tick() as f64
-    }
-
     pub fn drain(&mut self) -> Vec<u8> {
         let mut frames = Vec::new();
         for out in self.host.drain() {

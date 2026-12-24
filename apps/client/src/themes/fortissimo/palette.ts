@@ -14,7 +14,6 @@ export const F = {
     ivoryDark: '#cdb99c',
     velvet: '#8e2237',
     velvetHi: '#c4485a',
-    velvetDark: '#561424',
     silver: '#d7dce6',
     silverDark: '#7d859b',
     iron: '#5a4d59',

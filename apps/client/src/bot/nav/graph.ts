@@ -25,7 +25,7 @@ interface Link {
     cost: number
 }
 
-export interface WalkEdge extends Link {
+interface WalkEdge extends Link {
     kind: typeof EdgeKind.WALK
     keys: null
     path: null

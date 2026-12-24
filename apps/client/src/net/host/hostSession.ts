@@ -135,9 +135,6 @@ export async function startHostSession({
         get peerCount() {
             return peers.size
         },
-        get tick() {
-            return sim.tick
-        },
         stop() {
             clearInterval(watchdog)
             for (const peer of [...peers.keys()]) dropPeer(peer)

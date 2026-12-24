@@ -11,9 +11,9 @@ const PROJECTILES: Record<
     { w: number; h: number; draw: (ctx: Ctx, d: number) => void }
 > = {
     rocket: { w: 16, h: 7, draw: missile },
-    plasma: { w: 7, h: 7, draw: (ctx, d) => orb(ctx, d, 3.5, 2.4, '#45f3ff', '#e2feff') },
+    plasma: { w: 7, h: 7, draw: (ctx) => orb(ctx, 3.5, 2.4, '#45f3ff', '#e2feff') },
     grenade: { w: 8, h: 8, draw: canister },
-    bfg: { w: 14, h: 14, draw: (ctx, d) => orb(ctx, d, 7, 5, '#7dff6a', '#eaffdf') },
+    bfg: { w: 14, h: 14, draw: (ctx) => orb(ctx, 7, 5, '#7dff6a', '#eaffdf') },
 }
 
 const cache = new Map<string, Art>()
@@ -99,7 +99,7 @@ function canister(ctx: Ctx, d: number) {
     ctx.restore()
 }
 
-function orb(ctx: Ctx, d: number, c: number, r: number, color: string, hot: string) {
+function orb(ctx: Ctx, c: number, r: number, color: string, hot: string) {
     ctx.save()
     ctx.beginPath()
     ctx.arc(c, c, r, 0, Math.PI * 2)

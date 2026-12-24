@@ -118,13 +118,6 @@ export class WasmHost {
     step() {
         wasm.wasmhost_step(this.__wbg_ptr);
     }
-    /**
-     * @returns {number}
-     */
-    tick() {
-        const ret = wasm.wasmhost_tick(this.__wbg_ptr);
-        return ret;
-    }
 }
 if (Symbol.dispose) WasmHost.prototype[Symbol.dispose] = WasmHost.prototype.free;
 
@@ -163,13 +156,6 @@ export class WasmPlayerState {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_wasmplayerstate_free(ptr, 0);
-    }
-    /**
-     * @param {WasmPlayerState} other
-     */
-    copy_from(other) {
-        _assertClass(other, WasmPlayerState);
-        wasm.wasmplayerstate_copy_from(this.__wbg_ptr, other.__wbg_ptr);
     }
     /**
      * @param {number} x
@@ -406,7 +392,7 @@ export class WasmReplica {
      * @returns {number}
      */
     tick() {
-        const ret = wasm.wasmhost_tick(this.__wbg_ptr);
+        const ret = wasm.wasmreplica_tick(this.__wbg_ptr);
         return ret;
     }
     /**
@@ -901,14 +887,6 @@ export function get_projectile_speed(weapon_id) {
 export function get_shaft_range() {
     const ret = wasm.get_shaft_range();
     return ret;
-}
-
-/**
- * @returns {number}
- */
-export function get_shotgun_pellets() {
-    const ret = wasm.get_shotgun_pellets();
-    return ret >>> 0;
 }
 
 /**
