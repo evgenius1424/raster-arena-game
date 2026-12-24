@@ -1,4 +1,6 @@
+mod events;
 mod host;
+mod replica;
 mod sim;
 
 use wasm_bindgen::prelude::*;
@@ -12,8 +14,7 @@ use physics_core::weapon;
 use physics_core::{player_hitbox, segment_aabb_t};
 
 pub use binary_protocol::wasm::{
-    wasm_decode_server_message, wasm_encode_hello, wasm_encode_input, wasm_encode_join_room,
-    wasm_encode_ping,
+    wasm_decode_server_message, wasm_encode_hello, wasm_encode_join_room, wasm_encode_ping,
 };
 
 const PLAYER_EXPORT_LEN: usize = 10;
@@ -82,6 +83,27 @@ impl WasmPlayerState {
         self.inner = other.inner.clone();
     }
 
+    pub fn aim_angle(&self) -> f32 {
+        self.inner.aim_angle
+    }
+
+    pub fn facing_left(&self) -> bool {
+        self.inner.facing_left
+    }
+
+    pub fn key_mask(&self) -> u8 {
+        let p = &self.inner;
+        [
+            (p.key_up, KEY_UP),
+            (p.key_down, KEY_DOWN),
+            (p.key_left, KEY_LEFT),
+            (p.key_right, KEY_RIGHT),
+        ]
+        .iter()
+        .filter(|(pressed, _)| *pressed)
+        .fold(0, |mask, (_, bit)| mask | bit)
+    }
+
     pub fn export_to_host(&self, out: &mut [f32]) {
         if out.len() < PLAYER_EXPORT_LEN {
             return;
@@ -119,27 +141,6 @@ impl WasmPlayerState {
 }
 
 #[wasm_bindgen]
-#[derive(Default)]
-pub struct WasmPlayerInput {
-    inner: PlayerInput,
-}
-
-#[wasm_bindgen]
-impl WasmPlayerInput {
-    #[wasm_bindgen(constructor)]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn set(&mut self, key_up: bool, key_down: bool, key_left: bool, key_right: bool) {
-        self.inner.key_up = key_up;
-        self.inner.key_down = key_down;
-        self.inner.key_left = key_left;
-        self.inner.key_right = key_right;
-    }
-}
-
-#[wasm_bindgen]
 pub struct WasmPhysicsKernel;
 
 #[wasm_bindgen]
@@ -147,10 +148,6 @@ impl WasmPhysicsKernel {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
         Self
-    }
-
-    pub fn step_player(&self, state: &mut WasmPlayerState, input: &WasmPlayerInput, map: &WasmMap) {
-        step_player(&mut state.inner, input.inner, &map.inner);
     }
 
     pub fn rollout(

@@ -1,25 +1,15 @@
-import { inputTicks, type QueuedInput } from './tickStream'
-import { Player } from '../game/player'
+import type { Player } from '../game/player'
+import { loadMapText } from '../game/map'
 import {
     decodeServerMessage,
     encodeHello,
-    encodeInput,
     encodeJoinRoom,
     encodePing,
-    type InputMessage,
-    type PlayerInfo,
-    type PlayerSnapshot,
+    type EncodedMessage,
     type ServerMessage,
     type ServerMessageOf,
-    type Snapshot,
 } from './protocol'
-import { Playback } from './playback'
-import {
-    applyMovementState,
-    applyPlayerState,
-    captureAim,
-    captureMovementState,
-} from './playerState'
+import { createReplica, type Replica } from './replica'
 import { initWasm } from '../wasm/client'
 import { getServerUrl } from './serverUrl'
 import {
@@ -33,17 +23,17 @@ import {
 import type { Outfit } from '../core/playerOutfit'
 import type { Signaling } from './p2p/signaling'
 
+export const MAX_UNSENT_BYTES = 4096
 const DEFAULT_MAP = 'crucible'
-const MSG_JOIN_REJECTED = 0x87
-const MSG_MATCH = 0x8a
-const DEFAULT_SERVER_TICK_MILLIS = 20
+const MSG_KEYFRAME = 0x8b
+const MSG_TURNS = 0x8c
+const MAX_EARLY_MESSAGES = 200
 const PING_INTERVAL_MS = 1000
-const PENDING_INPUT_MAX = 240
-const TELEPORT_THRESHOLD_UNITS = 40
+const PING_BLEND = 0.2
+const MATCH_REFRESH_TICKS = 50
 const AUTO_OUTFIT: Outfit = { look: null, color: null }
-const textDecoder = new TextDecoder()
-
-export type Predictor = (player: Player, input: InputMessage) => void
+const NO_PLAYERS: Player[] = []
+const NO_STATS = { tick: 0, ticksAhead: 0, recoveries: 0, correction: 0 }
 
 export interface NetworkHandlers {
     onOpen?(): void
@@ -52,7 +42,7 @@ export interface NetworkHandlers {
     onMatch?(json: string): void
     onRoomState?(room: ServerMessageOf<'room_state'>): void
     onPlayerLeft?(playerId: number): void
-    onSnapshot?(snapshot: Snapshot): void
+    onTick?(replica: Replica): void
 }
 
 export interface ConnectOptions {
@@ -66,73 +56,36 @@ export interface ConnectOptions {
 }
 
 export class NetworkClient {
-    playback = new Playback()
     username = ''
-    playerId!: number | null
     private peerConnection: RTCPeerConnection | null = null
     private controlDataChannel: Channel | null = null
     private gameDataChannel: Channel | null = null
     private handlers: NetworkHandlers = {}
-    private localPlayer: Player | null = null
-    private predictor: Predictor | null = null
     private outfit = AUTO_OUTFIT
-    private serverTickMillis = DEFAULT_SERVER_TICK_MILLIS
-    private connected!: boolean
-    private inputSeq!: number
-    private lastAckedInputSeq!: number
-    private pendingInputs!: QueuedInput[]
-    private pendingSnapshots!: Snapshot[]
-    private lastPingSentAt!: number
-    private lastReconciledServerTick!: number
-    private lastCorrectionErrorUnits!: number
-    private lastCorrectionBlend!: number
-    private remotePlayers!: Map<number, Player>
-    private _remotePlayerCache!: Player[]
-    private _remotePlayersDirty!: boolean
+    private connected = false
+    private replica: Replica | null = null
+    private early: Uint8Array[] = []
+    private rttMs = 0
+    private lastPingSentAt = -Infinity
+    private matchVersion = -1
+    private matchReadAt = 0
 
-    constructor() {
-        this.resetConnectionState()
-    }
+    constructor(private localPlayer: Player) {}
 
     setHandlers(handlers: NetworkHandlers) {
         this.handlers = handlers
-    }
-
-    setLocalPlayer(player: Player) {
-        this.localPlayer = player
-    }
-
-    setPredictor(predictor: Predictor) {
-        this.predictor = predictor
     }
 
     isActive() {
         return this.connected
     }
 
-    setServerTickRateHz(tickRateHz: number) {
-        const hz = Number(tickRateHz)
-        if (!Number.isFinite(hz) || hz <= 0) return
-        this.serverTickMillis = 1000 / hz
-    }
-
     getRemotePlayers() {
-        if (this._remotePlayersDirty) {
-            this._remotePlayerCache = [...this.remotePlayers.values()]
-            this._remotePlayersDirty = false
-        }
-        return this._remotePlayerCache
+        return this.replica?.remotePlayers() ?? NO_PLAYERS
     }
 
     getNetStats() {
-        return {
-            ...this.playback.stats(),
-            correctionErrorUnits: this.lastCorrectionErrorUnits,
-            correctionBlend: this.lastCorrectionBlend,
-            inputSendHz: 1000 / this.serverTickMillis,
-            unackedInputs: this.unackedInputs(),
-            pendingInputCount: this.pendingInputs.length,
-        }
+        return { rttMs: this.rttMs, ...(this.replica?.stats() ?? NO_STATS) }
     }
 
     connect({
@@ -187,35 +140,31 @@ export class NetworkClient {
         return connectionRoute(this.peerConnection)
     }
 
-    sendInput(input: InputMessage, ticks: number) {
-        if (!this.connected || this.gameDataChannel?.readyState !== 'open' || !ticks) return false
-        const batch = inputTicks(this.inputSeq, input, ticks)
-        const previous = this.pendingInputs.at(-1)
-        if (previous) this.sendGame(encodeInput(previous.seq, previous.input))
-        for (const entry of batch) {
-            this.inputSeq = entry.seq
-            this.pendingInputs.push(entry)
-            this.sendGame(encodeInput(entry.seq, entry.input))
+    step(ticks: number, now = performance.now()) {
+        this.maybeSendPing(now)
+        const { replica } = this
+        if (!replica || !ticks) return
+        for (let i = 0; i < ticks; i++) {
+            replica.step()
+            this.handlers.onTick?.(replica)
         }
-        if (this.pendingInputs.length > PENDING_INPUT_MAX) {
-            this.pendingInputs.splice(0, this.pendingInputs.length - PENDING_INPUT_MAX)
-        }
-        return true
+        this.sendGame(replica.packet())
+        this.reportMatch(replica)
     }
 
-    sendMatchCommand(payload: Uint8Array<ArrayBuffer>) {
-        if (this.controlDataChannel?.readyState === 'open') this.sendControl(payload)
-        else this.sendGame(payload)
+    sendMatchCommand(payload: EncodedMessage) {
+        this.sendControl(payload)
     }
 
-    sendControl(payload: Uint8Array<ArrayBuffer>) {
-        if (!this.controlDataChannel || this.controlDataChannel.readyState !== 'open') return
+    sendControl(payload: EncodedMessage) {
+        if (this.controlDataChannel?.readyState !== 'open') return
         this.controlDataChannel.send(payload)
     }
 
-    sendGame(payload: Uint8Array<ArrayBuffer>) {
-        if (!this.gameDataChannel || this.gameDataChannel.readyState !== 'open') return
-        this.gameDataChannel.send(payload)
+    sendGame(payload: EncodedMessage) {
+        const channel = this.gameDataChannel
+        if (channel?.readyState !== 'open') return
+        if ((channel.bufferedAmount ?? 0) <= MAX_UNSENT_BYTES) channel.send(payload)
     }
 
     async connectWebRtc({
@@ -279,19 +228,12 @@ export class NetworkClient {
         this.gameDataChannel = game
 
         const onChannelMessage = (event: MessageEvent) => {
-            const data =
-                event.data instanceof ArrayBuffer ? event.data : new Uint8Array(event.data).buffer
-            const kind = new Uint8Array(data)[0]
-            if (kind === MSG_JOIN_REJECTED) {
-                this.handlers.onJoinRejected?.(decodeReason(data))
-                this.handleTransportClosed()
+            const bytes = new Uint8Array(event.data)
+            if (bytes[0] === MSG_KEYFRAME || bytes[0] === MSG_TURNS) {
+                this.receiveMatch(bytes)
                 return
             }
-            if (kind === MSG_MATCH) {
-                this.handlers.onMatch?.(textDecoder.decode(new Uint8Array(data, 1)))
-                return
-            }
-            const msg = decodeServerMessage(data)
+            const msg = decodeServerMessage(bytes)
             if (msg) this.handleMessage(msg)
         }
 
@@ -307,8 +249,6 @@ export class NetworkClient {
 
     finishOpen(roomId: string | undefined, map: string) {
         this.connected = true
-        this.lastPingSentAt = -Infinity
-        this.lastAckedInputSeq = 0
         this.sendHello()
         this.sendControl(encodeJoinRoom(roomId ?? '', map))
         this.handlers.onOpen?.()
@@ -316,40 +256,25 @@ export class NetworkClient {
 
     resetConnectionState() {
         this.connected = false
-        this.playerId = null
-        this.inputSeq = 0
-        this.lastAckedInputSeq = 0
-        this.pendingInputs = []
-        this.pendingSnapshots = []
+        this.replica?.free()
+        this.replica = null
+        this.early = []
+        this.rttMs = 0
         this.lastPingSentAt = -Infinity
-        this.lastReconciledServerTick = -1
-        this.lastCorrectionErrorUnits = 0
-        this.lastCorrectionBlend = 1
-        this.remotePlayers = new Map()
-        this._remotePlayerCache = []
-        this._remotePlayersDirty = true
-        this.playback.reset()
+        this.matchVersion = -1
+        this.matchReadAt = 0
     }
 
     handleTransportClosed() {
         const wasConnected = this.connected
-        if (this.controlDataChannel) {
+        const { controlDataChannel, gameDataChannel, peerConnection } = this
+        this.controlDataChannel = null
+        this.gameDataChannel = null
+        this.peerConnection = null
+        for (const open of [controlDataChannel, gameDataChannel, peerConnection]) {
             try {
-                this.controlDataChannel.close()
+                open?.close()
             } catch {}
-            this.controlDataChannel = null
-        }
-        if (this.gameDataChannel) {
-            try {
-                this.gameDataChannel.close()
-            } catch {}
-            this.gameDataChannel = null
-        }
-        if (this.peerConnection) {
-            try {
-                this.peerConnection.close()
-            } catch {}
-            this.peerConnection = null
         }
         this.resetConnectionState()
         if (wasConnected) {
@@ -360,189 +285,60 @@ export class NetworkClient {
     handleMessage(msg: ServerMessage) {
         switch (msg.type) {
             case 'welcome':
-                this.playerId = msg.player_id
-                if (this.localPlayer) {
-                    this.localPlayer.id = msg.player_id
-                }
+                this.localPlayer.id = msg.player_id
                 break
             case 'room_state':
-                this.setServerTickRateHz(msg.tick_rate)
-                this.hydrateRoom(msg)
                 this.handlers.onRoomState?.(msg)
+                void this.openReplica(msg)
                 break
-            case 'player_joined':
-                if (msg.player.id !== this.playerId) {
-                    this.upsertRemotePlayer(msg.player)
-                }
-                break
-            case 'player_left':
-                this.removeRemotePlayer(msg.player_id)
-                this.handlers.onPlayerLeft?.(msg.player_id)
-                break
-            case 'snapshot':
-                this.pendingSnapshots.push(msg)
+            case 'join_rejected':
+                this.handlers.onJoinRejected?.(msg.reason)
+                this.handleTransportClosed()
                 break
             case 'pong':
-                this.playback.handlePong(msg)
-                break
-            default:
+                this.trackPing(performance.now() - msg.client_time_ms)
                 break
         }
     }
 
-    hydrateRoom(roomState: ServerMessageOf<'room_state'>) {
-        for (const player of roomState.players) {
-            if (player.id === this.playerId) {
-                if (this.localPlayer && player.state) {
-                    applyPlayerState(this.localPlayer, player.state, false)
-                    this.localPlayer.prevX = this.localPlayer.x
-                    this.localPlayer.prevY = this.localPlayer.y
-                }
-                continue
-            }
-            this.upsertRemotePlayer(player)
-        }
+    receiveMatch(bytes: Uint8Array) {
+        if (this.replica) this.replica.receive(bytes)
+        else if (this.early.length < MAX_EARLY_MESSAGES) this.early.push(bytes)
     }
 
-    flushSnapshots() {
-        if (!this.pendingSnapshots.length) return
-        // The game channel is unordered, and a newer snapshot makes the client skip older ones.
-        this.pendingSnapshots.sort((a, b) => a.tick - b.tick)
-        for (const snapshot of this.pendingSnapshots) {
-            this.applySnapshot(snapshot)
-            this.handlers.onSnapshot?.(snapshot)
-        }
-        this.pendingSnapshots.length = 0
-    }
-
-    upsertRemotePlayer(playerInfo: PlayerInfo) {
-        if (!playerInfo.id) return
-        if (playerInfo.id === this.playerId) return
-        const known = this.remotePlayers.get(playerInfo.id)
-        if (known) {
-            if (playerInfo.state) {
-                applyPlayerState(known, playerInfo.state, true)
-            }
-            return
-        }
-
-        const player = new Player()
-        player.id = playerInfo.id
-        this.remotePlayers.set(playerInfo.id, player)
-        this._remotePlayersDirty = true
-        if (playerInfo.state) {
-            applyPlayerState(player, playerInfo.state, true)
-        }
-    }
-
-    removeRemotePlayer(playerId: number) {
-        if (this.remotePlayers.delete(playerId)) {
-            this._remotePlayersDirty = true
-        }
-    }
-
-    applySnapshot(snapshot: Snapshot) {
-        this.playback.insert(snapshot, this.serverTickMillis)
-
-        const present = new Set(snapshot.players.map((state) => state.id))
-        for (const id of [...this.remotePlayers.keys()]) {
-            if (!present.has(id)) this.removeRemotePlayer(id)
-        }
-        for (const state of snapshot.players) {
-            if (state.id === this.playerId && this.localPlayer) {
-                this.reconcileLocal(state, snapshot.tick)
-            } else {
-                let player = this.remotePlayers.get(state.id)
-                if (!player) {
-                    player = new Player()
-                    player.id = state.id
-                    this.remotePlayers.set(state.id, player)
-                    this._remotePlayersDirty = true
-                    applyPlayerState(player, state, true)
-                }
-            }
-        }
-    }
-
-    reconcileLocal(serverState: PlayerSnapshot, serverTick: number) {
-        if (serverTick <= this.lastReconciledServerTick) {
-            return
-        }
-        this.lastReconciledServerTick = serverTick
-        const lastSeq = serverState.last_input_seq
-        if (lastSeq > this.lastAckedInputSeq) {
-            this.lastAckedInputSeq = lastSeq
-            this.inputSeq = Math.max(this.inputSeq, lastSeq)
-        }
-
-        if (!this.localPlayer) return
-        const predictedBefore = captureMovementState(this.localPlayer)
-        const savedPrevX = this.localPlayer.prevX
-        const savedPrevY = this.localPlayer.prevY
-        const aim = captureAim(this.localPlayer)
-        applyPlayerState(this.localPlayer, serverState, false)
-
-        if (this.pendingInputs.length) {
-            this.pendingInputs = this.pendingInputs.filter((entry) => entry.seq > lastSeq)
-        }
-
-        if (!this.predictor) return
-        for (const entry of this.pendingInputs) {
-            this.predictor(this.localPlayer, entry.input)
-        }
-        Object.assign(this.localPlayer, aim)
-
-        const correctedAfter = captureMovementState(this.localPlayer)
-        const correctionError = Math.hypot(
-            correctedAfter.x - predictedBefore.x,
-            correctedAfter.y - predictedBefore.y,
-        )
-        this.lastCorrectionErrorUnits = correctionError
-        this.lastCorrectionBlend = 0
-
-        if (correctionError <= this.playback.tuning.reconcileDeadzoneUnits) {
-            applyMovementState(this.localPlayer, predictedBefore)
-        } else if (correctionError >= TELEPORT_THRESHOLD_UNITS) {
-            this.localPlayer.visualCorrectionX = 0
-            this.localPlayer.visualCorrectionY = 0
-            this.lastCorrectionBlend = 1
-            this.localPlayer.prevX = this.localPlayer.x
-            this.localPlayer.prevY = this.localPlayer.y
-            return
-        } else {
-            this.localPlayer.visualCorrectionX += predictedBefore.x - correctedAfter.x
-            this.localPlayer.visualCorrectionY += predictedBefore.y - correctedAfter.y
-            this.lastCorrectionBlend = correctionError / TELEPORT_THRESHOLD_UNITS
-        }
-
-        this.localPlayer.prevX = savedPrevX
-        this.localPlayer.prevY = savedPrevY
-    }
-
-    updateInterpolation(now = performance.now()) {
-        this.maybeSendPing(now)
-        this.playback.tune(now, {
-            unackedInputs: this.unackedInputs(),
-            correctionErrorUnits: this.lastCorrectionErrorUnits,
+    async openReplica({ map, tick_rate: tickRate }: ServerMessageOf<'room_state'>) {
+        const control = this.controlDataChannel
+        const mapText = await loadMapText(map)
+        if (!mapText || this.replica || control !== this.controlDataChannel) return
+        this.replica = createReplica({
+            mapText,
+            mapName: map,
+            tickRate,
+            localPlayer: this.localPlayer,
+            onPlayerLeft: (id) => this.handlers.onPlayerLeft?.(id),
         })
-        this.playback.apply(now, this.remotePlayers, this.serverTickMillis)
+        for (const bytes of this.early.splice(0)) this.replica.receive(bytes)
     }
 
-    unackedInputs() {
-        return Math.max(0, this.inputSeq - this.lastAckedInputSeq)
+    reportMatch(replica: Replica) {
+        const version = replica.matchVersion()
+        const tick = replica.tick()
+        const unchanged = version === this.matchVersion
+        if (!tick || (unchanged && tick - this.matchReadAt < MATCH_REFRESH_TICKS)) return
+        this.matchVersion = version
+        this.matchReadAt = tick
+        this.handlers.onMatch?.(replica.matchJson())
+    }
+
+    trackPing(rttMs: number) {
+        this.rttMs += (rttMs - this.rttMs) * (this.rttMs ? PING_BLEND : 1)
     }
 
     maybeSendPing(now: number) {
-        if (!this.connected) return
-        if (now - this.lastPingSentAt < PING_INTERVAL_MS) return
+        if (!this.connected || now - this.lastPingSentAt < PING_INTERVAL_MS) return
         this.lastPingSentAt = now
         this.sendGame(encodePing(Math.floor(now)))
     }
-}
-
-function decodeReason(buffer: ArrayBuffer) {
-    const bytes = new Uint8Array(buffer)
-    return textDecoder.decode(bytes.subarray(2, 2 + bytes[1]))
 }
 
 async function exchangeWithServer(serverUrl: string, offerSdp: string): Promise<string> {

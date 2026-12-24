@@ -12,6 +12,7 @@ const PROJECTILE_KINDS: readonly ProjectileKind[] = Object.freeze([
 ])
 const FIRST_LOCAL_ID = 1e9
 const LANDED_LINGER_TICKS = 50
+const SYNC_STRIDE = 10
 
 const state = {
     projectiles: [] as Projectile[],
@@ -55,6 +56,22 @@ export const Projectiles = {
                 if (proj.active) stepProjectile(proj)
                 else if (++proj.landedTicks > LANDED_LINGER_TICKS) removeAt(i)
             }
+        }
+    },
+
+    sync(flying: Float64Array) {
+        const kept = new Set<number>()
+        for (let i = 0; i < flying.length; i += SYNC_STRIDE) {
+            const [id, kind, x, y, prevX, prevY, velocityX, velocityY, ownerId, age] =
+                flying.subarray(i, i + SYNC_STRIDE)
+            const proj =
+                state.projectiles.find((known) => known.id === id) ??
+                this.create(PROJECTILE_KINDS[kind], x, y, velocityX, velocityY, ownerId, id)
+            Object.assign(proj, { x, y, prevX, prevY, velocityX, velocityY, age })
+            kept.add(id)
+        }
+        for (let i = state.projectiles.length - 1; i >= 0; i--) {
+            if (!kept.has(state.projectiles[i].id)) removeAt(i)
         }
     },
 

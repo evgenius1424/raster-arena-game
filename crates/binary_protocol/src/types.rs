@@ -1,6 +1,8 @@
 use std::string::FromUtf8Error;
 
-use crate::constants::WEAPON_COUNT;
+use serde::{Deserialize, Serialize};
+
+const AIM_STEPS: f32 = 65536.0;
 
 #[derive(Debug, Clone)]
 pub enum ClientMsg {
@@ -12,26 +14,16 @@ pub enum ClientMsg {
     JoinRoom {
         room_id: Option<String>,
         map: Option<String>,
+        version: u8,
     },
-    Input {
-        seq: u64,
-        key_up: bool,
-        key_down: bool,
-        key_left: bool,
-        key_right: bool,
-        mouse_down: bool,
-        weapon_switch: i32,
-        weapon_scroll: i32,
-        aim_angle: f32,
-        facing_left: bool,
-    },
+    Inputs(InputPacket),
     Ping {
         client_time_ms: u64,
     },
     MatchCmd(MatchCmd),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MatchCmd {
     Ready(bool),
     Recipe {
@@ -41,100 +33,59 @@ pub enum MatchCmd {
     },
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct PlayerSnapshot {
-    pub id: u64,
-    pub x: f32,
-    pub y: f32,
-    pub vx: f32,
-    pub vy: f32,
-    pub aim_angle: f32,
-    pub facing_left: bool,
-    pub crouch: bool,
-    pub dead: bool,
-    pub health: i32,
-    pub armor: i32,
-    pub current_weapon: i32,
-    pub fire_cooldown: i32,
-    pub weapons: [bool; WEAPON_COUNT],
-    pub ammo: [i32; WEAPON_COUNT],
-    pub last_input_seq: u64,
-    pub key_left: bool,
-    pub key_right: bool,
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Command {
+    Join {
+        id: u64,
+        username: String,
+    },
+    Leave {
+        id: u64,
+    },
+    Dress {
+        id: u64,
+        username: String,
+        look: Option<u8>,
+        color: Option<u8>,
+    },
+    Match {
+        id: u64,
+        cmd: MatchCmd,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PlayerInput {
     pub key_up: bool,
     pub key_down: bool,
+    pub key_left: bool,
+    pub key_right: bool,
+    pub mouse_down: bool,
+    pub facing_left: bool,
+    pub weapon_switch: Option<u8>,
+    pub weapon_scroll: i8,
+    pub aim_angle: f32,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct ItemSnapshot {
-    pub active: bool,
-    pub respawn_timer: i16,
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct InputPacket {
+    pub ack: u32,
+    pub first_seq: u32,
+    pub inputs: Vec<PlayerInput>,
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct ProjectileSnapshot {
-    pub id: u64,
-    pub x: f32,
-    pub y: f32,
-    pub velocity_x: f32,
-    pub velocity_y: f32,
-    pub owner_id: i64,
-    pub kind: u8,
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Turn {
+    pub commands: Vec<Command>,
+    pub inputs: Vec<PlayerInput>,
+    pub checksum: Option<u32>,
 }
 
-#[derive(Debug, Clone)]
-pub enum EffectEvent {
-    WeaponFired {
-        player_id: u64,
-        weapon_id: i32,
-    },
-    ProjectileSpawn {
-        id: u64,
-        kind: u8,
-        x: f32,
-        y: f32,
-        velocity_x: f32,
-        velocity_y: f32,
-        owner_id: u64,
-    },
-    Rail {
-        start_x: f32,
-        start_y: f32,
-        end_x: f32,
-        end_y: f32,
-    },
-    Shaft {
-        start_x: f32,
-        start_y: f32,
-        end_x: f32,
-        end_y: f32,
-    },
-    BulletImpact {
-        x: f32,
-        y: f32,
-        radius: f32,
-    },
-    Gauntlet {
-        x: f32,
-        y: f32,
-    },
-    Explosion {
-        x: f32,
-        y: f32,
-        kind: u8,
-    },
-    Damage {
-        attacker_id: u64,
-        target_id: u64,
-        amount: i32,
-        killed: bool,
-    },
-    ProjectileRemove {
-        id: u64,
-        x: f32,
-        y: f32,
-        kind: u8,
-    },
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TurnPacket {
+    pub first_tick: u32,
+    pub consumed: u32,
+    pub turns: Vec<Turn>,
 }
 
 #[derive(Debug)]
@@ -143,6 +94,33 @@ pub enum DecodeError {
     UnknownType(u8),
     OutOfBounds,
     InvalidUtf8,
+}
+
+impl PlayerInput {
+    pub fn as_sent(self) -> Self {
+        Self {
+            aim_angle: aim_from_steps(aim_to_steps(self.aim_angle)),
+            weapon_switch: self.weapon_switch.filter(|weapon| *weapon < 0x0f),
+            weapon_scroll: self.weapon_scroll.signum(),
+            ..self
+        }
+    }
+
+    pub fn held(self) -> Self {
+        Self {
+            weapon_switch: None,
+            weapon_scroll: 0,
+            ..self
+        }
+    }
+
+    pub fn released(self) -> Self {
+        Self {
+            aim_angle: self.aim_angle,
+            facing_left: self.facing_left,
+            ..Self::default()
+        }
+    }
 }
 
 impl From<FromUtf8Error> for DecodeError {
@@ -163,3 +141,16 @@ impl std::fmt::Display for DecodeError {
 }
 
 impl std::error::Error for DecodeError {}
+
+pub(crate) fn aim_to_steps(aim: f32) -> u16 {
+    if !aim.is_finite() {
+        return 0;
+    }
+    (aim / std::f32::consts::TAU * AIM_STEPS)
+        .round()
+        .rem_euclid(AIM_STEPS) as u16
+}
+
+pub(crate) fn aim_from_steps(steps: u16) -> f32 {
+    steps as i16 as f32 / AIM_STEPS * std::f32::consts::TAU
+}

@@ -1,19 +1,18 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use binary_protocol::MatchCmd;
+use binary_protocol::ClientMsg;
 use bytes::Bytes;
-use game_sim::sim::{JoinError, Outfit, Sim, SimConfig};
-use smallvec::SmallVec;
+use game_sim::sim::{JoinError, SimConfig};
+use game_sim::{GameMap, Host};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::interval;
 use tracing::{debug, info};
 
 use crate::constants::ROOM_COMMAND_CAPACITY;
-use game_sim::GameMap;
 
-pub use game_sim::sim::{PlayerId, PlayerInput};
+pub use game_sim::sim::PlayerId;
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub struct RoomId(pub Arc<str>);
@@ -43,26 +42,32 @@ pub struct RoomConfig {
     pub tick_rate: u64,
 }
 
+#[derive(Clone, Debug)]
+pub struct PlayerCard {
+    pub username: String,
+    pub look: Option<u8>,
+    pub color: Option<u8>,
+}
+
+#[derive(Clone)]
+pub struct Links {
+    pub control: mpsc::Sender<Bytes>,
+    pub game: mpsc::Sender<Bytes>,
+}
+
 pub struct RoomHandle {
     id: RoomId,
     tx: mpsc::Sender<RoomCmd>,
 }
 
 impl RoomHandle {
-    pub fn new(
-        id: RoomId,
-        map: GameMap,
-        config: RoomConfig,
-        server_started_at: Instant,
-    ) -> Arc<Self> {
+    pub fn new(id: RoomId, map: GameMap, config: RoomConfig) -> Arc<Self> {
         let (tx, rx) = mpsc::channel(ROOM_COMMAND_CAPACITY);
         let handle = Arc::new(Self { id, tx });
 
         let room_id = handle.id.clone();
         tokio::spawn(async move {
-            RoomTask::new(room_id, map, config, rx, server_started_at)
-                .run()
-                .await;
+            RoomTask::new(room_id, map, config, rx).run().await;
         });
 
         handle
@@ -79,14 +84,14 @@ impl RoomHandle {
     pub async fn join(
         &self,
         player_id: PlayerId,
-        username: String,
-        tx: mpsc::Sender<Bytes>,
-    ) -> Result<Bytes, JoinError> {
+        card: PlayerCard,
+        links: Links,
+    ) -> Result<(), JoinError> {
         let (response_tx, response_rx) = oneshot::channel();
         let cmd = RoomCmd::Join {
             player_id,
-            username,
-            tx,
+            card,
+            links,
             response: response_tx,
         };
         if self.tx.send(cmd).await.is_err() {
@@ -95,34 +100,16 @@ impl RoomHandle {
         response_rx.await.unwrap_or(Err(JoinError::RoomClosing))
     }
 
-    pub async fn rename(&self, player_id: PlayerId, username: String) {
-        let _ = self
-            .tx
-            .send(RoomCmd::Rename {
-                player_id,
-                username,
-            })
-            .await;
+    pub async fn deliver(&self, player_id: PlayerId, msg: ClientMsg) {
+        let _ = self.tx.send(RoomCmd::Message { player_id, msg }).await;
     }
 
-    pub async fn set_outfit(&self, player_id: PlayerId, outfit: Outfit) {
-        let _ = self.tx.send(RoomCmd::Outfit { player_id, outfit }).await;
+    pub fn deliver_or_drop(&self, player_id: PlayerId, msg: ClientMsg) {
+        let _ = self.tx.try_send(RoomCmd::Message { player_id, msg });
     }
 
-    pub fn leave(&self, player_id: PlayerId) {
-        let _ = self.tx.try_send(RoomCmd::Leave { player_id });
-    }
-
-    pub fn set_input(&self, player_id: PlayerId, seq: u64, input: PlayerInput) {
-        let _ = self.tx.try_send(RoomCmd::Input {
-            player_id,
-            seq,
-            input,
-        });
-    }
-
-    pub fn match_command(&self, player_id: PlayerId, cmd: MatchCmd) {
-        let _ = self.tx.try_send(RoomCmd::Match { player_id, cmd });
+    pub async fn leave(&self, player_id: PlayerId) {
+        let _ = self.tx.send(RoomCmd::Leave { player_id }).await;
     }
 
     #[cfg(test)]
@@ -146,29 +133,16 @@ impl RoomHandle {
 enum RoomCmd {
     Join {
         player_id: PlayerId,
-        username: String,
-        tx: mpsc::Sender<Bytes>,
-        response: oneshot::Sender<Result<Bytes, JoinError>>,
+        card: PlayerCard,
+        links: Links,
+        response: oneshot::Sender<Result<(), JoinError>>,
     },
-    Rename {
+    Message {
         player_id: PlayerId,
-        username: String,
-    },
-    Outfit {
-        player_id: PlayerId,
-        outfit: Outfit,
+        msg: ClientMsg,
     },
     Leave {
         player_id: PlayerId,
-    },
-    Input {
-        player_id: PlayerId,
-        seq: u64,
-        input: PlayerInput,
-    },
-    Match {
-        player_id: PlayerId,
-        cmd: MatchCmd,
     },
     #[cfg(test)]
     ContainsPlayer {
@@ -179,23 +153,15 @@ enum RoomCmd {
 
 struct RoomTask {
     room_id: RoomId,
-    sim: Sim,
-    closing: bool,
-    server_started_at: Instant,
+    host: Host,
+    was_used: bool,
     rx: mpsc::Receiver<RoomCmd>,
-    outbound: HashMap<PlayerId, mpsc::Sender<Bytes>>,
-    scratch_disconnected: SmallVec<[PlayerId; 4]>,
+    links: HashMap<PlayerId, Links>,
 }
 
 impl RoomTask {
-    fn new(
-        room_id: RoomId,
-        map: GameMap,
-        config: RoomConfig,
-        rx: mpsc::Receiver<RoomCmd>,
-        server_started_at: Instant,
-    ) -> Self {
-        let sim = Sim::new(
+    fn new(room_id: RoomId, map: GameMap, config: RoomConfig, rx: mpsc::Receiver<RoomCmd>) -> Self {
+        let host = Host::new(
             map,
             SimConfig {
                 room_id: room_id.as_str().to_string(),
@@ -206,19 +172,16 @@ impl RoomTask {
 
         Self {
             room_id,
-            sim,
-            closing: false,
-            server_started_at,
+            host,
+            was_used: false,
             rx,
-            outbound: HashMap::new(),
-            scratch_disconnected: SmallVec::new(),
+            links: HashMap::new(),
         }
     }
 
     async fn run(&mut self) {
-        let tick_hz = self.sim.tick_rate().max(1);
-        let tick_period = Duration::from_secs_f64(1.0 / tick_hz as f64);
-        let mut tick_interval = interval(tick_period);
+        let tick_hz = self.host.sim().tick_rate().max(1);
+        let mut ticks = interval(Duration::from_secs_f64(1.0 / tick_hz as f64));
         loop {
             tokio::select! {
                 maybe_cmd = self.rx.recv() => {
@@ -228,10 +191,11 @@ impl RoomTask {
                     self.handle_cmd(cmd);
                     self.drain_commands();
                 }
-                _ = tick_interval.tick() => {
+                _ = ticks.tick() => {
                     self.drain_commands();
-                    self.simulate_tick();
-                    if self.closing {
+                    self.host.step();
+                    self.send_outbox();
+                    if self.was_used && self.host.is_empty() {
                         break;
                     }
                 }
@@ -244,213 +208,138 @@ impl RoomTask {
         while let Ok(cmd) = self.rx.try_recv() {
             self.handle_cmd(cmd);
         }
+        self.send_outbox();
     }
 
     fn handle_cmd(&mut self, cmd: RoomCmd) {
         match cmd {
             RoomCmd::Join {
                 player_id,
-                username,
-                tx,
+                card,
+                links,
                 response,
             } => {
-                self.closing = false;
-                match self.sim.join(player_id, username) {
-                    Ok(outcome) => {
-                        self.outbound.insert(player_id, tx);
-                        let _ = response.send(Ok(outcome.room_state));
-                        if let Some(joined) = outcome.joined_broadcast {
-                            self.broadcast_except(joined, player_id);
-                        }
-                    }
-                    Err(err) => {
-                        let _ = response.send(Err(err));
-                    }
+                self.links.insert(player_id, links);
+                let joined = self
+                    .host
+                    .admit(player_id, card.username, card.look, card.color);
+                if joined.is_err() {
+                    self.links.remove(&player_id);
                 }
+                self.was_used |= joined.is_ok();
+                let _ = response.send(joined);
             }
-            RoomCmd::Rename {
-                player_id,
-                username,
-            } => self.sim.rename(player_id, username),
-            RoomCmd::Outfit { player_id, outfit } => self.sim.set_outfit(player_id, outfit),
-            RoomCmd::Leave { player_id } => {
-                self.outbound.remove(&player_id);
-                if let Some(left) = self.sim.leave(player_id) {
-                    self.broadcast_and_prune(left);
-                    self.close_if_empty();
-                }
-            }
-            RoomCmd::Input {
-                player_id,
-                seq,
-                input,
-            } => self.sim.set_input(player_id, seq, input),
-            RoomCmd::Match { player_id, cmd } => self.sim.match_command(player_id, cmd),
+            RoomCmd::Message { player_id, msg } => self.host.handle(player_id, msg),
+            RoomCmd::Leave { player_id } => self.remove(player_id),
             #[cfg(test)]
             RoomCmd::ContainsPlayer {
                 player_id,
                 response,
             } => {
-                let _ = response.send(self.sim.contains(player_id));
+                let _ = response.send(self.links.contains_key(&player_id));
             }
         }
     }
 
-    fn close_if_empty(&mut self) {
-        if self.sim.is_empty() {
-            self.closing = true;
-        }
-    }
-
-    fn simulate_tick(&mut self) {
-        let server_time_ms = self.server_started_at.elapsed().as_millis() as u64;
-        if let Some(snapshot) = self.sim.step(server_time_ms) {
-            self.broadcast_and_prune(snapshot);
-            self.close_if_empty();
-        }
-        if let Some(update) = self.sim.take_match_update() {
-            self.broadcast_all(update);
-        }
-    }
-
-    fn broadcast_and_prune(&mut self, payload: Bytes) {
-        self.scratch_disconnected.clear();
-        for player_id in self.sim.player_ids() {
-            let Some(tx) = self.outbound.get(&player_id) else {
+    fn send_outbox(&mut self) {
+        let mut gone = Vec::new();
+        for out in self.host.drain() {
+            let Some(links) = self.links.get(&out.peer) else {
                 continue;
             };
-            match tx.try_send(payload.clone()) {
+            let link = if out.reliable {
+                &links.control
+            } else {
+                &links.game
+            };
+            match link.try_send(out.bytes) {
+                Err(mpsc::error::TrySendError::Closed(_)) => gone.push(out.peer),
+                Err(mpsc::error::TrySendError::Full(_)) => debug!(
+                    player_id = out.peer.0,
+                    room_id = self.room_id.as_str(),
+                    "skipping packet for slow client"
+                ),
                 Ok(()) => {}
-                Err(mpsc::error::TrySendError::Full(_)) => {
-                    debug!(
-                        player_id = player_id.0,
-                        room_id = self.room_id.as_str(),
-                        "skipping packet for slow client: outbound channel full"
-                    );
-                }
-                Err(mpsc::error::TrySendError::Closed(_)) => {
-                    debug!(
-                        player_id = player_id.0,
-                        room_id = self.room_id.as_str(),
-                        "removing disconnected client: outbound channel closed"
-                    );
-                    self.scratch_disconnected.push(player_id);
-                }
             }
         }
-
-        while let Some(player_id) = self.scratch_disconnected.pop() {
-            self.outbound.remove(&player_id);
-            if let Some(left) = self.sim.leave(player_id) {
-                self.broadcast_all(left);
-            }
+        for player_id in gone {
+            self.remove(player_id);
         }
     }
 
-    fn broadcast_all(&self, payload: Bytes) {
-        for player_id in self.sim.player_ids() {
-            if let Some(tx) = self.outbound.get(&player_id) {
-                let _ = tx.try_send(payload.clone());
-            }
-        }
-    }
-
-    fn broadcast_except(&self, payload: Bytes, skip_player_id: PlayerId) {
-        for player_id in self.sim.player_ids() {
-            if player_id == skip_player_id {
-                continue;
-            }
-            if let Some(tx) = self.outbound.get(&player_id) {
-                let _ = tx.try_send(payload.clone());
-            }
-        }
+    fn remove(&mut self, player_id: PlayerId) {
+        self.links.remove(&player_id);
+        self.host.disconnect(player_id);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::time::Instant;
+    use super::*;
 
-    use bytes::Bytes;
-    use tokio::sync::mpsc;
-
-    use super::{PlayerId, RoomConfig, RoomHandle, RoomId};
-    use game_sim::GameMap;
-
-    fn simple_map() -> GameMap {
-        GameMap::parse("R", "test")
+    fn room(name: &str) -> Arc<RoomHandle> {
+        RoomHandle::new(
+            RoomId::from(name),
+            GameMap::parse("R", "test"),
+            RoomConfig {
+                name: name.to_string(),
+                max_players: 8,
+                tick_rate: crate::constants::TICK_RATE_HZ,
+            },
+        )
     }
 
-    fn cfg(name: &str, max_players: usize) -> RoomConfig {
-        RoomConfig {
-            name: name.to_string(),
-            max_players,
-            tick_rate: crate::constants::TICK_RATE_HZ,
+    fn card() -> PlayerCard {
+        PlayerCard {
+            username: "alice".to_string(),
+            look: None,
+            color: None,
         }
+    }
+
+    fn links(capacity: usize) -> (Links, mpsc::Receiver<Bytes>, mpsc::Receiver<Bytes>) {
+        let (control, control_rx) = mpsc::channel(capacity);
+        let (game, game_rx) = mpsc::channel(capacity);
+        (Links { control, game }, control_rx, game_rx)
     }
 
     #[tokio::test]
     async fn join_is_idempotent_and_leave_removes_player() {
-        let room = RoomHandle::new(
-            RoomId::from("room-test"),
-            simple_map(),
-            cfg("room-test", 8),
-            Instant::now(),
-        );
-        let (tx, _rx) = mpsc::channel::<Bytes>(4);
-
-        let first = room
-            .join(PlayerId(10), "alice".to_string(), tx.clone())
-            .await;
-        assert!(first.is_ok());
-        assert!(room.contains_player(PlayerId(10)).await);
-
-        let second = room.join(PlayerId(10), "alice".to_string(), tx).await;
-        assert!(second.is_ok());
-        assert!(room.contains_player(PlayerId(10)).await);
-
-        room.leave(PlayerId(10));
-        tokio::task::yield_now().await;
+        let room = room("room-test");
+        let (links, _control, _game) = links(64);
+        for _ in 0..2 {
+            assert!(room.join(PlayerId(10), card(), links.clone()).await.is_ok());
+            assert!(room.contains_player(PlayerId(10)).await);
+        }
+        room.leave(PlayerId(10)).await;
         assert!(!room.contains_player(PlayerId(10)).await);
     }
 
     #[tokio::test]
-    async fn rename_reaches_the_other_players() {
-        let room = RoomHandle::new(
-            RoomId::from("rename"),
-            simple_map(),
-            cfg("rename", 8),
-            Instant::now(),
+    async fn the_room_and_its_keyframe_travel_on_the_control_link() {
+        let room = room("control");
+        let (links, mut control, mut game) = links(64);
+        assert!(room.join(PlayerId(1), card(), links).await.is_ok());
+        let kinds = [
+            control.recv().await.map(|bytes| bytes[0]),
+            control.recv().await.map(|bytes| bytes[0]),
+            game.recv().await.map(|bytes| bytes[0]),
+        ];
+        assert_eq!(
+            kinds,
+            [
+                Some(binary_protocol::MSG_ROOM_STATE),
+                Some(binary_protocol::MSG_KEYFRAME),
+                Some(binary_protocol::MSG_TURNS)
+            ]
         );
-        let (tx, _rx) = mpsc::channel::<Bytes>(64);
-        let (other_tx, mut other_rx) = mpsc::channel::<Bytes>(64);
-        assert!(room.join(PlayerId(1), "old".to_string(), tx).await.is_ok());
-        assert!(room
-            .join(PlayerId(2), "other".to_string(), other_tx)
-            .await
-            .is_ok());
-        room.rename(PlayerId(1), "Evgenii".to_string()).await;
-        let seen = tokio::time::timeout(std::time::Duration::from_secs(2), async {
-            while let Some(payload) = other_rx.recv().await {
-                if String::from_utf8_lossy(&payload).contains("\"name\":\"Evgenii\"") {
-                    return true;
-                }
-            }
-            false
-        });
-        assert_eq!(seen.await, Ok(true));
     }
 
     #[tokio::test]
     async fn slow_client_stays_in_the_room_when_its_queue_is_full() {
-        let room = RoomHandle::new(
-            RoomId::from("slow"),
-            simple_map(),
-            cfg("slow", 8),
-            Instant::now(),
-        );
-        let (tx, _rx) = mpsc::channel::<Bytes>(1);
-        assert!(room.join(PlayerId(1), "slow".to_string(), tx).await.is_ok());
+        let room = room("slow");
+        let (links, _control, _game) = links(1);
+        assert!(room.join(PlayerId(1), card(), links).await.is_ok());
         tokio::time::sleep(std::time::Duration::from_millis(150)).await;
         assert!(room.contains_player(PlayerId(1)).await);
     }

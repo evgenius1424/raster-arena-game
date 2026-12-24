@@ -1,8 +1,10 @@
-use binary_protocol::{wasm::events_to_js, MatchCmd};
+use binary_protocol::MatchCmd;
+use game_sim::map::MapItem;
 use game_sim::{GameMap, PlayerId, PlayerInput, Sim, SimConfig, WeaponId};
 use js_sys::Array;
 use wasm_bindgen::prelude::*;
 
+use crate::events::events_to_js;
 use crate::{WasmPlayerState, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP};
 
 const MAX_PLAYERS: usize = 16;
@@ -31,7 +33,7 @@ impl WasmSim {
     }
 
     pub fn rename(&mut self, id: u32, name: &str) {
-        self.sim.rename(player_id(id), name.to_string());
+        self.sim.rename(player_id(id), name);
     }
 
     pub fn set_outfit(&mut self, id: u32, look: Option<u8>, color: Option<u8>) {
@@ -40,7 +42,7 @@ impl WasmSim {
     }
 
     pub fn join(&mut self, id: u32, name: &str) -> bool {
-        self.sim.join(player_id(id), name.to_string()).is_ok()
+        self.sim.join(player_id(id), name).is_ok()
     }
 
     pub fn leave(&mut self, id: u32) {
@@ -57,17 +59,14 @@ impl WasmSim {
         weapon_switch: i32,
         weapon_scroll: i8,
     ) {
-        let input = PlayerInput {
-            key_up: keys & KEY_UP != 0,
-            key_down: keys & KEY_DOWN != 0,
-            key_left: keys & KEY_LEFT != 0,
-            key_right: keys & KEY_RIGHT != 0,
-            mouse_down: fire,
-            weapon_switch: WeaponId::try_from(weapon_switch).ok(),
-            weapon_scroll,
+        let input = player_input(
+            keys,
+            fire,
             aim_angle,
             facing_left,
-        };
+            weapon_switch,
+            weapon_scroll,
+        );
         self.sim.drive(player_id(id), input);
     }
 
@@ -85,17 +84,7 @@ impl WasmSim {
     }
 
     pub fn item_timers(&self) -> Vec<i32> {
-        self.sim
-            .items()
-            .iter()
-            .map(|item| {
-                if item.active {
-                    0
-                } else {
-                    item.respawn_timer.max(1)
-                }
-            })
-            .collect()
+        item_timers(self.sim.items())
     }
 
     pub fn place(&mut self, id: u32, x: f32, y: f32) {
@@ -119,7 +108,7 @@ impl WasmSim {
 
     pub fn set_ready(&mut self, id: u32, ready: bool) {
         self.sim
-            .match_command(player_id(id), MatchCmd::Ready(ready));
+            .match_command(player_id(id), &MatchCmd::Ready(ready));
     }
 
     pub fn resets(&self) -> u32 {
@@ -133,6 +122,42 @@ impl WasmSim {
     pub fn match_json(&self) -> String {
         self.sim.game().to_json()
     }
+}
+
+pub(crate) fn player_input(
+    keys: u8,
+    fire: bool,
+    aim_angle: f32,
+    facing_left: bool,
+    weapon_switch: i32,
+    weapon_scroll: i8,
+) -> PlayerInput {
+    PlayerInput {
+        key_up: keys & KEY_UP != 0,
+        key_down: keys & KEY_DOWN != 0,
+        key_left: keys & KEY_LEFT != 0,
+        key_right: keys & KEY_RIGHT != 0,
+        mouse_down: fire,
+        weapon_switch: WeaponId::try_from(weapon_switch)
+            .ok()
+            .map(|weapon| weapon as u8),
+        weapon_scroll,
+        aim_angle,
+        facing_left,
+    }
+}
+
+pub(crate) fn item_timers(items: &[MapItem]) -> Vec<i32> {
+    items
+        .iter()
+        .map(|item| {
+            if item.active {
+                0
+            } else {
+                item.respawn_timer.max(1)
+            }
+        })
+        .collect()
 }
 
 fn player_id(id: u32) -> PlayerId {

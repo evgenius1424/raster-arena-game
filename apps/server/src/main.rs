@@ -9,54 +9,51 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::Duration;
 
 use axum::extract::{ConnectInfo, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::Router;
-use bytes::Bytes;
+use bytes::{Bytes, BytesMut};
+use rtc::ice::mdns::MulticastDnsMode;
 use serde::{Deserialize, Serialize};
-use tokio::sync::{mpsc, Mutex};
+use tokio::sync::{mpsc, Mutex, Notify};
 use tracing::{error, info, warn};
-use webrtc::api::interceptor_registry::register_default_interceptors;
-use webrtc::api::media_engine::MediaEngine;
-use webrtc::api::setting_engine::SettingEngine;
-use webrtc::api::APIBuilder;
-use webrtc::data_channel::data_channel_message::DataChannelMessage;
-use webrtc::ice::mdns::MulticastDnsMode;
-use webrtc::ice::network_type::NetworkType;
-use webrtc::ice_transport::ice_credential_type::RTCIceCredentialType;
-use webrtc::ice_transport::ice_server::RTCIceServer;
-use webrtc::peer_connection::configuration::RTCConfiguration;
-use webrtc::peer_connection::peer_connection_state::RTCPeerConnectionState;
-use webrtc::peer_connection::sdp::session_description::RTCSessionDescription;
-use webrtc::peer_connection::RTCPeerConnection;
+use webrtc::data_channel::{DataChannel, DataChannelEvent, RTCDataChannelMessage};
+use webrtc::peer_connection::{
+    PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler, RTCConfigurationBuilder,
+    RTCIceGatheringState, RTCIceServer, RTCPeerConnectionState, RTCSessionDescription,
+    SettingEngineBuilder,
+};
 
 mod constants;
 mod room;
 mod room_manager;
 
-use game_sim::sim::Outfit;
-use game_sim::snapshot::{decode_client_message, encode_pong, encode_welcome, ClientMsg};
-use game_sim::{GameMap, WeaponId};
+use binary_protocol::{
+    decode_client_message, encode_join_rejected, encode_pong, encode_welcome, ClientMsg,
+    PROTOCOL_VERSION,
+};
+use game_sim::GameMap;
 
 use crate::constants::{
-    DEFAULT_MAP_DIR, DEFAULT_MAP_NAME, DEFAULT_PORT, DEFAULT_ROOM_ID, OUTBOUND_CHANNEL_CAPACITY,
-    ROOM_COMMAND_CAPACITY,
+    CONTROL_QUEUE_PACKETS, DEFAULT_MAP_DIR, DEFAULT_MAP_NAME, DEFAULT_PORT, DEFAULT_ROOM_ID,
+    GAME_QUEUE_PACKETS, MAX_UNSENT_BYTES, ROOM_COMMAND_CAPACITY,
 };
-use crate::room::{PlayerId, PlayerInput, RoomConfig, RoomHandle};
+use crate::room::{Links, PlayerCard, PlayerId, RoomConfig, RoomHandle};
 use crate::room_manager::RoomManager;
 
 const SETUP_FAILED: &str = "rtc setup failed";
+const GATHER_TIMEOUT: Duration = Duration::from_secs(5);
 const INVALID_OFFER: &str = "invalid offer sdp";
+const OLD_PAGE: &str = "reload the page to update the game";
 
 struct AppState {
     room_manager: Arc<RoomManager>,
     next_player_id: AtomicU64,
     map_dir: PathBuf,
-    started_at: Instant,
     max_connections_per_ip: usize,
     max_message_bytes: usize,
     max_players_per_room: usize,
@@ -111,14 +108,9 @@ async fn main() -> std::io::Result<()> {
         .unwrap_or(65536);
 
     let state = Arc::new(AppState {
-        room_manager: Arc::new(RoomManager::new(
-            Instant::now(),
-            max_rooms,
-            max_players_per_room,
-        )),
+        room_manager: Arc::new(RoomManager::new(max_rooms, max_players_per_room)),
         next_player_id: AtomicU64::new(1),
         map_dir,
-        started_at: Instant::now(),
         max_connections_per_ip,
         max_message_bytes,
         max_players_per_room,
@@ -301,23 +293,130 @@ async fn release_ip_slot(state: &AppState, client_ip: IpAddr) {
 
 struct RtcSession {
     player_id: PlayerId,
-    peer_connection: Arc<RTCPeerConnection>,
-    pc_closed_rx: mpsc::Receiver<()>,
+    peer_connection: Arc<dyn PeerConnection>,
+    peer: Arc<Peer>,
     rtc_cmd_tx: mpsc::Sender<RtcCmd>,
     session_task: tokio::task::JoinHandle<()>,
 }
 
 impl RtcSession {
-    async fn run(mut self) {
-        let _ = self.pc_closed_rx.recv().await;
-        let _ = self.rtc_cmd_tx.try_send(RtcCmd::Shutdown);
+    async fn run(self) {
+        self.peer.closed.notified().await;
+        let _ = self.peer_connection.close().await;
+        let _ = self.rtc_cmd_tx.send(RtcCmd::Shutdown).await;
         if let Err(err) = self.session_task.await {
             error!(
                 player_id = self.player_id.0,
                 "rtc session task join error: {err}"
             );
         }
-        let _ = self.peer_connection.close().await;
+    }
+}
+
+struct Peer {
+    player_id: PlayerId,
+    max_message_bytes: usize,
+    rtc_cmd_tx: mpsc::Sender<RtcCmd>,
+    control_rx: Mutex<Option<mpsc::Receiver<Bytes>>>,
+    game_rx: Mutex<Option<mpsc::Receiver<Bytes>>>,
+    gathered: Notify,
+    closed: Notify,
+}
+
+#[async_trait::async_trait]
+impl PeerConnectionEventHandler for Peer {
+    async fn on_ice_gathering_state_change(&self, state: RTCIceGatheringState) {
+        if state == RTCIceGatheringState::Complete {
+            self.gathered.notify_one();
+        }
+    }
+
+    async fn on_connection_state_change(&self, state: RTCPeerConnectionState) {
+        if matches!(
+            state,
+            RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed
+        ) {
+            self.closed.notify_one();
+        }
+    }
+
+    async fn on_data_channel(&self, channel: Arc<dyn DataChannel>) {
+        let label = channel.label().await.unwrap_or_default();
+        let (waiting, greeting, may_skip) = match label.as_str() {
+            "control" => (
+                &self.control_rx,
+                Some(encode_welcome(self.player_id.0)),
+                false,
+            ),
+            "game" => (&self.game_rx, None, true),
+            _ => return,
+        };
+        if let Some(outbound) = waiting.lock().await.take() {
+            tokio::spawn(
+                ChannelTask {
+                    channel,
+                    outbound,
+                    greeting,
+                    may_skip,
+                    max_message_bytes: self.max_message_bytes,
+                    rtc_cmd_tx: self.rtc_cmd_tx.clone(),
+                }
+                .run(),
+            );
+        }
+    }
+}
+
+struct ChannelTask {
+    channel: Arc<dyn DataChannel>,
+    outbound: mpsc::Receiver<Bytes>,
+    greeting: Option<Vec<u8>>,
+    may_skip: bool,
+    max_message_bytes: usize,
+    rtc_cmd_tx: mpsc::Sender<RtcCmd>,
+}
+
+impl ChannelTask {
+    async fn run(mut self) {
+        loop {
+            let alive = tokio::select! {
+                event = self.channel.poll() => match event {
+                    Some(DataChannelEvent::OnOpen) => match self.greeting.take() {
+                        Some(greeting) => self.send(&greeting).await,
+                        None => true,
+                    },
+                    Some(DataChannelEvent::OnMessage(message)) => {
+                        self.receive(&message);
+                        true
+                    }
+                    Some(DataChannelEvent::OnClose) | None => false,
+                    Some(_) => true,
+                },
+                payload = self.outbound.recv() => match payload {
+                    Some(payload) => self.send(&payload).await,
+                    None => false,
+                },
+            };
+            if !alive {
+                break;
+            }
+        }
+    }
+
+    fn receive(&self, message: &RTCDataChannelMessage) {
+        if message.is_string || message.data.len() > self.max_message_bytes {
+            return;
+        }
+        if let Ok(client_msg) = decode_client_message(&message.data) {
+            let _ = self.rtc_cmd_tx.try_send(RtcCmd::Client(client_msg));
+        }
+    }
+
+    async fn send(&self, payload: &[u8]) -> bool {
+        if self.may_skip && self.channel.outstanding_bytes().await.unwrap_or(0) > MAX_UNSENT_BYTES {
+            return true;
+        }
+        self.channel.send(BytesMut::from(payload)).await.is_ok()
     }
 }
 
@@ -325,308 +424,217 @@ async fn negotiate(
     state: Arc<AppState>,
     offer_sdp: String,
 ) -> Result<(String, RtcSession), String> {
-    let mut media_engine = MediaEngine::default();
-    if media_engine.register_default_codecs().is_err() {
-        return Err(SETUP_FAILED.to_string());
-    }
-    let mut registry = webrtc::interceptor::registry::Registry::new();
-    registry = match register_default_interceptors(registry, &mut media_engine) {
-        Ok(v) => v,
-        Err(_) => return Err(SETUP_FAILED.to_string()),
-    };
+    let offer = RTCSessionDescription::offer(offer_sdp).map_err(|_| INVALID_OFFER)?;
 
-    let mut setting_engine = SettingEngine::default();
-    setting_engine.set_ice_multicast_dns_mode(MulticastDnsMode::Disabled);
-    setting_engine.set_network_types(vec![NetworkType::Udp4]);
-
-    let api = APIBuilder::new()
-        .with_media_engine(media_engine)
-        .with_interceptor_registry(registry)
-        .with_setting_engine(setting_engine)
-        .build();
-
-    let mut ice_servers = vec![RTCIceServer {
-        urls: vec!["stun:stun.l.google.com:19302".to_string()],
-        ..Default::default()
-    }];
-    if let Some(turn_server) = load_turn_server() {
-        ice_servers.push(turn_server);
-    }
-    let config = RTCConfiguration {
-        ice_servers,
-        ..Default::default()
-    };
-
-    let peer_connection = match api.new_peer_connection(config).await {
-        Ok(pc) => Arc::new(pc),
-        Err(_) => return Err(SETUP_FAILED.to_string()),
-    };
-    let (pc_closed_tx, pc_closed_rx) = mpsc::channel::<()>(1);
-
-    let (game_outbound_tx, game_outbound_rx) = mpsc::channel::<Bytes>(OUTBOUND_CHANNEL_CAPACITY);
-    let game_outbound_rx = Arc::new(Mutex::new(Some(game_outbound_rx)));
-    let (rtc_cmd_tx, mut rtc_cmd_rx) = mpsc::channel::<RtcCmd>(ROOM_COMMAND_CAPACITY);
-
+    let (control_tx, control_rx) = mpsc::channel(CONTROL_QUEUE_PACKETS);
+    let (game_tx, game_rx) = mpsc::channel(GAME_QUEUE_PACKETS);
+    let (rtc_cmd_tx, rtc_cmd_rx) = mpsc::channel(ROOM_COMMAND_CAPACITY);
     let player_id = PlayerId(state.next_player_id.fetch_add(1, Ordering::Relaxed));
-    let state_for_session = Arc::clone(&state);
-    let game_outbound_tx_for_session = game_outbound_tx.clone();
-    let session_task = tokio::spawn(async move {
-        let mut current_room: Option<Arc<RoomHandle>> = None;
-        let mut username = format!("player{}", player_id.0);
-        let mut outfit = Outfit::default();
-
-        while let Some(cmd) = rtc_cmd_rx.recv().await {
-            match cmd {
-                RtcCmd::Client(client_msg) => {
-                    let keep_running = handle_client_msg(
-                        &state_for_session,
-                        &mut current_room,
-                        &mut username,
-                        &mut outfit,
-                        player_id,
-                        client_msg,
-                        &game_outbound_tx_for_session,
-                    )
-                    .await;
-                    if !keep_running {
-                        break;
-                    }
-                }
-                RtcCmd::Shutdown => break,
-            }
-        }
-
-        if current_room.take().is_some() {
-            state_for_session.room_manager.leave_player(player_id).await;
-        }
+    let peer = Arc::new(Peer {
+        player_id,
+        max_message_bytes: state.max_message_bytes,
+        rtc_cmd_tx: rtc_cmd_tx.clone(),
+        control_rx: Mutex::new(Some(control_rx)),
+        game_rx: Mutex::new(Some(game_rx)),
+        gathered: Notify::new(),
+        closed: Notify::new(),
     });
 
-    peer_connection.on_peer_connection_state_change(Box::new(move |state| {
-        let pc_closed_tx2 = pc_closed_tx.clone();
-        Box::pin(async move {
-            if matches!(
-                state,
-                RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed
-            ) {
-                let _ = pc_closed_tx2.try_send(());
-            }
-        })
-    }));
-
-    let max_message_bytes = state.max_message_bytes;
-    let game_outbound_rx_for_dc = Arc::clone(&game_outbound_rx);
-    let rtc_cmd_tx_for_dc = rtc_cmd_tx.clone();
-    peer_connection.on_data_channel(Box::new(move |dc| {
-        let label = dc.label().to_string();
-        if label != "control" && label != "game" {
-            return Box::pin(async {});
-        }
-        let game_outbound_rx_for_msg = Arc::clone(&game_outbound_rx_for_dc);
-        let rtc_cmd_tx_for_msg = rtc_cmd_tx_for_dc.clone();
-
-        Box::pin(async move {
-            if label == "control" {
-                let dc_for_open = Arc::clone(&dc);
-                dc.on_open(Box::new(move || {
-                    let dc_for_open2 = Arc::clone(&dc_for_open);
-                    Box::pin(async move {
-                        let _ = dc_for_open2
-                            .send(&Bytes::from(encode_welcome(player_id.0)))
-                            .await;
-                    })
-                }));
-            }
-
-            dc.on_message(Box::new(move |msg: DataChannelMessage| {
-                let rtc_cmd_tx_for_msg2 = rtc_cmd_tx_for_msg.clone();
-                Box::pin(async move {
-                    if msg.is_string {
-                        return;
-                    }
-                    if msg.data.len() > max_message_bytes {
-                        return;
-                    }
-                    let Ok(client_msg) = decode_client_message(&msg.data) else {
-                        return;
-                    };
-                    let _ = rtc_cmd_tx_for_msg2.try_send(RtcCmd::Client(client_msg));
-                })
-            }));
-
-            if label == "game" {
-                let mut maybe_rx = game_outbound_rx_for_msg.lock().await;
-                if let Some(mut rx) = maybe_rx.take() {
-                    let dc_for_send = Arc::clone(&dc);
-                    tokio::spawn(async move {
-                        while let Some(payload) = rx.recv().await {
-                            if dc_for_send.send(&payload).await.is_err() {
-                                break;
-                            }
-                        }
-                    });
-                }
-            }
-        })
-    }));
-
-    let offer = match RTCSessionDescription::offer(offer_sdp) {
-        Ok(v) => v,
-        Err(_) => return Err(INVALID_OFFER.to_string()),
-    };
-    if peer_connection.set_remote_description(offer).await.is_err() {
-        let _ = peer_connection.close().await;
-        return Err(INVALID_OFFER.to_string());
-    }
-    let answer = match peer_connection.create_answer(None).await {
-        Ok(v) => v,
-        Err(_) => {
+    let peer_connection = open_peer_connection(Arc::clone(&peer))
+        .await
+        .map_err(|err| {
+            error!("rtc setup failed: {err}");
+            SETUP_FAILED
+        })?;
+    let answer_sdp = match answer(peer_connection.as_ref(), &peer, offer).await {
+        Ok(sdp) => sdp,
+        Err(message) => {
             let _ = peer_connection.close().await;
-            return Err(SETUP_FAILED.to_string());
+            return Err(message.to_string());
         }
     };
-    if peer_connection.set_local_description(answer).await.is_err() {
-        let _ = peer_connection.close().await;
-        return Err(SETUP_FAILED.to_string());
-    }
 
-    let mut gather_complete = peer_connection.gathering_complete_promise().await;
-    let _ = gather_complete.recv().await;
-
-    let Some(local_desc) = peer_connection.local_description().await else {
-        let _ = peer_connection.close().await;
-        return Err(SETUP_FAILED.to_string());
+    let links = Links {
+        control: control_tx,
+        game: game_tx,
     };
+    let session_task = tokio::spawn(serve_player(state, player_id, links, rtc_cmd_rx));
 
     Ok((
-        local_desc.sdp,
+        answer_sdp,
         RtcSession {
             player_id,
             peer_connection,
-            pc_closed_rx,
+            peer,
             rtc_cmd_tx,
             session_task,
         },
     ))
 }
 
+async fn open_peer_connection(
+    peer: Arc<Peer>,
+) -> Result<Arc<dyn PeerConnection>, webrtc::error::Error> {
+    let mut ice_servers = vec![RTCIceServer {
+        urls: vec!["stun:stun.l.google.com:19302".to_string()],
+        ..Default::default()
+    }];
+    ice_servers.extend(load_turn_server());
+
+    let peer_connection = PeerConnectionBuilder::new()
+        .with_configuration(
+            RTCConfigurationBuilder::new()
+                .with_ice_servers(ice_servers)
+                .build(),
+        )
+        .with_setting_engine(
+            SettingEngineBuilder::new()
+                .with_multicast_dns_mode(MulticastDnsMode::Disabled)
+                .build(),
+        )
+        .with_udp_addrs(vec!["0.0.0.0:0"])
+        .with_handler(peer)
+        .build()
+        .await?;
+    Ok(Arc::new(peer_connection))
+}
+
+async fn answer(
+    peer_connection: &dyn PeerConnection,
+    peer: &Peer,
+    offer: RTCSessionDescription,
+) -> Result<String, &'static str> {
+    peer_connection
+        .set_remote_description(offer)
+        .await
+        .map_err(|_| INVALID_OFFER)?;
+    let answer = peer_connection
+        .create_answer(None)
+        .await
+        .map_err(|_| SETUP_FAILED)?;
+    peer_connection
+        .set_local_description(answer)
+        .await
+        .map_err(|_| SETUP_FAILED)?;
+    let _ = tokio::time::timeout(GATHER_TIMEOUT, peer.gathered.notified()).await;
+    let description = peer_connection.local_description().await;
+    Ok(description.ok_or(SETUP_FAILED)?.sdp)
+}
+
+async fn serve_player(
+    state: Arc<AppState>,
+    player_id: PlayerId,
+    links: Links,
+    mut rtc_cmd_rx: mpsc::Receiver<RtcCmd>,
+) {
+    let mut current_room: Option<Arc<RoomHandle>> = None;
+    let mut card = PlayerCard {
+        username: format!("player{}", player_id.0),
+        look: None,
+        color: None,
+    };
+    while let Some(RtcCmd::Client(client_msg)) = rtc_cmd_rx.recv().await {
+        handle_client_msg(
+            &state,
+            &mut current_room,
+            &mut card,
+            player_id,
+            client_msg,
+            &links,
+        )
+        .await;
+    }
+    if current_room.is_some() {
+        state.room_manager.leave_player(player_id).await;
+    }
+}
+
 async fn handle_client_msg(
     state: &Arc<AppState>,
-    current_room: &mut Option<Arc<crate::room::RoomHandle>>,
-    username: &mut String,
-    outfit: &mut Outfit,
+    current_room: &mut Option<Arc<RoomHandle>>,
+    card: &mut PlayerCard,
     player_id: PlayerId,
     msg: ClientMsg,
-    outbound_tx: &mpsc::Sender<Bytes>,
-) -> bool {
+    links: &Links,
+) {
     match msg {
-        ClientMsg::Hello {
-            username: requested_name,
-            look,
-            color,
+        ClientMsg::JoinRoom {
+            room_id,
+            map,
+            version,
         } => {
-            if requested_name.is_empty() {
-                return true;
-            }
-            *outfit = Outfit::new(look, color);
-            if let Some(room) = current_room.as_ref() {
-                room.rename(player_id, requested_name.clone()).await;
-                room.set_outfit(player_id, *outfit).await;
-            }
-            *username = requested_name;
-            true
-        }
-        ClientMsg::JoinRoom { room_id, map } => {
             let room_ref = room_id.unwrap_or_else(|| DEFAULT_ROOM_ID.to_string());
             let map_name = map.unwrap_or_else(|| DEFAULT_MAP_NAME.to_string());
-            let Some(game_map) = load_map(&state.map_dir, &map_name) else {
-                warn!(
-                    player_id = player_id.0,
-                    room_ref, "join rejected: room map unavailable"
-                );
-                return true;
-            };
-            let config = RoomConfig {
-                name: room_ref.clone(),
-                max_players: state.max_players_per_room,
-                tick_rate: crate::constants::TICK_RATE_HZ,
-            };
-            let Ok(target_room) = state
-                .room_manager
-                .get_or_create_room(config, game_map)
-                .await
-            else {
-                warn!(
-                    player_id = player_id.0,
-                    room_ref, "join rejected: room create failed"
-                );
-                return true;
-            };
-
-            match state
-                .room_manager
-                .join_room(
-                    player_id,
-                    username.clone(),
-                    Arc::clone(&target_room),
-                    outbound_tx.clone(),
-                )
-                .await
-            {
-                Ok(success) => {
-                    if outbound_tx.try_send(success.room_state).is_err() {
-                        return false;
-                    }
-                    success.room.set_outfit(player_id, *outfit).await;
-                    *current_room = Some(success.room);
-                    true
-                }
-                Err(rejection) => {
-                    let _ = outbound_tx.try_send(rejection);
-                    true
+            match join_room(state, player_id, card, links, version, &room_ref, &map_name).await {
+                Ok(room) => *current_room = Some(room),
+                Err(reason) => {
+                    warn!(player_id = player_id.0, room_ref, reason, "join rejected");
+                    let rejection = encode_join_rejected(&reason);
+                    let _ = links.control.send(Bytes::from(rejection)).await;
                 }
             }
-        }
-        ClientMsg::Input {
-            seq,
-            key_up,
-            key_down,
-            key_left,
-            key_right,
-            mouse_down,
-            weapon_switch,
-            weapon_scroll,
-            aim_angle,
-            facing_left,
-        } => {
-            let Some(room) = current_room.as_ref() else {
-                return true;
-            };
-            let input = PlayerInput {
-                key_up,
-                key_down,
-                key_left,
-                key_right,
-                mouse_down,
-                weapon_switch: WeaponId::try_from(weapon_switch).ok(),
-                weapon_scroll: weapon_scroll as i8,
-                aim_angle,
-                facing_left,
-            };
-            room.set_input(player_id, seq, input);
-            true
-        }
-        ClientMsg::MatchCmd(cmd) => {
-            if let Some(room) = current_room.as_ref() {
-                room.match_command(player_id, cmd);
-            }
-            true
         }
         ClientMsg::Ping { client_time_ms } => {
-            let server_time_ms = state.started_at.elapsed().as_millis() as u64;
-            let _ = outbound_tx.try_send(Bytes::from(encode_pong(client_time_ms, server_time_ms)));
-            true
+            let pong = encode_pong(client_time_ms);
+            let _ = links.game.try_send(Bytes::from(pong));
+        }
+        ClientMsg::Inputs(_) => {
+            if let Some(room) = current_room {
+                room.deliver_or_drop(player_id, msg);
+            }
+        }
+        ClientMsg::Hello { .. } | ClientMsg::MatchCmd(_) => {
+            if let ClientMsg::Hello {
+                username,
+                look,
+                color,
+            } = &msg
+            {
+                if username.is_empty() {
+                    return;
+                }
+                *card = PlayerCard {
+                    username: username.clone(),
+                    look: *look,
+                    color: *color,
+                };
+            }
+            if let Some(room) = current_room {
+                room.deliver(player_id, msg).await;
+            }
         }
     }
+}
+
+async fn join_room(
+    state: &AppState,
+    player_id: PlayerId,
+    card: &PlayerCard,
+    links: &Links,
+    version: u8,
+    room_ref: &str,
+    map_name: &str,
+) -> Result<Arc<RoomHandle>, String> {
+    if version != PROTOCOL_VERSION {
+        return Err(OLD_PAGE.to_string());
+    }
+    let map = load_map(&state.map_dir, map_name).ok_or("the server does not have this map")?;
+    let config = RoomConfig {
+        name: room_ref.to_string(),
+        max_players: state.max_players_per_room,
+        tick_rate: crate::constants::TICK_RATE_HZ,
+    };
+    let room = state
+        .room_manager
+        .get_or_create_room(config, map)
+        .await
+        .map_err(|err| err.to_string())?;
+    state
+        .room_manager
+        .join_room(player_id, card.clone(), &room, links.clone())
+        .await
+        .map_err(|err| err.reason().to_string())?;
+    Ok(room)
 }
 
 fn load_map(map_dir: &Path, map_name: &str) -> Option<GameMap> {
@@ -644,16 +652,9 @@ fn load_turn_server() -> Option<RTCIceServer> {
     let username = std::env::var("TURN_USERNAME").unwrap_or_default();
     let credential = std::env::var("TURN_PASSWORD").unwrap_or_default();
 
-    let mut server = RTCIceServer {
+    Some(RTCIceServer {
         urls: vec![turn_url],
-        ..Default::default()
-    };
-
-    if !username.is_empty() || !credential.is_empty() {
-        server.username = username;
-        server.credential = credential;
-        server.credential_type = RTCIceCredentialType::Password;
-    }
-
-    Some(server)
+        username,
+        credential,
+    })
 }

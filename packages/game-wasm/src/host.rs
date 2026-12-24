@@ -36,13 +36,12 @@ impl WasmHost {
         self.host.disconnect(PlayerId(peer as u64));
     }
 
-    pub fn receive(&mut self, peer: u32, bytes: &[u8], now_ms: f64) {
-        self.host
-            .receive(PlayerId(peer as u64), bytes, now_ms as u64);
+    pub fn receive(&mut self, peer: u32, bytes: &[u8]) {
+        self.host.receive(PlayerId(peer as u64), bytes);
     }
 
-    pub fn step(&mut self, now_ms: f64) {
-        self.host.step(now_ms as u64);
+    pub fn step(&mut self) {
+        self.host.step();
     }
 
     pub fn tick(&self) -> f64 {

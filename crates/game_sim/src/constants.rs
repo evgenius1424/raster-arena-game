@@ -8,6 +8,3 @@ pub use physics_core::constants::{
     SPAWN_PROTECTION, WEAPON_KNOCKBACK,
 };
 pub use physics_core::constants::{PLAYER_HALF_H, TICK_RATE_HZ, TILE_H, TILE_W};
-
-pub const SNAPSHOT_INTERVAL_TICKS: u64 = 2;
-pub const SNAPSHOT_BUFFER_RING: usize = 8;

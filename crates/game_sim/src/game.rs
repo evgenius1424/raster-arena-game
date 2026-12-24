@@ -7,16 +7,17 @@ use crate::constants::{
     SELF_DAMAGE_REDUCTION, SELF_HIT_GRACE, SHOTGUN_BONUS_BASE, SHOTGUN_BONUS_MAX, SHOTGUN_PELLETS,
     SHOTGUN_RANGE, SHOTGUN_SPREAD, TILE_H, TILE_W, WEAPON_KNOCKBACK,
 };
+use crate::dice::Dice;
+use crate::events::SimEvent;
 use crate::map::GameMap;
 use crate::physics::PlayerState;
-use crate::snapshot::EffectEvent;
 use physics_core::{player_hitbox, segment_aabb_t};
 use smallvec::SmallVec;
 
 pub use physics_core::projectile::{Explosion, Projectile, ProjectileKind};
 
 pub use crate::constants::WEAPON_COUNT;
-pub type EventVec = SmallVec<[EffectEvent; 16]>;
+pub type EventVec = SmallVec<[SimEvent; 16]>;
 
 const PUSH_LATERAL_FACTOR: f32 = 5.0 / 6.0;
 const PICKUP_RADIUS_SQ: f32 = PICKUP_RADIUS * PICKUP_RADIUS;
@@ -32,16 +33,6 @@ pub enum WeaponId {
     Plasma = 6,
     Shaft = 7,
     Bfg = 8,
-}
-
-#[derive(Default)]
-pub struct IdGen(u64);
-
-impl IdGen {
-    pub fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(1);
-        self.0
-    }
 }
 
 impl TryFrom<i32> for WeaponId {
@@ -78,10 +69,9 @@ pub fn try_fire(
     player: &mut PlayerState,
     projectiles: &mut Vec<Projectile>,
     map: &GameMap,
-    id_gen: &mut IdGen,
     hitscan_actions: &mut Vec<HitAction>,
     events: &mut EventVec,
-    rng: &mut impl Rng,
+    dice: Dice,
 ) {
     if !can_fire(player) {
         return;
@@ -96,7 +86,7 @@ pub fn try_fire(
         player.ammo[player.current_weapon as usize] -= 1;
     }
     player.fire_cooldown = fire_rate(weapon);
-    events.push(EffectEvent::WeaponFired {
+    events.push(SimEvent::WeaponFired {
         player_id: player.id,
         weapon_id: player.current_weapon,
     });
@@ -104,8 +94,8 @@ pub fn try_fire(
     match weapon {
         WeaponId::Gauntlet => {
             let (x, y) = fire_origin(map, player);
-            let hit_x = x + player.aim_angle.cos() * GAUNTLET_RANGE;
-            let hit_y = y + player.aim_angle.sin() * GAUNTLET_RANGE;
+            let hit_x = x + physics_core::trig::cos(player.aim_angle) * GAUNTLET_RANGE;
+            let hit_y = y + physics_core::trig::sin(player.aim_angle) * GAUNTLET_RANGE;
             hitscan_actions.push(HitAction::Melee {
                 attacker_id: player.id,
                 weapon_id: weapon,
@@ -113,10 +103,15 @@ pub fn try_fire(
                 hit_y,
                 damage: damage_for(weapon),
             });
-            events.push(EffectEvent::Gauntlet { x: hit_x, y: hit_y });
+            events.push(SimEvent::Gauntlet {
+                player_id: player.id,
+                x: hit_x,
+                y: hit_y,
+            });
         }
         WeaponId::Shotgun => {
             let (x, y) = fire_origin(map, player);
+            let mut rng = dice.roll(player.id);
             for _ in 0..SHOTGUN_PELLETS {
                 let angle = player.aim_angle + (rng.gen::<f32>() - 0.5) * SHOTGUN_SPREAD;
                 let trace = physics_core::weapon::ray_trace(map, x, y, angle, SHOTGUN_RANGE);
@@ -156,8 +151,8 @@ pub fn try_fire(
             ) else {
                 return;
             };
-            let id = id_gen.next();
-            events.push(EffectEvent::ProjectileSpawn {
+            let id = dice.projectile_id(player.id);
+            events.push(SimEvent::ProjectileSpawn {
                 id,
                 kind: spawn.kind.as_u8(),
                 x: spawn.x,
@@ -222,24 +217,28 @@ pub fn apply_hit_actions(
                 let impact =
                     find_hitscan_impact(attacker_id, start_x, start_y, trace_x, trace_y, players);
                 match weapon_id {
-                    WeaponId::Rail => events.push(EffectEvent::Rail {
+                    WeaponId::Rail => events.push(SimEvent::Rail {
+                        player_id: attacker_id,
                         start_x,
                         start_y,
                         end_x: impact.x,
                         end_y: impact.y,
                     }),
-                    WeaponId::Shaft => events.push(EffectEvent::Shaft {
+                    WeaponId::Shaft => events.push(SimEvent::Shaft {
+                        player_id: attacker_id,
                         start_x,
                         start_y,
                         end_x: impact.x,
                         end_y: impact.y,
                     }),
-                    WeaponId::Shotgun => events.push(EffectEvent::BulletImpact {
+                    WeaponId::Shotgun => events.push(SimEvent::BulletImpact {
+                        player_id: attacker_id,
                         x: impact.x,
                         y: impact.y,
                         radius: 2.0,
                     }),
-                    _ => events.push(EffectEvent::BulletImpact {
+                    _ => events.push(SimEvent::BulletImpact {
+                        player_id: attacker_id,
                         x: impact.x,
                         y: impact.y,
                         radius: 2.5,
@@ -282,7 +281,6 @@ pub fn apply_hit_actions(
 pub fn update_projectiles(
     map: &GameMap,
     projectiles: &mut Vec<Projectile>,
-    events: &mut EventVec,
     explosions: &mut Vec<Explosion>,
 ) {
     let bounds = physics_core::calculate_bounds(map.cols, map.rows);
@@ -292,12 +290,6 @@ pub fn update_projectiles(
             continue;
         }
         if let Some(explosion) = physics_core::step_projectile(proj, map, bounds) {
-            events.push(EffectEvent::ProjectileRemove {
-                id: proj.id,
-                x: explosion.x,
-                y: explosion.y,
-                kind: explosion.kind.as_u8(),
-            });
             explosions.push(explosion);
         }
     }
@@ -352,12 +344,6 @@ pub fn apply_projectile_hits(
                 );
             }
             explode(proj, explosions);
-            events.push(EffectEvent::ProjectileRemove {
-                id: proj.id,
-                x: proj.x,
-                y: proj.y,
-                kind: proj.kind.as_u8(),
-            });
         }
     }
 
@@ -490,7 +476,7 @@ fn apply_damage(
         player.respawn_timer = RESPAWN_TIME;
     }
     if rounded > 0 {
-        events.push(EffectEvent::Damage {
+        events.push(SimEvent::Damage {
             attacker_id,
             target_id,
             amount: rounded,
@@ -730,6 +716,7 @@ fn check_player_collision(player: &PlayerState, proj: &Projectile) -> bool {
 fn explode(proj: &mut Projectile, explosions: &mut Vec<Explosion>) {
     proj.active = false;
     explosions.push(Explosion {
+        projectile_id: proj.id,
         x: proj.x,
         y: proj.y,
         kind: proj.kind,

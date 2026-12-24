@@ -3,6 +3,8 @@ import { PhysicsConstants } from './physics'
 import { DEFAULT_SKIN } from '../core/outfits'
 import { createInputFrame } from './input'
 
+const CORRECTION_KEPT_PER_MS = 0.99
+
 let nextPlayerId = 1
 
 export class Player {
@@ -52,20 +54,8 @@ export class Player {
         return this.cacheOnGround
     }
 
-    update() {
-        if (this.fireCooldown > 0) this.fireCooldown--
-        if (this.spawnProtection > 0) this.spawnProtection--
-
-        if (this.dead && this.respawnTimer > 0) {
-            this.respawnTimer--
-        }
-
-        if (this.boosted && --this.boostTimer <= 0) {
-            this.boosted = false
-        }
-    }
-
-    decayVisualCorrection(factor = 0.85) {
+    decayVisualCorrection(elapsedMs: number) {
+        const factor = CORRECTION_KEPT_PER_MS ** elapsedMs
         this.visualCorrectionX *= factor
         this.visualCorrectionY *= factor
         if (Math.abs(this.visualCorrectionX) < 0.01) this.visualCorrectionX = 0

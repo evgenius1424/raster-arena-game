@@ -1,10 +1,8 @@
-import { NetworkClient, type ConnectOptions, type Predictor } from './client'
-import { createInputSender, type InputSender } from './inputSender'
+import { NetworkClient, type ConnectOptions } from './client'
 import { encodeReady } from './protocol'
 import { Player } from '../game/player'
 import type { MatchSnapshot } from '../game/match'
 import { Physics } from '../game/physics'
-import { applyInput } from '../game/input'
 import { Bot } from '../bot/bot'
 import { botName } from '../bot/levels'
 
@@ -20,13 +18,11 @@ interface BotPeer {
     bot: Bot
     client: NetworkClient
     nameIndex: number
-    sender: InputSender
     lastTick: number | null
 }
 
 interface BotPeerOptions {
     openLink(): Promise<Omit<ConnectOptions, 'username'>>
-    predict: Predictor
     level(): string
 }
 
@@ -34,25 +30,22 @@ export function isBotName(name: string) {
     return name.endsWith(BOT_TAG)
 }
 
-export function createBotPeers({ openLink, predict, level }: BotPeerOptions) {
+export function createBotPeers({ openLink, level }: BotPeerOptions) {
     const peers: BotPeer[] = []
     let added = 0
 
     async function add() {
         const player = new Player()
         const bot = new Bot({ level: level(), player })
-        const client = new NetworkClient()
+        const client = new NetworkClient(player)
         const nameIndex = added++
         const peer: BotPeer = {
             player,
             bot,
             client,
             nameIndex,
-            sender: createInputSender(client, player),
             lastTick: null,
         }
-        client.setLocalPlayer(player)
-        client.setPredictor(predict)
         client.setHandlers({
             onMatch: (json) => voteReady(peer, json),
             onClose: () => remove(peer),
@@ -112,21 +105,12 @@ function peerName({ bot, nameIndex }: BotPeer) {
 }
 
 function stepPeer(peer: BotPeer, tick: number, ticks: number) {
-    const { client, player, bot, sender } = peer
-    client.flushSnapshots()
+    const { client, player, bot } = peer
     const others = client.getRemotePlayers()
     const due = peer.lastTick === null ? 1 : Math.min(MAX_CATCHUP, tick - peer.lastTick)
     peer.lastTick = tick
     for (let i = 0; i < due; i++) bot.update([player, ...others])
-
-    sender.collect()
-    applyInput(player)
-    sender.send(ticks)
-    for (let i = 0; i < ticks; i++) {
-        Physics.stepPlayers([player], 1)
-        player.update()
-    }
-    client.updateInterpolation()
+    client.step(ticks)
 }
 
 function voteReady(peer: BotPeer, json: string) {

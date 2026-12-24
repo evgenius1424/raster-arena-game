@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use crate::constants::{DEFAULT_AMMO, WEAPON_COUNT};
 use crate::movement::Contacts;
 use crate::tilemap::TileMap;
@@ -18,7 +20,7 @@ pub struct Aabb {
     pub max_y: f32,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct PlayerState {
     pub id: u64,
     pub x: f32,
