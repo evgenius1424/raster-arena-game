@@ -3,6 +3,7 @@ import { applyMovementInput, frameKeyMask } from './input'
 import { Map as ArenaMap } from './map'
 import { Physics } from './physics'
 import type { Player } from './player'
+import { readHighlights } from './replay'
 import type { Outfit } from '../core/playerOutfit'
 import type { MatchSnapshot } from './match'
 
@@ -37,6 +38,8 @@ export function createSim({ seed = Math.random() } = {}) {
             sync()
         },
         sync,
+        favour: (player: Player) => engine.favour(player.id),
+        highlights: () => readHighlights(engine),
         takeReset() {
             const changed = engine.resets() !== resets
             resets = engine.resets()

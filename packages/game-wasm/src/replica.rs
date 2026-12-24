@@ -2,6 +2,7 @@ use game_sim::{GameMap, PlayerId, Replica};
 use wasm_bindgen::prelude::*;
 
 use crate::mirror::Mirror;
+use crate::replay::WasmReplay;
 use crate::sim::player_input;
 use crate::WasmPlayerState;
 
@@ -18,12 +19,14 @@ pub struct WasmReplica {
 impl WasmReplica {
     #[wasm_bindgen(constructor)]
     pub fn new(map_text: &str, map_name: &str, tick_rate: u32, player_id: u32) -> Self {
+        let mut replica = Replica::new(
+            GameMap::parse(map_text, map_name),
+            tick_rate.max(1) as u64,
+            PlayerId(player_id as u64),
+        );
+        replica.keep_highlights();
         Self {
-            replica: Replica::new(
-                GameMap::parse(map_text, map_name),
-                tick_rate.max(1) as u64,
-                PlayerId(player_id as u64),
-            ),
+            replica,
             mirror: Mirror::default(),
             player_ids: Vec::new(),
             corrections: Vec::new(),
@@ -52,6 +55,15 @@ impl WasmReplica {
             weapon_switch,
             weapon_scroll,
         ))
+    }
+
+    pub fn highlight_count(&self) -> usize {
+        self.replica.highlights().map_or(0, |found| found.len())
+    }
+
+    pub fn highlight(&self, index: usize) -> Option<WasmReplay> {
+        let clip = self.replica.highlights()?.clip(index)?;
+        Some(WasmReplay::new(clip.clone(), self.replica.confirmed()))
     }
 
     pub fn write_packet(&mut self) -> usize {

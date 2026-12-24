@@ -28,7 +28,8 @@ import {
     type TerrainWatch,
 } from '../game/terrain'
 import { applyMovementInput, clearInputFrame } from '../game/input'
-import { mountOverlay, showMenu } from '../ui/overlay'
+import { mountOverlay, resumeMatch, showMenu } from '../ui/overlay'
+import { toast } from '../ui/menu/store'
 import { isTouch } from '../ui/device'
 import { QUICK_MATCH, mapAfter } from '../ui/menu/catalog'
 import { hideLoader } from '../loader'
@@ -39,6 +40,9 @@ import { mountDevPanel } from '../ui/devPanel'
 import { devSections } from './devTweaks'
 import { readHumanInput } from './humanInput'
 import { createNetStats } from './netStats'
+import { forgetFragLink, hasFragLink, openFragLink } from './fragLink'
+import { createRecap } from './recap'
+import { createReplayScreen } from './replayScreen'
 import { createRoomControl } from './roomControl'
 import { createSimEvents } from './simEvents'
 import { slowMotionTime, watchFinalFrag } from './slowMotion'
@@ -122,9 +126,18 @@ Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
 BotManager.setLevel(botLevel)
 Match.register(localPlayer, { name: playerName(), local: true })
+sim.favour(localPlayer)
 Match.setOutfit(playerOutfit())
 for (let i = readBotCount(); i > 0; i--) BotManager.spawnBot()
 afterReset()
+const replayScreen = createReplayScreen({ localPlayer, onLeave: returnToMatch })
+const recap = createRecap({
+    screen: replayScreen,
+    isOnline: () => network.isActive(),
+    highlights: () => (network.isActive() ? network.getHighlights() : sim.highlights()),
+    mapName: room.currentMap,
+    play: resumeMatch,
+})
 setupPointerLock()
 mountDevPanel(
     devSections({
@@ -174,6 +187,8 @@ listenForMatchSounds()
 if (!readRoomParams()) startDemo()
 mountOverlay()
 if (room.info()?.created) showMenu()
+const openedFrag = demo.active && hasFragLink() ? openFragLink() : null
+if (openedFrag) recap.watchLink(openedFrag)
 if (import.meta.env.DEV) {
     window.__ra = { localPlayer, Physics, Sound, network, Match }
     void import('../render/camera').then((m) => (window.__ra!.getView = m.getView))
@@ -186,6 +201,7 @@ requestAnimationFrame((timestamp) => {
     Render.setHudVisible(!demo.active)
     Sound.prepare()
     requestAnimationFrame(hideLoader)
+    if (hasFragLink() && !openedFrag) sayFragLinkFailed()
     void warmAhead()
 })
 
@@ -206,6 +222,7 @@ function setBotLevel(level: string) {
 async function loadMap(name: string) {
     loadingMap = name
     stopWarming()
+    recap.close()
     const [text] = await Promise.all([loadMapText(name), preloadNavGraph(name)])
     if (text) await Promise.race([Render.prepareScene({ text }), delay(LONGEST_WAIT_MS)])
     if (name !== loadingMap) return false
@@ -282,9 +299,24 @@ function startDemo() {
     Render.setCameraFollow(isTouch)
 }
 
+function sayFragLinkFailed() {
+    forgetFragLink()
+    toast('This frag link is damaged or too old to play')
+}
+
+function returnToMatch() {
+    simEvents.forgetItems()
+    if (!network.isActive()) {
+        sim.sync()
+        simEvents.read(sim.rows)
+    }
+    Render.setHudVisible(!demo.active)
+}
+
 function endDemo() {
     if (!demo.active) return
     demo.active = false
+    recap.close()
     setAutopilotEnabled(false)
     Render.setHudVisible(true)
     Render.setCameraFollow(false)
@@ -429,6 +461,8 @@ function gameLoop(timestamp: number) {
         return
     }
 
+    if (replayScreen.active) return replayScreen.frame(timestamp)
+
     if (Match.paused) {
         Physics.consumeTicks(slowMotionTime(timestamp))
         Render.renderGame(player, BotManager.getBots())
@@ -483,6 +517,7 @@ function stepNetworkFrame(timestamp: number, player: Player) {
     lastFrameAt = timestamp
 
     netStats.update(timestamp)
+    if (replayScreen.active) return replayScreen.frame(timestamp)
     Match.dress(players)
     Render.renderGame(player, getRemoteBotWrappers(network.getRemotePlayers()))
     playFrameSounds(players)
@@ -549,6 +584,7 @@ function applyOnlineTick(replica: Replica) {
         onlineResets = replica.resets()
         simEvents.forgetItems()
     }
+    if (replayScreen.active) return void replica.rows.write_events()
     simEvents.read(replica.rows)
 }
 

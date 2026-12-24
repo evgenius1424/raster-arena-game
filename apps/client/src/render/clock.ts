@@ -1,4 +1,5 @@
-let source = () => performance.now()
+const realTime = () => performance.now()
+let source = realTime
 
 export interface Timed {
     life: number
@@ -12,6 +13,10 @@ export function now() {
 
 export function setClock(fn: () => number) {
     source = fn
+}
+
+export function resetClock() {
+    source = realTime
 }
 
 export function drawTimed<T extends Timed>(list: T[], draw: (item: T, first: boolean) => void) {

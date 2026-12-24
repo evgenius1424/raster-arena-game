@@ -1,0 +1,40 @@
+.watching :is(.ra-feed, .mh-top, .mh-event, .mh-banner, .mh-end, .title) {
+    visibility: hidden;
+}
+
+.replay-card {
+    position: fixed;
+    z-index: 21;
+    display: grid;
+    align-content: end;
+    justify-items: center;
+    gap: 14px;
+    padding: 0 max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom))
+        max(18px, env(safe-area-inset-left));
+    pointer-events: none;
+}
+
+.replay-card:not(.replay-idle) {
+    background: linear-gradient(transparent 62%, rgba(5, 6, 8, 0.7) 82%, rgba(5, 6, 8, 0.94));
+}
+
+.replay-card[hidden],
+.replay-idle .replay-who {
+    display: none;
+}
+
+.replay-who {
+    display: grid;
+    gap: 2px;
+    text-align: center;
+    font-weight: 600;
+    text-shadow: 0 1px 14px rgba(0, 0, 0, 0.75);
+}
+
+.replay-who b {
+    font-size: clamp(24px, 3vw, 40px);
+    font-weight: 750;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}

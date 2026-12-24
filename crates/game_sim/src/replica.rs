@@ -6,6 +6,7 @@ use binary_protocol::{
 use smallvec::SmallVec;
 
 use crate::events::SimEvent;
+use crate::highlights::Highlights;
 use crate::map::{GameMap, MapItem};
 use crate::physics::PlayerState;
 use crate::sim::{PlayerId, Sim, SimConfig, SimState};
@@ -31,6 +32,7 @@ pub struct Replica {
     shown_blasts: Vec<Blast>,
     corrections: Vec<Correction>,
     recoveries: u32,
+    highlights: Option<Highlights>,
 }
 
 #[derive(Clone, Copy)]
@@ -74,7 +76,16 @@ impl Replica {
             shown_blasts: Vec::new(),
             corrections: Vec::new(),
             recoveries: 0,
+            highlights: None,
         }
+    }
+
+    pub fn keep_highlights(&mut self) {
+        self.highlights = Some(Highlights::default());
+    }
+
+    pub fn highlights(&self) -> Option<&Highlights> {
+        self.highlights.as_ref()
     }
 
     pub fn confirmed(&self) -> &Sim {
@@ -183,6 +194,9 @@ impl Replica {
             return;
         }
         self.confirmed.restore(state);
+        if let Some(highlights) = &mut self.highlights {
+            highlights.forget_tape();
+        }
         self.synced = true;
         self.outdated = true;
         self.shown_shots.clear();
@@ -201,7 +215,13 @@ impl Replica {
                 self.confirmed.command(command);
             }
             self.confirmed.drive_all(&turn.inputs);
+            if let Some(highlights) = &mut self.highlights {
+                highlights.before(&self.confirmed);
+            }
             self.confirmed.advance();
+            if let Some(highlights) = &mut self.highlights {
+                highlights.after(&self.confirmed);
+            }
             self.show_confirmed();
             let differs = |sum| sum != self.confirmed.checksum();
             if turn.checksum.is_some_and(differs) {

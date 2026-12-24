@@ -89,6 +89,10 @@ export class NetworkClient {
         return this.replica?.remotePlayers() ?? NO_PLAYERS
     }
 
+    getHighlights() {
+        return this.replica?.highlights() ?? []
+    }
+
     getNetStats() {
         return { rttMs: this.rttMs, ...(this.replica?.stats() ?? NO_STATS) }
     }

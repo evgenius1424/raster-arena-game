@@ -45,14 +45,14 @@ impl JoinError {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct SimState {
-    seed: u64,
-    tick: u64,
-    resets: u64,
-    items: Vec<MapItem>,
-    projectiles: Vec<Projectile>,
-    players: Vec<PlayerState>,
-    inputs: Vec<PlayerInput>,
-    game: Match,
+    pub(crate) seed: u64,
+    pub(crate) tick: u64,
+    pub(crate) resets: u64,
+    pub(crate) items: Vec<MapItem>,
+    pub(crate) projectiles: Vec<Projectile>,
+    pub(crate) players: Vec<PlayerState>,
+    pub(crate) inputs: Vec<PlayerInput>,
+    pub(crate) game: Match,
 }
 
 #[derive(Clone)]
@@ -140,6 +140,10 @@ impl Sim {
         &self.state.game
     }
 
+    pub fn map(&self) -> &GameMap {
+        &self.map
+    }
+
     pub fn map_name(&self) -> &str {
         &self.map.name
     }
@@ -200,6 +204,16 @@ impl Sim {
 
     pub fn player_count(&self) -> usize {
         self.state.players.len()
+    }
+
+    pub fn is_finite(&self) -> bool {
+        let state = &self.state;
+        let players = state
+            .players
+            .iter()
+            .flat_map(|p| [p.x, p.y, p.velocity_x, p.velocity_y]);
+        let shots = state.projectiles.iter().flat_map(|shot| [shot.x, shot.y]);
+        players.chain(shots).all(f32::is_finite)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -335,6 +349,14 @@ impl Sim {
         self.state.game.step(now);
         self.apply_match_reset();
         true
+    }
+
+    pub fn inputs(&self) -> &[PlayerInput] {
+        &self.state.inputs
+    }
+
+    pub fn last_events(&self) -> &[SimEvent] {
+        &self.events
     }
 
     pub fn take_events(&mut self) -> EventVec {
@@ -496,7 +518,7 @@ impl Sim {
         }
         self.record_kills();
 
-        self.pending_events.extend(self.events.drain(..));
+        self.pending_events.extend(self.events.iter().cloned());
     }
 }
 

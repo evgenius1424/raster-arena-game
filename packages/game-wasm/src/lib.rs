@@ -1,5 +1,6 @@
 mod host;
 mod mirror;
+mod replay;
 mod replica;
 mod sim;
 

@@ -42,15 +42,17 @@ export function drawSprites() {
     ragdolls.upload()
 }
 
+export function forgetRigs() {
+    local.rig = null
+    remoteRigs.clear()
+}
+
 export function cleanupBotSprite(playerId: number) {
     remoteRigs.delete(playerId)
 }
 
 function updatePlayerSprite(player: Player) {
-    if (!local.rig) return
-    if (!wears(local.rig, player)) {
-        initPlayerSprites(player)
-    }
+    if (!local.rig || !wears(local.rig, player)) local.rig = createRig(player.skin, player.look)
     updateRig(local.rig, player, getRenderPosition(player))
     drawShadow(local.rig)
     shownRigs[shown++] = local.rig
