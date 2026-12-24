@@ -32,7 +32,7 @@ export function panelling(ctx: Ctx, map: MapGrid, rng: Rng) {
 function paintCourse(ctx: Ctx, map: MapGrid, from: number, end: number, y: number, rng: Rng) {
     const h = map.tileH
     rect(ctx, '#1d0e10', from, y, end - from, h)
-    for (let x = from; x < end; ) {
+    for (let x = from; x < end;) {
         const width = end - x < 50 ? end - x : 22 + Math.floor(rng() * 22)
         ctx.save()
         ctx.translate(x, y)

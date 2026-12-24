@@ -258,7 +258,7 @@ export function lastUpTick(keys: Uint8Array) {
 
 function encodeKeys(keys: Uint8Array) {
     let text = ''
-    for (let t = 0; t < keys.length; ) {
+    for (let t = 0; t < keys.length;) {
         let run = 1
         while (t + run < keys.length && keys[t + run] === keys[t]) run++
         text += keys[t].toString(16) + run.toString(36) + '.'

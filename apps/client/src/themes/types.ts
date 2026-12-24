@@ -63,13 +63,7 @@ export interface WeaponArt extends Art {
 }
 
 export type ItemId =
-    | 'health5'
-    | 'health25'
-    | 'health50'
-    | 'health100'
-    | 'armor50'
-    | 'armor100'
-    | 'boost'
+    'health5' | 'health25' | 'health50' | 'health100' | 'armor50' | 'armor100' | 'boost'
 
 export type ProjectileKind = 'rocket' | 'plasma' | 'grenade' | 'bfg'
 

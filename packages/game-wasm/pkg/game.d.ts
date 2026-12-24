@@ -16,7 +16,7 @@ export class WasmHost {
     disconnect(peer: number): void;
     drain(): Uint8Array;
     constructor(map_text: string, map_name: string, room_id: string, max_players: number);
-    receive(peer: number, bytes: Uint8Array): void;
+    receive(peer: number, bytes: Uint8Array | number[]): void;
     set_recipe(mode: string, time_limit_s: number, frag_limit: number): void;
     step(): void;
 }
@@ -59,7 +59,7 @@ export class WasmReplica {
     player_ids_ptr(): number;
     projectiles_ptr(): number;
     read_player(id: number, out: WasmPlayerState): boolean;
-    receive(bytes: Uint8Array): void;
+    receive(bytes: Uint8Array | number[]): void;
     recoveries(): number;
     resets(): number;
     step(keys: number, fire: boolean, aim_angle: number, facing_left: boolean, weapon_switch: number, weapon_scroll: number): boolean;
@@ -171,7 +171,7 @@ export function hitscan_reach(start_x: number, start_y: number, end_x: number, e
 
 export function wall_distance(map: WasmMap, x: number, y: number, angle: number, max_distance: number): number;
 
-export function wasm_decode_server_message(bytes: Uint8Array): any;
+export function wasm_decode_server_message(bytes: Uint8Array | number[]): any;
 
 export function wasm_encode_hello(username: string, look?: number | null, color?: number | null): Uint8Array;
 
@@ -202,18 +202,26 @@ export interface InitOutput {
     readonly get_grenade_loft: () => number;
     readonly get_grenade_max_fall_speed: () => number;
     readonly get_max_armor: () => number;
+    readonly get_max_health: () => number;
+    readonly get_mega_health: () => number;
     readonly get_pickup_radius: () => number;
+    readonly get_plasma_splash_radius: () => number;
     readonly get_player_half_h: () => number;
     readonly get_projectile_speed: (a: number) => number;
     readonly get_shaft_range: () => number;
     readonly get_splash_radius: (a: number) => number;
     readonly get_tick_millis: () => number;
+    readonly get_tile_h: () => number;
     readonly get_tile_w: () => number;
     readonly get_weapon_count: () => number;
     readonly get_weapon_pivot_x: (a: number) => number;
     readonly get_weapon_pivot_y: (a: number) => number;
     readonly hitscan_reach: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly wall_distance: (a: number, b: number, c: number, d: number, e: number) => number;
+    readonly wasm_decode_server_message: (a: number, b: number) => any;
+    readonly wasm_encode_hello: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly wasm_encode_join_room: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly wasm_encode_ping: (a: bigint) => [number, number];
     readonly wasmforecast_new: (a: number) => number;
     readonly wasmforecast_ptr: (a: number) => number;
     readonly wasmforecast_run: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
@@ -268,6 +276,7 @@ export interface InitOutput {
     readonly wasmsim_leave: (a: number, b: number) => void;
     readonly wasmsim_load_map: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasmsim_match_json: (a: number) => [number, number];
+    readonly wasmsim_match_version: (a: number) => number;
     readonly wasmsim_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly wasmsim_place: (a: number, b: number, c: number, d: number) => void;
     readonly wasmsim_projectiles_ptr: (a: number) => number;
@@ -284,23 +293,14 @@ export interface InitOutput {
     readonly wasmsim_write_projectiles: (a: number) => number;
     readonly wasmweaponkernel_fire_origin: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly wasmweaponkernel_new: () => number;
-    readonly wasmsim_match_version: (a: number) => number;
-    readonly get_max_health: () => number;
-    readonly get_mega_health: () => number;
-    readonly get_plasma_splash_radius: () => number;
-    readonly get_tile_h: () => number;
     readonly wasmweaponkernel_origin_x: (a: number) => number;
     readonly wasmweaponkernel_origin_y: (a: number) => number;
-    readonly wasm_decode_server_message: (a: number, b: number) => any;
-    readonly wasm_encode_hello: (a: number, b: number, c: number, d: number) => [number, number];
-    readonly wasm_encode_join_room: (a: number, b: number, c: number, d: number) => [number, number];
-    readonly wasm_encode_ping: (a: bigint) => [number, number];
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
-    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_free: (a: number, b: number, c: number) => void;
+    readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_start: () => void;
 }
 

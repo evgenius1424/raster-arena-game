@@ -249,7 +249,7 @@ class MinHeap {
         const last = --this.size
         this.cells[0] = this.cells[last]!
         this.keys[0] = this.keys[last]!
-        for (let i = 0; ; ) {
+        for (let i = 0; ;) {
             const left = i * 2 + 1
             let least = i
             if (left < last && this.keys[left]! < this.keys[least]!) least = left

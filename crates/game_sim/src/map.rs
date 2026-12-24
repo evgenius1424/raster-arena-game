@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use crate::game::WeaponId;
 use physics_core::constants::{BFG_INITIAL_DELAY, PLAYER_HALF_H, TILE_H, TILE_W, WEAPON_RESPAWN};
 use physics_core::tilemap::{FlatTileMap, Tile, TileMap};
-use rand::Rng;
+use rand::{Rng, RngExt};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -139,7 +139,7 @@ impl GameMap {
         } else {
             ranked.len().div_ceil(2)
         };
-        (choices > 0).then(|| ranked[rng.gen_range(0..choices as u32) as usize].1)
+        (choices > 0).then(|| ranked[rng.random_range(0..choices as u32) as usize].1)
     }
 
     pub fn take_items(&mut self) -> Vec<MapItem> {

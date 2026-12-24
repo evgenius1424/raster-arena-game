@@ -7,8 +7,8 @@ import type { Flyover, SolidGrid } from '../themes/types'
 
 const spot = { alpha: 0, x: 0, y: 0 }
 let flight:
-    | (Flyover & { sky: Container<Sprite>; sprite: Sprite; width: number; margin: number })
-    | null = null
+    (Flyover & { sky: Container<Sprite>; sprite: Sprite; width: number; margin: number }) | null =
+    null
 let started = 0
 
 export function mountFlyover(

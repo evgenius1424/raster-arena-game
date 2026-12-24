@@ -20,7 +20,7 @@ export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng) {
             while (map.solid(col + 1, row) && col + 1 < map.cols) col++
             const end = (col + 1) * w
             rect(ctx, '#2b3f47', start, row * h, end - start, h)
-            for (let x = start; x < end; ) {
+            for (let x = start; x < end;) {
                 const left = end - x
                 const width = left < 40 ? left : Math.floor(17 + rng() * 21)
                 block(ctx, x, row * h, width, h, rng)
