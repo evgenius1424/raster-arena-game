@@ -375,11 +375,7 @@ function playFrameSounds(players: Player[]) {
         Render.playTerrainCue(cue)
         Sound.terrain(cue)
     }
-    Sound.frame({
-        players,
-        projectiles: Projectiles.getAll(),
-        tickMs: Physics.getTickMs(),
-    })
+    Sound.frame(players, Projectiles.getAll(), Physics.getTickMs())
 }
 
 function stepAutopilot(timestamp: number, players: Player[]) {

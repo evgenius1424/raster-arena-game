@@ -1,5 +1,6 @@
 import { activeTheme } from '../themes/active'
 import type { SoundId } from '../themes/types'
+import { hypot } from '../core/math'
 import { createEngine, type PlayOptions } from './engine'
 import type { Point, SoundGrid } from './spatial'
 
@@ -20,7 +21,7 @@ interface TerrainCue {
 }
 
 interface SoundPlayer {
-    id: number | string
+    id: number
     x: number
     y: number
     dead: boolean
@@ -30,19 +31,13 @@ interface SoundPlayer {
 }
 
 interface SoundProjectile {
-    id: number | string
+    id: number
     type: string
     x: number
     y: number
     velocityX?: number
     velocityY?: number
     active?: boolean
-}
-
-interface FrameInput {
-    players: SoundPlayer[]
-    projectiles: SoundProjectile[]
-    tickMs: number
 }
 
 const VOLUME_KEY = 'volume'
@@ -99,12 +94,26 @@ interface Track {
     x: number
     y: number
     vy: number
+    id: number
+    seenAt: number
     grounded: boolean
     stride: number
     dead: boolean
     boosted: boolean
     warned: boolean
     weapon: number
+}
+
+interface Bounce {
+    id: number
+    seenAt: number
+    vx: number
+    vy: number
+}
+
+interface Shaft {
+    until: number
+    player: SoundPlayer
 }
 
 const engine = createEngine(activeTheme, {
@@ -115,11 +124,13 @@ const state = {
     volume: readVolume(),
     local: null as SoundPlayer | null,
     grid: null as SoundGrid | null,
-    terrain: null as SoundTerrain | null,
+    pools: [] as { pool: Pool; shore: Point }[],
+    entrances: [] as Point[],
     feetOffset: 24,
-    tracks: new Map<number | string, Track>(),
-    bounces: new Map<number | string, { vx: number; vy: number }>(),
-    shafts: new Map<number | string, { until: number; player: SoundPlayer }>(),
+    tracks: [] as Track[],
+    bounces: [] as Bounce[],
+    shafts: [] as Shaft[],
+    players: [] as SoundPlayer[],
     lastFrame: 0,
     ambience: params.get('ambience') !== '0',
 }
@@ -167,7 +178,8 @@ function attach(local: SoundPlayer, feetOffset: number) {
 
 function setGrid(grid: SoundGrid | null, terrain: SoundTerrain | null = null) {
     state.grid = grid
-    state.terrain = terrain
+    state.pools = terrain?.pools.map((pool) => ({ pool, shore: { x: pool.x, y: pool.y } })) ?? []
+    state.entrances = terrain?.entrances ?? []
     engine.setGrid(grid)
 }
 
@@ -178,9 +190,9 @@ function fire(player: SoundPlayer | null | undefined, weaponId: number) {
     const opts = from(player)
     if (weaponId === SHAFT) {
         const now = engine.context?.currentTime ?? 0
-        const live = state.shafts.get(player.id)
-        if (!live || live.until < now) engine.play('shaftStart', opts)
-        state.shafts.set(player.id, { until: now + SHAFT_HOLD, player })
+        const shaft = shaftOf(player)
+        if (shaft.until < now) engine.play('shaftStart', opts)
+        shaft.until = now + SHAFT_HOLD
     } else {
         engine.play(id, opts)
     }
@@ -252,55 +264,55 @@ function terrainCue({ type, player, from: entrance }: TerrainCue) {
     }
 }
 
-function frame(input: FrameInput) {
+function frame(players: SoundPlayer[], projectiles: SoundProjectile[], tickMs: number) {
     if (!engine.running) return
-    const local = state.local
+    const { local, tracks, bounces } = state
     if (local) engine.setListener(local)
     const now = engine.context!.currentTime
     const dt = state.lastFrame ? Math.min(0.1, Math.max(0.001, now - state.lastFrame)) : 1 / 60
     state.lastFrame = now
+    state.players = players
 
-    for (const player of input.players) trackPlayer(player, dt, input.tickMs)
-    for (const id of [...state.tracks.keys()])
-        if (!input.players.some((p) => p.id === id)) state.tracks.delete(id)
+    for (const player of players) trackPlayer(player, dt, tickMs, now)
+    dropUnseen(tracks, now)
+    for (const proj of projectiles) trackProjectile(proj, now)
+    dropUnseen(bounces, now)
 
-    for (const proj of input.projectiles) trackProjectile(proj)
-    for (const id of [...state.bounces.keys()])
-        if (!input.projectiles.some((p) => p.id === id && p.active !== false))
-            state.bounces.delete(id)
-
-    for (const [id, shaft] of state.shafts) {
-        if (shaft.until >= now && !shaft.player.dead)
-            engine.loop(`shaft:${id}`, 'shaftLoop', from(shaft.player))
-        else state.shafts.delete(id)
+    for (let i = state.shafts.length - 1; i >= 0; i--) {
+        const { until, player } = state.shafts[i]!
+        if (until >= now && !player.dead) engine.loop('shaftLoop', player.id, earshot(player))
+        else state.shafts.splice(i, 1)
     }
 
-    if (local && state.terrain) loopTerrain(state.terrain, local)
-    if (state.ambience) engine.loop('ambience', 'ambience', { centred: true })
+    if (local) loopTerrain(local)
+    if (state.ambience) engine.loop('ambience')
 
-    for (const key of engine.sweep()) {
-        if (!key.startsWith('shaft:')) continue
-        const player = input.players.find((p) => `shaft:${p.id}` === key)
-        if (player) engine.play('shaftStop', from(player))
-    }
+    engine.sweep(onLoopStop)
     engine.update()
 }
 
-function trackPlayer(player: SoundPlayer, dt: number, tickMs: number) {
+function onLoopStop(id: SoundId, owner: number) {
+    if (id !== 'shaftLoop') return
+    for (const player of state.players)
+        if (player.id === owner) return engine.play('shaftStop', from(player))
+}
+
+function trackPlayer(player: SoundPlayer, dt: number, tickMs: number, now: number) {
     const grounded = isGrounded(player)
-    const prev = state.tracks.get(player.id)
+    const prev = byId(state.tracks, player.id)
     if (!prev) {
-        state.tracks.set(player.id, fresh(player, grounded))
+        state.tracks.push(newTrack(player, grounded, now))
         return
     }
+    prev.seenAt = now
     const local = player === state.local
     const dx = player.x - prev.x
     const vy = (player.y - prev.y) / dt
-    const jumped = Math.hypot(dx, player.y - prev.y) > 96
+    const jumped = hypot(dx, player.y - prev.y) > 96
 
     if (prev.dead && !player.dead) {
         engine.play('respawn', local ? { centred: true } : { at: { x: player.x, y: player.y } })
-        state.tracks.set(player.id, fresh(player, grounded))
+        Object.assign(prev, newTrack(player, grounded, now))
         return
     }
     if (!player.dead && !jumped) {
@@ -334,18 +346,20 @@ function trackPlayer(player: SoundPlayer, dt: number, tickMs: number) {
     prev.weapon = player.currentWeapon ?? -1
 }
 
-function loopTerrain({ pools, entrances }: SoundTerrain, listener: Point) {
-    pools.forEach(({ x, y, width }, i) => {
-        const at = { x: Math.max(x, Math.min(x + width, listener.x)), y }
-        engine.loop(`lava:${i}`, 'lavaLoop', { at })
-    })
-    entrances.forEach((at, i) => engine.loop(`teleport:${i}`, 'teleportHum', { at }))
+function loopTerrain(listener: Point) {
+    const { pools, entrances } = state
+    for (let i = 0; i < pools.length; i++) {
+        const { pool, shore } = pools[i]!
+        shore.x = Math.max(pool.x, Math.min(pool.x + pool.width, listener.x))
+        engine.loop('lavaLoop', i, shore)
+    }
+    for (let i = 0; i < entrances.length; i++) engine.loop('teleportHum', i, entrances[i])
 }
 
 function trackBoost(player: SoundPlayer, prev: Track, tickMs: number) {
     const boosted = !!player.boosted && !player.dead
     if (boosted) {
-        engine.loop(`boost:${player.id}`, 'boostHum', from(player))
+        engine.loop('boostHum', player.id, earshot(player))
         const left = ((player.boostTimer ?? Infinity) * tickMs) / 1000
         if (!prev.warned && left <= BOOST_WARN_SECONDS) {
             prev.warned = true
@@ -358,31 +372,58 @@ function trackBoost(player: SoundPlayer, prev: Track, tickMs: number) {
     prev.boosted = boosted
 }
 
-function trackProjectile(proj: SoundProjectile) {
+function trackProjectile(proj: SoundProjectile, now: number) {
     if (proj.active === false) return
     const fly = FLY[proj.type]
-    const at = { x: proj.x, y: proj.y }
-    if (fly) engine.loop(`proj:${proj.id}`, fly, { at })
+    if (fly) engine.loop(fly, proj.id, proj)
     if (proj.type !== 'grenade') return
     const vx = proj.velocityX ?? 0
     const vy = proj.velocityY ?? 0
-    const prev = state.bounces.get(proj.id)
-    state.bounces.set(proj.id, { vx, vy })
-    if (!prev) return
+    const prev = byId(state.bounces, proj.id)
+    if (!prev) {
+        state.bounces.push({ id: proj.id, seenAt: now, vx, vy })
+        return
+    }
     const flippedY = prev.vy > 0.5 && vy < -0.1
     const flippedX = Math.sign(prev.vx) !== Math.sign(vx) && Math.abs(prev.vx) > 0.5
-    const speed = Math.hypot(prev.vx, prev.vy) * 50
-    if ((flippedY || flippedX) && speed > BOUNCE_SPEED)
-        engine.play('grenadeBounce', { at, owner: proj.id, gain: Math.min(1, speed / 500) })
+    const speed = hypot(prev.vx, prev.vy) * 50
+    prev.seenAt = now
+    prev.vx = vx
+    prev.vy = vy
+    if ((!flippedY && !flippedX) || speed <= BOUNCE_SPEED) return
+    const at = { x: proj.x, y: proj.y }
+    engine.play('grenadeBounce', { at, owner: proj.id, gain: Math.min(1, speed / 500) })
 }
 
 function from(player: SoundPlayer): PlayOptions {
     if (player === state.local) return { centred: true, owner: player.id }
-    return { at: () => ({ x: player.x, y: player.y }), owner: player.id }
+    return { at: player, owner: player.id }
 }
 
-function fresh(player: SoundPlayer, grounded: boolean): Track {
+function earshot(player: SoundPlayer) {
+    return player === state.local ? null : player
+}
+
+function shaftOf(player: SoundPlayer) {
+    for (const shaft of state.shafts) if (shaft.player.id === player.id) return shaft
+    const shaft = { until: -Infinity, player }
+    state.shafts.push(shaft)
+    return shaft
+}
+
+function byId<T extends { id: number }>(list: T[], id: number) {
+    for (const entry of list) if (entry.id === id) return entry
+    return null
+}
+
+function dropUnseen(list: { seenAt: number }[], now: number) {
+    for (let i = list.length - 1; i >= 0; i--) if (list[i]!.seenAt !== now) list.splice(i, 1)
+}
+
+function newTrack(player: SoundPlayer, grounded: boolean, now: number): Track {
     return {
+        id: player.id,
+        seenAt: now,
         x: player.x,
         y: player.y,
         vy: 0,
@@ -399,10 +440,12 @@ function isGrounded(player: SoundPlayer) {
     const grid = state.grid
     if (!grid) return true
     const row = Math.floor((player.y + state.feetOffset + FEET_PROBE) / grid.tileH)
-    for (const ox of [-FEET_SPREAD, 0, FEET_SPREAD]) {
-        if (grid.solid(Math.floor((player.x + ox) / grid.tileW), row)) return true
-    }
-    return false
+    const { x } = player
+    return (
+        grid.solid(Math.floor((x - FEET_SPREAD) / grid.tileW), row) ||
+        grid.solid(Math.floor(x / grid.tileW), row) ||
+        grid.solid(Math.floor((x + FEET_SPREAD) / grid.tileW), row)
+    )
 }
 
 function setVolume(value: number) {
