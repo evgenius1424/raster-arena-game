@@ -47,7 +47,7 @@ const SAME_EVENT_MS = 200
 const READY_KEY = 'r'
 
 type EventKind = 'plain' | 'moment' | 'death'
-type HudEvent = { title: string; detail?: string; kind?: EventKind; ms?: number }
+type HudEvent = { title: string; detail?: string; kind?: EventKind }
 
 const moments = createMoments()
 const ui = {
@@ -346,18 +346,12 @@ function announceKill(event: KillEvent) {
     else showEvent({ title: `You fragged ${event.victim}` })
 }
 
-function showDeath({ attacker, attackerId, attackerHealth, weapon, respawnMs }: KillEvent) {
-    if (attackerId === null) {
-        showEvent({ title: 'That one was you', kind: 'death', ms: respawnMs })
-        return
-    }
-    const weaponName = weapon === null ? '' : `${theme.weaponName(weapon)} · `
-    const health = attackerHealth > 0 ? `${attackerHealth} health left` : 'down too'
+function showDeath({ attacker, attackerId, attackerHealth, respawnMs }: KillEvent) {
+    if (attackerId === null) return showEvent({ title: 'That one was you', kind: 'death' })
     showEvent({
         title: `${attacker} got you`,
-        detail: weaponName + health,
+        detail: attackerHealth > 0 ? `${attackerHealth} health left` : 'You got each other',
         kind: 'death',
-        ms: respawnMs,
     })
     markRival(attackerId, respawnMs)
 }
@@ -372,13 +366,13 @@ function showLead(title: string) {
 
 function showEvent(event: HudEvent) {
     if (!ui.event) return
-    const { title, detail, kind = 'plain', ms = EVENT_MS } = event
+    const { title, detail, kind = 'plain' } = event
     track.event = event
     track.eventAt = performance.now()
     ui.event.className = `mh-event mh-event-${kind}`
-    ui.event.innerHTML = `<div>${escape(title)}</div>${detail ? `<div class="mh-sub">${escape(detail)}</div>` : ''}${kind === 'death' && !matchState().rules.rounds ? `<i style="animation-duration:${ms}ms"></i>` : ''}`
+    ui.event.innerHTML = `<div>${escape(title)}</div>${detail ? `<div class="mh-sub">${escape(detail)}</div>` : ''}`
     clearTimeout(track.eventTimer)
-    track.eventTimer = window.setTimeout(() => ui.event?.classList.add('mh-hidden'), ms)
+    track.eventTimer = window.setTimeout(() => ui.event?.classList.add('mh-hidden'), EVENT_MS)
 }
 
 function praiseMatch({ mode }: State) {
@@ -470,8 +464,7 @@ function hudStyle() {
 .mh-event { position: absolute; top: calc(50% + 70px); left: 50%; transform: translateX(-50%); padding: 4px 14px; border-radius: 8px; background: ${rgba(t.panel, 0.6)}; font-size: 17px; font-weight: 700; letter-spacing: 1px; text-align: center; animation: mh-rise .15s ease-out; }
 .mh-event .mh-sub { font-size: 14px; color: ${hex(t.text)}; }
 .mh-event-moment { font-size: 22px; color: ${hex(t.accent)}; }
-.mh-event-death { padding-bottom: 9px; background: ${rgba(t.panel, 0.82)}; }
-.mh-event i { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; border-radius: 2px; background: ${hex(t.accent)}; transform-origin: left; animation: mh-fill linear both; }
+.mh-event-death { background: ${rgba(t.panel, 0.82)}; }
 .mh-end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: ${rgba(t.panel, 0.45)}; animation: mh-fade .3s ease-out; }
 .mh-end .mh-panel { min-width: 420px; padding: 26px 32px; border-radius: 14px; background: ${rgba(t.panel, 0.92)}; border: 1px solid ${rgba(t.panelEdge, 0.25)}; text-align: center; }
 .mh-mode { font-size: 13px; font-weight: 700; letter-spacing: 4px; text-transform: uppercase; color: ${hex(t.dim)}; }
@@ -489,7 +482,6 @@ function hudStyle() {
 @keyframes mh-in { from { opacity: 0; transform: translate(-50%, -40%) scale(1.08); } }
 @keyframes mh-fade { from { opacity: 0; } }
 @keyframes mh-rise { from { opacity: 0; transform: translate(-50%, 6px); } }
-@keyframes mh-fill { from { transform: scaleX(0); } }
 @keyframes mh-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .mh-banner, .mh-event, .mh-end { animation: none; } .mh-clock.mh-danger { animation: none; } }
 `
