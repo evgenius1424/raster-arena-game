@@ -346,14 +346,14 @@ function announceKill(event: KillEvent) {
     else showEvent({ title: `You fragged ${event.victim}` })
 }
 
-function showDeath({ attacker, attackerId, attackerHealth, respawnMs }: KillEvent) {
+function showDeath({ attacker, attackerId, attackerHealth }: KillEvent) {
     if (attackerId === null) return showEvent({ title: 'That one was you', kind: 'death' })
     showEvent({
         title: `${attacker} got you`,
         detail: attackerHealth > 0 ? `${attackerHealth} health left` : 'You got each other',
         kind: 'death',
     })
-    markRival(attackerId, respawnMs)
+    markRival(attackerId, EVENT_MS)
 }
 
 function showLead(title: string) {

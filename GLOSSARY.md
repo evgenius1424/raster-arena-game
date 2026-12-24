@@ -48,7 +48,7 @@ Paths starting with `src/` are inside `apps/client/`.
 | **Frag**          | The score unit. A suicide or team kill costs one             | `crates/match_rules/src/lib.rs`                                    | point              |
 | **Run**           | Frags in one life. It ends when the player dies              | `src/game/moments.ts`                                              | streak, spree      |
 | **Moment**        | A frag worth naming, such as a double frag. Most are not     | `src/game/moments.ts`                                              | medal, achievement |
-| **Rival**         | Whoever just fragged you. Red name tag until you respawn     | `src/render/nameTags.ts`                                           | killer, nemesis    |
+| **Rival**         | Whoever just fragged you. Red name tag for a moment          | `src/render/nameTags.ts`                                           | killer, nemesis    |
 | **Personal best** | Best aim and run per mode. Mentioned only when beaten        | `src/core/personalBest.ts`                                         | record             |
 
 ## Weapons

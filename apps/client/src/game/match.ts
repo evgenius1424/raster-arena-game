@@ -66,7 +66,6 @@ export interface KillEvent extends KillDetails {
 
 interface KillDetails {
     attackerHealth: number
-    respawnMs: number
 }
 
 interface RosterEntry {
