@@ -51,6 +51,11 @@ interface ProfileNode {
     children: ProfileNode[]
 }
 
+interface Frames {
+    gaps: number[]
+    work: number[]
+}
+
 interface Collection {
     thread: string
     at: number
@@ -101,10 +106,11 @@ async function inMatch<T>(measure: (page: any, collections: Collection[]) => Pro
     const page = await browser.newPage({ viewport: VIEWPORT })
     page.on('pageerror', (error: Error) => console.error('page error', error.message))
     await page.addInitScript(countFrames)
-    if (!options.hardware) await page.addInitScript(skipDrawing)
+    if (!options.hardware) await page.addInitScript(skipSlowSoftware)
     await page.goto(url)
     await page.waitForSelector('#loader', { state: 'detached' })
     await page.waitForTimeout(500)
+    await page.evaluate(() => (window.__frames = { gaps: [], work: [] }))
     await page.keyboard.press('Enter')
     void playAlong(page)
     await page.waitForTimeout(Number(options.warmup) * 1000)
@@ -114,18 +120,19 @@ async function inMatch<T>(measure: (page: any, collections: Collection[]) => Pro
 }
 
 async function measureFrames(page: any, collections: Collection[]) {
+    const start: Frames = await page.evaluate(() => window.__frames)
     const from: number = await page.evaluate(() => {
         window.__frames = { gaps: [], work: [] }
         return performance.now()
     })
     await page.waitForTimeout(seconds * 1000)
-    const frames: Window['__frames'] = await page.evaluate(() => window.__frames)
+    const frames: Frames = await page.evaluate(() => window.__frames)
     const devtools = await page.context().newCDPSession(page)
     for (let i = 0; i < FLUSHES; i++) await devtools.send('HeapProfiler.collectGarbage')
     await page.waitForTimeout(500)
     const main = collections[0]?.thread
     const measured = collections.filter(({ at }) => at >= from && at < from + seconds * 1000)
-    return { main, collections: measured, ...frames }
+    return { main, collections: measured, start, frames }
 }
 
 async function sampleAllocations(page: any) {
@@ -143,15 +150,14 @@ async function sampleAllocations(page: any) {
     return { head: profile.head as ProfileNode, frames: (await frames()) - start }
 }
 
-function printFrames({ main, collections, gaps, work }: Awaited<ReturnType<typeof measureFrames>>) {
-    const refresh = quantile(gaps, 0.5)
-    const late = gaps.filter((gap) => gap > refresh * 1.5).length
-    console.log(
-        `${work.length} frames, ${late} late, longest gap ${Math.max(...gaps).toFixed(1)} ms`,
-    )
-    console.log(
-        `script p50 ${quantile(work, 0.5).toFixed(2)}  p99 ${quantile(work, 0.99).toFixed(2)}  p99.9 ${quantile(work, 0.999).toFixed(2)}  max ${Math.max(...work).toFixed(2)} ms`,
-    )
+function printFrames({
+    main,
+    collections,
+    start,
+    frames,
+}: Awaited<ReturnType<typeof measureFrames>>) {
+    printTimes(`first ${options.warmup} s`, start)
+    printTimes(`next ${options.seconds} s`, frames)
     for (const [kind, name] of [
         ['s', 'minor'],
         ['mc', 'major'],
@@ -162,6 +168,15 @@ function printFrames({ main, collections, gaps, work }: Awaited<ReturnType<typeo
             `${name} collections: ${pauses(own)} on the main thread, ${pauses(others)} in workers`,
         )
     }
+}
+
+function printTimes(name: string, { gaps, work }: Frames) {
+    const refresh = quantile(gaps, 0.5)
+    const late = gaps.filter((gap) => gap > refresh * 1.5).length
+    const times = [0.5, 0.99, 0.999, 1].map((at) => quantile(work, at).toFixed(1)).join(' / ')
+    console.log(
+        `${name}: ${work.length} frames, ${late} late, longest gap ${Math.max(...gaps).toFixed(1)} ms, script p50 / p99 / p99.9 / max ${times} ms`,
+    )
 }
 
 function pauses(list: Collection[]) {
@@ -231,7 +246,9 @@ function countFrames() {
         })
 }
 
-function skipDrawing() {
+// Without a GPU, drawing takes most of a frame, and a captured mouse makes the browser copy the canvas.
+function skipSlowSoftware() {
+    Element.prototype.requestPointerLock = () => Promise.resolve()
     const gl = WebGL2RenderingContext.prototype as unknown as Record<string, () => void>
     for (const name of [
         'drawElements',
@@ -244,6 +261,6 @@ function skipDrawing() {
 
 declare global {
     interface Window {
-        __frames: { gaps: number[]; work: number[] }
+        __frames: Frames
     }
 }

@@ -195,11 +195,7 @@ export function updateMotion(
             : (1 - m.walk) * (0.34 * Math.sin(now * 0.0034) + 0.11 * Math.sin(now * 0.0051))
     m.hipX = hip * 1.35
     m.hipY =
-        s.hipY +
-        (12.5 - s.hipY) * stance +
-        (1 - stance) * (m.walk + breath) +
-        m.impact +
-        m.stop.x
+        s.hipY + (12.5 - s.hipY) * stance + (1 - stance) * (m.walk + breath) + m.impact + m.stop.x
     m.lean = (0.21 * torso - (grounded ? 0 : 0.06)) * (1 - stance) + 0.5 * stance
     m.headX = (head - torso) * 2
     m.headTurn = 0.08 * head + 0.2 * stance

@@ -45,12 +45,17 @@ export function updateNameTags(remotes: Remote[]) {
     if (!nameTags.visible) return
     const { teams } = Match.state
     frame++
+    let drawn = false
     for (let i = 0; i < remotes.length; i++) {
         const { player } = remotes[i]
         const name = Match.nameOf(player.id)
         if (name === '?' || (player.dead && !theme.bakeCombatArt)) continue
         // Keep the same text texture across deaths and release it when the player leaves.
-        const tag = tagFor(player.id)
+        const known = tags.get(player.id)
+        // A new tag draws text on a canvas, so make one per frame.
+        if (!known && drawn) continue
+        drawn ||= !known
+        const tag = known ?? createTag(player.id)
         const isRival = player.id === rivalId
         tag.seen = frame
         tag.text.visible = !player.dead && (showAll || isRival)
@@ -63,9 +68,7 @@ export function updateNameTags(remotes: Remote[]) {
     tags.forEach(removeUnseen)
 }
 
-function tagFor(id: number) {
-    let tag = tags.get(id)
-    if (tag) return tag
+function createTag(id: number) {
     const text = new PIXI.Text({
         text: '',
         style: {
@@ -77,7 +80,7 @@ function tagFor(id: number) {
         },
     })
     text.anchor.set(0.5, 1)
-    tag = { text, color: null, seen: 0 }
+    const tag: Tag = { text, color: null, seen: 0 }
     tags.set(id, tag)
     nameTags.addChild(text)
     return tag

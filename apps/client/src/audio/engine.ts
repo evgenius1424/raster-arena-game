@@ -108,6 +108,7 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
     postTheme()
 
     return {
+        prepare,
         unlock,
         setTheme,
         get context() {
@@ -131,9 +132,14 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         voiceCount: () => state.voices.length + state.loops.length,
     }
 
+    // Building the context takes 30 ms, so do it before the click that starts the match.
+    function prepare() {
+        if (!state.ctx) build()
+    }
+
     function unlock() {
         preferPlayback()
-        if (!state.ctx) build()
+        prepare()
         const ctx = state.ctx!
         if (ctx.state !== 'running') void ctx.resume()
         primeOutput(ctx)

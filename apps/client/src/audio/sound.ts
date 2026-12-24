@@ -138,6 +138,7 @@ const state = {
 engine.setVolume(state.volume)
 
 export const Sound = {
+    prepare: () => engine.prepare(),
     unlock,
     applyTheme: () => engine.setTheme(activeTheme),
     getVolume: () => state.volume,

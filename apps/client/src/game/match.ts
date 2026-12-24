@@ -331,9 +331,7 @@ function rank({ players, teams }: MatchSnapshot, localId: number | null) {
             shots: p.shots ?? 0,
             hits: p.hits ?? 0,
         }))
-        .sort(
-            (a, b) => (teams ? a.team - b.team : 0) || b.frags - a.frags || a.deaths - b.deaths,
-        )
+        .sort((a, b) => (teams ? a.team - b.team : 0) || b.frags - a.frags || a.deaths - b.deaths)
 }
 
 function emitKill(

@@ -711,7 +711,8 @@ function drawRagdoll(rig: Rig, d: Ragdoll, t: number) {
     if (gear.shown) {
         if (hooks.gear) hang(gear, hooks.gear, torso, trail)
         else {
-            movePart(gear, 
+            movePart(
+                gear,
                 torso.x - 4 * Math.cos(tilt) + 3 * Math.sin(tilt),
                 torso.y - 4 * Math.sin(tilt) - 3 * Math.cos(tilt),
             )

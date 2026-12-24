@@ -96,7 +96,13 @@ export class Quads extends RenderContainer {
             },
             indexBuffer: indices,
         })
-        this.call = { geometry: this.geometry, shader: shaderFor(Texture.EMPTY.source), state, size: 0, start: 0 }
+        this.call = {
+            geometry: this.geometry,
+            shader: shaderFor(Texture.EMPTY.source),
+            state,
+            size: 0,
+            start: 0,
+        }
     }
 
     setSource(source: TextureSource) {

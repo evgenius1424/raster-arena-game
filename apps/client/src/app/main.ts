@@ -182,7 +182,11 @@ if (import.meta.env.DEV) {
 }
 
 requestAnimationFrame((timestamp) => {
+    // Behind the loader, build all that the start of a match shows and plays.
+    Render.setHudVisible(true)
     gameLoop(timestamp)
+    Render.setHudVisible(!demo.active)
+    Sound.prepare()
     requestAnimationFrame(hideLoader)
     void warmAhead()
 })

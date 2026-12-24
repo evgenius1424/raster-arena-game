@@ -164,8 +164,7 @@ function itemSprite(item: Item, { weapons, items, frames }: Gear): ItemSprite {
         anchorX: isWeapon ? 0.5 : pivot.x / width,
         anchorY: isWeapon ? 0.5 : pivot.y / height,
         sways: id === 'boost' || id === 'health100',
-        color:
-            (isWeapon ? theme.fx.muzzle[weaponId]?.color : theme.fx.item[id]) ?? 0xffffff,
+        color: (isWeapon ? theme.fx.muzzle[weaponId]?.color : theme.fx.item[id]) ?? 0xffffff,
         phase: (item.col * 7 + item.row * 13) % 10,
         active: item.active,
     }

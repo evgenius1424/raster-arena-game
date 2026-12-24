@@ -359,8 +359,7 @@ export class Bot {
             if (edge.cost > JUKE_MAX_COST || this.penalty(edge) > 0) continue
             const to = graph.nodes[edge.to]
             if (to.lava) continue
-            if (target && this.canSee(target) && !lineClear(to, EYE_OFFSET, target, 8))
-                continue
+            if (target && this.canSee(target) && !lineClear(to, EYE_OFFSET, target, 8)) continue
             const air = edge.kind === EdgeKind.AIR
             const weight = air ? p.jukeJumpChance : 1 - p.jukeJumpChance
             if (weight > 0) options.push({ edge, weight })

@@ -160,10 +160,7 @@ function step(d: Ragdoll) {
         }
         if (clear) break
     }
-    if (
-        d.steps &&
-        (Math.abs(h.x - d.origin) > 128 || stuck(d))
-    ) {
+    if (d.steps && (Math.abs(h.x - d.origin) > 128 || stuck(d))) {
         for (const p of points) {
             p.x = p.px
             p.y = p.py
