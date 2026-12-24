@@ -93,7 +93,7 @@ async fn main() -> std::io::Result<()> {
     let max_connections_per_ip: usize = std::env::var("MAX_CONNECTIONS_PER_IP")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or(10);
+        .unwrap_or(40);
     let max_rooms: usize = std::env::var("MAX_ROOMS")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -320,7 +320,7 @@ struct Peer {
     control_rx: Mutex<Option<mpsc::Receiver<Bytes>>>,
     game_rx: Mutex<Option<mpsc::Receiver<Bytes>>>,
     gathered: Notify,
-    closed: Notify,
+    closed: Arc<Notify>,
 }
 
 #[async_trait::async_trait]
@@ -360,6 +360,7 @@ impl PeerConnectionEventHandler for Peer {
                     may_skip,
                     max_message_bytes: self.max_message_bytes,
                     rtc_cmd_tx: self.rtc_cmd_tx.clone(),
+                    closed: Arc::clone(&self.closed),
                 }
                 .run(),
             );
@@ -374,6 +375,7 @@ struct ChannelTask {
     may_skip: bool,
     max_message_bytes: usize,
     rtc_cmd_tx: mpsc::Sender<RtcCmd>,
+    closed: Arc<Notify>,
 }
 
 impl ChannelTask {
@@ -401,6 +403,7 @@ impl ChannelTask {
                 break;
             }
         }
+        self.closed.notify_one();
     }
 
     fn receive(&self, message: &RTCDataChannelMessage) {
@@ -437,7 +440,7 @@ async fn negotiate(
         control_rx: Mutex::new(Some(control_rx)),
         game_rx: Mutex::new(Some(game_rx)),
         gathered: Notify::new(),
-        closed: Notify::new(),
+        closed: Arc::new(Notify::new()),
     });
 
     let peer_connection = open_peer_connection(Arc::clone(&peer))

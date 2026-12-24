@@ -77,6 +77,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
             link: inviteLink(room.code, room.via),
         }
         window.addEventListener('pagehide', () => {
+            botPeers.clear()
             network.disconnect()
             active.session?.stop()
         })
