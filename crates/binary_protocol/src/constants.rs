@@ -1,4 +1,4 @@
-pub const PROTOCOL_VERSION: u8 = 3;
+pub const PROTOCOL_VERSION: u8 = 4;
 
 pub const MSG_HELLO: u8 = 0x01;
 pub const MSG_JOIN_ROOM: u8 = 0x02;

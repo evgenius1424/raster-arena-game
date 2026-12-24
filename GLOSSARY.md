@@ -97,12 +97,14 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | **Owner**      | The first player still in the room. Only they set the recipe                                                                                       | `crates/game_sim/src/host.rs`                           | admin, host       |
 | **Peer**       | One connection, as seen by the host                                                                                                                | `crates/game_sim/src/host.rs`                           |                   |
 | **Signaling**  | Swapping WebRTC offers before a connection exists                                                                                                  | `src/net/p2p/signaling.ts`                              |                   |
+| **Move**       | Everyone in a room going from the host's browser to the server. Whoever arrives first tells the rest, and the room never goes back                 | `src/app/roomControl.ts`, `src/net/p2p/signaling.ts`    |                   |
 | **Turn**       | Everyone's inputs and the joins, leaves and votes of one tick. It is all the host sends, and each turn is sent again until the browser confirms it | `crates/binary_protocol/src/turns.rs`                   | snapshot, update  |
 | **Keyframe**   | The whole match, sent when a browser joins, falls too far behind or drifts                                                                         | `crates/game_sim/src/host.rs`                           | snapshot          |
 | **Replica**    | The match as one browser runs it: confirmed up to the last turn it has, and predicted from there to now                                            | `crates/game_sim/src/replica.rs`, `src/net/replica.ts`  | playback          |
 | **Correction** | Sliding a player to the right place after a wrong prediction, instead of jumping                                                                   | `src/game/player.ts`                                    | interpolation     |
 | **Sim**        | The only copy of the rules. Runs in every browser and in the server                                                                                | `crates/game_sim/src/sim.rs`, `src/game/sim.ts`         | world, engine     |
 | **Sim event**  | Something the sim did in a tick: a shot, hit, explosion or kill. Drives sound and effects                                                          | `crates/game_sim/src/events.rs`, `src/app/simEvents.ts` | server event      |
+| **Model**      | A TLA+ description of one part of the game, checked in every state it can reach                                                                    | `formal/*.tla`                                          | spec              |
 
 ## Bots
 

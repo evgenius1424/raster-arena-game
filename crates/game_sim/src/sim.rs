@@ -55,6 +55,7 @@ pub struct SimState {
     game: Match,
 }
 
+#[derive(Clone)]
 pub struct Sim {
     config: SimConfig,
     map: GameMap,
@@ -279,6 +280,10 @@ impl Sim {
         };
         self.state.players.remove(idx);
         self.state.inputs.remove(idx);
+
+        self.state
+            .projectiles
+            .retain(|shot| shot.owner_id != player_id.0);
         self.state.game.remove_player(player_id.0);
         true
     }

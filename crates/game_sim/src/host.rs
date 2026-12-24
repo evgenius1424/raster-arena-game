@@ -11,17 +11,32 @@ use crate::input_stream::InputStream;
 use crate::map::GameMap;
 use crate::sim::{JoinError, PlayerId, Sim, SimConfig};
 
-pub const CHECKSUM_INTERVAL: u32 = 25;
-const MAX_TURNS_KEPT: usize = 250;
-const KEYFRAME_RETRY_TICKS: u32 = 100;
+const PACE: Pace = Pace {
+    checksum_every: 25,
+    turns_kept: 250,
+    keyframe_retry: 100,
+    packets: 2,
+    packet_turns: usize::MAX,
+};
 const MAX_PACKET_BYTES: usize = 1000;
 
+#[derive(Clone, Copy)]
+pub(crate) struct Pace {
+    pub checksum_every: u32,
+    pub turns_kept: usize,
+    pub keyframe_retry: u32,
+    pub packets: usize,
+    pub packet_turns: usize,
+}
+
+#[derive(Clone)]
 pub struct Outgoing {
     pub peer: PlayerId,
     pub reliable: bool,
     pub bytes: Bytes,
 }
 
+#[derive(Clone)]
 struct Peer {
     username: String,
     look: Option<u8>,
@@ -32,12 +47,15 @@ struct Peer {
     keyframe: Option<u32>,
 }
 
+#[derive(Clone)]
 struct PastTurn {
     turn: Turn,
     consumed: Vec<(PlayerId, u32)>,
 }
 
+#[derive(Clone)]
 pub struct Host {
+    pace: Pace,
     sim: Sim,
     peers: BTreeMap<PlayerId, Peer>,
     commands: Vec<Command>,
@@ -48,6 +66,7 @@ pub struct Host {
 impl Host {
     pub fn new(map: GameMap, config: SimConfig) -> Self {
         Self {
+            pace: PACE,
             sim: Sim::new(map, config),
             peers: BTreeMap::new(),
             commands: Vec::new(),
@@ -163,9 +182,9 @@ impl Host {
         }
         self.sim.drive_all(&turn.inputs);
         self.sim.advance();
-        turn.checksum = (self.tick() % CHECKSUM_INTERVAL == 0).then(|| self.sim.checksum());
+        turn.checksum = (self.tick() % self.pace.checksum_every == 0).then(|| self.sim.checksum());
         self.past.push_back(PastTurn { turn, consumed });
-        if self.past.len() > MAX_TURNS_KEPT {
+        if self.past.len() > self.pace.turns_kept {
             self.past.pop_front();
         }
         self.send_turns();
@@ -178,6 +197,17 @@ impl Host {
     #[cfg(test)]
     pub fn last_turn(&self) -> &Turn {
         &self.past.back().unwrap().turn
+    }
+
+    #[cfg(test)]
+    pub(crate) fn with_pace(self, pace: Pace) -> Self {
+        Self { pace, ..self }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn progress(&self, id: PlayerId) -> (usize, u32, Option<u32>) {
+        let peer = &self.peers[&id];
+        (self.past.len(), peer.ack, peer.keyframe)
     }
 
     fn add_peer(&mut self, id: PlayerId) -> &mut Peer {
@@ -247,7 +277,7 @@ impl Host {
         let mut keyframe = None;
         for (id, peer) in self.peers.iter_mut().filter(|(_, peer)| peer.joined) {
             let lost = peer.ack == 0 || peer.ack + 1 < oldest;
-            let waited = |sent| tick - sent >= KEYFRAME_RETRY_TICKS;
+            let waited = |sent| tick - sent >= self.pace.keyframe_retry;
             if lost && peer.keyframe.is_none_or(waited) {
                 let bytes = keyframe.get_or_insert_with(|| {
                     Bytes::from(encode_keyframe(&self.sim.state().to_bytes()))
@@ -260,20 +290,28 @@ impl Host {
                 });
                 continue;
             }
-            let first = peer.ack.max(peer.keyframe.unwrap_or(0)) + 1;
-            if first < oldest || first > tick {
+            let mut first = peer.ack.max(peer.keyframe.unwrap_or(0)) + 1;
+            if first < oldest {
                 continue;
             }
-            let turns = self
-                .past
-                .iter()
-                .skip((first - oldest) as usize)
-                .map(|past| (&past.turn, past.consumed_by(*id)));
-            self.outbox.push(Outgoing {
-                peer: *id,
-                reliable: false,
-                bytes: Bytes::from(encode_turns(first, turns, MAX_PACKET_BYTES)),
-            });
+            for _ in 0..self.pace.packets {
+                if first > tick {
+                    break;
+                }
+                let turns = self
+                    .past
+                    .iter()
+                    .skip((first - oldest) as usize)
+                    .take(self.pace.packet_turns)
+                    .map(|past| (&past.turn, past.consumed_by(*id)));
+                let (bytes, count) = encode_turns(first, turns, MAX_PACKET_BYTES);
+                first += count;
+                self.outbox.push(Outgoing {
+                    peer: *id,
+                    reliable: false,
+                    bytes: Bytes::from(bytes),
+                });
+            }
         }
     }
 
@@ -382,7 +420,7 @@ mod tests {
         let mut host = host();
         join(&mut host, 1, "a");
         let mut keyframes = 0;
-        for _ in 0..=KEYFRAME_RETRY_TICKS {
+        for _ in 0..=PACE.keyframe_retry {
             host.receive(PlayerId(1), &encode_inputs(0, 1, []));
             host.step();
             keyframes += drained(&mut host)

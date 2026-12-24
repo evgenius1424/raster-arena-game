@@ -627,17 +627,10 @@ async fn join_room(
         max_players: state.max_players_per_room,
         tick_rate: crate::constants::TICK_RATE_HZ,
     };
-    let room = state
-        .room_manager
-        .get_or_create_room(config, map)
-        .await
-        .map_err(|err| err.to_string())?;
     state
         .room_manager
-        .join_room(player_id, card.clone(), &room, links.clone())
+        .enter(player_id, card, &config, &map, links)
         .await
-        .map_err(|err| err.reason().to_string())?;
-    Ok(room)
 }
 
 fn load_map(map_dir: &Path, map_name: &str) -> Option<GameMap> {

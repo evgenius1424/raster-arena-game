@@ -128,7 +128,9 @@ impl Recipe {
 
     pub fn with_limits(mut self, time_limit_s: u32, frag_limit: u32) -> Self {
         self.time_limit_ms = time_limit_s as u64 * 1000;
-        self.frag_limit = frag_limit;
+        if frag_limit > 0 || !self.mode.rules().rounds {
+            self.frag_limit = frag_limit;
+        }
         self
     }
 

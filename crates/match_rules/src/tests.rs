@@ -387,3 +387,58 @@ fn json_carries_the_outfit_and_drops_unknown_values() {
     game.set_outfit(1, Outfit::new(Some(8), Some(6)));
     assert_eq!(game.entries()[0].outfit, Outfit::default());
 }
+
+#[test]
+fn arena_starts_over_when_the_last_opponent_leaves_between_rounds() {
+    let mut game = arena(2, 3);
+    let live = go_live(&mut game);
+    game.record_kill(2, Some(1));
+    game.step(live);
+    assert_eq!(game.phase(), Phase::Countdown);
+    game.remove_player(2);
+    game.step(live);
+    assert_eq!(game.phase(), Phase::Warmup);
+    assert_eq!((game.round(), game.entries()[0].rounds), (0, 0));
+}
+
+#[test]
+fn the_leader_wins_overtime_when_the_last_rival_leaves() {
+    let mut game = ffa(60, 0);
+    game.add_player(3, "Cy");
+    let start = go_live(&mut game);
+    game.record_kill(3, Some(1));
+    game.record_kill(3, Some(2));
+    game.step(start + 60_000);
+    assert_eq!(game.phase(), Phase::Overtime);
+    game.remove_player(2);
+    game.step(start + 60_020);
+    assert_eq!(game.winner(), Some(Winner::Player(1)));
+}
+
+#[test]
+fn a_team_keeps_the_frags_of_a_player_who_leaves() {
+    let mut game = Match::new(Recipe::preset(Mode::Team), 0);
+    for id in 1..=4 {
+        game.add_player(id, "p");
+    }
+    go_live(&mut game);
+    game.record_kill(2, Some(1));
+    game.remove_player(1);
+    assert_eq!(game.team_score(1), 1);
+}
+
+#[test]
+fn a_kill_by_someone_who_left_costs_the_victim_nothing() {
+    let mut game = ffa(600, 3);
+    game.add_player(3, "Cy");
+    go_live(&mut game);
+    game.remove_player(1);
+    game.record_kill(2, Some(1));
+    assert_eq!((game.entries()[0].frags, game.entries()[0].deaths), (0, 1));
+}
+
+#[test]
+fn arena_always_has_a_round_limit() {
+    assert_eq!(Recipe::parse("arena", 300, 0).frag_limit, 5);
+    assert_eq!(Recipe::parse("ffa", 300, 0).frag_limit, 0);
+}

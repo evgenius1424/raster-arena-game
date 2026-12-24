@@ -29,6 +29,7 @@ const MSG_KEYFRAME = 0x8b
 const MSG_TURNS = 0x8c
 const MAX_EARLY_MESSAGES = 200
 const PING_INTERVAL_MS = 1000
+const HEARTBEAT_MS = 1000
 const PING_BLEND = 0.2
 const MATCH_REFRESH_TICKS = 50
 const AUTO_OUTFIT: Outfit = { look: null, color: null }
@@ -52,6 +53,7 @@ export interface ConnectOptions {
     roomId?: string
     map?: string
     signaling?: Signaling | null
+    answerTimeoutMs?: number
     link?: Link | null
 }
 
@@ -67,6 +69,9 @@ export class NetworkClient {
     private early: Uint8Array[] = []
     private rttMs = 0
     private lastPingSentAt = -Infinity
+    private lastPacketAt = 0
+    private heartbeat: ReturnType<typeof setInterval> | undefined
+    private attempt = new AbortController()
     private matchVersion = -1
     private matchReadAt = 0
 
@@ -88,34 +93,38 @@ export class NetworkClient {
         return { rttMs: this.rttMs, ...(this.replica?.stats() ?? NO_STATS) }
     }
 
-    connect({
+    async connect({
         url = getServerUrl(),
         username,
         outfit = AUTO_OUTFIT,
         roomId,
         map = DEFAULT_MAP,
         signaling = null,
+        answerTimeoutMs,
         link = null,
     }: ConnectOptions): Promise<void> {
-        if (this.connected) return Promise.resolve()
-        if (!username) return Promise.reject(new Error('Username required'))
+        if (this.connected) return
+        if (!username) throw new Error('Username required')
         this.username = username
         this.outfit = outfit
 
-        return initWasm().then(async () => {
-            this.resetConnectionState()
-            if (link) {
-                this.bindChannels(link.control, link.game)
-                this.finishOpen(roomId, map)
-                return
+        this.handleTransportClosed()
+        const attempt = (this.attempt = new AbortController())
+        try {
+            await unlessAborted(initWasm(), attempt.signal)
+            if (link) this.bindChannels(link.control, link.game)
+            else {
+                const exchange = signaling
+                    ? (sdp: string) => signaling.exchange(sdp, answerTimeoutMs)
+                    : (sdp: string) => exchangeWithServer(url, sdp)
+                await this.connectWebRtc(exchange, attempt.signal)
             }
-            try {
-                await this.connectWebRtc({ url, roomId, map, signaling })
-            } catch (err) {
-                this.handleTransportClosed()
-                throw err
-            }
-        })
+            this.finishOpen(roomId, map)
+        } catch (err) {
+            link?.control.close()
+            if (this.attempt === attempt) this.handleTransportClosed()
+            throw err
+        }
     }
 
     disconnect() {
@@ -148,6 +157,7 @@ export class NetworkClient {
             replica.step()
             this.handlers.onTick?.(replica)
         }
+        this.lastPacketAt = now
         this.sendGame(replica.packet())
         this.reportMatch(replica)
     }
@@ -167,26 +177,12 @@ export class NetworkClient {
         if ((channel.bufferedAmount ?? 0) <= MAX_UNSENT_BYTES) channel.send(payload)
     }
 
-    async connectWebRtc({
-        url,
-        roomId,
-        map,
-        signaling,
-    }: {
-        url: string
-        roomId?: string
-        map: string
-        signaling: Signaling | null
-    }) {
+    async connectWebRtc(exchange: (sdp: string) => Promise<string>, signal: AbortSignal) {
         if (typeof RTCPeerConnection === 'undefined') {
             throw new Error('WebRTC not supported by this browser')
         }
 
-        const exchange = signaling
-            ? (sdp: string) => signaling.exchange(sdp)
-            : (sdp: string) => exchangeWithServer(url, sdp)
-
-        const pc = new RTCPeerConnection(await loadRtcConfig())
+        const pc = new RTCPeerConnection(await unlessAborted(loadRtcConfig(), signal))
         this.peerConnection = pc
         pc.addEventListener('connectionstatechange', () => {
             if (pc !== this.peerConnection) return
@@ -195,32 +191,28 @@ export class NetworkClient {
             }
         })
 
-        const control = this.peerConnection.createDataChannel('control')
-        const game = this.peerConnection.createDataChannel('game', {
-            ordered: false,
-            maxRetransmits: 0,
-        })
+        const control = pc.createDataChannel('control')
+        const game = pc.createDataChannel('game', { ordered: false, maxRetransmits: 0 })
         control.binaryType = 'arraybuffer'
         game.binaryType = 'arraybuffer'
         this.bindChannels(control, game)
 
-        const channelsOpenPromise = Promise.all([
+        const channelsOpen = Promise.all([
             waitForDataChannelOpen(control),
             waitForDataChannelOpen(game),
         ])
-        channelsOpenPromise.catch(() => {})
+        channelsOpen.catch(() => {})
 
-        const offer = await this.peerConnection.createOffer()
-        await this.peerConnection.setLocalDescription(offer)
-        await waitForIceGatheringComplete(this.peerConnection)
+        const offer = await unlessAborted(pc.createOffer(), signal)
+        await unlessAborted(pc.setLocalDescription(offer), signal)
+        await unlessAborted(waitForIceGatheringComplete(pc), signal)
 
-        const answerSdp = await exchange(
-            this.peerConnection.localDescription?.sdp ?? offer.sdp ?? '',
+        const sdp = await unlessAborted(
+            exchange(pc.localDescription?.sdp ?? offer.sdp ?? ''),
+            signal,
         )
-        await this.peerConnection.setRemoteDescription({ type: 'answer', sdp: answerSdp })
-
-        await channelsOpenPromise
-        this.finishOpen(roomId, map)
+        await unlessAborted(pc.setRemoteDescription({ type: 'answer', sdp }), signal)
+        await unlessAborted(channelsOpen, signal)
     }
 
     bindChannels(control: Channel, game: Channel) {
@@ -251,10 +243,12 @@ export class NetworkClient {
         this.connected = true
         this.sendHello()
         this.sendControl(encodeJoinRoom(roomId ?? '', map))
+        this.heartbeat = setInterval(() => this.keepAlive(), HEARTBEAT_MS)
         this.handlers.onOpen?.()
     }
 
     resetConnectionState() {
+        clearInterval(this.heartbeat)
         this.connected = false
         this.replica?.free()
         this.replica = null
@@ -267,6 +261,7 @@ export class NetworkClient {
 
     handleTransportClosed() {
         const wasConnected = this.connected
+        this.attempt.abort()
         const { controlDataChannel, gameDataChannel, peerConnection } = this
         this.controlDataChannel = null
         this.gameDataChannel = null
@@ -308,8 +303,13 @@ export class NetworkClient {
 
     async openReplica({ map, tick_rate: tickRate }: ServerMessageOf<'room_state'>) {
         const control = this.controlDataChannel
-        const mapText = await loadMapText(map)
-        if (!mapText || this.replica || control !== this.controlDataChannel) return
+        const mapText = await loadMapText(map).catch(() => null)
+        if (this.replica || control !== this.controlDataChannel) return
+        if (!mapText) {
+            this.handlers.onJoinRejected?.('the map did not load')
+            this.handleTransportClosed()
+            return
+        }
         this.replica = createReplica({
             mapText,
             mapName: map,
@@ -334,11 +334,27 @@ export class NetworkClient {
         this.rttMs += (rttMs - this.rttMs) * (this.rttMs ? PING_BLEND : 1)
     }
 
+    keepAlive(now = performance.now()) {
+        this.maybeSendPing(now)
+        if (this.replica && now - this.lastPacketAt >= HEARTBEAT_MS / 2) {
+            this.sendGame(this.replica.packet())
+        }
+    }
+
     maybeSendPing(now: number) {
         if (!this.connected || now - this.lastPingSentAt < PING_INTERVAL_MS) return
         this.lastPingSentAt = now
         this.sendGame(encodePing(Math.floor(now)))
     }
+}
+
+function unlessAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+    return new Promise((resolve, reject) => {
+        const abort = () => reject(new Error('The connection closed'))
+        if (signal.aborted) abort()
+        signal.addEventListener('abort', abort, { once: true })
+        promise.then(resolve, reject)
+    })
 }
 
 async function exchangeWithServer(serverUrl: string, offerSdp: string): Promise<string> {
