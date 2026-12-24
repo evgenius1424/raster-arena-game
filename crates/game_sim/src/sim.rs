@@ -758,7 +758,7 @@ fn aim_within_facing(aim: f32, facing_left: bool) -> f32 {
             0.0
         };
     }
-    let looks_left = aim.cos() < 0.0;
+    let looks_left = physics_core::trig::cos(aim) < 0.0;
     if looks_left == facing_left {
         aim
     } else {

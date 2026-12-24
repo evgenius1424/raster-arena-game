@@ -104,8 +104,8 @@ pub fn try_fire(
     match weapon {
         WeaponId::Gauntlet => {
             let (x, y) = fire_origin(map, player);
-            let hit_x = x + player.aim_angle.cos() * GAUNTLET_RANGE;
-            let hit_y = y + player.aim_angle.sin() * GAUNTLET_RANGE;
+            let hit_x = x + physics_core::trig::cos(player.aim_angle) * GAUNTLET_RANGE;
+            let hit_y = y + physics_core::trig::sin(player.aim_angle) * GAUNTLET_RANGE;
             hitscan_actions.push(HitAction::Melee {
                 attacker_id: player.id,
                 weapon_id: weapon,

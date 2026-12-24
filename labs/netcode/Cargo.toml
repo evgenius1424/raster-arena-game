@@ -1,0 +1,11 @@
+[package]
+name = "netcode-lab"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+binary_protocol = { path = "../../crates/binary_protocol", features = ["server"] }
+bytes = "1"
+game_sim = { path = "../../crates/game_sim" }
+match_rules = { path = "../../crates/match_rules" }
+physics_core = { path = "../../crates/physics_core" }

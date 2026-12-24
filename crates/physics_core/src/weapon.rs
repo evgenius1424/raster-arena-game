@@ -24,17 +24,17 @@ pub fn fire_origin(
     let (muzzle_x, muzzle_y) = muzzle_point(x, y, crouch, aim_angle, weapon_id);
     let dx = muzzle_x - x;
     let dy = muzzle_y - y;
-    let reach = dx.hypot(dy);
+    let reach = crate::trig::hypot(dx, dy);
     if reach <= f32::EPSILON {
         return (x, y);
     }
-    let angle = dy.atan2(dx);
+    let angle = crate::trig::atan2(dy, dx);
     let trace = ray_trace(map, x, y, angle, reach);
     if !trace.hit_wall {
         return (muzzle_x, muzzle_y);
     }
     let back = (trace.distance - MUZZLE_WALL_GAP).max(0.0);
-    (x + angle.cos() * back, y + angle.sin() * back)
+    (x + crate::trig::cos(angle) * back, y + crate::trig::sin(angle) * back)
 }
 pub fn compute_projectile_spawn(
     weapon_id: i32,
@@ -51,8 +51,8 @@ pub fn compute_projectile_spawn(
     };
 
     let speed = *PROJECTILE_SPEED.get(usize::try_from(weapon_id).ok()?)?;
-    let velocity_x = aim_angle.cos() * speed;
-    let mut velocity_y = aim_angle.sin() * speed;
+    let velocity_x = crate::trig::cos(aim_angle) * speed;
+    let mut velocity_y = crate::trig::sin(aim_angle) * speed;
     if kind == ProjectileKind::Grenade {
         velocity_y -= GRENADE_LOFT;
     }
@@ -100,8 +100,8 @@ pub fn ray_trace(
         };
     }
 
-    let dir_x = angle.cos();
-    let dir_y = angle.sin();
+    let dir_x = crate::trig::cos(angle);
+    let dir_y = crate::trig::sin(angle);
 
     let mut cell_x = (start_x / TILE_W).floor() as i32;
     let mut cell_y = (start_y / TILE_H).floor() as i32;
@@ -198,14 +198,14 @@ fn muzzle_point(x: f32, y: f32, crouch: bool, aim_angle: f32, weapon_id: i32) ->
     } else {
         WEAPON_PIVOT_STAND
     };
-    let facing = if aim_angle.cos() < 0.0 { -1.0 } else { 1.0 };
+    let facing = if crate::trig::cos(aim_angle) < 0.0 { -1.0 } else { 1.0 };
     let barrel = usize::try_from(weapon_id)
         .ok()
         .and_then(|i| BARREL_LENGTH.get(i).copied())
         .unwrap_or(0.0);
     (
-        x + pivot_x * facing + aim_angle.cos() * barrel,
-        y + pivot_y + aim_angle.sin() * barrel,
+        x + pivot_x * facing + crate::trig::cos(aim_angle) * barrel,
+        y + pivot_y + crate::trig::sin(aim_angle) * barrel,
     )
 }
 

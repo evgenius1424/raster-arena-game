@@ -1,0 +1,51 @@
+diff -ru /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/webrtc-sctp-0.8.0/src/association/association_internal.rs /tmp/lab/fix/sctp/src/association/association_internal.rs
+--- src/association/association_internal.rs	2006-07-24 01:21:28.000000000 +0000
++++ src/association/association_internal.rs	2026-12-24 07:25:22.310033830 +0000
+@@ -443,6 +443,13 @@
+                         break;
+                     }
+ 
++                    let c = c.clone();
++                    self.check_partial_reliability_status(&c);
++                    if c.abandoned() {
++                        i += 1;
++                        continue;
++                    }
++                    let c = self.inflight_queue.get_mut(tsn).unwrap();
+                     fast_retrans_size += data_chunk_size;
+                     self.stats.inc_fast_retrans();
+                     c.nsent += 1;
+@@ -1815,7 +1822,6 @@
+             c.since = SystemTime::now(); // use to calculate RTT and also for maxPacketLifeTime
+             c.nsent = 1; // being sent for the first time
+ 
+-            self.check_partial_reliability_status(&c);
+ 
+             log::trace!(
+                 "[{}] sending ppi={} tsn={} ssn={} sent={} len={} ({},{})",
+@@ -2018,6 +2024,13 @@
+                 // reset the retransmit flag not to retransmit again before the next
+                 // t3-rtx timer fires
+                 c.retransmit = false;
++                let copy = c.clone();
++                self.check_partial_reliability_status(&copy);
++                if copy.abandoned() {
++                    i += 1;
++                    continue;
++                }
++                let c = self.inflight_queue.get_mut(tsn).unwrap();
+                 bytes_to_send += c.user_data.len();
+ 
+                 c.nsent += 1;
+diff -ru /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/webrtc-sctp-0.8.0/src/chunk/chunk_forward_tsn.rs /tmp/lab/fix/sctp/src/chunk/chunk_forward_tsn.rs
+--- src/chunk/chunk_forward_tsn.rs	2006-07-24 01:21:28.000000000 +0000
++++ src/chunk/chunk_forward_tsn.rs	2026-12-24 07:25:22.310185118 +0000
+@@ -72,7 +72,7 @@
+         let new_cumulative_tsn = reader.get_u32();
+ 
+         let mut streams = vec![];
+-        let mut remaining = buf.len() - offset;
++        let mut remaining = (CHUNK_HEADER_SIZE + header.value_length()).saturating_sub(offset);
+         while remaining > 0 {
+             let s = ChunkForwardTsnStream::unmarshal(
+                 &buf.slice(offset..CHUNK_HEADER_SIZE + header.value_length()),

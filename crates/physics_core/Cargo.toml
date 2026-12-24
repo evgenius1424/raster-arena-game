@@ -7,3 +7,4 @@ edition = "2021"
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+libm = "0.2"

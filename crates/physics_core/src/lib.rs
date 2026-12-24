@@ -6,6 +6,7 @@ pub mod explosion;
 pub mod movement;
 pub mod projectile;
 pub mod tilemap;
+pub mod trig;
 pub mod types;
 pub mod weapon;
 

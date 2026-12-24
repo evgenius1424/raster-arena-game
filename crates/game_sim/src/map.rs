@@ -127,7 +127,7 @@ impl GameMap {
                 let y = (row + 1) as f32 * TILE_H - PLAYER_HALF_H;
                 let nearest = others
                     .iter()
-                    .map(|(ox, oy)| (ox - x).hypot(oy - y))
+                    .map(|(ox, oy)| physics_core::trig::hypot(ox - x, oy - y))
                     .fold(f32::MAX, f32::min);
                 (nearest, (x, y))
             })
@@ -138,7 +138,7 @@ impl GameMap {
         } else {
             ranked.len().div_ceil(2)
         };
-        (choices > 0).then(|| ranked[rng.gen_range(0..choices)].1)
+        (choices > 0).then(|| ranked[rng.gen_range(0..choices as u32) as usize].1)
     }
 
     pub fn take_items(&mut self) -> Vec<MapItem> {
