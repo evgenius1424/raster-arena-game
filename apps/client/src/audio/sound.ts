@@ -173,6 +173,7 @@ function unlock() {
 function attach(local: SoundPlayer, feetOffset: number) {
     state.local = local
     state.feetOffset = feetOffset
+    state.tracks.length = 0
 }
 
 function setGrid(grid: SoundGrid | null, terrain: SoundTerrain | null = null) {

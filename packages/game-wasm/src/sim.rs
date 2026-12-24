@@ -1,8 +1,9 @@
 use binary_protocol::MatchCmd;
-use game_sim::{GameMap, PlayerId, PlayerInput, Sim, SimConfig, WeaponId};
+use game_sim::{GameMap, Highlights, PlayerId, PlayerInput, Sim, SimConfig, WeaponId};
 use wasm_bindgen::prelude::*;
 
 use crate::mirror::Mirror;
+use crate::replay::WasmReplay;
 use crate::{WasmPlayerState, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP};
 
 const MAX_PLAYERS: usize = 16;
@@ -11,6 +12,7 @@ const MAX_PLAYERS: usize = 16;
 pub struct WasmSim {
     sim: Sim,
     mirror: Mirror,
+    highlights: Highlights,
 }
 
 #[wasm_bindgen]
@@ -25,6 +27,7 @@ impl WasmSim {
         Self {
             sim: Sim::new(GameMap::parse(map_text, map_name), config),
             mirror: Mirror::default(),
+            highlights: Highlights::default(),
         }
     }
 
@@ -67,11 +70,26 @@ impl WasmSim {
             weapon_switch,
             weapon_scroll,
         );
-        self.sim.drive(player_id(id), input);
+        self.sim.drive(player_id(id), input.as_sent());
     }
 
     pub fn step(&mut self) {
+        self.highlights.before(&self.sim);
         self.sim.advance();
+        self.highlights.after(&self.sim);
+    }
+
+    pub fn favour(&mut self, id: u32) {
+        self.highlights.favour(Some(id as u64));
+    }
+
+    pub fn highlight_count(&self) -> usize {
+        self.highlights.len()
+    }
+
+    pub fn highlight(&self, index: usize) -> Option<WasmReplay> {
+        let clip = self.highlights.clip(index)?;
+        Some(WasmReplay::new(clip.clone(), &self.sim))
     }
 
     pub fn write_events(&mut self) -> usize {

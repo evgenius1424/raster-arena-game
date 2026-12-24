@@ -3,6 +3,7 @@ import { backdrop, renderer, stage, theme, world } from './app'
 import { createHUD, updateHUD } from './hud'
 import {
     cleanupBotSprite,
+    forgetRigs,
     initPlayerSprites,
     drawSprites,
     refreshRigs,
@@ -68,6 +69,7 @@ export const Render = {
     setFpsMeterVisible,
     renderMap,
     cleanupBotSprite,
+    forgetRigs,
     addRailShot,
     holdBeam,
     addBulletImpact,

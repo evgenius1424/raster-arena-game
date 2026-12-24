@@ -146,7 +146,7 @@ impl std::fmt::Display for DecodeError {
 
 impl std::error::Error for DecodeError {}
 
-pub(crate) fn aim_to_steps(aim: f32) -> u16 {
+pub fn aim_to_steps(aim: f32) -> u16 {
     if !aim.is_finite() {
         return 0;
     }
@@ -155,6 +155,6 @@ pub(crate) fn aim_to_steps(aim: f32) -> u16 {
         .rem_euclid(AIM_STEPS) as u16
 }
 
-pub(crate) fn aim_from_steps(steps: u16) -> f32 {
+pub fn aim_from_steps(steps: u16) -> f32 {
     steps as i16 as f32 / AIM_STEPS * std::f32::consts::TAU
 }

@@ -21,11 +21,17 @@ interface SimEventOptions {
     getPlayers(): Player[]
     localPlayer: Player
     onDamage?(victim: Player, attacker: Player | null): void
+    announceKill?: typeof Match.announceKill
 }
 
 export type SimEvents = ReturnType<typeof createSimEvents>
 
-export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }: SimEventOptions) {
+export function createSimEvents({
+    getPlayers,
+    localPlayer,
+    onDamage = () => {},
+    announceKill = Match.announceKill,
+}: SimEventOptions) {
     let seenItems = false
 
     return { read, forgetItems }
@@ -82,7 +88,7 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
         noteHit(target, attacker)
         onDamage(target, attacker)
         if (event.killed) {
-            Match.announceKill(target.id, event.attacker_id, attacker?.currentWeapon ?? null, {
+            announceKill(target.id, event.attacker_id, attacker?.currentWeapon ?? null, {
                 attackerHealth: Math.max(0, attacker?.health ?? 0),
             })
             Sound.death(target, event.amount)

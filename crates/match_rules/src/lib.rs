@@ -7,6 +7,8 @@ pub use recipe::{Loadout, Mode, Recipe, Rules, DRAIN_HP_PER_S};
 
 const LOOK_LIMIT: u8 = 8;
 const COLOR_COUNT: u8 = 6;
+const CLOCK_LIMIT_MS: u64 = 1 << 45;
+const SCORE_LIMIT: u32 = 1 << 24;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Phase {
@@ -103,13 +105,6 @@ impl Match {
         game
     }
 
-    pub fn is_sound(&self) -> bool {
-        let teams = self.team_scores.len();
-        self.entries
-            .iter()
-            .all(|entry| (entry.team as usize) < teams)
-    }
-
     pub fn recipe(&self) -> Recipe {
         self.recipe
     }
@@ -159,6 +154,33 @@ impl Match {
             && self.rules().rounds
             && self.recipe.round_ms > 0
             && self.elapsed_ms() >= self.recipe.round_ms
+    }
+
+    pub fn is_sound(&self) -> bool {
+        let recipe = &self.recipe;
+        let times = [
+            self.phase_started_ms,
+            self.now_ms,
+            self.warmup_since_ms.unwrap_or(0),
+            recipe.time_limit_ms,
+            recipe.warmup_ms,
+            recipe.countdown_ms,
+            recipe.end_ms,
+            recipe.overtime_cap_ms,
+            recipe.round_ms,
+        ];
+        let is_score = |score: i32| score.unsigned_abs() < SCORE_LIMIT;
+        times.iter().all(|&ms| ms < CLOCK_LIMIT_MS)
+            && self.version < CLOCK_LIMIT_MS
+            && self.round < SCORE_LIMIT
+            && self.team_scores.into_iter().all(is_score)
+            && self.entries.iter().all(|entry| {
+                (entry.team as usize) < self.team_scores.len()
+                    && is_score(entry.frags)
+                    && [entry.deaths, entry.rounds, entry.shots, entry.hits]
+                        .iter()
+                        .all(|&count| count < SCORE_LIMIT)
+            })
     }
 
     pub fn scoring(&self) -> bool {

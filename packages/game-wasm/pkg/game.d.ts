@@ -46,11 +46,39 @@ export class WasmRayTracer {
     y(): number;
 }
 
+export class WasmReplay {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    attacker(): number;
+    code(max_bytes: number): Uint8Array | undefined;
+    events_ptr(): number;
+    feat(): number;
+    items_ptr(): number;
+    kill_tick(): number;
+    match_json(): string;
+    static open(map_text: string, code: Uint8Array): WasmReplay | undefined;
+    player_ids(): Uint32Array;
+    projectiles_ptr(): number;
+    read_player(id: number, out: WasmPlayerState): boolean;
+    rewind(): void;
+    step(): boolean;
+    tick(): number;
+    ticks(): number;
+    victim(): number;
+    weapon(): number;
+    write_events(): number;
+    write_items(): number;
+    write_projectiles(): number;
+}
+
 export class WasmReplica {
     free(): void;
     [Symbol.dispose](): void;
     corrections_ptr(): number;
     events_ptr(): number;
+    highlight(index: number): WasmReplay | undefined;
+    highlight_count(): number;
     items_ptr(): number;
     match_json(): string;
     match_version(): number;
@@ -88,6 +116,9 @@ export class WasmSim {
     drive(id: number, keys: number, fire: boolean, aim_angle: number, facing_left: boolean, weapon_switch: number, weapon_scroll: number): void;
     equip(id: number, weapon: number): void;
     events_ptr(): number;
+    favour(id: number): void;
+    highlight(index: number): WasmReplay | undefined;
+    highlight_count(): number;
     items_ptr(): number;
     join(id: number, name: string): boolean;
     leave(id: number): void;
@@ -188,6 +219,7 @@ export interface InitOutput {
     readonly __wbg_wasmmap_free: (a: number, b: number) => void;
     readonly __wbg_wasmplayerstate_free: (a: number, b: number) => void;
     readonly __wbg_wasmraytracer_free: (a: number, b: number) => void;
+    readonly __wbg_wasmreplay_free: (a: number, b: number) => void;
     readonly __wbg_wasmreplica_free: (a: number, b: number) => void;
     readonly __wbg_wasmrollout_free: (a: number, b: number) => void;
     readonly __wbg_wasmsim_free: (a: number, b: number) => void;
@@ -234,8 +266,30 @@ export interface InitOutput {
     readonly wasmraytracer_trace: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly wasmraytracer_x: (a: number) => number;
     readonly wasmraytracer_y: (a: number) => number;
+    readonly wasmreplay_attacker: (a: number) => number;
+    readonly wasmreplay_code: (a: number, b: number) => [number, number];
+    readonly wasmreplay_events_ptr: (a: number) => number;
+    readonly wasmreplay_feat: (a: number) => number;
+    readonly wasmreplay_items_ptr: (a: number) => number;
+    readonly wasmreplay_kill_tick: (a: number) => number;
+    readonly wasmreplay_match_json: (a: number) => [number, number];
+    readonly wasmreplay_open: (a: number, b: number, c: number, d: number) => number;
+    readonly wasmreplay_player_ids: (a: number) => [number, number];
+    readonly wasmreplay_projectiles_ptr: (a: number) => number;
+    readonly wasmreplay_read_player: (a: number, b: number, c: number) => number;
+    readonly wasmreplay_rewind: (a: number) => void;
+    readonly wasmreplay_step: (a: number) => number;
+    readonly wasmreplay_tick: (a: number) => number;
+    readonly wasmreplay_ticks: (a: number) => number;
+    readonly wasmreplay_victim: (a: number) => number;
+    readonly wasmreplay_weapon: (a: number) => number;
+    readonly wasmreplay_write_events: (a: number) => number;
+    readonly wasmreplay_write_items: (a: number) => number;
+    readonly wasmreplay_write_projectiles: (a: number) => number;
     readonly wasmreplica_corrections_ptr: (a: number) => number;
     readonly wasmreplica_events_ptr: (a: number) => number;
+    readonly wasmreplica_highlight: (a: number, b: number) => number;
+    readonly wasmreplica_highlight_count: (a: number) => number;
     readonly wasmreplica_items_ptr: (a: number) => number;
     readonly wasmreplica_match_json: (a: number) => [number, number];
     readonly wasmreplica_match_version: (a: number) => number;
@@ -263,6 +317,9 @@ export interface InitOutput {
     readonly wasmsim_drive: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly wasmsim_equip: (a: number, b: number, c: number) => void;
     readonly wasmsim_events_ptr: (a: number) => number;
+    readonly wasmsim_favour: (a: number, b: number) => void;
+    readonly wasmsim_highlight: (a: number, b: number) => number;
+    readonly wasmsim_highlight_count: (a: number) => number;
     readonly wasmsim_items_ptr: (a: number) => number;
     readonly wasmsim_join: (a: number, b: number, c: number, d: number) => number;
     readonly wasmsim_leave: (a: number, b: number) => void;
