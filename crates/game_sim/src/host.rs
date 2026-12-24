@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, VecDeque};
+use std::mem::discriminant;
 
 use binary_protocol::{
     decode_client_message, encode_join_rejected, encode_keyframe, encode_pong, encode_room_state,
@@ -245,19 +246,25 @@ impl Host {
 
     fn dress(&mut self, id: PlayerId) {
         if let Some(peer) = self.peers.get(&id).filter(|peer| peer.joined) {
-            self.commands.push(Command::Dress {
+            let command = Command::Dress {
                 id: id.0,
                 username: peer.username.clone(),
                 look: peer.look,
                 color: peer.color,
-            });
+            };
+            self.replace_command(command);
         }
     }
 
     fn match_command(&mut self, id: PlayerId, cmd: MatchCmd) {
         if self.peers.get(&id).is_some_and(|peer| peer.joined) {
-            self.commands.push(Command::Match { id: id.0, cmd });
+            self.replace_command(Command::Match { id: id.0, cmd });
         }
+    }
+
+    fn replace_command(&mut self, command: Command) {
+        self.commands.retain(|waiting| !replaces(&command, waiting));
+        self.commands.push(command);
     }
 
     fn take_inputs(&mut self, id: PlayerId, packet: &InputPacket) {
@@ -329,6 +336,20 @@ impl Host {
 
     fn tick(&self) -> u32 {
         self.sim.current_tick() as u32
+    }
+}
+
+fn replaces(new: &Command, old: &Command) -> bool {
+    match (new, old) {
+        (Command::Dress { id, .. }, Command::Dress { id: other, .. }) => id == other,
+        (
+            Command::Match { id, cmd },
+            Command::Match {
+                id: other,
+                cmd: was,
+            },
+        ) => id == other && discriminant(cmd) == discriminant(was),
+        _ => false,
     }
 }
 
@@ -413,6 +434,52 @@ mod tests {
         drained(&mut host);
         host.receive(PlayerId(9), &encode_ping(5));
         assert!(drained(&mut host).is_empty());
+    }
+
+    #[test]
+    fn a_flood_of_commands_leaves_only_the_last_of_each_kind() {
+        let mut host = host();
+        join(&mut host, 1, "alice");
+        join(&mut host, 2, "bob");
+        host.step();
+        let recipe = |frag_limit| MatchCmd::Recipe {
+            mode: "duel".to_string(),
+            time_limit_s: 60,
+            frag_limit,
+        };
+        for round in 1..=500 {
+            let name = format!("alice{round}");
+            host.receive(PlayerId(1), &encode_hello(&name, None, None));
+            host.receive(PlayerId(1), &encode_match_cmd(&recipe(round)));
+            let ready = MatchCmd::Ready(round % 2 == 0);
+            host.receive(PlayerId(1), &encode_match_cmd(&ready));
+        }
+        host.receive(PlayerId(2), &encode_match_cmd(&MatchCmd::Ready(true)));
+        host.step();
+        let id = 1;
+        assert_eq!(
+            host.last_turn().commands,
+            [
+                Command::Dress {
+                    id,
+                    username: "alice500".to_string(),
+                    look: None,
+                    color: None
+                },
+                Command::Match {
+                    id,
+                    cmd: recipe(500)
+                },
+                Command::Match {
+                    id,
+                    cmd: MatchCmd::Ready(true)
+                },
+                Command::Match {
+                    id: 2,
+                    cmd: MatchCmd::Ready(true)
+                },
+            ]
+        );
     }
 
     #[test]

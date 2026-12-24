@@ -6,6 +6,7 @@ import type { Signaling } from '../p2p/signaling'
 
 const HOST_PEER = 1
 const PEER_TIMEOUT_MS = 15000
+const MAX_CONNECTIONS = 16
 
 interface HostSessionOptions {
     mapName: string
@@ -41,7 +42,7 @@ export async function startHostSession({
 }: HostSessionOptions) {
     void loadIceServers()
     const peers = new Map<number, HostPeer>()
-    const connections = new Set<RTCPeerConnection>()
+    const connections = new Map<number, HostPeer>()
     let nextPeer = HOST_PEER + 1
 
     const sim = await startHostSim({
@@ -64,45 +65,44 @@ export async function startHostSession({
     sim.connect(HOST_PEER)
 
     const dropPeer = (peer: number) => {
-        const entry = peers.get(peer)
-        if (!entry) return
-        peers.delete(peer)
+        connections.get(peer)?.pc?.close()
+        connections.delete(peer)
+        if (!peers.delete(peer)) return
         sim.disconnect(peer)
-        if (entry.pc) connections.delete(entry.pc)
-        entry.pc?.close()
         onPeersChange()
     }
 
     const watchdog = setInterval(() => {
         const now = performance.now()
-        for (const [peer, entry] of peers) {
-            if (entry.pc && now - entry.lastSeen > PEER_TIMEOUT_MS) dropPeer(peer)
+        for (const [peer, { lastSeen }] of connections) {
+            if (now - lastSeen > PEER_TIMEOUT_MS) dropPeer(peer)
         }
     }, 1000)
 
     signaling.serve(async (offerSdp) => {
+        const config = await loadRtcConfig()
+        if (connections.size >= MAX_CONNECTIONS) return
         const peer = nextPeer++
-        const pc = new RTCPeerConnection(await loadRtcConfig())
-        connections.add(pc)
+        const pc = new RTCPeerConnection(config)
         const entry: HostPeer = { pc, control: null, game: null, lastSeen: performance.now() }
+        connections.set(peer, entry)
 
         pc.addEventListener('connectionstatechange', () => {
-            if (pc.connectionState !== 'failed') return
-            connections.delete(pc)
-            pc.close()
-            dropPeer(peer)
+            if (pc.connectionState === 'failed') dropPeer(peer)
         })
         pc.addEventListener('datachannel', ({ channel }) => {
             if (channel.label !== 'control' && channel.label !== 'game') return
             channel.binaryType = 'arraybuffer'
             entry[channel.label] = channel
             channel.addEventListener('message', (event) => {
+                if (!(event.data instanceof ArrayBuffer)) return
                 entry.lastSeen = performance.now()
                 sim.receive(peer, new Uint8Array(event.data))
             })
             channel.addEventListener('close', () => dropPeer(peer))
             if (channel.label !== 'control') return
             const onOpen = () => {
+                if (!connections.has(peer)) return
                 peers.set(peer, entry)
                 sim.connect(peer)
                 onPeersChange()
@@ -138,7 +138,7 @@ export async function startHostSession({
         stop() {
             clearInterval(watchdog)
             for (const peer of [...peers.keys()]) dropPeer(peer)
-            for (const pc of connections) pc.close()
+            for (const peer of [...connections.keys()]) dropPeer(peer)
             signaling.stopServing()
             sim.stop()
         },

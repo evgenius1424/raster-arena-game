@@ -224,6 +224,7 @@ export class NetworkClient {
         this.gameDataChannel = game
 
         const onChannelMessage = (event: MessageEvent) => {
+            if (!(event.data instanceof ArrayBuffer)) return
             const bytes = new Uint8Array(event.data)
             if (bytes[0] === MSG_KEYFRAME || bytes[0] === MSG_TURNS) {
                 this.receiveMatch(bytes)
