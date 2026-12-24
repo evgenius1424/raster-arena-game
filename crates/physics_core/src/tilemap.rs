@@ -82,11 +82,15 @@ impl FlatTileMap {
 
     pub fn from_text(text: &str) -> Self {
         let lines: Vec<&str> = text.trim_end_matches(['\r', '\n']).lines().collect();
-        let cols = lines.iter().map(|line| line.len()).max().unwrap_or(0);
+        let cols = lines
+            .iter()
+            .map(|line| line.chars().count())
+            .max()
+            .unwrap_or(0);
         let tiles = lines
             .iter()
             .flat_map(|line| {
-                let blank = std::iter::repeat_n(' ', cols - line.len());
+                let blank = std::iter::repeat_n(' ', cols - line.chars().count());
                 line.chars().chain(blank).map(Tile::from_char)
             })
             .collect();

@@ -2,8 +2,6 @@ import { wasmMemory } from '../wasm/client'
 import type { SimRows } from './simRows'
 import type { ItemId } from '../themes/types'
 
-type TileColor = 'neutral' | 'red' | 'blue'
-
 export type ItemType = ItemId | `weapon_${string}`
 
 export interface Item {
@@ -13,14 +11,6 @@ export interface Item {
     active: boolean
     respawnTimer: number
 }
-
-const TEAM_COLORS: Record<TileColor, number | null> = {
-    neutral: null,
-    red: 0xff4444,
-    blue: 0x4444ff,
-}
-
-const TILE_CHARS: Record<string, TileColor> = { 0: 'neutral', 1: 'red', 2: 'blue' }
 
 export const Tile = Object.freeze({
     OPEN: 0,
@@ -34,6 +24,9 @@ export const Tile = Object.freeze({
 })
 
 const TILE_TOKENS: Record<string, number> = {
+    0: Tile.SOLID,
+    1: Tile.SOLID,
+    2: Tile.SOLID,
     '^': Tile.JUMP_PAD,
     '~': Tile.LAVA,
     u: Tile.ENTRANCE_A,
@@ -66,12 +59,11 @@ const state = {
     rows: 0,
     cols: 0,
     tiles: [] as number[],
-    colors: [] as (number | null)[][],
     items: [] as Item[],
 }
 
 export function tileFromChar(char: string) {
-    return TILE_CHARS[char] ? Tile.SOLID : (TILE_TOKENS[char] ?? Tile.OPEN)
+    return TILE_TOKENS[char] ?? Tile.OPEN
 }
 
 export const Map = {
@@ -106,12 +98,6 @@ export const Map = {
         const { rows, cols, tiles } = state
         if (row < 0 || col < 0 || row >= rows || col >= cols) return Tile.SOLID
         return tiles[row * cols + col]
-    },
-
-    getTileColor(col: number, row: number) {
-        const { rows, cols, colors } = state
-        if (row < 0 || col < 0 || row >= rows || col >= cols) return null
-        return colors[row]?.[col] ?? null
     },
 
     getRows: () => state.rows,
@@ -156,19 +142,15 @@ function parseMapText(mapText: string) {
     state.rows = lines.length
     state.cols = Math.max(...lines.map((l) => l.length))
     state.tiles = Array(state.rows * state.cols).fill(0)
-    state.colors = []
     state.items = []
 
     for (let row = 0; row < state.rows; row++) {
         const line = lines[row] ?? ''
-        state.colors[row] = []
 
         for (let col = 0; col < state.cols; col++) {
             const char = line[col] ?? ' '
 
-            const team = TILE_CHARS[char]
             state.tiles[row * state.cols + col] = tileFromChar(char)
-            state.colors[row][col] = team ? TEAM_COLORS[team] : null
 
             const itemType = ITEM_TOKENS[char]
             if (itemType) {

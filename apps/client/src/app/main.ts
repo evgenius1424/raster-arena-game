@@ -49,7 +49,6 @@ import { slowMotionTime, watchFinalFrag } from './slowMotion'
 import { readBotCount, readBotLevel, readMatchParams, syncUrl } from './url'
 
 const AUTOPILOT_LEVEL = 'veteran'
-const LOCAL_TICK_HZ = Number(new URLSearchParams(location.search).get('hz'))
 const RECORD_KEY = 'F9'
 const AUTOPILOT_MAX_CATCHUP = 3
 const WARM_DELAY_MS = 600
@@ -85,7 +84,6 @@ await Promise.all([
 ])
 Physics.setMap(Map.getText())
 readTerrain()
-if (LOCAL_TICK_HZ > 0) Physics.setTickRateHz(LOCAL_TICK_HZ)
 
 const localPlayer = new Player()
 Sound.attach(localPlayer, PhysicsConstants.PLAYER_HALF_H)

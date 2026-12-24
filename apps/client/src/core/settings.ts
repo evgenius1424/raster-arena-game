@@ -1,5 +1,6 @@
 import { DEFAULT_LEVEL, isLevel } from '../bot/levels'
 import { PickupSwitch, type PickupMode } from '../game/weaponChoice'
+import { localStore } from './storage'
 
 export const Settings = createSettings()
 
@@ -11,7 +12,7 @@ function createSettings() {
 
     const clamp = (v: number) => Math.max(MIN, Math.min(MAX, v))
 
-    const stored = Number.parseFloat(localStorage.getItem(KEY)!)
+    const stored = Number.parseFloat(localStore.getItem(KEY)!)
     const initial = Number.isFinite(stored) ? clamp(stored) : DEFAULT
 
     const railDefaults = {
@@ -21,37 +22,37 @@ function createSettings() {
     }
 
     const readInt = (key: string, fallback: number) => {
-        const val = Number.parseInt(localStorage.getItem(key) ?? '', 10)
+        const val = Number.parseInt(localStore.getItem(key) ?? '', 10)
         return Number.isFinite(val) ? val : fallback
     }
 
     const readBool = (key: string, fallback: boolean) => {
-        const val = localStorage.getItem(key)
+        const val = localStore.getItem(key)
         if (val === null) return fallback
         return val === '1' || val === 'true'
     }
 
-    const storedPickup = localStorage.getItem('weaponPickupSwitch')
-    const storedLevel = localStorage.getItem('botLevel')
+    const storedPickup = localStore.getItem('weaponPickupSwitch')
+    const storedLevel = localStore.getItem('botLevel')
     const pickupModes = Object.values(PickupSwitch)
 
     return {
         keyboardSensitivity: Math.max(50, Math.min(200, readInt('keyboardSensitivity', 100))),
         setKeyboardSensitivity(percent: number) {
             this.keyboardSensitivity = Math.max(50, Math.min(200, percent))
-            localStorage.setItem('keyboardSensitivity', String(this.keyboardSensitivity))
+            localStore.setItem('keyboardSensitivity', String(this.keyboardSensitivity))
             return this.keyboardSensitivity
         },
         showNames: readBool('showNames', true),
         setShowNames(value: boolean) {
             this.showNames = value
-            localStorage.setItem('showNames', value ? '1' : '0')
+            localStore.setItem('showNames', value ? '1' : '0')
             return value
         },
         botLevel: isLevel(storedLevel) ? storedLevel : DEFAULT_LEVEL,
         setBotLevel(value: string) {
             this.botLevel = value
-            localStorage.setItem('botLevel', value)
+            localStore.setItem('botLevel', value)
             return value
         },
         aimSensitivity: initial,
@@ -59,12 +60,12 @@ function createSettings() {
         setPickupSwitch(value: PickupMode) {
             if (!pickupModes.includes(value)) return this.pickupSwitch
             this.pickupSwitch = value
-            localStorage.setItem('weaponPickupSwitch', value)
+            localStore.setItem('weaponPickupSwitch', value)
             return this.pickupSwitch
         },
         setAimSensitivity(value: number) {
             this.aimSensitivity = clamp(value)
-            localStorage.setItem(KEY, String(this.aimSensitivity))
+            localStore.setItem(KEY, String(this.aimSensitivity))
             return this.aimSensitivity
         },
         railWidth: readInt('railWidth', railDefaults.width),
@@ -73,19 +74,19 @@ function createSettings() {
         setRailWidth(value: number) {
             const next = Math.max(1, Math.min(32, Math.trunc(value)))
             this.railWidth = next
-            localStorage.setItem('railWidth', String(next))
+            localStore.setItem('railWidth', String(next))
             return this.railWidth
         },
         setRailTrailTime(value: number) {
             const next = Math.max(1, Math.min(1000, Math.trunc(value)))
             this.railTrailTime = next
-            localStorage.setItem('railTrailTime', String(next))
+            localStore.setItem('railTrailTime', String(next))
             return this.railTrailTime
         },
         setRailProgressiveAlpha(value: boolean) {
             const next = Boolean(value)
             this.railProgressiveAlpha = next
-            localStorage.setItem('railProgressiveAlpha', next ? '1' : '0')
+            localStore.setItem('railProgressiveAlpha', next ? '1' : '0')
             return this.railProgressiveAlpha
         },
     }

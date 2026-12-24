@@ -19,7 +19,6 @@ export class WasmHost {
     receive(peer: number, bytes: Uint8Array): void;
     set_recipe(mode: string, time_limit_s: number, frag_limit: number): void;
     step(): void;
-    tick(): number;
 }
 
 export class WasmMap {
@@ -31,7 +30,6 @@ export class WasmMap {
 export class WasmPlayerState {
     free(): void;
     [Symbol.dispose](): void;
-    copy_from(other: WasmPlayerState): void;
     import_host_state(x: number, y: number, prev_x: number, prev_y: number, velocity_x: number, velocity_y: number, crouch: boolean, doublejump_countdown: number, speed_jump: number, dead: boolean, map: WasmMap): void;
     constructor(id: number);
     write_row(): number;
@@ -186,8 +184,6 @@ export function get_projectile_speed(weapon_id: number): number;
 
 export function get_shaft_range(): number;
 
-export function get_shotgun_pellets(): number;
-
 export function get_splash_radius(weapon_id: number): number;
 
 export function get_tick_millis(): number;
@@ -242,7 +238,6 @@ export interface InitOutput {
     readonly get_player_half_h: () => number;
     readonly get_projectile_speed: (a: number) => number;
     readonly get_shaft_range: () => number;
-    readonly get_shotgun_pellets: () => number;
     readonly get_splash_radius: (a: number) => number;
     readonly get_tick_millis: () => number;
     readonly get_tile_w: () => number;
@@ -261,9 +256,7 @@ export interface InitOutput {
     readonly wasmhost_receive: (a: number, b: number, c: number, d: number) => void;
     readonly wasmhost_set_recipe: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasmhost_step: (a: number) => void;
-    readonly wasmhost_tick: (a: number) => number;
     readonly wasmmap_new: (a: number, b: number) => number;
-    readonly wasmplayerstate_copy_from: (a: number, b: number) => void;
     readonly wasmplayerstate_import_host_state: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
     readonly wasmplayerstate_new: (a: number) => number;
     readonly wasmplayerstate_write_row: (a: number) => number;
@@ -309,6 +302,7 @@ export interface InitOutput {
     readonly wasmreplica_recoveries: (a: number) => number;
     readonly wasmreplica_resets: (a: number) => number;
     readonly wasmreplica_step: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
+    readonly wasmreplica_tick: (a: number) => number;
     readonly wasmreplica_ticks_ahead: (a: number) => number;
     readonly wasmreplica_write_corrections: (a: number) => number;
     readonly wasmreplica_write_events: (a: number) => number;
@@ -347,7 +341,6 @@ export interface InitOutput {
     readonly wasmsim_write_projectiles: (a: number) => number;
     readonly wasmweaponkernel_fire_origin: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly wasmweaponkernel_new: () => number;
-    readonly wasmreplica_tick: (a: number) => number;
     readonly wasmsim_match_version: (a: number) => number;
     readonly get_max_health: () => number;
     readonly get_mega_health: () => number;

@@ -1,15 +1,5 @@
 export type Rng = () => number
 
-let next = createRandom(Math.random() * 0x7fffffff)
-
-export function random() {
-    return next()
-}
-
-export function seedRandom(seed: number) {
-    next = createRandom(seed)
-}
-
 export function createRandom(seed: number): Rng {
     const state = Int32Array.of(seed)
     return () => {

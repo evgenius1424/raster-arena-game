@@ -89,7 +89,7 @@ export interface LightStyle {
     power: number
 }
 
-export interface ExplosionFx {
+interface ExplosionFx {
     light: LightStyle
     core: number
     fire: number
@@ -99,7 +99,7 @@ export interface ExplosionFx {
     sparks: number
 }
 
-export interface Beam {
+interface Beam {
     core: number
     glow: number
     edge?: number
@@ -144,7 +144,7 @@ export interface UiTokens {
     boost: number
 }
 
-export type Wave = 'sine' | 'triangle' | 'saw' | 'square' | 'noise'
+type Wave = 'sine' | 'triangle' | 'saw' | 'square' | 'noise'
 
 export interface Voice {
     wave: Wave

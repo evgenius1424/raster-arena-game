@@ -63,7 +63,7 @@ export function mixScore(
     return out
 }
 
-export function semitones(steps: number) {
+function semitones(steps: number) {
     return 2 ** (steps / 12)
 }
 

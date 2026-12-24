@@ -37,6 +37,7 @@ import { cheer } from './stands'
 import { playTerrainCue } from './terrain'
 import { nameTags, refreshNameTags, updateNameTags } from './nameTags'
 import type { Player } from '../game/player'
+import { localStore } from '../core/storage'
 
 export const frameTimings = { players: 0, effects: 0, camera: 0, hud: 0, draw: 0 }
 
@@ -134,7 +135,7 @@ function isFpsMeterVisible() {
 function setFpsMeterVisible(visible: boolean) {
     fpsMeter.text.visible = visible
     fpsMeter.reset()
-    localStorage.setItem(FPS_KEY, visible ? '1' : '0')
+    localStore.setItem(FPS_KEY, visible ? '1' : '0')
 }
 
 function setNetDebugOverlay(text: string | null, visible: boolean) {
@@ -163,5 +164,5 @@ function readFpsFlag() {
     if (params.has('bench')) return false
     const param = params.get('fps')
     if (param !== null) return param === '1'
-    return localStorage.getItem(FPS_KEY) === '1'
+    return localStore.getItem(FPS_KEY) === '1'
 }

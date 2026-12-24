@@ -187,6 +187,9 @@ impl Replica {
     }
 
     fn take_keyframe(&mut self, state: &SimState) {
+        if !state.fits(&self.confirmed) {
+            return;
+        }
         if self.synced && state.tick() <= self.confirmed.current_tick() {
             return;
         }

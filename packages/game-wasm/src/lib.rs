@@ -82,10 +82,6 @@ impl WasmPlayerState {
         self.inner.dead = dead;
     }
 
-    pub fn copy_from(&mut self, other: &WasmPlayerState) {
-        self.inner = other.inner.clone();
-    }
-
     pub fn write_row(&mut self) -> *const f64 {
         let p = &self.inner;
         let motion = [p.x, p.y, p.prev_x, p.prev_y, p.velocity_x, p.velocity_y];
@@ -383,11 +379,6 @@ pub fn get_plasma_splash_radius() -> f32 {
 #[wasm_bindgen]
 pub fn get_grenade_loft() -> f32 {
     constants::GRENADE_LOFT
-}
-
-#[wasm_bindgen]
-pub fn get_shotgun_pellets() -> u32 {
-    constants::SHOTGUN_PELLETS as u32
 }
 
 #[wasm_bindgen]

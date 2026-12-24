@@ -37,7 +37,7 @@ export interface ScoreJob {
     urgent: boolean
 }
 
-export interface RoomJob {
+interface RoomJob {
     type: 'room'
     round: number
     key: string

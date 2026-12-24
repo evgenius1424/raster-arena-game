@@ -20,7 +20,7 @@ export type HostCommand =
 
 export type HostReply =
     | { type: 'ready'; tickMillis: number }
-    | { type: 'frames'; frames: ArrayBuffer; tick: number }
+    | { type: 'frames'; frames: ArrayBuffer }
 
 let host: WasmHost | null = null
 let tickMillis = 20
@@ -89,7 +89,7 @@ function flush() {
     if (!host) return
     const { buffer } = host.drain() as Uint8Array<ArrayBuffer>
     if (buffer.byteLength === 0) return
-    reply({ type: 'frames', frames: buffer, tick: host.tick() }, [buffer])
+    reply({ type: 'frames', frames: buffer }, [buffer])
 }
 
 function reply(message: HostReply, transfer: Transferable[] = []) {

@@ -175,7 +175,8 @@ impl Match {
             && self.round < SCORE_LIMIT
             && self.team_scores.into_iter().all(is_score)
             && self.entries.iter().all(|entry| {
-                is_score(entry.frags)
+                (entry.team as usize) < self.team_scores.len()
+                    && is_score(entry.frags)
                     && [entry.deaths, entry.rounds, entry.shots, entry.hits]
                         .iter()
                         .all(|&count| count < SCORE_LIMIT)

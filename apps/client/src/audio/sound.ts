@@ -3,6 +3,7 @@ import type { SoundId } from '../themes/types'
 import { hypot } from '../core/math'
 import { createEngine, type PlayOptions } from './engine'
 import type { Point, SoundGrid } from './spatial'
+import { localStore } from '../core/storage'
 
 interface Pool extends Point {
     width: number
@@ -42,7 +43,6 @@ interface SoundProjectile {
 
 const VOLUME_KEY = 'volume'
 const DEFAULT_VOLUME = 0.7
-const params = new URLSearchParams(location.search)
 
 const FIRE: Record<number, SoundId> = {
     0: 'melee',
@@ -116,9 +116,7 @@ interface Shaft {
     player: SoundPlayer
 }
 
-const engine = createEngine(activeTheme, {
-    flat: params.get('mix') === 'flat',
-})
+const engine = createEngine(activeTheme)
 
 const state = {
     volume: readVolume(),
@@ -132,7 +130,7 @@ const state = {
     shafts: [] as Shaft[],
     players: [] as SoundPlayer[],
     lastFrame: 0,
-    ambience: params.get('ambience') !== '0',
+    ambience: new URLSearchParams(location.search).get('ambience') !== '0',
 }
 
 engine.setVolume(state.volume)
@@ -452,13 +450,13 @@ function isGrounded(player: SoundPlayer) {
 
 function setVolume(value: number) {
     state.volume = Math.max(0, Math.min(1, Math.round(value * 10) / 10))
-    localStorage.setItem(VOLUME_KEY, String(state.volume))
+    localStore.setItem(VOLUME_KEY, String(state.volume))
     engine.setVolume(state.volume)
     return state.volume
 }
 
 function readVolume() {
-    const v = Number.parseFloat(localStorage.getItem(VOLUME_KEY) ?? '')
+    const v = Number.parseFloat(localStore.getItem(VOLUME_KEY) ?? '')
     return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : DEFAULT_VOLUME
 }
 

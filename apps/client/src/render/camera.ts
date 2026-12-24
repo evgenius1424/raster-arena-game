@@ -9,6 +9,7 @@ import { layoutHUD, type Hud } from './hud'
 import { activeTheme as theme } from '../themes/active'
 import type { Point, SolidGrid } from '../themes/types'
 import type { Player } from '../game/player'
+import { localStore } from '../core/storage'
 
 const MARGIN = 8
 const MAX_DENSITY = 4
@@ -128,7 +129,7 @@ export function isShakeEnabled() {
 
 export function setShakeEnabled(enabled: boolean) {
     shakeEnabled = enabled
-    localStorage.setItem(SHAKE_KEY, enabled ? '1' : '0')
+    localStore.setItem(SHAKE_KEY, enabled ? '1' : '0')
     if (!enabled) tremor.amount = 0
 }
 
@@ -265,7 +266,7 @@ function lerpAngle(a: number, b: number, t: number) {
 function readShake() {
     const param = new URLSearchParams(location.search).get('shake')
     if (param !== null) return param !== '0'
-    const saved = localStorage.getItem(SHAKE_KEY)
+    const saved = localStore.getItem(SHAKE_KEY)
     if (saved !== null) return saved !== '0'
     return !matchMedia('(prefers-reduced-motion: reduce)').matches
 }

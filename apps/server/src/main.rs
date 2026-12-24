@@ -146,7 +146,10 @@ async fn rtc_post_handler(
 ) -> axum::response::Response {
     let client_ip = client_ip(addr.ip(), &headers);
     let reply = match parse_offer(&body) {
-        Ok(sdp) => start_rtc_session(state, client_ip, sdp).await,
+        // A task of its own, because a page that closes while connecting cancels this handler.
+        Ok(sdp) => tokio::spawn(start_rtc_session(state, client_ip, sdp))
+            .await
+            .unwrap_or_else(|_| Err(SETUP_FAILED.to_string())),
         Err(message) => Err(message),
     };
     match reply {
@@ -634,6 +637,10 @@ async fn join_room(
 }
 
 fn load_map(map_dir: &Path, map_name: &str) -> Option<GameMap> {
+    let is_plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_');
+    if !map_name.chars().all(is_plain) {
+        return None;
+    }
     match GameMap::load(map_dir, map_name) {
         Ok(map) => Some(map),
         Err(primary_err) => {
@@ -653,4 +660,59 @@ fn load_turn_server() -> Option<RTCIceServer> {
         username,
         credential,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn state() -> Arc<AppState> {
+        Arc::new(AppState {
+            room_manager: Arc::new(RoomManager::new(1, 8)),
+            next_player_id: AtomicU64::new(1),
+            map_dir: PathBuf::from("../client/public/maps"),
+            max_connections_per_ip: 1,
+            max_message_bytes: 65536,
+            max_players_per_room: 8,
+            ip_connections: tokio::sync::Mutex::new(HashMap::new()),
+        })
+    }
+
+    #[tokio::test]
+    async fn a_page_closed_while_connecting_frees_its_place() {
+        let state = state();
+        let address = SocketAddr::from(([10, 0, 0, 1], 1));
+        let offer = "v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n";
+        let request = rtc_post_handler(
+            ConnectInfo(address),
+            State(Arc::clone(&state)),
+            axum::http::HeaderMap::new(),
+            serde_json::json!({ "type": "offer", "sdp": offer }).to_string(),
+        );
+        let answered = tokio::select! {
+            biased;
+            _ = request => true,
+            () = std::future::ready(()) => false,
+        };
+        assert!(!answered);
+
+        let freed = async {
+            loop {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                if state.ip_connections.lock().await.is_empty() {
+                    break;
+                }
+            }
+        };
+        assert!(tokio::time::timeout(Duration::from_secs(5), freed)
+            .await
+            .is_ok());
+    }
+
+    #[test]
+    fn maps_load_only_from_the_map_folder() {
+        let maps = state().map_dir.clone();
+        assert!(load_map(&maps, "crucible").is_some());
+        assert!(load_map(&maps, "../maps/crucible").is_none());
+    }
 }

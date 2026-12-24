@@ -56,6 +56,8 @@ scripts/update-vps.sh                        # deploy the server from main
 - Bots never write player state. They fill an `InputFrame`, like a human.
 - Art and sound never change the simulation. Visual randomness comes from `render/random.ts`, not `core/random.ts`.
 - Code that runs every frame or tick creates no objects: reuse buffers, loop by index, and pass objects instead of fractions. Check it with `npm run gc -w @game/client`.
+- Read and write browser storage through `apps/client/src/core/storage.ts`. The browser's own storage throws when it is blocked or full.
+- The bake worker's build has no theme sounds. A theme's `bakeMap` must not read `sound` or `room`.
 - Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.
 - No comments that restate code. Public functions and constants first, helpers last.
 - Design notes and plans live in [GitHub issues](https://github.com/evgenius1424/raster-arena-game/issues?q=label%3Adocumentation), not in the repo.

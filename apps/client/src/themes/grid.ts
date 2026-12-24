@@ -27,13 +27,6 @@ function findRuns(map: SolidGrid, test: (col: number, row: number) => boolean): 
     return runs
 }
 
-export function reachBelow(map: SolidGrid, x: number, startRow: number, max = 110): number {
-    const col = Math.floor(x / map.tileW)
-    let row = startRow
-    while (row < map.rows && !map.solid(col, row) && (row - startRow) * map.tileH < max) row++
-    return Math.max(24, (row - startRow) * map.tileH + 6)
-}
-
 function isCeiling(map: SolidGrid, col: number, row: number, floorRow: number) {
     return row < floorRow && map.solid(col, row) && !map.solid(col, row + 1)
 }

@@ -8,7 +8,7 @@ interface ThumbJob {
     thumb: ThumbRequest
 }
 
-export type ThumbRequest =
+type ThumbRequest =
     | { kind: 'map'; args: Parameters<typeof drawMapThumb> }
     | { kind: 'theme'; args: Parameters<typeof drawThemeThumb> }
 

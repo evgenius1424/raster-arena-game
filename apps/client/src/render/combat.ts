@@ -10,7 +10,7 @@ export interface Face extends Point {
     material: string
 }
 
-export interface MarkSlot extends Point {
+interface MarkSlot extends Point {
     active: boolean
     width: number
     height: number

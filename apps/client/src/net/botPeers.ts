@@ -11,8 +11,6 @@ export const MAX_ONLINE_BOTS = 6
 
 const MAX_CATCHUP = 3
 
-export type BotPeers = ReturnType<typeof createBotPeers>
-
 interface BotPeer {
     player: Player
     bot: Bot

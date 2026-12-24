@@ -1,6 +1,5 @@
 use binary_protocol::{aim_from_steps, aim_to_steps, PlayerInput};
 use match_rules::Match;
-use physics_core::constants::SPEED_JUMP_Y;
 use physics_core::projectile::Projectile;
 use physics_core::tilemap::TileMap;
 use physics_core::types::PlayerState;
@@ -280,7 +279,7 @@ fn is_sound(clip: &Clip, map: &GameMap) -> bool {
         && entries.len() == ids.len()
         && entries
             .iter()
-            .all(|entry| known(entry.id) && entry.name.len() <= MAX_NAME && entry.team <= 2)
+            .all(|entry| known(entry.id) && entry.name.len() <= MAX_NAME)
         && state.game.is_sound()
         && known(clip.attacker)
         && known(clip.victim)
@@ -293,7 +292,7 @@ fn is_sound_player(player: &PlayerState, map: &GameMap) -> bool {
         && is_slow(player.velocity_x, player.velocity_y)
         && player.aim_angle.is_finite()
         && (0..WEAPON_COUNT as i32).contains(&player.current_weapon)
-        && (0..SPEED_JUMP_Y.len() as i32).contains(&player.speed_jump)
+        && player.is_sound()
         && player.team <= 2
         && player.id <= u32::MAX as u64
         && player.ammo.iter().all(|&ammo| ammo == -1 || is_count(ammo))
