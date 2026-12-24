@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { activeTheme } from '../../themes/active'
+import { inviteLink, readRoomParams, type RoomParams } from '../../net/p2p/room'
 import { copyText } from '../clipboard'
 import { mapName } from './catalog'
 import { Icon } from './icons'
@@ -11,7 +12,7 @@ import type { MenuActions } from './types'
 export function TouchTitle({ actions }: { actions: MenuActions }) {
     useMenu()
     const [watching, setWatching] = useState(false)
-    const map = actions.currentMap()
+    const invite = readRoomParams()
     if (watching) return <Trailer close={() => setWatching(false)} />
     return (
         <div className="title touch">
@@ -19,31 +20,50 @@ export function TouchTitle({ actions }: { actions: MenuActions }) {
                 <span>Raster</span> <span>Arena</span>
             </h1>
             <div className="touch-panel">
-                <div className="touch-cards">
-                    <Card
-                        label="Theme"
-                        value={activeTheme.name}
-                        thumb={themeThumb(activeTheme.id)}
-                        onClick={() => stepTheme(actions, 1)}
-                    />
-                    <Card
-                        label="Map"
-                        value={mapName(map)}
-                        thumb={mapThumb(map, activeTheme.id)}
-                        onClick={() => stepMap(actions, 1)}
-                    />
-                </div>
+                {invite ? <InviteNote /> : <Cards actions={actions} />}
                 <div className="touch-actions">
                     <button className="touch-watch" onClick={() => setWatching(true)}>
                         <Icon name="play" />
                         Trailer
                     </button>
-                    <button className="touch-send" onClick={sendLink}>
+                    <button className="touch-send" onClick={() => sendLink(invite)}>
                         Send to my computer
                     </button>
                 </div>
             </div>
-            <p>You need a keyboard to play. Tap a card for a new look.</p>
+            {!invite && <p>You need a keyboard to play. Tap a card for a new look.</p>}
+        </div>
+    )
+}
+
+function InviteNote() {
+    return (
+        <div className="touch-invite">
+            <h2>You’re invited to a match</h2>
+            <p>
+                You need a keyboard to play, so this phone or tablet can’t join. Open the same link
+                on a computer.
+            </p>
+        </div>
+    )
+}
+
+function Cards({ actions }: { actions: MenuActions }) {
+    const map = actions.currentMap()
+    return (
+        <div className="touch-cards">
+            <Card
+                label="Theme"
+                value={activeTheme.name}
+                thumb={themeThumb(activeTheme.id)}
+                onClick={() => stepTheme(actions, 1)}
+            />
+            <Card
+                label="Map"
+                value={mapName(map)}
+                thumb={mapThumb(map, activeTheme.id)}
+                onClick={() => stepMap(actions, 1)}
+            />
         </div>
     )
 }
@@ -83,8 +103,8 @@ function Card({ label, value, thumb, onClick }: CardProps) {
     )
 }
 
-async function sendLink() {
-    const url = `${location.origin}/`
+async function sendLink(invite: RoomParams | null) {
+    const url = invite ? inviteLink(invite.code, invite.via) : `${location.origin}/`
     if (navigator.share) {
         await navigator.share({ title: 'Raster Arena', url }).catch(() => {})
         return

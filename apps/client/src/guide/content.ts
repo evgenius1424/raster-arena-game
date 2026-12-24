@@ -65,7 +65,7 @@ export const QUESTIONS = [
     },
     {
         q: 'Does it work on a phone?',
-        a: 'You need a keyboard to play. On a phone you can look at the themes and maps, watch the trailer and send the link to your computer.',
+        a: 'You need a keyboard to play. On a phone you can look at the themes and maps, watch the trailer and send the link to your computer. A friend’s invite opened on a phone does not join the match, so open it on a computer.',
     },
     {
         q: 'Which games is it like?',
