@@ -120,7 +120,7 @@ interface RigState {
     vy: number
     dead: boolean
     spawn: number
-    grounded?: boolean
+    grounded: boolean
 }
 
 interface Limb {
@@ -276,7 +276,7 @@ export function updateRig(rig: Rig, player: Player, pos: RenderPosition) {
 
     const reset =
         rig.last?.dead || (player.spawnProtection ?? 0) > (rig.last?.spawn ?? NaN) + 1 || gap > 150
-    react(rig, player, pos, now)
+    react(rig, player, pos, grounded, now)
     rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
     if (player.dead) return updateDead(rig, now)
     rig.unseen = false
@@ -440,13 +440,14 @@ function hang(sprite: PartSprite, parent: PIXI.Sprite, angle: number) {
     sprite.rotation = angle
 }
 
-function react(rig: Rig, player: Player, pos: RenderPosition, now: number) {
+function react(rig: Rig, player: Player, pos: RenderPosition, grounded: boolean, now: number) {
     const state: RigState = {
         health: player.health ?? 0,
         vy: player.velocityY ?? 0,
         vx: player.velocityX ?? 0,
         dead: !!player.dead,
         spawn: player.spawnProtection ?? 0,
+        grounded,
     }
     const last = rig.last
     rig.last = state

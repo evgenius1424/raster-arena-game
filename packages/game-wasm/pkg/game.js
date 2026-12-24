@@ -623,6 +623,14 @@ export function get_barrel_length(weapon_id) {
 }
 
 /**
+ * @returns {number}
+ */
+export function get_boost_duration() {
+    const ret = wasm.get_boost_duration();
+    return ret;
+}
+
+/**
  * @param {number} weapon_id
  * @returns {number}
  */

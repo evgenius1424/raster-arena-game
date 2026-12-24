@@ -246,6 +246,7 @@ function readConstants() {
         MAX_HEALTH: module.get_max_health(),
         MAX_ARMOR: module.get_max_armor(),
         MEGA_HEALTH: module.get_mega_health(),
+        BOOST_DURATION: module.get_boost_duration(),
         PLAYER_HALF_H: module.get_player_half_h(),
         PICKUP_RADIUS: module.get_pickup_radius(),
 

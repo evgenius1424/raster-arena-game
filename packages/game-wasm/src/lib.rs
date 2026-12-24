@@ -526,6 +526,11 @@ pub fn get_mega_health() -> i32 {
     constants::MEGA_HEALTH
 }
 
+#[wasm_bindgen]
+pub fn get_boost_duration() -> i32 {
+    constants::BOOST_DURATION
+}
+
 fn rollout_flags(p: &PlayerState) -> f32 {
     let mut flags = 0_u32;
     if p.is_on_ground() {

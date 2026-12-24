@@ -11,6 +11,7 @@ export const __wbg_wasmraytracer_free: (a: number, b: number) => void;
 export const __wbg_wasmsim_free: (a: number, b: number) => void;
 export const __wbg_wasmweaponkernel_free: (a: number, b: number) => void;
 export const get_barrel_length: (a: number) => number;
+export const get_boost_duration: () => number;
 export const get_damage: (a: number) => number;
 export const get_default_ammo: (a: number) => number;
 export const get_fire_rate: (a: number) => number;
