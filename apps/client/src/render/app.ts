@@ -55,6 +55,8 @@ async function initApp() {
         })
     } catch {}
 
+    // The game reads the pointer itself. Pixi would fire a pointer event at the page every frame.
+    PIXI.extensions.remove(PIXI.EventSystem, PIXI.DOMPipe, PIXI.AccessibilitySystem)
     await Assets.init({ skipDetections: true })
 
     const app = new PIXI.Application<PIXI.WebGLRenderer>()

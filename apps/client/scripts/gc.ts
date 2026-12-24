@@ -9,15 +9,16 @@ const SAMPLE_BYTES = 2048
 const KEYS = ['KeyD', 'KeyW', 'KeyA', 'ArrowUp', 'KeyD', 'ArrowDown', 'KeyA']
 const VIEWPORT = { width: 1280, height: 720 }
 const STEADY_ARGS = [
-    '--js-flags=--trace-gc',
+    '--js-flags=--trace-gc-nvp',
     '--autoplay-policy=no-user-gesture-required',
     '--disable-background-timer-throttling',
     '--disable-backgrounding-occluded-windows',
     '--disable-renderer-backgrounding',
 ]
 const SOFTWARE_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
-const COLLECTION =
-    /\[(\d+:\w+)\].*?ms: (?:\w+: )?(Scavenge|Mark-Compact|Minor Mark-Sweep).*?([\d.]+) \/ [\d.]+ ms/
+const COLLECTION = /\[(\d+:\w+)\S*\]\s+(\d+) ms: GC: (\{.*\})/
+// V8 writes its log in blocks of 4 KB, so these push out the lines of the measured time.
+const FLUSHES = 4
 
 const { values: options } = parseArgs({
     options: {
@@ -52,6 +53,7 @@ interface ProfileNode {
 
 interface Collection {
     thread: string
+    at: number
     kind: string
     ms: number
 }
@@ -90,8 +92,10 @@ async function inMatch<T>(measure: (page: any, collections: Collection[]) => Pro
     })
     for (const output of [host.process().stdout, host.process().stderr])
         createInterface(output).on('line', (line) => {
-            const [, thread, kind, ms] = COLLECTION.exec(line) ?? []
-            if (thread) collections.push({ thread, kind, ms: Number(ms) })
+            const [, thread, at, details] = COLLECTION.exec(line) ?? []
+            if (!thread) return
+            const { gc: kind, pause: ms } = JSON.parse(details)
+            collections.push({ thread, at: Number(at), kind, ms })
         })
     const browser = await chromium.connect(host.wsEndpoint())
     const page = await browser.newPage({ viewport: VIEWPORT })
@@ -109,12 +113,19 @@ async function inMatch<T>(measure: (page: any, collections: Collection[]) => Pro
     return result
 }
 
-async function measureFrames(page: Page, collections: Collection[]) {
-    const main = collections[0]?.thread
-    collections.length = 0
-    await page.evaluate(() => (window.__frames = { gaps: [], work: [] }))
+async function measureFrames(page: any, collections: Collection[]) {
+    const from: number = await page.evaluate(() => {
+        window.__frames = { gaps: [], work: [] }
+        return performance.now()
+    })
     await page.waitForTimeout(seconds * 1000)
-    return { main, collections: [...collections], ...(await page.evaluate(() => window.__frames)) }
+    const frames: Window['__frames'] = await page.evaluate(() => window.__frames)
+    const devtools = await page.context().newCDPSession(page)
+    for (let i = 0; i < FLUSHES; i++) await devtools.send('HeapProfiler.collectGarbage')
+    await page.waitForTimeout(500)
+    const main = collections[0]?.thread
+    const measured = collections.filter(({ at }) => at >= from && at < from + seconds * 1000)
+    return { main, collections: measured, ...frames }
 }
 
 async function sampleAllocations(page: any) {
@@ -141,10 +152,15 @@ function printFrames({ main, collections, gaps, work }: Awaited<ReturnType<typeo
     console.log(
         `script p50 ${quantile(work, 0.5).toFixed(2)}  p99 ${quantile(work, 0.99).toFixed(2)}  p99.9 ${quantile(work, 0.999).toFixed(2)}  max ${Math.max(...work).toFixed(2)} ms`,
     )
-    for (const kind of ['Scavenge', 'Mark-Compact']) {
+    for (const [kind, name] of [
+        ['s', 'minor'],
+        ['mc', 'major'],
+    ]) {
         const own = collections.filter((c) => c.thread === main && c.kind === kind)
         const others = collections.filter((c) => c.thread !== main && c.kind === kind)
-        console.log(`${kind}: ${pauses(own)} on the main thread, ${pauses(others)} in workers`)
+        console.log(
+            `${name} collections: ${pauses(own)} on the main thread, ${pauses(others)} in workers`,
+        )
     }
 }
 
