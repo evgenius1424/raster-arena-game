@@ -1,0 +1,163 @@
+import { DEFAULT_LEVEL } from './levels'
+import TUNED from './tuned.json'
+
+export const MAX_BOTS = 7
+
+export type BotParams = Record<keyof typeof DEFAULT_PARAMS, number>
+
+export const DEFAULT_PARAMS = Object.freeze({
+    reactionTicks: 10,
+    reactionJitter: 3,
+    thinkTicks: 6,
+
+    aimMaxSpeed: 0.24,
+    aimWander: 0,
+    flickNoise: 0.14,
+    flickBias: 0.04,
+    trackingGain: 0.75,
+    tremor: 0.004,
+    aimSettle: 0.025,
+    correctionDelay: 2,
+    fireTolerance: 1.8,
+    leadNoise: 0.35,
+    triggerDelay: 2,
+    fireHold: 8,
+    fireBurst: 0,
+    fireRest: 0,
+
+    weaponSwitchMargin: 0.25,
+    weaponSwitchDelay: 6,
+
+    goalTravel: 1,
+    goalRange: 1.6,
+    goalSight: 1.2,
+    goalHeight: 0.5,
+    goalItem: 1.4,
+    goalDanger: 1,
+    goalStickiness: 0.35,
+    goalNoise: 0.25,
+    retreatHealth: 45,
+    pressureHealth: 80,
+
+    dodgeSkill: 0.7,
+    dodgeHorizon: 36,
+    jukeInterval: 26,
+    jukeJumpChance: 0.35,
+    turnShotLead: 3,
+    hopChance: 0.5,
+})
+
+const LEVEL_PARAMS: Record<string, Partial<BotParams>> = Object.freeze({
+    potato: {
+        reactionTicks: 24,
+        reactionJitter: 10,
+        thinkTicks: 14,
+        aimMaxSpeed: 0.08,
+        aimWander: 0.24,
+        flickNoise: 0.4,
+        flickBias: 0.15,
+        trackingGain: 0.2,
+        tremor: 0.012,
+        aimSettle: 0.09,
+        correctionDelay: 8,
+        triggerDelay: 10,
+        fireHold: 3,
+        fireBurst: 20,
+        fireRest: 50,
+        fireTolerance: 2.4,
+        leadNoise: 0.8,
+        weaponSwitchDelay: 25,
+        goalNoise: 1,
+        goalItem: 0.7,
+        dodgeSkill: 0,
+        jukeInterval: 50,
+        jukeJumpChance: 0.1,
+        hopChance: 0,
+    },
+    rookie: {
+        reactionTicks: 18,
+        reactionJitter: 7,
+        thinkTicks: 10,
+        aimMaxSpeed: 0.12,
+        aimWander: 0.15,
+        flickNoise: 0.3,
+        flickBias: 0.1,
+        trackingGain: 0.4,
+        tremor: 0.009,
+        aimSettle: 0.06,
+        correctionDelay: 5,
+        triggerDelay: 6,
+        fireHold: 4,
+        fireBurst: 28,
+        fireRest: 30,
+        fireTolerance: 2.4,
+        leadNoise: 0.6,
+        weaponSwitchDelay: 16,
+        goalNoise: 0.7,
+        goalItem: 1,
+        dodgeSkill: 0.15,
+        jukeInterval: 38,
+        jukeJumpChance: 0.15,
+        hopChance: 0.15,
+    },
+    regular: {
+        reactionTicks: 14,
+        reactionJitter: 5,
+        thinkTicks: 8,
+        aimMaxSpeed: 0.17,
+        aimWander: 0.08,
+        flickNoise: 0.2,
+        flickBias: 0.07,
+        trackingGain: 0.6,
+        tremor: 0.006,
+        aimSettle: 0.04,
+        correctionDelay: 3,
+        triggerDelay: 4,
+        fireHold: 6,
+        fireBurst: 40,
+        fireRest: 14,
+        fireTolerance: 2,
+        leadNoise: 0.45,
+        weaponSwitchDelay: 10,
+        goalNoise: 0.4,
+        dodgeSkill: 0.4,
+        jukeInterval: 30,
+        jukeJumpChance: 0.25,
+        hopChance: 0.3,
+    },
+    veteran: {},
+    nightmare: {
+        reactionTicks: 6,
+        reactionJitter: 2,
+        thinkTicks: 5,
+        aimMaxSpeed: 0.45,
+        flickNoise: 0.04,
+        flickBias: 0.01,
+        trackingGain: 1,
+        tremor: 0.001,
+        aimSettle: 0.01,
+        correctionDelay: 1,
+        triggerDelay: 1,
+        fireHold: 10,
+        fireTolerance: 1.1,
+        leadNoise: 0.08,
+        weaponSwitchDelay: 2,
+        goalNoise: 0.05,
+        dodgeSkill: 0.9,
+        jukeJumpChance: 0.45,
+        hopChance: 0.75,
+    },
+})
+
+let tuned: Partial<BotParams> = { ...TUNED.params }
+
+export function setTunedParams(params: Partial<BotParams>) {
+    tuned = { ...params }
+}
+
+export function resolveParams(
+    level = DEFAULT_LEVEL,
+    overrides: Partial<BotParams> = {},
+): BotParams {
+    return { ...DEFAULT_PARAMS, ...tuned, ...(LEVEL_PARAMS[level] ?? {}), ...overrides }
+}

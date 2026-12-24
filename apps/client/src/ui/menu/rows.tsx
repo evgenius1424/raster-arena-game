@@ -5,7 +5,7 @@ import type { Outfit } from '../../core/playerOutfit'
 import { Settings } from '../../core/settings'
 import { Sound } from '../../audio/sound'
 import { Match } from '../../game/match'
-import { PickupSwitch } from '../../game/weaponChoice'
+import { PickupSwitch, type PickupMode } from '../../game/weaponChoice'
 import {
     TRANSPORTS,
     chooseTransport,
@@ -44,7 +44,7 @@ export type RowContext = {
     play(): void
 }
 
-const PICKUP_NAMES: Record<string, string> = {
+const PICKUP_NAMES: Record<PickupMode, string> = {
     [PickupSwitch.BETTER]: 'If better',
     [PickupSwitch.ALWAYS]: 'Always',
     [PickupSwitch.NEVER]: 'Never',
@@ -512,7 +512,9 @@ function settingRows(ctx: RowContext): Row[] {
         refresh()
     }
     const stepPickup = (direction: number) => {
-        Settings.setPickupSwitch(cycle(Object.keys(PICKUP_NAMES), Settings.pickupSwitch, direction))
+        Settings.setPickupSwitch(
+            cycle(Object.values(PickupSwitch), Settings.pickupSwitch, direction),
+        )
         Sound.play('uiTick')
         refresh()
     }
@@ -650,11 +652,11 @@ function stepChoice(current: number | null, names: string[], direction: number) 
 }
 
 function wornSkin(): string {
-    return Match.outfitOf(Match.localId)?.skin ?? DEFAULT_SKIN
+    return Match.outfitOf(Match.localId!)?.skin ?? DEFAULT_SKIN
 }
 
 function wornLook(): number {
-    return Match.outfitOf(Match.localId)?.look ?? 0
+    return Match.outfitOf(Match.localId!)?.look ?? 0
 }
 
 function changeLevel(a: MenuActions, id: string) {

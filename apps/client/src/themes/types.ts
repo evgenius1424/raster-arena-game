@@ -1,13 +1,19 @@
 export type TileTeam = 'neutral' | 'red' | 'blue'
 
-export interface MapGrid {
-    cols: number
-    rows: number
+export interface SolidTiles {
     tileW: number
     tileH: number
+    solid(col: number, row: number): boolean
+}
+
+export interface SolidGrid extends SolidTiles {
+    cols: number
+    rows: number
+}
+
+export interface MapGrid extends SolidGrid {
     reserved?(col: number, row: number): boolean
     tile?(col: number, row: number): number
-    solid(col: number, row: number): boolean
     team(col: number, row: number): TileTeam | null
 }
 

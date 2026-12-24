@@ -1,4 +1,4 @@
-import type { MapGrid } from './types'
+import type { SolidGrid } from './types'
 
 export interface Run {
     row: number
@@ -6,12 +6,12 @@ export interface Run {
     to: number
 }
 
-export function forEachSolid(map: MapGrid, fn: (col: number, row: number) => void) {
+export function forEachSolid(map: SolidGrid, fn: (col: number, row: number) => void) {
     for (let row = 0; row < map.rows; row++)
         for (let col = 0; col < map.cols; col++) if (map.solid(col, row)) fn(col, row)
 }
 
-function findRuns(map: MapGrid, test: (col: number, row: number) => boolean): Run[] {
+function findRuns(map: SolidGrid, test: (col: number, row: number) => boolean): Run[] {
     const runs: Run[] = []
     for (let row = 0; row < map.rows; row++) {
         let start = -1
@@ -27,18 +27,18 @@ function findRuns(map: MapGrid, test: (col: number, row: number) => boolean): Ru
     return runs
 }
 
-export function reachBelow(map: MapGrid, x: number, startRow: number, max = 110): number {
+export function reachBelow(map: SolidGrid, x: number, startRow: number, max = 110): number {
     const col = Math.floor(x / map.tileW)
     let row = startRow
     while (row < map.rows && !map.solid(col, row) && (row - startRow) * map.tileH < max) row++
     return Math.max(24, (row - startRow) * map.tileH + 6)
 }
 
-function isCeiling(map: MapGrid, col: number, row: number, floorRow: number) {
+function isCeiling(map: SolidGrid, col: number, row: number, floorRow: number) {
     return row < floorRow && map.solid(col, row) && !map.solid(col, row + 1)
 }
 
-function lowestSolidRow(map: MapGrid) {
+function lowestSolidRow(map: SolidGrid) {
     for (let row = map.rows - 1; row >= 0; row--)
         for (let col = 0; col < map.cols; col++) if (map.solid(col, row)) return row
     return 0
@@ -51,9 +51,9 @@ interface Corner {
     dy: number
 }
 
-const shelter = new WeakMap<MapGrid, Int32Array>()
+const shelter = new WeakMap<SolidGrid, Int32Array>()
 
-export function openFloors(map: MapGrid) {
+export function openFloors(map: SolidGrid) {
     const cached = shelter.get(map)
     if (cached) return cached
     const floors = new Int32Array(map.cols).fill(-1)
@@ -67,10 +67,10 @@ export function openFloors(map: MapGrid) {
     return floors
 }
 
-const analyses = new WeakMap<MapGrid, ReturnType<typeof analyze>>()
+const analyses = new WeakMap<SolidGrid, ReturnType<typeof analyze>>()
 
 // Each bake gets a new grid, shared by the theme and the character layer.
-export function surfaces(map: MapGrid) {
+export function surfaces(map: SolidGrid) {
     let result = analyses.get(map)
     if (!result) {
         result = analyze(map)
@@ -79,7 +79,7 @@ export function surfaces(map: MapGrid) {
     return result
 }
 
-export function paintContacts(ctx: CanvasRenderingContext2D, map: MapGrid) {
+export function paintContacts(ctx: CanvasRenderingContext2D, map: SolidGrid) {
     const { floors, ceilings, walls, inner } = surfaces(map)
     const { tileW: w, tileH: h } = map
     ctx.save()
@@ -118,7 +118,7 @@ export function paintContacts(ctx: CanvasRenderingContext2D, map: MapGrid) {
     ctx.restore()
 }
 
-export function paintLips(ctx: CanvasRenderingContext2D, map: MapGrid, tint: string) {
+export function paintLips(ctx: CanvasRenderingContext2D, map: SolidGrid, tint: string) {
     ctx.save()
     ctx.fillStyle = tint
     ctx.globalAlpha = 0.48
@@ -127,7 +127,7 @@ export function paintLips(ctx: CanvasRenderingContext2D, map: MapGrid, tint: str
     ctx.restore()
 }
 
-function analyze(map: MapGrid) {
+function analyze(map: SolidGrid) {
     const { tileW: w, tileH: h, solid, cols, rows } = map
     const floors = findRuns(map, (c, r) => r > 0 && solid(c, r) && !solid(c, r - 1))
     const bottom = lowestSolidRow(map)

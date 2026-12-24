@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { transformSync } from 'esbuild'
 import type { Plugin } from 'vite'
 import { MAPS } from '../ui/menu/catalog'
 
@@ -21,10 +22,11 @@ export function loaderHtml() {
         themes: Object.fromEntries(Object.entries(glows).map(([id, { name }]) => [id, name])),
         maps: Object.fromEntries(MAPS.map(({ id, name }) => [id, name])),
     })
+    const { code: script } = transformSync(read('start.ts'), { loader: 'ts', charset: 'utf8' })
     return [
         `<style>${read('../ui/menu/title.css')}${read('loader.css')}${styles.join('')}</style>`,
         read('loader.html'),
-        `<script>${read('start.js').replace("'LOADER_NAMES'", () => names)}</script>`,
+        `<script>${script.replace('LOADER_NAMES', () => names)}</script>`,
     ].join('\n')
 }
 

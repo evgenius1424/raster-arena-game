@@ -1,5 +1,5 @@
 {
-    "include": ["**/*.ts", "**/*.tsx"],
+    "include": ["**/*.ts", "**/*.tsx", "../../scripts/*.mts"],
     "compilerOptions": {
         "target": "ES2022",
         "jsx": "react-jsx",
@@ -8,14 +8,13 @@
         "paths": {
             "#/*": ["./src/*"]
         },
-        "lib": ["ES2022", "DOM", "DOM.Iterable"],
+        "lib": ["ES2023", "DOM", "DOM.Iterable"],
         "types": ["vite/client"],
         "moduleResolution": "bundler",
         "allowImportingTsExtensions": true,
         "verbatimModuleSyntax": true,
         "noEmit": true,
         "skipLibCheck": true,
-        "strict": true,
-        "allowJs": true
+        "strict": true
     }
 }
