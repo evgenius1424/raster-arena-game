@@ -121,8 +121,7 @@ export function lineClear(fromX: number, fromY: number, toX: number, toY: number
     const dy = toY - fromY
     const dist = Math.hypot(dx, dy)
     if (dist < 1) return true
-    const trace = Physics.rayTrace(fromX, fromY, Math.atan2(dy, dx), dist)
-    return !trace.hitWall || trace.distance >= dist - slack
+    return Physics.wallDistance(fromX, fromY, Math.atan2(dy, dx), dist) >= dist - slack
 }
 
 export function shotWindow(
@@ -151,36 +150,8 @@ export function shotWindow(
 }
 
 export function predictProjectile(projectile: Projectile, ticks: number, out: Float32Array) {
-    const probe = Physics.createWasmProjectile(
-        0n,
-        PROJECTILE_KIND_OF[weaponOfType(projectile.type)] ?? 0,
-        projectile.x,
-        projectile.y,
-        projectile.velocityX,
-        projectile.velocityY,
-        BigInt(Math.trunc(projectile.ownerId)),
-    )
-    probe.import_host_state(
-        projectile.x,
-        projectile.y,
-        projectile.velocityX,
-        projectile.velocityY,
-        projectile.age,
-        true,
-    )
-    let n = 0
-    for (; n < ticks; n++) {
-        const exploded = Physics.stepWasmProjectile(probe)
-        out[n * 3] = probe.get_x()
-        out[n * 3 + 1] = probe.get_y()
-        out[n * 3 + 2] = exploded || !probe.is_active() ? 1 : 0
-        if (out[n * 3 + 2]) {
-            n++
-            break
-        }
-    }
-    probe.free()
-    return n
+    const kind = PROJECTILE_KIND_OF[weaponOfType(projectile.type)] ?? 0
+    return Physics.forecast(kind, projectile, ticks, out)
 }
 
 function weaponOfType(type: ProjectileKind) {

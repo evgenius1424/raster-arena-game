@@ -1,5 +1,51 @@
 /* @ts-self-types="./game.d.ts" */
 
+export class WasmForecast {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WasmForecastFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wasmforecast_free(ptr, 0);
+    }
+    /**
+     * @param {number} max_ticks
+     */
+    constructor(max_ticks) {
+        const ret = wasm.wasmforecast_new(max_ticks);
+        this.__wbg_ptr = ret >>> 0;
+        WasmForecastFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @returns {number}
+     */
+    ptr() {
+        const ret = wasm.wasmforecast_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} kind
+     * @param {number} x
+     * @param {number} y
+     * @param {number} velocity_x
+     * @param {number} velocity_y
+     * @param {number} age
+     * @param {number} ticks
+     * @param {WasmMap} map
+     * @returns {number}
+     */
+    run(kind, x, y, velocity_x, velocity_y, age, ticks, map) {
+        _assertClass(map, WasmMap);
+        const ret = wasm.wasmforecast_run(this.__wbg_ptr, kind, x, y, velocity_x, velocity_y, age, ticks, map.__wbg_ptr);
+        return ret >>> 0;
+    }
+}
+if (Symbol.dispose) WasmForecast.prototype[Symbol.dispose] = WasmForecast.prototype.free;
+
 export class WasmHost {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
@@ -107,43 +153,6 @@ export class WasmMap {
 }
 if (Symbol.dispose) WasmMap.prototype[Symbol.dispose] = WasmMap.prototype.free;
 
-export class WasmPhysicsKernel {
-    __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        WasmPhysicsKernelFinalization.unregister(this);
-        return ptr;
-    }
-    free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_wasmphysicskernel_free(ptr, 0);
-    }
-    constructor() {
-        const ret = wasm.wasmphysicskernel_new();
-        this.__wbg_ptr = ret >>> 0;
-        WasmPhysicsKernelFinalization.register(this, this.__wbg_ptr, this);
-        return this;
-    }
-    /**
-     * @param {WasmPlayerState} state
-     * @param {Uint8Array} keys
-     * @param {WasmMap} map
-     * @param {Float32Array} out
-     * @returns {number}
-     */
-    rollout(state, keys, map, out) {
-        _assertClass(state, WasmPlayerState);
-        const ptr0 = passArray8ToWasm0(keys, wasm.__wbindgen_malloc);
-        const len0 = WASM_VECTOR_LEN;
-        _assertClass(map, WasmMap);
-        var ptr1 = passArrayF32ToWasm0(out, wasm.__wbindgen_malloc);
-        var len1 = WASM_VECTOR_LEN;
-        const ret = wasm.wasmphysicskernel_rollout(this.__wbg_ptr, state.__wbg_ptr, ptr0, len0, map.__wbg_ptr, ptr1, len1, out);
-        return ret >>> 0;
-    }
-}
-if (Symbol.dispose) WasmPhysicsKernel.prototype[Symbol.dispose] = WasmPhysicsKernel.prototype.free;
-
 export class WasmPlayerState {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
@@ -156,41 +165,11 @@ export class WasmPlayerState {
         wasm.__wbg_wasmplayerstate_free(ptr, 0);
     }
     /**
-     * @returns {number}
-     */
-    aim_angle() {
-        const ret = wasm.wasmplayerstate_aim_angle(this.__wbg_ptr);
-        return ret;
-    }
-    /**
      * @param {WasmPlayerState} other
      */
     copy_from(other) {
         _assertClass(other, WasmPlayerState);
         wasm.wasmplayerstate_copy_from(this.__wbg_ptr, other.__wbg_ptr);
-    }
-    /**
-     * @param {Int32Array} out
-     */
-    export_status(out) {
-        var ptr0 = passArray32ToWasm0(out, wasm.__wbindgen_malloc);
-        var len0 = WASM_VECTOR_LEN;
-        wasm.wasmplayerstate_export_status(this.__wbg_ptr, ptr0, len0, out);
-    }
-    /**
-     * @param {Float32Array} out
-     */
-    export_to_host(out) {
-        var ptr0 = passArrayF32ToWasm0(out, wasm.__wbindgen_malloc);
-        var len0 = WASM_VECTOR_LEN;
-        wasm.wasmplayerstate_export_to_host(this.__wbg_ptr, ptr0, len0, out);
-    }
-    /**
-     * @returns {boolean}
-     */
-    facing_left() {
-        const ret = wasm.wasmplayerstate_facing_left(this.__wbg_ptr);
-        return ret !== 0;
     }
     /**
      * @param {number} x
@@ -210,14 +189,7 @@ export class WasmPlayerState {
         wasm.wasmplayerstate_import_host_state(this.__wbg_ptr, x, y, prev_x, prev_y, velocity_x, velocity_y, crouch, doublejump_countdown, speed_jump, dead, map.__wbg_ptr);
     }
     /**
-     * @returns {number}
-     */
-    key_mask() {
-        const ret = wasm.wasmplayerstate_key_mask(this.__wbg_ptr);
-        return ret;
-    }
-    /**
-     * @param {bigint} id
+     * @param {number} id
      */
     constructor(id) {
         const ret = wasm.wasmplayerstate_new(id);
@@ -225,86 +197,15 @@ export class WasmPlayerState {
         WasmPlayerStateFinalization.register(this, this.__wbg_ptr, this);
         return this;
     }
+    /**
+     * @returns {number}
+     */
+    write_row() {
+        const ret = wasm.wasmplayerstate_write_row(this.__wbg_ptr);
+        return ret >>> 0;
+    }
 }
 if (Symbol.dispose) WasmPlayerState.prototype[Symbol.dispose] = WasmPlayerState.prototype.free;
-
-export class WasmProjectile {
-    __destroy_into_raw() {
-        const ptr = this.__wbg_ptr;
-        this.__wbg_ptr = 0;
-        WasmProjectileFinalization.unregister(this);
-        return ptr;
-    }
-    free() {
-        const ptr = this.__destroy_into_raw();
-        wasm.__wbg_wasmprojectile_free(ptr, 0);
-    }
-    /**
-     * @param {Float32Array} out
-     */
-    export_to_host(out) {
-        var ptr0 = passArrayF32ToWasm0(out, wasm.__wbindgen_malloc);
-        var len0 = WASM_VECTOR_LEN;
-        wasm.wasmprojectile_export_to_host(this.__wbg_ptr, ptr0, len0, out);
-    }
-    /**
-     * @returns {number}
-     */
-    get_x() {
-        const ret = wasm.wasmprojectile_get_x(this.__wbg_ptr);
-        return ret;
-    }
-    /**
-     * @returns {number}
-     */
-    get_y() {
-        const ret = wasm.wasmprojectile_get_y(this.__wbg_ptr);
-        return ret;
-    }
-    /**
-     * @param {number} x
-     * @param {number} y
-     * @param {number} velocity_x
-     * @param {number} velocity_y
-     * @param {number} age
-     * @param {boolean} active
-     */
-    import_host_state(x, y, velocity_x, velocity_y, age, active) {
-        wasm.wasmprojectile_import_host_state(this.__wbg_ptr, x, y, velocity_x, velocity_y, age, active);
-    }
-    /**
-     * @returns {boolean}
-     */
-    is_active() {
-        const ret = wasm.wasmprojectile_is_active(this.__wbg_ptr);
-        return ret !== 0;
-    }
-    /**
-     * @param {bigint} id
-     * @param {number} kind
-     * @param {number} x
-     * @param {number} y
-     * @param {number} velocity_x
-     * @param {number} velocity_y
-     * @param {bigint} owner_id
-     */
-    constructor(id, kind, x, y, velocity_x, velocity_y, owner_id) {
-        const ret = wasm.wasmprojectile_new(id, kind, x, y, velocity_x, velocity_y, owner_id);
-        this.__wbg_ptr = ret >>> 0;
-        WasmProjectileFinalization.register(this, this.__wbg_ptr, this);
-        return this;
-    }
-    /**
-     * @param {WasmMap} map
-     * @returns {boolean}
-     */
-    step(map) {
-        _assertClass(map, WasmMap);
-        const ret = wasm.wasmprojectile_step(this.__wbg_ptr, map.__wbg_ptr);
-        return ret !== 0;
-    }
-}
-if (Symbol.dispose) WasmProjectile.prototype[Symbol.dispose] = WasmProjectile.prototype.free;
 
 export class WasmRayTracer {
     __destroy_into_raw() {
@@ -377,13 +278,25 @@ export class WasmReplica {
         wasm.__wbg_wasmreplica_free(ptr, 0);
     }
     /**
-     * @returns {Int32Array}
+     * @returns {number}
      */
-    item_timers() {
-        const ret = wasm.wasmreplica_item_timers(this.__wbg_ptr);
-        var v1 = getArrayI32FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-        return v1;
+    corrections_ptr() {
+        const ret = wasm.wasmreplica_corrections_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    events_ptr() {
+        const ret = wasm.wasmreplica_events_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    items_ptr() {
+        const ret = wasm.wasmreplica_items_ptr(this.__wbg_ptr);
+        return ret >>> 0;
     }
     /**
      * @returns {string}
@@ -424,31 +337,25 @@ export class WasmReplica {
         return this;
     }
     /**
-     * @returns {Uint8Array}
+     * @returns {number}
      */
-    packet() {
-        const ret = wasm.wasmreplica_packet(this.__wbg_ptr);
-        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-        return v1;
+    packet_ptr() {
+        const ret = wasm.wasmreplica_packet_ptr(this.__wbg_ptr);
+        return ret >>> 0;
     }
     /**
-     * @returns {Uint32Array}
+     * @returns {number}
      */
-    player_ids() {
-        const ret = wasm.wasmreplica_player_ids(this.__wbg_ptr);
-        var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-        return v1;
+    player_ids_ptr() {
+        const ret = wasm.wasmreplica_player_ids_ptr(this.__wbg_ptr);
+        return ret >>> 0;
     }
     /**
-     * @returns {Float64Array}
+     * @returns {number}
      */
-    projectiles() {
-        const ret = wasm.wasmreplica_projectiles(this.__wbg_ptr);
-        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
-        return v1;
+    projectiles_ptr() {
+        const ret = wasm.wasmreplica_projectiles_ptr(this.__wbg_ptr);
+        return ret >>> 0;
     }
     /**
      * @param {number} id
@@ -496,22 +403,6 @@ export class WasmReplica {
         return ret !== 0;
     }
     /**
-     * @returns {Float64Array}
-     */
-    take_corrections() {
-        const ret = wasm.wasmreplica_take_corrections(this.__wbg_ptr);
-        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
-        return v1;
-    }
-    /**
-     * @returns {Array<any>}
-     */
-    take_events() {
-        const ret = wasm.wasmreplica_take_events(this.__wbg_ptr);
-        return ret;
-    }
-    /**
      * @returns {number}
      */
     tick() {
@@ -525,8 +416,97 @@ export class WasmReplica {
         const ret = wasm.wasmreplica_ticks_ahead(this.__wbg_ptr);
         return ret >>> 0;
     }
+    /**
+     * @returns {number}
+     */
+    write_corrections() {
+        const ret = wasm.wasmreplica_write_corrections(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    write_events() {
+        const ret = wasm.wasmreplica_write_events(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    write_items() {
+        const ret = wasm.wasmreplica_write_items(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    write_packet() {
+        const ret = wasm.wasmreplica_write_packet(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    write_player_ids() {
+        const ret = wasm.wasmreplica_write_player_ids(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    write_projectiles() {
+        const ret = wasm.wasmreplica_write_projectiles(this.__wbg_ptr);
+        return ret >>> 0;
+    }
 }
 if (Symbol.dispose) WasmReplica.prototype[Symbol.dispose] = WasmReplica.prototype.free;
+
+export class WasmRollout {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        WasmRolloutFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_wasmrollout_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    keys_ptr() {
+        const ret = wasm.wasmrollout_keys_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} max_ticks
+     */
+    constructor(max_ticks) {
+        const ret = wasm.wasmrollout_new(max_ticks);
+        this.__wbg_ptr = ret >>> 0;
+        WasmRolloutFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * @returns {number}
+     */
+    out_ptr() {
+        const ret = wasm.wasmrollout_out_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {WasmPlayerState} start
+     * @param {number} ticks
+     * @param {WasmMap} map
+     */
+    run(start, ticks, map) {
+        _assertClass(start, WasmPlayerState);
+        _assertClass(map, WasmMap);
+        wasm.wasmrollout_run(this.__wbg_ptr, start.__wbg_ptr, ticks, map.__wbg_ptr);
+    }
+}
+if (Symbol.dispose) WasmRollout.prototype[Symbol.dispose] = WasmRollout.prototype.free;
 
 export class WasmSim {
     __destroy_into_raw() {
@@ -559,13 +539,18 @@ export class WasmSim {
         wasm.wasmsim_equip(this.__wbg_ptr, id, weapon);
     }
     /**
-     * @returns {Int32Array}
+     * @returns {number}
      */
-    item_timers() {
-        const ret = wasm.wasmsim_item_timers(this.__wbg_ptr);
-        var v1 = getArrayI32FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
-        return v1;
+    events_ptr() {
+        const ret = wasm.wasmsim_events_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    items_ptr() {
+        const ret = wasm.wasmsim_items_ptr(this.__wbg_ptr);
+        return ret >>> 0;
     }
     /**
      * @param {number} id
@@ -644,6 +629,13 @@ export class WasmSim {
         wasm.wasmsim_place(this.__wbg_ptr, id, x, y);
     }
     /**
+     * @returns {number}
+     */
+    projectiles_ptr() {
+        const ret = wasm.wasmsim_projectiles_ptr(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
      * @param {number} id
      * @param {WasmPlayerState} out
      * @returns {boolean}
@@ -697,12 +689,29 @@ export class WasmSim {
         const len0 = WASM_VECTOR_LEN;
         wasm.wasmsim_set_recipe(this.__wbg_ptr, ptr0, len0, time_limit_s, frag_limit);
     }
-    /**
-     * @returns {Array<any>}
-     */
     step() {
-        const ret = wasm.wasmsim_step(this.__wbg_ptr);
-        return ret;
+        wasm.wasmsim_step(this.__wbg_ptr);
+    }
+    /**
+     * @returns {number}
+     */
+    write_events() {
+        const ret = wasm.wasmsim_write_events(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    write_items() {
+        const ret = wasm.wasmsim_write_items(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @returns {number}
+     */
+    write_projectiles() {
+        const ret = wasm.wasmsim_write_projectiles(this.__wbg_ptr);
+        return ret >>> 0;
     }
 }
 if (Symbol.dispose) WasmSim.prototype[Symbol.dispose] = WasmSim.prototype.free;
@@ -977,6 +986,20 @@ export function hitscan_reach(start_x, start_y, end_x, end_y, player_x, player_y
 }
 
 /**
+ * @param {WasmMap} map
+ * @param {number} x
+ * @param {number} y
+ * @param {number} angle
+ * @param {number} max_distance
+ * @returns {number}
+ */
+export function wall_distance(map, x, y, angle, max_distance) {
+    _assertClass(map, WasmMap);
+    const ret = wasm.wall_distance(map.__wbg_ptr, x, y, angle, max_distance);
+    return ret;
+}
+
+/**
  * @param {Uint8Array} bytes
  * @returns {any}
  */
@@ -1032,22 +1055,11 @@ export function wasm_encode_ping(client_time_ms) {
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
-        __wbg___wbindgen_copy_to_typed_array_fc0809a4dec43528: function(arg0, arg1, arg2) {
-            new Uint8Array(arg2.buffer, arg2.byteOffset, arg2.byteLength).set(getArrayU8FromWasm0(arg0, arg1));
-        },
         __wbg___wbindgen_throw_be289d5034ed271b: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
         __wbg_new_361308b2356cecd0: function() {
             const ret = new Object();
-            return ret;
-        },
-        __wbg_new_3eb36ae241fe6f44: function() {
-            const ret = new Array();
-            return ret;
-        },
-        __wbg_push_8ffdcb2063340ba5: function(arg0, arg1) {
-            const ret = arg0.push(arg1);
             return ret;
         },
         __wbg_set_6cb8631f80447a67: function() { return handleError(function (arg0, arg1, arg2) {
@@ -1080,27 +1092,27 @@ function __wbg_get_imports() {
     };
 }
 
+const WasmForecastFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wasmforecast_free(ptr >>> 0, 1));
 const WasmHostFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmhost_free(ptr >>> 0, 1));
 const WasmMapFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmmap_free(ptr >>> 0, 1));
-const WasmPhysicsKernelFinalization = (typeof FinalizationRegistry === 'undefined')
-    ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_wasmphysicskernel_free(ptr >>> 0, 1));
 const WasmPlayerStateFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmplayerstate_free(ptr >>> 0, 1));
-const WasmProjectileFinalization = (typeof FinalizationRegistry === 'undefined')
-    ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_wasmprojectile_free(ptr >>> 0, 1));
 const WasmRayTracerFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmraytracer_free(ptr >>> 0, 1));
 const WasmReplicaFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmreplica_free(ptr >>> 0, 1));
+const WasmRolloutFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_wasmrollout_free(ptr >>> 0, 1));
 const WasmSimFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_wasmsim_free(ptr >>> 0, 1));
@@ -1120,61 +1132,14 @@ function _assertClass(instance, klass) {
     }
 }
 
-function getArrayF64FromWasm0(ptr, len) {
-    ptr = ptr >>> 0;
-    return getFloat64ArrayMemory0().subarray(ptr / 8, ptr / 8 + len);
-}
-
-function getArrayI32FromWasm0(ptr, len) {
-    ptr = ptr >>> 0;
-    return getInt32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
-}
-
-function getArrayU32FromWasm0(ptr, len) {
-    ptr = ptr >>> 0;
-    return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
-}
-
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
 }
 
-let cachedFloat32ArrayMemory0 = null;
-function getFloat32ArrayMemory0() {
-    if (cachedFloat32ArrayMemory0 === null || cachedFloat32ArrayMemory0.byteLength === 0) {
-        cachedFloat32ArrayMemory0 = new Float32Array(wasm.memory.buffer);
-    }
-    return cachedFloat32ArrayMemory0;
-}
-
-let cachedFloat64ArrayMemory0 = null;
-function getFloat64ArrayMemory0() {
-    if (cachedFloat64ArrayMemory0 === null || cachedFloat64ArrayMemory0.byteLength === 0) {
-        cachedFloat64ArrayMemory0 = new Float64Array(wasm.memory.buffer);
-    }
-    return cachedFloat64ArrayMemory0;
-}
-
-let cachedInt32ArrayMemory0 = null;
-function getInt32ArrayMemory0() {
-    if (cachedInt32ArrayMemory0 === null || cachedInt32ArrayMemory0.byteLength === 0) {
-        cachedInt32ArrayMemory0 = new Int32Array(wasm.memory.buffer);
-    }
-    return cachedInt32ArrayMemory0;
-}
-
 function getStringFromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return decodeText(ptr, len);
-}
-
-let cachedUint32ArrayMemory0 = null;
-function getUint32ArrayMemory0() {
-    if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
-        cachedUint32ArrayMemory0 = new Uint32Array(wasm.memory.buffer);
-    }
-    return cachedUint32ArrayMemory0;
 }
 
 let cachedUint8ArrayMemory0 = null;
@@ -1198,23 +1163,9 @@ function isLikeNone(x) {
     return x === undefined || x === null;
 }
 
-function passArray32ToWasm0(arg, malloc) {
-    const ptr = malloc(arg.length * 4, 4) >>> 0;
-    getUint32ArrayMemory0().set(arg, ptr / 4);
-    WASM_VECTOR_LEN = arg.length;
-    return ptr;
-}
-
 function passArray8ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 1, 1) >>> 0;
     getUint8ArrayMemory0().set(arg, ptr / 1);
-    WASM_VECTOR_LEN = arg.length;
-    return ptr;
-}
-
-function passArrayF32ToWasm0(arg, malloc) {
-    const ptr = malloc(arg.length * 4, 4) >>> 0;
-    getFloat32ArrayMemory0().set(arg, ptr / 4);
     WASM_VECTOR_LEN = arg.length;
     return ptr;
 }
@@ -1289,10 +1240,6 @@ let wasmModule, wasm;
 function __wbg_finalize_init(instance, module) {
     wasm = instance.exports;
     wasmModule = module;
-    cachedFloat32ArrayMemory0 = null;
-    cachedFloat64ArrayMemory0 = null;
-    cachedInt32ArrayMemory0 = null;
-    cachedUint32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;

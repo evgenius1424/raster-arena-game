@@ -1,7 +1,13 @@
 import { Player } from '../game/player'
 import { Map as ArenaMap, Tile, type Item, type ItemType } from '../game/map'
 import { Match } from '../game/match'
-import { Physics, PhysicsConstants, ROLLOUT_STRIDE, type Rollout } from '../game/physics'
+import {
+    Physics,
+    PhysicsConstants,
+    FORECAST_STRIDE,
+    ROLLOUT_STRIDE,
+    type Rollout,
+} from '../game/physics'
 import { Projectiles } from '../game/projectiles'
 import { aimPitch, clearInputFrame, KeyBit, nextFacing } from '../game/input'
 import { createRandom, type Rng } from '../core/random'
@@ -582,7 +588,9 @@ export class Bot {
 
     observedThreats() {
         const threats: Threat[] = []
-        const buffer = (this.threatBuffer ??= new Float32Array(this.params.dodgeHorizon * 3 + 3))
+        const buffer = (this.threatBuffer ??= new Float32Array(
+            this.params.dodgeHorizon * FORECAST_STRIDE,
+        ))
         for (const proj of Projectiles.getAll()) {
             if (!proj.active || proj.ownerId === this.player.id) continue
             if (proj.age < this.reaction) continue
@@ -592,7 +600,12 @@ export class Bot {
             if (dx * proj.velocityX + dy * proj.velocityY <= 0 && proj.type !== 'grenade') continue
             if (Math.hypot(dx, dy) > 420) continue
             const n = predictProjectile(proj, this.params.dodgeHorizon, buffer)
-            threats.push({ id: proj.id, path: buffer.slice(0, n * 3), ticks: n, type: proj.type })
+            threats.push({
+                id: proj.id,
+                path: buffer.slice(0, n * FORECAST_STRIDE),
+                ticks: n,
+                type: proj.type,
+            })
         }
         return threats
     }
@@ -724,9 +737,9 @@ function threatClearance(out: Float32Array, horizon: number, threats: Threat[]) 
         for (let t = 0; t < n; t++) {
             const bx = out[t * ROLLOUT_STRIDE]
             const by = out[t * ROLLOUT_STRIDE + 1]
-            const px = threat.path[t * 3]
-            const py = threat.path[t * 3 + 1]
-            const exploded = threat.path[t * 3 + 2] === 1
+            const px = threat.path[t * FORECAST_STRIDE]
+            const py = threat.path[t * FORECAST_STRIDE + 1]
+            const exploded = threat.path[t * FORECAST_STRIDE + 2] === 1
             const d = Math.hypot(bx - px, by - py)
             const margin = exploded ? d - DANGER_SPLASH + DANGER_DIRECT : d
             if (margin < clearance) clearance = margin

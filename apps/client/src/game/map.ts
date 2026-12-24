@@ -1,3 +1,5 @@
+import { wasmMemory } from '../wasm/client'
+import type { SimRows } from './simRows'
 import type { ItemId } from '../themes/types'
 
 type TileColor = 'neutral' | 'red' | 'blue'
@@ -118,11 +120,18 @@ export const Map = {
     getItems: () => state.items,
     getText: () => state.text,
 
-    setItemTimers(timers: ArrayLike<number>) {
-        state.items.forEach((item, i) => {
-            item.active = timers[i] === 0
-            item.respawnTimer = timers[i]
-        })
+    syncItems(rows: SimRows, onChange?: (item: Item) => void) {
+        const count = rows.write_items()
+        const row = wasmMemory().f64
+        const base = rows.items_ptr() >> 3
+        for (let i = 0; i < count; i++) {
+            const item = state.items[i]
+            const active = row[base + i] === 0
+            const changed = item.active !== active
+            item.active = active
+            item.respawnTimer = row[base + i]
+            if (changed) onChange?.(item)
+        }
     },
 }
 

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { loadBundle } from './load.ts'
 import type { Limits, Phase } from '../src/game/match'
+import type { SimEvent } from '../src/net/protocol'
 
 const lab = await loadBundle<typeof import('./arena')>('arena.ts')
 const mapText = readFileSync(new URL('../public/maps/crucible.txt', import.meta.url), 'utf8')
@@ -44,10 +45,11 @@ function play(mode: string, durationMs: number, limits?: Partial<Limits>) {
     }
     for (let ms = 0; ms < durationMs; ms += TICK_MS) {
         for (const bot of bots) bot.update(players)
-        for (const event of arena.sim.step()) {
+        arena.sim.step()
+        lab.readEvents(arena.sim.rows, (event: SimEvent) => {
             if (event.type === 'weapon_fired') seen.weapons.add(event.weapon_id)
             if (event.type === 'damage' && event.killed) seen.kills++
-        }
+        })
         Match.advance(TICK_MS)
         if (arena.sim.takeReset()) seen.resets++
         const { phase, round } = Match.state

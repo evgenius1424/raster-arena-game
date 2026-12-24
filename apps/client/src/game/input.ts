@@ -1,3 +1,4 @@
+import { KeyBit } from './keyBits'
 import { cycleWeapon } from './weaponChoice'
 import type { Player } from './player'
 
@@ -8,7 +9,7 @@ type Steering = Pick<InputFrame, 'left' | 'right'> &
 
 const HALF_PI = Math.PI / 2
 
-export const KeyBit = Object.freeze({ UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8 })
+export { KeyBit }
 
 export function createInputFrame() {
     return {

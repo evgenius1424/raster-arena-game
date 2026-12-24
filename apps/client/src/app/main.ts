@@ -334,7 +334,7 @@ function afterReset() {
     if (!sim.takeReset()) return
     Projectiles.clear()
     simEvents.forgetItems()
-    simEvents.watchItems(() => Map.setItemTimers(sim.itemTimers()))
+    simEvents.read(sim.rows)
     BotManager.reset()
     if (autopilot.enabled) autopilot.controller.reset()
 }
@@ -458,9 +458,8 @@ function stepLocalTick(player: Player) {
     if (player.input.fire && !player.dead && player.ammo[player.currentWeapon] === 0) {
         Sound.dryFire(player)
     }
-    simEvents.apply(sim.step())
-    Projectiles.update(1)
-    simEvents.watchItems(() => Map.setItemTimers(sim.itemTimers()))
+    sim.step()
+    simEvents.read(sim.rows)
     Match.advance(Physics.getTickMs())
     afterReset()
     recorder?.capture(players, (p) => p !== localPlayer)
@@ -545,13 +544,11 @@ function initNetwork() {
 }
 
 function applyOnlineTick(replica: Replica) {
-    simEvents.apply(replica.takeEvents())
-    Projectiles.sync(replica.projectiles())
     if (replica.resets() !== onlineResets) {
         onlineResets = replica.resets()
         simEvents.forgetItems()
     }
-    simEvents.watchItems(() => Map.setItemTimers(replica.itemTimers()))
+    simEvents.read(replica.rows)
 }
 
 function syncTickRate(tickRate: number) {

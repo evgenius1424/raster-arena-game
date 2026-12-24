@@ -193,9 +193,9 @@ function tick(ctx: BenchScene) {
         ctx.autopilot.update(ctx.players)
     }
     ctx.scenario.tick?.(ctx)
-    ctx.events.apply(ctx.sim.step())
-    Projectiles.update(1)
-    ctx.events.watchItems(() => Map.setItemTimers(ctx.sim.itemTimers()))
+    ctx.sim.step()
+    ctx.events.read(ctx.sim.rows)
+    Projectiles.stepLocal()
     Match.advance(Physics.getTickMs())
 }
 

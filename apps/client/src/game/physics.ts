@@ -1,17 +1,18 @@
-import { initWasm } from '../wasm/client'
+import { initWasm, wasmMemory } from '../wasm/client'
+import { KeyBit } from './keyBits'
 import type { Point } from '../themes/types'
 import type { Player } from './player'
-import type { WasmMap, WasmPlayerState, WasmProjectile } from '@game/game-wasm'
+import type { WasmMap, WasmPlayerState, WasmRollout } from '@game/game-wasm'
 
 const MAX_TICKS_PER_FRAME = 5
-const PLAYER_EXPORT_LEN = 10
+const MAX_FORECAST_TICKS = 256
+const AMMO_AT = 21
 export const ROLLOUT_STRIDE = 5
+export const FORECAST_STRIDE = 5
 
-export interface Rollout {
-    state: WasmPlayerState
-    keys: Uint8Array
-    out: Float32Array
-    ticks: number
+export interface RayHit extends Point {
+    hitWall: boolean
+    distance: number
 }
 
 export interface Hittable extends Point {
@@ -23,6 +24,45 @@ export interface RolloutStart extends Hittable {
     velocityY?: number
     doublejumpCountdown?: number
     speedJump?: number
+}
+
+// Keys and path of a simulated run, kept in WebAssembly memory.
+export class Rollout {
+    readonly engine: WasmRollout
+    ticks = 0
+    private keyView: Uint8Array
+    private outView: Float32Array
+
+    constructor(private readonly maxTicks: number) {
+        this.engine = new module.WasmRollout(maxTicks)
+        this.keyView = this.viewKeys()
+        this.outView = this.viewOut()
+    }
+
+    get keys() {
+        if (this.keyView.buffer !== wasmMemory().u8.buffer) this.keyView = this.viewKeys()
+        return this.keyView
+    }
+
+    get out() {
+        if (this.outView.buffer !== wasmMemory().u8.buffer) this.outView = this.viewOut()
+        return this.outView
+    }
+
+    private viewKeys() {
+        return new Uint8Array(wasmMemory().u8.buffer, this.engine.keys_ptr(), this.maxTicks)
+    }
+
+    private viewOut() {
+        const length = this.maxTicks * ROLLOUT_STRIDE
+        return new Float32Array(wasmMemory().u8.buffer, this.engine.out_ptr(), length)
+    }
+}
+
+interface FlyingShot extends Point {
+    velocityX: number
+    velocityY: number
+    age: number
 }
 
 type Mirror = Pick<
@@ -47,13 +87,13 @@ export const PhysicsConstants = readConstants()
 const runtime = {
     time: 0,
     alpha: 1,
-    kernel: new module.WasmPhysicsKernel(),
     map: null as WasmMap | null,
-    scratchOutput: new Float32Array(PLAYER_EXPORT_LEN),
-    scratchStatus: new Int32Array(8 + 2 * module.get_weapon_count()),
     rayTracer: new module.WasmRayTracer(),
     weaponKernel: new module.WasmWeaponKernel(),
-    blankState: null as WasmPlayerState | null,
+    startState: null as WasmPlayerState | null,
+    forecast: new module.WasmForecast(MAX_FORECAST_TICKS),
+    rayHit: { hitWall: false, x: 0.5, y: 0.5, distance: 0.5 } as RayHit,
+    origin: { x: 0.5, y: 0.5 } as Point,
     playerStates: new Map<number, { state: WasmPlayerState; mirror: Mirror }>(),
     tickMs: module.get_tick_millis(),
 }
@@ -100,24 +140,16 @@ export const Physics = {
         return runtime.alpha
     },
 
-    createRollout(maxTicks = 160): Rollout {
-        return {
-            state: new module.WasmPlayerState(0n),
-            keys: new Uint8Array(maxTicks),
-            out: new Float32Array(maxTicks * ROLLOUT_STRIDE),
-            ticks: 0,
-        }
-    },
+    createRollout: (maxTicks = 160) => new Rollout(maxTicks),
 
     rolloutFromPlayer(rollout: Rollout, player: Player, ticks: number) {
-        rollout.state.copy_from(syncedEntry(player).state)
-        return runRollout(rollout, ticks)
+        return runRollout(rollout, syncedEntry(player).state, ticks)
     },
 
     rolloutFromState(rollout: Rollout, start: RolloutStart, ticks: number) {
-        runtime.blankState ??= new module.WasmPlayerState(0n)
-        rollout.state.copy_from(runtime.blankState)
-        rollout.state.import_host_state(
+        runtime.startState?.free()
+        const state = (runtime.startState = new module.WasmPlayerState(0))
+        state.import_host_state(
             start.x,
             start.y,
             start.x,
@@ -130,59 +162,66 @@ export const Physics = {
             false,
             runtime.map!,
         )
-        return runRollout(rollout, ticks)
+        return runRollout(rollout, state, ticks)
     },
 
     hasMap() {
         return !!runtime.map
     },
 
-    createWasmProjectile(
-        id: bigint,
-        kind: number,
-        x: number,
-        y: number,
-        velocityX: number,
-        velocityY: number,
-        ownerId: bigint,
-    ) {
-        return new module.WasmProjectile(id, kind, x, y, velocityX, velocityY, ownerId)
+    // Fills out with rows of x, y, whether the shot ended there, and its velocity.
+    forecast(kind: number, shot: FlyingShot, ticks: number, out: Float32Array) {
+        const { x, y, velocityX, velocityY, age } = shot
+        const count = runtime.forecast.run(
+            kind,
+            x,
+            y,
+            velocityX,
+            velocityY,
+            age,
+            Math.min(ticks, MAX_FORECAST_TICKS, Math.floor(out.length / FORECAST_STRIDE)),
+            runtime.map!,
+        )
+        const { f32 } = wasmMemory()
+        const base = runtime.forecast.ptr() >> 2
+        for (let i = 0; i < count * FORECAST_STRIDE; i++) out[i] = f32[base + i]
+        return count
     },
 
-    stepWasmProjectile(projectile: WasmProjectile | null) {
-        if (!runtime.map || !projectile) return false
-        return projectile.step(runtime.map)
+    wallDistance(x: number, y: number, angle: number, maxDistance: number) {
+        return runtime.map ? module.wall_distance(runtime.map, x, y, angle, maxDistance) : Infinity
     },
 
-    rayTrace(startX: number, startY: number, angle: number, maxDistance: number) {
-        if (!runtime.map) {
-            return {
-                hit: false,
-                hitWall: false,
-                x: startX + Math.cos(angle) * maxDistance,
-                y: startY + Math.sin(angle) * maxDistance,
-                distance: maxDistance,
-            }
+    // The result is one shared object, valid until the next call.
+    rayTrace(startX: number, startY: number, angle: number, maxDistance: number): RayHit {
+        const { rayHit, rayTracer, map } = runtime
+        if (!map) {
+            rayHit.hitWall = false
+            rayHit.x = startX + Math.cos(angle) * maxDistance
+            rayHit.y = startY + Math.sin(angle) * maxDistance
+            rayHit.distance = maxDistance
+            return rayHit
         }
-
-        runtime.rayTracer.trace(runtime.map, startX, startY, angle, maxDistance)
-        const hitWall = runtime.rayTracer.hit_wall()
-        return {
-            hit: hitWall,
-            hitWall,
-            x: runtime.rayTracer.x(),
-            y: runtime.rayTracer.y(),
-            distance: runtime.rayTracer.distance(),
-        }
+        rayTracer.trace(map, startX, startY, angle, maxDistance)
+        rayHit.hitWall = rayTracer.hit_wall()
+        rayHit.x = rayTracer.x()
+        rayHit.y = rayTracer.y()
+        rayHit.distance = rayTracer.distance()
+        return rayHit
     },
 
     hitscanReach(from: Point, to: Point, target: Hittable) {
         return module.hitscan_reach(from.x, from.y, to.x, to.y, target.x, target.y, !!target.crouch)
     },
 
+    // The result is one shared object, valid until the next call.
     fireOrigin(player: Player, weaponId = player.currentWeapon) {
-        if (!runtime.map) return { x: player.x, y: player.y }
-        const kernel = runtime.weaponKernel
+        const { origin, weaponKernel: kernel } = runtime
+        if (!runtime.map) {
+            origin.x = player.x
+            origin.y = player.y
+            return origin
+        }
         kernel.fire_origin(
             runtime.map,
             player.x,
@@ -191,16 +230,20 @@ export const Physics = {
             player.aimAngle,
             weaponId,
         )
-        return { x: kernel.origin_x(), y: kernel.origin_y() }
+        origin.x = kernel.origin_x()
+        origin.y = kernel.origin_y()
+        return origin
     },
 
-    adoptState(player: Player, copyInto: (state: WasmPlayerState) => boolean) {
+    stateOf: (player: Player) => entryOf(player).state,
+
+    adoptState(player: Player) {
         const entry = entryOf(player)
-        if (!copyInto(entry.state)) return
-        entry.state.export_to_host(runtime.scratchOutput)
-        entry.state.export_status(runtime.scratchStatus)
-        applyStatus(player, runtime.scratchStatus)
-        applyOutput(player, entry.mirror, runtime.scratchOutput)
+        readPlayerRow(player, entry.mirror, wasmMemory().f64, entry.state.write_row() >> 3)
+    },
+
+    readControls(player: Player) {
+        readControlRow(player, wasmMemory().f64, entryOf(player).state.write_row() >> 3)
     },
 }
 
@@ -245,14 +288,9 @@ function readConstants() {
     }
 }
 
-function runRollout(rollout: Rollout, ticks: number) {
-    const n = Math.min(ticks, rollout.keys.length)
-    rollout.ticks = runtime.kernel.rollout(
-        rollout.state,
-        rollout.keys.subarray(0, n),
-        runtime.map!,
-        rollout.out,
-    )
+function runRollout(rollout: Rollout, start: WasmPlayerState, ticks: number) {
+    rollout.ticks = Math.min(ticks, rollout.keys.length)
+    rollout.engine.run(start, rollout.ticks, runtime.map!)
     return rollout.ticks
 }
 
@@ -287,7 +325,7 @@ function entryOf(player: Player) {
 }
 
 function createEntry(player: Player) {
-    const state = new module.WasmPlayerState(BigInt(Math.trunc(player.id)))
+    const state = new module.WasmPlayerState(Math.trunc(player.id))
     state.import_host_state(
         player.x,
         player.y,
@@ -333,43 +371,42 @@ function hasHostDiverged(player: Player, mirror: Mirror) {
     )
 }
 
-function applyOutput(player: Player, mirror: Mirror, out: Float32Array) {
-    player.x = out[0]
-    player.y = out[1]
-    player.prevX = out[2]
-    player.prevY = out[3]
-    player.velocityX = out[4]
-    player.velocityY = out[5]
-    player.crouch = out[6] !== 0
-    player.doublejumpCountdown = out[7] | 0
-    player.speedJump = out[8] | 0
-    player.cacheOnGround = out[9] !== 0
-
-    mirror.x = player.x
-    mirror.y = player.y
-    mirror.prevX = player.prevX
-    mirror.prevY = player.prevY
-    mirror.velocityX = player.velocityX
-    mirror.velocityY = player.velocityY
-    mirror.crouch = player.crouch
-    mirror.doublejumpCountdown = player.doublejumpCountdown
-    mirror.speedJump = player.speedJump
-    mirror.dead = player.dead
+function readPlayerRow(player: Player, mirror: Mirror, row: Float64Array, at: number) {
+    mirror.x = player.x = row[at]
+    mirror.y = player.y = row[at + 1]
+    mirror.prevX = player.prevX = row[at + 2]
+    mirror.prevY = player.prevY = row[at + 3]
+    mirror.velocityX = player.velocityX = row[at + 4]
+    mirror.velocityY = player.velocityY = row[at + 5]
+    mirror.crouch = player.crouch = row[at + 6] !== 0
+    mirror.doublejumpCountdown = player.doublejumpCountdown = row[at + 7] | 0
+    mirror.speedJump = player.speedJump = row[at + 8] | 0
+    player.cacheOnGround = row[at + 9] !== 0
+    player.health = row[at + 10] | 0
+    player.armor = row[at + 11] | 0
+    player.respawnTimer = row[at + 12] | 0
+    player.spawnProtection = row[at + 13] | 0
+    player.currentWeapon = row[at + 14] | 0
+    player.fireCooldown = row[at + 15] | 0
+    player.boostTimer = row[at + 16] | 0
+    player.boosted = player.boostTimer > 0
+    mirror.dead = player.dead = row[at + 17] !== 0
+    const { WEAPON_COUNT } = PhysicsConstants
+    for (let id = 0; id < WEAPON_COUNT; id++) {
+        player.ammo[id] = row[at + AMMO_AT + id] | 0
+        player.weapons[id] = row[at + AMMO_AT + WEAPON_COUNT + id] !== 0
+    }
 }
 
-function applyStatus(player: Player, status: Int32Array) {
-    const weaponCount = PhysicsConstants.WEAPON_COUNT
-    player.health = status[0]
-    player.armor = status[1]
-    player.respawnTimer = status[2]
-    player.spawnProtection = status[3]
-    player.currentWeapon = status[4]
-    player.fireCooldown = status[5]
-    player.boostTimer = status[6]
-    player.boosted = status[6] > 0
-    player.dead = status[7] !== 0
-    for (let id = 0; id < weaponCount; id++) {
-        player.ammo[id] = status[8 + id]
-        player.weapons[id] = status[8 + weaponCount + id] !== 0
-    }
+function readControlRow(player: Player, row: Float64Array, at: number) {
+    const aimAngle = row[at + 18]
+    const facingLeft = row[at + 19] !== 0
+    const keys = row[at + 20]
+    player.keyUp = (keys & KeyBit.UP) !== 0
+    player.keyDown = (keys & KeyBit.DOWN) !== 0
+    player.keyLeft = (keys & KeyBit.LEFT) !== 0
+    player.keyRight = (keys & KeyBit.RIGHT) !== 0
+    player.prevAimAngle = player.facingLeft !== facingLeft ? aimAngle : player.aimAngle
+    player.facingLeft = facingLeft
+    player.aimAngle = aimAngle
 }
