@@ -635,7 +635,6 @@ version = "0.1.0"
 dependencies = [
  "binary_protocol",
  "game_sim",
- "js-sys",
  "match_rules",
  "physics_core",
  "wasm-bindgen",

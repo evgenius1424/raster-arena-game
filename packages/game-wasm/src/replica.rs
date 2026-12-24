@@ -1,14 +1,17 @@
 use game_sim::{GameMap, PlayerId, Replica};
-use js_sys::Array;
 use wasm_bindgen::prelude::*;
 
-use crate::events::events_to_js;
-use crate::sim::{item_timers, player_input};
+use crate::mirror::Mirror;
+use crate::sim::player_input;
 use crate::WasmPlayerState;
 
 #[wasm_bindgen]
 pub struct WasmReplica {
     replica: Replica,
+    mirror: Mirror,
+    player_ids: Vec<u32>,
+    corrections: Vec<f64>,
+    packet: Vec<u8>,
 }
 
 #[wasm_bindgen]
@@ -21,6 +24,10 @@ impl WasmReplica {
                 tick_rate.max(1) as u64,
                 PlayerId(player_id as u64),
             ),
+            mirror: Mirror::default(),
+            player_ids: Vec::new(),
+            corrections: Vec::new(),
+            packet: Vec::new(),
         }
     }
 
@@ -47,8 +54,13 @@ impl WasmReplica {
         ))
     }
 
-    pub fn packet(&self) -> Vec<u8> {
-        self.replica.packet()
+    pub fn write_packet(&mut self) -> usize {
+        self.packet = self.replica.packet();
+        self.packet.len()
+    }
+
+    pub fn packet_ptr(&self) -> *const u8 {
+        self.packet.as_ptr()
     }
 
     pub fn read_player(&self, id: u32, out: &mut WasmPlayerState) -> bool {
@@ -59,45 +71,52 @@ impl WasmReplica {
         true
     }
 
-    pub fn player_ids(&self) -> Vec<u32> {
-        self.replica.player_ids().map(|id| id.0 as u32).collect()
+    pub fn write_player_ids(&mut self) -> usize {
+        self.player_ids.clear();
+        self.player_ids
+            .extend(self.replica.player_ids().map(|id| id.0 as u32));
+        self.player_ids.len()
     }
 
-    pub fn take_events(&mut self) -> Array {
-        events_to_js(&self.replica.take_events())
+    pub fn player_ids_ptr(&self) -> *const u32 {
+        self.player_ids.as_ptr()
     }
 
-    pub fn take_corrections(&mut self) -> Vec<f64> {
-        self.replica
-            .take_corrections()
-            .iter()
-            .flat_map(|c| [c.player_id as f64, c.x as f64, c.y as f64])
-            .collect()
+    pub fn write_events(&mut self) -> usize {
+        self.mirror.write_events(self.replica.take_events())
     }
 
-    pub fn projectiles(&self) -> Vec<f64> {
-        self.replica
-            .projectiles()
-            .iter()
-            .flat_map(|p| {
-                [
-                    p.id as f64,
-                    p.kind.as_u8() as f64,
-                    p.x as f64,
-                    p.y as f64,
-                    p.prev_x as f64,
-                    p.prev_y as f64,
-                    p.velocity_x as f64,
-                    p.velocity_y as f64,
-                    p.owner_id as f64,
-                    p.age as f64,
-                ]
-            })
-            .collect()
+    pub fn events_ptr(&self) -> *const f64 {
+        self.mirror.events.as_ptr()
     }
 
-    pub fn item_timers(&self) -> Vec<i32> {
-        item_timers(self.replica.items())
+    pub fn write_corrections(&mut self) -> usize {
+        self.corrections.clear();
+        for c in self.replica.take_corrections() {
+            self.corrections
+                .extend_from_slice(&[c.player_id as f64, c.x as f64, c.y as f64]);
+        }
+        self.corrections.len() / 3
+    }
+
+    pub fn corrections_ptr(&self) -> *const f64 {
+        self.corrections.as_ptr()
+    }
+
+    pub fn write_projectiles(&mut self) -> usize {
+        self.mirror.write_projectiles(self.replica.projectiles())
+    }
+
+    pub fn projectiles_ptr(&self) -> *const f64 {
+        self.mirror.projectiles.as_ptr()
+    }
+
+    pub fn write_items(&mut self) -> usize {
+        self.mirror.write_items(self.replica.items())
+    }
+
+    pub fn items_ptr(&self) -> *const f64 {
+        self.mirror.items.as_ptr()
     }
 
     pub fn tick(&self) -> f64 {

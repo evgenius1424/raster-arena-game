@@ -1,9 +1,8 @@
-import { Mesh, MeshGeometry, Sprite, type WebGLRenderer } from 'pixi.js'
 import { fxLight } from './app'
 import { now } from './clock'
 import { quality, PROFILES } from './quality'
-import { canvasTexture } from './textures'
-import { FX } from './fx'
+import { FRAMES } from './fx'
+import { pen } from './quads'
 import {
     RAYS,
     createLights,
@@ -13,7 +12,6 @@ import {
     lightShape,
     muzzleBackoff,
     visible,
-    type LightFace,
     type LightPool,
     type LightSlot,
 } from './lighting'
@@ -21,37 +19,24 @@ import type { Rig } from './rig'
 import type { LightStyle, SolidGrid } from '../themes/types'
 import type { Player } from '../game/player'
 
-const texture = falloff()
-type LitFace = LightFace & { sprite: Sprite }
-type LitSlot = LightSlot & { glow: Glow }
-type Glow = ReturnType<typeof createGlow>
-
-let pool: LightPool<LitSlot, LitFace> | undefined
-const rigs = new Array<Rig>(16)
-let count = 0
-
-export function prepareLight(renderer: WebGLRenderer) {
-    renderer.texture.bind(texture)
+interface LitSlot extends LightSlot {
+    points: Float32Array
+    uvs: Float32Array
 }
 
+let pool: LightPool<LitSlot> | undefined
+const rigs = new Array<Rig>(16)
+const eye = { x: 0.5, y: 0.5 }
+let count = 0
+
 export function setLightGrid(grid: SolidGrid) {
-    if (pool) {
-        for (const f of pool.faces) f.sprite.destroy()
-        for (const s of pool.slots) s.glow.destroy()
+    pool = createLights(grid, PROFILES.ultra.maxLights) as LightPool<LitSlot>
+    const size = (RAYS + 1) * 2
+    for (const s of pool.slots) {
+        s.points = new Float32Array(size)
+        s.uvs = new Float32Array(size)
     }
-    pool = createLights(grid, PROFILES.ultra.maxLights) as LightPool<LitSlot, LitFace>
-    for (const f of pool.faces) {
-        const s = (f.sprite = new Sprite(texture))
-        s.anchor.set(0.5, 0)
-        s.position.set(f.x, f.y)
-        s.rotation = Math.atan2(f.nx, -f.ny)
-        s.width = f.length
-        s.height = f.depth
-        s.blendMode = 'add'
-        s.visible = false
-        fxLight.addChild(s)
-    }
-    for (const s of pool.slots) fxLight.addChild((s.glow = createGlow()))
+    fxLight.clear()
 }
 
 export function startLights(player?: Player) {
@@ -61,11 +46,8 @@ export function startLights(player?: Player) {
     if (!cap && !pool.cap) return
     beginLights(pool, cap, player?.x ?? 0, player?.y ?? 0, now())
     if (!cap) {
-        for (const f of pool.faces) {
-            f.alpha = 0
-            f.sprite.visible = false
-        }
-        for (const s of pool.slots) s.glow.visible = false
+        for (const f of pool.faces) f.alpha = 0
+        fxLight.clear()
     }
 }
 
@@ -82,14 +64,7 @@ export function flash(
     x -= Math.cos(angle) * back
     y -= Math.sin(angle) * back
     const slot = castLight(pool, x, y, color, style, now(), importance)
-    if (!slot) return
-    const { glow } = slot
-    const { positions, uvs } = glow.geometry
-    lightShape(pool.grid, x, y, style.radius, positions, uvs)
-    glow.geometry.getBuffer('aPosition').update()
-    glow.geometry.getBuffer('aUV').update()
-    glow.position.set(x, y)
-    glow.tint = color
+    if (slot) lightShape(pool.grid, x, y, style.radius, slot.points, slot.uvs)
 }
 
 export function registerRim(rig: Rig) {
@@ -108,71 +83,53 @@ export function drawLights() {
     if (!pool?.cap) return
     illuminate(pool, now())
     for (let i = 0; i < count; i++) lightRig(pool, rigs[i])
+    fxLight.clear()
+    pen.anchorX = 0.5
+    pen.anchorY = 0
     for (let i = 0; i < pool.faces.length; i++) {
         const f = pool.faces[i]
-        const s = f.sprite
-        s.visible = f.alpha > 0.004
-        if (!s.visible) continue
-        s.alpha = f.alpha
-        s.tint = f.color
+        if (f.alpha <= 0.004) continue
+        pen.x = f.x
+        pen.y = f.y
+        pen.width = f.length
+        pen.height = f.depth
+        pen.rotation = f.turn
+        pen.alpha = f.alpha
+        fxLight.quad(FRAMES.falloff, f.color, true)
     }
     for (let i = 0; i < pool.slots.length; i++) {
         const s = pool.slots[i]
-        s.glow.visible = s.owner === null && s.power > 0.004
-        s.glow.alpha = s.power
+        if (s.owner !== null || s.power <= 0.004) continue
+        pen.x = s.x
+        pen.y = s.y
+        pen.alpha = s.power
+        fxLight.fan(FRAMES.glow, s.color, s.points, s.uvs)
     }
+    fxLight.upload()
 }
 
 function lightRig(pool: LightPool, rig: Rig) {
-    const { head, root, rim, body } = rig
-    const x = root.x + body.scale.x * head.x,
-        y = root.y + head.y
+    const { head, pose, rim } = rig
+    const x = (eye.x = pose.x + pose.side * head.x),
+        y = (eye.y = pose.y + head.y)
     let best = 0.07
+    let color = 0
     for (let i = 0; i < pool.cap; i++) {
         const s = pool.slots[i]
         if (s.power <= best) continue
         const dx = s.x - x,
             dy = s.y - y
         const a = s.power * (1 - (dx * dx + dy * dy) / (s.style.radius * s.style.radius))
-        if (a <= best || !visible(pool.grid, s.x, s.y, x, y)) continue
+        if (a <= best || !visible(pool.grid, s, eye)) continue
         best = a
-        const side = (dx < 0 ? -1 : 1) * body.scale.x
-        rim.texture = texture
-        rim.visible = true
-        rim.anchor.set(0.5, 0)
+        const side = (dx < 0 ? -1 : 1) * pose.side
         rim.rotation = (side * Math.PI) / 2
-        rim.position.set(head.x + side * 5, head.y - 3)
-        rim.scale.set(0.87, 0.12)
-        rim.tint = s.color
-        rim.alpha = Math.min(0.55, (a - 0.07) * 1.6)
+        rim.x = head.x + side * 5
+        rim.y = head.y - 3
+        color = s.color
     }
-}
-
-function createGlow() {
-    const indices = new Uint32Array(RAYS * 3)
-    for (let i = 0; i < RAYS; i++) indices.set([0, i + 1, ((i + 1) % RAYS) + 1], i * 3)
-    const size = (RAYS + 1) * 2
-    const geometry = new MeshGeometry({
-        positions: new Float32Array(size),
-        uvs: new Float32Array(size),
-        indices,
-    })
-    const glow = new Mesh({ geometry, texture: FX.glow })
-    glow.blendMode = 'add'
-    glow.visible = false
-    return glow
-}
-
-function falloff() {
-    const canvas = document.createElement('canvas')
-    canvas.width = 8
-    canvas.height = 32
-    const ctx = canvas.getContext('2d')!
-    const g = ctx.createLinearGradient(0, 0, 0, 32)
-    g.addColorStop(0, 'white')
-    g.addColorStop(0.22, 'rgba(255,255,255,0.65)')
-    g.addColorStop(1, 'rgba(255,255,255,0)')
-    ctx.fillStyle = g
-    ctx.fillRect(0, 0, 8, 32)
-    return canvasTexture(canvas)
+    if (best > 0.07) {
+        rim.color = color
+        rim.alpha = Math.min(0.55, (best - 0.07) * 1.6)
+    }
 }

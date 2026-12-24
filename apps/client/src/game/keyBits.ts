@@ -1,0 +1,1 @@
+export const KeyBit = Object.freeze({ UP: 1, DOWN: 2, LEFT: 4, RIGHT: 8 })

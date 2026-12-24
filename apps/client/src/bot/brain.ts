@@ -1,7 +1,8 @@
+import { hypot } from '../core/math'
 import { Map, type Item } from '../game/map'
 import { PhysicsConstants } from '../game/physics'
 import { itemPosition, ITEM_DEFS } from '../game/items'
-import { WEAPON_PROFILE, lineClear } from './combat'
+import { EYE_OFFSET, WEAPON_PROFILE, lineClear } from './combat'
 import type { Bot } from './bot'
 import type { Sighting } from './perception'
 import type { NavGraph } from './nav/graph'
@@ -9,7 +10,6 @@ import type { Paths } from './nav/planner'
 import type { Player } from '../game/player'
 
 const HORIZON_TICKS = 900
-const EYE_OFFSET = -10
 const ITEM_REACH = 20
 
 export const Mode = Object.freeze({
@@ -21,6 +21,9 @@ export const Mode = Object.freeze({
 
 export type ModeName = (typeof Mode)[keyof typeof Mode]
 
+let scores = new Float64Array(0)
+let placed: { graph: NavGraph; items: Item[]; byNode: globalThis.Map<number, Item> } | null = null
+
 export function chooseMode(bot: Bot, target: Sighting | null): ModeName {
     const p = bot.player
     const params = bot.params
@@ -31,6 +34,7 @@ export function chooseMode(bot: Bot, target: Sighting | null): ModeName {
     return Mode.ENGAGE
 }
 
+// The scores are one shared array, valid until the next call.
 export function scoreGoals(
     bot: Bot,
     graph: NavGraph,
@@ -42,10 +46,12 @@ export function scoreGoals(
     const weapon = bot.player.currentWeapon
     const profile = WEAPON_PROFILE[weapon]
     const items = itemsByNode(graph)
-    const scores = new Float64Array(graph.nodes.length).fill(-Infinity)
+    if (scores.length < graph.nodes.length) scores = new Float64Array(graph.nodes.length)
+    scores.fill(-Infinity)
     const hotspots = bot.dangerMap
 
-    for (const node of graph.nodes) {
+    for (let i = 0; i < graph.nodes.length; i++) {
+        const node = graph.nodes[i]
         if (node.lava) continue
         const travel = paths.dist[node.id]
         if (!Number.isFinite(travel) || travel > HORIZON_TICKS) continue
@@ -54,8 +60,8 @@ export function scoreGoals(
         if (target) {
             const dx = target.x - node.x
             const dy = target.y - node.y
-            const dist = Math.hypot(dx, dy)
-            const sight = lineClear(node.x, node.y + EYE_OFFSET, target.x, target.y, 8)
+            const dist = hypot(dx, dy)
+            const sight = lineClear(node, EYE_OFFSET, target, 8)
             if (mode === Mode.ENGAGE || mode === Mode.COLLECT) {
                 const rangeFit = Math.exp(
                     -(((dist - profile.ideal) / Math.max(80, profile.ideal)) ** 2),
@@ -93,21 +99,10 @@ export function bestGoal(scores: Float64Array, current: number, stickiness: numb
 }
 
 export function itemsByNode(graph: NavGraph) {
-    const byNode = new globalThis.Map<number, Item>()
-    for (const item of Map.getItems()) {
-        const pos = itemPosition(item)
-        let best = -1
-        let bestDist = ITEM_REACH
-        for (const node of graph.nodes) {
-            const d = Math.hypot(node.x - pos.x, node.y - pos.y)
-            if (d < bestDist) {
-                bestDist = d
-                best = node.id
-            }
-        }
-        if (best >= 0) byNode.set(best, item)
-    }
-    return byNode
+    const items = Map.getItems()
+    if (placed?.graph !== graph || placed.items !== items)
+        placed = { graph, items, byNode: placeItems(graph, items) }
+    return placed.byNode
 }
 
 export function itemBenefit(player: Player, item: Item) {
@@ -129,6 +124,24 @@ export function itemBenefit(player: Player, item: Item) {
         default:
             return 0
     }
+}
+
+function placeItems(graph: NavGraph, items: Item[]) {
+    const byNode = new globalThis.Map<number, Item>()
+    for (const item of items) {
+        const pos = itemPosition(item)
+        let best = -1
+        let bestDist = ITEM_REACH
+        for (const node of graph.nodes) {
+            const d = hypot(node.x - pos.x, node.y - pos.y)
+            if (d < bestDist) {
+                bestDist = d
+                best = node.id
+            }
+        }
+        if (best >= 0) byNode.set(best, item)
+    }
+    return byNode
 }
 
 function clamp(v: number, min: number, max: number) {

@@ -1,3 +1,5 @@
+import { hypot } from '../core/math'
+
 const UNIT = 32
 
 export interface SoundGrid {
@@ -40,16 +42,23 @@ const MIN_CUTOFF = 350
 
 export const CENTRED: Placement = { gain: 1, pan: 0, cutoff: 20000, wet: 0.06, distance: 0 }
 
+const spot = { x: 0.5, y: 0.5 }
+
 export function place(
     listener: Point,
-    source: Point,
+    from: Point,
     reach: number,
     grid: SoundGrid | null = null,
     field: PathField | null = null,
+    out: Placement = { ...CENTRED },
 ): Placement {
+    // Sources are of many shapes. Read them once, because V8 boxes numbers read from mixed shapes.
+    const source = spot
+    source.x = from.x
+    source.y = from.y
     const dx = source.x - listener.x
     const dy = source.y - listener.y
-    const direct = Math.hypot(dx, dy) / UNIT
+    const direct = hypot(dx, dy) / UNIT
     const walls = grid ? countWalls(grid, listener, source) : 0
 
     let distance = direct
@@ -73,13 +82,12 @@ export function place(
     const below = dy / UNIT - BELOW_FROM
     if (below > 0) cutoff *= Math.max(BELOW_MIN, 1 / (1 + below * BELOW_SLOPE))
 
-    return {
-        gain,
-        pan: Math.tanh(panX / (PAN_RANGE * UNIT)) * MAX_PAN,
-        cutoff: Math.max(MIN_CUTOFF, cutoff),
-        wet: Math.min(0.6, 0.08 + 0.35 * Math.min(1, distance / reach) + 0.08 * walls),
-        distance,
-    }
+    out.gain = gain
+    out.pan = Math.tanh(panX / (PAN_RANGE * UNIT)) * MAX_PAN
+    out.cutoff = Math.max(MIN_CUTOFF, cutoff)
+    out.wet = Math.min(0.6, 0.08 + 0.35 * Math.min(1, distance / reach) + 0.08 * walls)
+    out.distance = distance
+    return out
 }
 
 export function falloff(distance: number, reach: number) {
@@ -126,13 +134,17 @@ export function countWalls(grid: SoundGrid, a: Point, b: Point) {
 }
 
 export class PathField {
-    private dist = new Float32Array(0)
-    private via = new Int32Array(0)
+    private readonly dist: Float32Array
+    private readonly via: Int32Array
+    private readonly heap: MinHeap
+    private readonly found = { distance: 0.5, via: { x: 0.5, y: 0.5 } }
     private origin = -1
-    private grid: SoundGrid
 
-    constructor(grid: SoundGrid) {
-        this.grid = grid
+    constructor(private readonly grid: SoundGrid) {
+        const cells = grid.cols * grid.rows
+        this.dist = new Float32Array(cells)
+        this.via = new Int32Array(cells)
+        this.heap = new MinHeap(cells * 4 + 1)
     }
 
     update(listener: Point) {
@@ -140,11 +152,12 @@ export class PathField {
         const col = clamp(Math.floor(listener.x / tileW), 0, cols - 1)
         const row = clamp(Math.floor(listener.y / tileH), 0, rows - 1)
         const start = row * cols + col
-        if (start === this.origin && this.dist.length === cols * rows) return
+        if (start === this.origin) return
         this.origin = start
         this.solve(start)
     }
 
+    // The result is one shared object, valid until the next call.
     route(source: Point) {
         const { cols, rows, tileW, tileH } = this.grid
         const col = Math.floor(source.x / tileW)
@@ -154,45 +167,41 @@ export class PathField {
         const d = this.dist[i]!
         if (!Number.isFinite(d)) return null
         const v = this.via[i]!
-        return {
-            distance: d,
-            via: { x: ((v % cols) + 0.5) * tileW, y: (Math.floor(v / cols) + 0.5) * tileH },
-        }
+        this.found.distance = d
+        this.found.via.x = ((v % cols) + 0.5) * tileW
+        this.found.via.y = (Math.floor(v / cols) + 0.5) * tileH
+        return this.found
     }
 
     private solve(start: number) {
-        const { cols, rows, tileW, tileH } = this.grid
-        const n = cols * rows
-        this.dist = new Float32Array(n).fill(Infinity)
-        this.via = new Int32Array(n).fill(-1)
-        const stepX = tileW / UNIT
-        const stepY = tileH / UNIT
-        const heap = new MinHeap()
-        this.dist[start] = 0
-        this.via[start] = start
+        const { dist, via, heap, grid } = this
+        const { cols, tileW, tileH } = grid
+        dist.fill(Infinity)
+        via.fill(-1)
+        dist[start] = 0
+        via[start] = start
         heap.push(start, 0)
         while (heap.size) {
-            const [cell, d] = heap.pop()
-            if (d > this.dist[cell]!) continue
+            const d = heap.nearest
+            const cell = heap.pop()
+            if (d > dist[cell]!) continue
             const c = cell % cols
             const r = (cell - c) / cols
-            const near = d < VIA_DISTANCE
-            for (const [nc, nr, cost] of [
-                [c + 1, r, stepX],
-                [c - 1, r, stepX],
-                [c, r + 1, stepY],
-                [c, r - 1, stepY],
-            ] as const) {
-                if (nc < 0 || nr < 0 || nc >= cols || nr >= rows || this.grid.solid(nc, nr))
-                    continue
-                const next = nr * cols + nc
-                const nd = d + cost
-                if (nd >= this.dist[next]!) continue
-                this.dist[next] = nd
-                this.via[next] = near ? next : this.via[cell]!
-                heap.push(next, nd)
-            }
+            this.reach(cell, c + 1, r, d, d + tileW / UNIT)
+            this.reach(cell, c - 1, r, d, d + tileW / UNIT)
+            this.reach(cell, c, r + 1, d, d + tileH / UNIT)
+            this.reach(cell, c, r - 1, d, d + tileH / UNIT)
         }
+    }
+
+    private reach(from: number, col: number, row: number, d: number, distance: number) {
+        const { cols, rows } = this.grid
+        if (col < 0 || row < 0 || col >= cols || row >= rows || this.grid.solid(col, row)) return
+        const cell = row * cols + col
+        if (distance >= this.dist[cell]!) return
+        this.dist[cell] = distance
+        this.via[cell] = d < VIA_DISTANCE ? cell : this.via[from]!
+        this.heap.push(cell, distance)
     }
 }
 
@@ -210,42 +219,54 @@ function clamp(v: number, lo: number, hi: number) {
 }
 
 class MinHeap {
-    private items: [number, number][] = []
+    size = 0
+    private readonly cells: Int32Array
+    private readonly keys: Float64Array
 
-    get size() {
-        return this.items.length
+    constructor(capacity: number) {
+        this.cells = new Int32Array(capacity)
+        this.keys = new Float64Array(capacity)
     }
 
-    push(cell: number, d: number) {
-        const a = this.items
-        a.push([cell, d])
-        let i = a.length - 1
+    get nearest() {
+        return this.keys[0]!
+    }
+
+    push(cell: number, key: number) {
+        let i = this.size++
+        this.cells[i] = cell
+        this.keys[i] = key
         while (i > 0) {
-            const p = (i - 1) >> 1
-            if (a[p]![1] <= a[i]![1]) break
-            ;[a[p], a[i]] = [a[i]!, a[p]!]
-            i = p
+            const parent = (i - 1) >> 1
+            if (this.keys[parent]! <= this.keys[i]!) break
+            this.swap(parent, i)
+            i = parent
         }
     }
 
-    pop(): [number, number] {
-        const a = this.items
-        const top = a[0]!
-        const last = a.pop()!
-        if (a.length) {
-            a[0] = last
-            let i = 0
-            for (;;) {
-                const l = i * 2 + 1
-                const r = l + 1
-                let m = i
-                if (l < a.length && a[l]![1] < a[m]![1]) m = l
-                if (r < a.length && a[r]![1] < a[m]![1]) m = r
-                if (m === i) break
-                ;[a[m], a[i]] = [a[i]!, a[m]!]
-                i = m
-            }
+    pop() {
+        const top = this.cells[0]!
+        const last = --this.size
+        this.cells[0] = this.cells[last]!
+        this.keys[0] = this.keys[last]!
+        for (let i = 0; ; ) {
+            const left = i * 2 + 1
+            let least = i
+            if (left < last && this.keys[left]! < this.keys[least]!) least = left
+            if (left + 1 < last && this.keys[left + 1]! < this.keys[least]!) least = left + 1
+            if (least === i) return top
+            this.swap(least, i)
+            i = least
         }
-        return top
+    }
+
+    private swap(a: number, b: number) {
+        const { cells, keys } = this
+        const cell = cells[a]!
+        const key = keys[a]!
+        cells[a] = cells[b]!
+        keys[a] = keys[b]!
+        cells[b] = cell
+        keys[b] = key
     }
 }

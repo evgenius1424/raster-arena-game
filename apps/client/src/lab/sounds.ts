@@ -1,7 +1,7 @@
 import { BUSES, SOUND_META, type Bus } from '../audio/catalog'
 import { createEngine, type Engine } from '../audio/engine'
 import { countWalls, type Point, type SoundGrid } from '../audio/spatial'
-import { SAMPLE_RATE } from '../audio/synth'
+import { SAMPLE_RATE, renderPreset } from '../audio/synth'
 import { SOUND_IDS, type MapGrid, type SoundId, type ThemePack } from '../themes'
 
 const W = 150
@@ -90,7 +90,7 @@ export function spatialPad(theme: ThemePack, grid: MapGrid): HTMLElement {
     const tick = () => {
         if (state.looping) {
             const loopId = theme.sound[state.id].loop ? state.id : 'rocketFly'
-            engine.loop('pad', loopId, { at: state.source })
+            engine.loop(loopId, 0, state.source)
         }
         engine.sweep()
         engine.update()
@@ -118,13 +118,13 @@ function card(id: SoundId, theme: ThemePack, engine: Engine, ratings: Record<str
     const playButton = button(looped ? '▶ loop' : '▶ play', () => {
         engine.unlock()
         if (looped) {
-            engine.stopLoop('lab')
-            engine.loop('lab', id, { centred: true })
-            window.setTimeout(() => engine.stopLoop('lab'), 2500)
+            engine.stopLoop(id)
+            engine.loop(id)
+            window.setTimeout(() => engine.stopLoop(id), 2500)
             return
         }
         variant = (variant + 1) % meta.variants
-        engine.play(id, { centred: true, owner: `lab${variant}` })
+        engine.play(id, { centred: true, owner: variant })
     })
     const controls = document.createElement('div')
     controls.className = 'controls'
@@ -141,7 +141,7 @@ function card(id: SoundId, theme: ThemePack, engine: Engine, ratings: Record<str
     }
     el.append(canvas, name, controls)
     whenIdle(() => {
-        const data = engine.samples(id)
+        const data = renderPreset(theme.sound[id])
         drawWave(canvas, data)
         canvas.title = `${(data.length / SAMPLE_RATE).toFixed(2)} s · reach ${meta.reach} · ${meta.variants} variants`
     })

@@ -1,12 +1,13 @@
 import { startLights } from './lights'
-import { aimLine, backdrop, renderer, stage, theme, world } from './app'
+import { backdrop, renderer, stage, theme, world } from './app'
 import { createHUD, updateHUD } from './hud'
 import {
     cleanupBotSprite,
     initPlayerSprites,
+    drawSprites,
     refreshRigs,
-    updateBotSprites,
-    updatePlayerSprite,
+    shownRigs,
+    updateSprites,
     type Remote,
 } from './sprites'
 import { keepScenes, prepareScene, renderMap, updateItemSprites, warmScene } from './map'
@@ -18,6 +19,7 @@ import {
     addRailShot,
     holdBeam,
     renderEffects as renderFx,
+    setReticleVisible,
 } from './effects'
 import {
     initCamera,
@@ -80,7 +82,7 @@ function initSprites(player: Player) {
 
 function setHudVisible(visible: boolean) {
     hud.container.visible = visible
-    aimLine.visible = visible
+    setReticleVisible(visible)
 }
 
 function applyTheme() {
@@ -100,16 +102,17 @@ function applyTheme() {
 function renderGame(player: Player, bots: Remote[] = []) {
     const started = performance.now()
     startLights(player)
-    renderPlayers(player, bots)
+    updateSprites(player, bots)
     const players = performance.now()
     renderEffects(player, bots)
+    drawSprites()
     const effects = performance.now()
     updateCamera(cameraSubject(player, bots))
     drawScenery()
     if (hud.container.visible) updateNameTags(bots)
     else nameTags.visible = false
     const camera = performance.now()
-    updateHUD(player, hud)
+    updateHUD(player, hud, shownRigs)
     drawWipe()
     const prepared = performance.now()
     renderer.render(stage)
@@ -137,11 +140,6 @@ function setNetDebugOverlay(text: string | null, visible: boolean) {
     hud.netDebug.text = text ?? ''
 }
 
-function renderPlayers(player: Player, bots: Remote[]) {
-    updatePlayerSprite(player)
-    updateBotSprites(bots)
-}
-
 function renderEffects(player: Player, bots: Remote[]) {
     updateItemSprites()
     renderFx(player, bots)
@@ -154,7 +152,8 @@ function cameraSubject(player: Player, bots: Remote[]) {
     }
     diedAt ??= now()
     if (now() - diedAt < SPECTATE_AFTER_MS) return player
-    return bots.find((bot) => !bot.player.dead)?.player ?? player
+    for (let i = 0; i < bots.length; i++) if (!bots[i].player.dead) return bots[i].player
+    return player
 }
 
 function readFpsFlag() {

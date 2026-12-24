@@ -1,9 +1,10 @@
-import { applyMovementInput, frameKeyMask, KeyBit } from '../game/input'
+import { applyMovementInput, frameKeyMask } from '../game/input'
 import { Physics } from '../game/physics'
 import { Player } from '../game/player'
-import { getWasmModuleSync } from '../wasm/client'
-import type { WasmPlayerState } from '@game/game-wasm'
-import type { EncodedMessage, SimEvent } from './protocol'
+import { getWasmModuleSync, wasmMemory } from '../wasm/client'
+import type { EncodedMessage } from './protocol'
+
+const CORRECTION_STRIDE = 3
 
 export type Replica = ReturnType<typeof createReplica>
 
@@ -49,10 +50,13 @@ export function createReplica({
             sync()
         },
         remotePlayers: () => remoteList,
-        packet: () => engine.packet() as EncodedMessage,
-        takeEvents: (): SimEvent[] => engine.take_events(),
-        projectiles: () => engine.projectiles(),
-        itemTimers: () => engine.item_timers(),
+        rows: engine,
+        // A view of WebAssembly memory, valid until the next step.
+        packet() {
+            const length = engine.write_packet()
+            const start = engine.packet_ptr()
+            return wasmMemory().u8.subarray(start, start + length) as EncodedMessage
+        },
         resets: () => engine.resets(),
         matchVersion: () => engine.match_version(),
         matchJson: () => engine.match_json(),
@@ -67,27 +71,39 @@ export function createReplica({
     }
 
     function sync() {
-        const ids = [...engine.player_ids()].filter((id) => id !== localPlayer.id)
-        if (ids.length !== remotes.size || ids.some((id) => !remotes.has(id))) updateRemotes(ids)
-        Physics.adoptState(localPlayer, (state) => engine.read_player(localPlayer.id, state))
+        const count = engine.write_player_ids()
+        const base = engine.player_ids_ptr() >> 2
+        if (playersChanged(count, base)) updateRemotes(count, base)
+        if (engine.read_player(localPlayer.id, Physics.stateOf(localPlayer)))
+            Physics.adoptState(localPlayer)
         for (const player of remoteList) {
-            Physics.adoptState(player, (state) => {
-                if (!engine.read_player(player.id, state)) return false
-                readControls(player, state)
-                return true
-            })
+            if (!engine.read_player(player.id, Physics.stateOf(player))) continue
+            Physics.adoptState(player)
+            Physics.readControls(player)
         }
         smoothCorrections()
     }
 
-    function updateRemotes(ids: number[]) {
+    function playersChanged(count: number, base: number) {
+        const { u32 } = wasmMemory()
+        let others = 0
+        for (let i = base; i < base + count; i++) {
+            if (u32[i] === localPlayer.id) continue
+            if (!remotes.has(u32[i])) return true
+            others++
+        }
+        return others !== remotes.size
+    }
+
+    function updateRemotes(count: number, base: number) {
+        const ids = [...wasmMemory().u32.subarray(base, base + count)]
         for (const id of [...remotes.keys()]) {
             if (ids.includes(id)) continue
             remotes.delete(id)
             onPlayerLeft(id)
         }
         for (const id of ids) {
-            if (remotes.has(id)) continue
+            if (id === localPlayer.id || remotes.has(id)) continue
             const player = new Player()
             player.id = id
             remotes.set(id, player)
@@ -96,27 +112,19 @@ export function createReplica({
     }
 
     function smoothCorrections() {
-        const corrections = engine.take_corrections()
+        const count = engine.write_corrections()
+        const { f64 } = wasmMemory()
+        const base = engine.corrections_ptr() >> 3
         correction = 0
-        for (let i = 0; i < corrections.length; i += 3) {
-            const [id, x, y] = corrections.subarray(i, i + 3)
+        for (let at = base; at < base + count * CORRECTION_STRIDE; at += CORRECTION_STRIDE) {
+            const id = f64[at]
             const player = id === localPlayer.id ? localPlayer : remotes.get(id)
             if (!player) continue
+            const x = f64[at + 1]
+            const y = f64[at + 2]
             player.visualCorrectionX += x
             player.visualCorrectionY += y
-            correction = Math.max(correction, Math.hypot(x, y))
+            correction = Math.max(correction, Math.sqrt(x * x + y * y))
         }
     }
-}
-
-function readControls(player: Player, state: WasmPlayerState) {
-    const keys = state.key_mask()
-    player.keyUp = (keys & KeyBit.UP) !== 0
-    player.keyDown = (keys & KeyBit.DOWN) !== 0
-    player.keyLeft = (keys & KeyBit.LEFT) !== 0
-    player.keyRight = (keys & KeyBit.RIGHT) !== 0
-    const turned = player.facingLeft !== state.facing_left()
-    player.facingLeft = state.facing_left()
-    player.prevAimAngle = turned ? state.aim_angle() : player.aimAngle
-    player.aimAngle = state.aim_angle()
 }

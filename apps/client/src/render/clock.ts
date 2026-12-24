@@ -6,8 +6,6 @@ export interface Timed {
     age?: number
 }
 
-export type Aged<T extends Timed> = T & { age: number }
-
 export function now() {
     return source()
 }
@@ -16,10 +14,7 @@ export function setClock(fn: () => number) {
     source = fn
 }
 
-export function drawTimed<T extends Timed>(
-    list: T[],
-    draw: (item: Aged<T>, first: boolean) => void,
-) {
+export function drawTimed<T extends Timed>(list: T[], draw: (item: T, first: boolean) => void) {
     const time = now()
     for (let i = list.length - 1; i >= 0; i--) {
         const item = list[i]
@@ -30,6 +25,7 @@ export function drawTimed<T extends Timed>(
             list.splice(i, 1)
             continue
         }
-        draw(Object.assign(item, { age: Math.min(item.life, 1 + elapsed) }), first)
+        item.age = Math.min(item.life, 1 + elapsed)
+        draw(item, first)
     }
 }

@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js'
 import { getView } from '../render/camera'
-import { createRig, updateRig } from '../render/rig'
+import { Quads } from '../render/quads'
+import { createRig, drawRig, updateRig } from '../render/rig'
 import { advanceLabTime } from './time'
 import type { Player } from '../game/player'
 
@@ -66,9 +67,9 @@ export async function mountCharacters(host: HTMLElement) {
             .fill(0x252e40),
     )
 
+    const layer = world.addChild(new Quads(POSES.length * 24))
     const actors = POSES.map((pose, i) => {
         const rig = createRig(pose.skin ?? 'b')
-        world.addChild(rig.root)
         const label = new PIXI.Text({
             text: pose.label,
             style: { fontFamily: 'monospace', fontSize: 24, fill: 0x8a97b0 },
@@ -88,6 +89,7 @@ export async function mountCharacters(host: HTMLElement) {
         const t = (now - start) / 1000
         const ticks = (now - last) / 16
         last = now
+        layer.clear()
         for (const a of actors) {
             const p = a.pose
             const aim = p.sweep ? Math.sin(t * 1.4) * 1.45 : p.aim
@@ -112,8 +114,10 @@ export async function mountCharacters(host: HTMLElement) {
                 y: GROUND + (p.air ? -6 : 0),
                 aimAngle: aim,
             })
-            a.rig.root.x = a.x
+            a.rig.pose.x = a.x
+            drawRig(a.rig, layer)
         }
+        layer.upload()
         app.renderer.render(app.stage)
         requestAnimationFrame(tick)
     }

@@ -1,6 +1,6 @@
 import { Container, Sprite } from 'pixi.js'
-import { Match } from '../game/match'
-import { scoreFace } from '../game/scoreFace'
+import { Match, type MatchState } from '../game/match'
+import { isUrgent, scoreFace } from '../game/scoreFace'
 import { theme } from './app'
 import { now } from './clock'
 import { canvasTexture } from './textures'
@@ -16,6 +16,8 @@ interface Board {
     ctx: CanvasRenderingContext2D
     covers: Area[]
     shown: string
+    match: MatchState | null
+    beat: number
     next: number
 }
 
@@ -49,6 +51,8 @@ export function mountScoreboard(
         ctx: canvas.getContext('2d')!,
         covers: cover ? solidsOver(cover, scoreboard) : [],
         shown: '',
+        match: null,
+        beat: 0,
         next: 0,
     }
 }
@@ -56,7 +60,13 @@ export function mountScoreboard(
 export function drawScoreboard() {
     if (!board || now() < board.next) return
     board.next = now() + REFRESH_MS
-    const face = scoreFace(Match.state, Match.standings())
+    const match = Match.state
+    const left = match.leftMs ?? 0
+    const beat = isUrgent(match) ? Math.ceil(left / 100) : -Math.ceil(left / 1000)
+    if (match === board.match && beat === board.beat) return
+    board.match = match
+    board.beat = beat
+    const face = scoreFace(match, Match.standings())
     const key = JSON.stringify(face)
     if (key === board.shown) return
     board.shown = key

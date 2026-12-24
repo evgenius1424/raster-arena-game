@@ -1,8 +1,7 @@
-import type { Sprite } from 'pixi.js'
+import { hypot } from '../core/math'
 import type { Point, ProjectileKind } from '../themes/types'
 
 export interface Strip extends Point {
-    sprite: Sprite
     id: number | null
     time: number
     width: number
@@ -31,11 +30,11 @@ export function advance(
     now: number,
 ) {
     const style = profiles[type]
-    const speed = Math.hypot(vx, vy)
+    const speed = hypot(vx, vy)
     const dt = now - strip.time
     const dx = x - strip.x,
         dy = y - strip.y
-    const distance = Math.hypot(dx, dy)
+    const distance = hypot(dx, dy)
     const reset =
         strip.id !== id ||
         dt > 100 ||
@@ -69,7 +68,7 @@ export function releaseMissing(pool: Strip[]) {
         const slot = pool[i]
         if (!slot.live) {
             slot.id = null
-            slot.sprite.visible = false
+            slot.length = 0
         }
         slot.live = false
     }
