@@ -49,9 +49,9 @@ export interface MatchSnapshot {
     drain: boolean
 }
 
-export type MatchState = (typeof Match)['state']
+export type MatchState = ReturnType<typeof viewOf>
 
-export type Standing = ReturnType<(typeof Match)['standings']>[number]
+export type Standing = ReturnType<typeof rank>[number]
 
 export interface KillEvent extends KillDetails {
     victimId: number
@@ -101,6 +101,7 @@ const EMPTY_STATE = Object.freeze<MatchSnapshot>({
 const roster = new Map<number, RosterEntry>()
 const killListeners = new Set<(event: KillEvent) => void>()
 const changeListeners = new Set<() => void>()
+const members = new Map<number, MatchPlayer>()
 const state = {
     paused: false,
     actions: {} as MenuActions,
@@ -110,6 +111,9 @@ const state = {
     localId: null as number | null,
     offlineId: null! as number,
     snapshot: EMPTY_STATE,
+    view: viewOf(EMPTY_STATE),
+    standings: null as Standing[] | null,
+    rankedFor: null as number | null,
     outfits: new Map<number, WornOutfit>(),
     receivedAt: 0,
     clockMs: 0,
@@ -201,44 +205,23 @@ export const Match = {
         refresh()
     },
     standings() {
-        const teams = state.snapshot.teams
-        return state.snapshot.players
-            .map((p) => ({
-                id: p.id,
-                name: p.name,
-                local: p.id === state.localId,
-                team: p.team,
-                frags: p.frags,
-                deaths: p.deaths,
-                rounds: p.rounds ?? 0,
-                ready: p.ready,
-                shots: p.shots ?? 0,
-                hits: p.hits ?? 0,
-            }))
-            .sort(
-                (a, b) => (teams ? a.team - b.team : 0) || b.frags - a.frags || a.deaths - b.deaths,
-            )
-    },
-    get state() {
-        const s = state.snapshot
-        const elapsed = state.remote ? now() - state.receivedAt : state.clockMs - state.receivedAt
-        return {
-            mode: s.mode,
-            phase: s.phase,
-            leftMs: s.left === null ? null : Math.max(0, s.left - elapsed),
-            timeLimitMs: s.time,
-            fragLimit: s.frags,
-            teams: s.teams,
-            winner: s.winner,
-            teamScores: s.score,
-            round: s.round ?? 0,
-            eliminated: s.eliminated ?? [],
-            rules: s.rules ?? EMPTY_STATE.rules,
-            drain: !!s.drain,
+        if (!state.standings || state.rankedFor !== state.localId) {
+            state.rankedFor = state.localId
+            state.standings = rank(state.snapshot, state.localId)
         }
+        return state.standings
+    },
+    // The same object until the match changes. Only the time left moves on.
+    get state() {
+        const { snapshot, view, receivedAt } = state
+        if (snapshot.left !== null) {
+            const elapsed = (state.remote ? now() : state.clockMs) - receivedAt
+            view.leftMs = Math.max(0, snapshot.left - elapsed)
+        }
+        return view
     },
     teamOf(id: number) {
-        return state.snapshot.players.find((p) => p.id === id)?.team ?? 0
+        return members.get(id)?.team ?? 0
     },
     get frozen() {
         const phase = state.snapshot.phase
@@ -251,13 +234,19 @@ export const Match = {
         return !state.remote || state.snapshot.players[0]?.id === state.localId
     },
     nameOf(id: number) {
-        return state.snapshot.players.find((p) => p.id === id)?.name ?? '?'
+        return members.get(id)?.name ?? '?'
     },
     outfitOf(id: number) {
         return state.outfits.get(id)
     },
     dress(players: Player[]) {
-        for (const p of players) Object.assign(p, state.outfits.get(p.id))
+        for (let i = 0; i < players.length; i++) {
+            const player = players[i]
+            const outfit = state.outfits.get(player.id)
+            if (!outfit) continue
+            if (player.skin !== outfit.skin) player.skin = outfit.skin
+            if (player.look !== outfit.look) player.look = outfit.look
+        }
     },
     reset() {
         state.sim.restart()
@@ -304,7 +293,47 @@ function refresh(force = false) {
 
 function setSnapshot(snapshot: MatchSnapshot) {
     state.snapshot = snapshot
+    state.view = viewOf(snapshot)
+    state.standings = null
+    members.clear()
+    for (const p of snapshot.players) members.set(p.id, p)
     state.outfits = assignOutfits(snapshot.players)
+}
+
+function viewOf(s: MatchSnapshot) {
+    return {
+        mode: s.mode,
+        phase: s.phase,
+        leftMs: s.left,
+        timeLimitMs: s.time,
+        fragLimit: s.frags,
+        teams: s.teams,
+        winner: s.winner,
+        teamScores: s.score,
+        round: s.round ?? 0,
+        eliminated: s.eliminated ?? [],
+        rules: s.rules ?? EMPTY_STATE.rules,
+        drain: !!s.drain,
+    }
+}
+
+function rank({ players, teams }: MatchSnapshot, localId: number | null) {
+    return players
+        .map((p) => ({
+            id: p.id,
+            name: p.name,
+            local: p.id === localId,
+            team: p.team,
+            frags: p.frags,
+            deaths: p.deaths,
+            rounds: p.rounds ?? 0,
+            ready: p.ready,
+            shots: p.shots ?? 0,
+            hits: p.hits ?? 0,
+        }))
+        .sort(
+            (a, b) => (teams ? a.team - b.team : 0) || b.frags - a.frags || a.deaths - b.deaths,
+        )
 }
 
 function emitKill(

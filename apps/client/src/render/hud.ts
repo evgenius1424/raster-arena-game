@@ -17,6 +17,7 @@ interface ShownValues {
     weapon?: number
     ammo?: number
     boost?: number
+    fill?: number
 }
 
 interface TextStyle {
@@ -179,6 +180,8 @@ export function updateHUD(player: Player, hud: Hud) {
         const tall = hud.weaponArt.texture.height > TALL_ART * ART_DENSITY
         fitSprite(hud.weaponArt, 84, tall ? 46 : 30)
         hud.weaponArt.tint = 0xffffff
+        for (let i = 0; i < hud.inventory.length; i++)
+            hud.inventory[i].style.fill = i === weapon ? ui.accent : ui.text
     }
     if (last.ammo !== ammo) {
         last.ammo = ammo
@@ -189,7 +192,6 @@ export function updateHUD(player: Player, hud: Hud) {
     for (let i = 0; i < hud.inventory.length; i++) {
         const slot = hud.inventory[i]
         slot.alpha = player.weapons[i] && player.ammo[i] !== 0 ? 1 : 0.28
-        slot.style.fill = i === weapon ? ui.accent : ui.text
     }
 
     const boostTicks = player.boosted ? player.boostTimer : 0
@@ -200,7 +202,11 @@ export function updateHUD(player: Player, hud: Hud) {
             last.boost = secs
             hud.boostLabel.text = `${theme.boostName}  ${secs}s`
         }
-        drawBar(hud.boostBar, BAR_W, 4, boostTicks / PhysicsConstants.BOOST_DURATION, ui.boost)
+        const fill = Math.round((BAR_W * boostTicks) / PhysicsConstants.BOOST_DURATION)
+        if (last.fill !== fill) {
+            last.fill = fill
+            drawBar(hud.boostBar, BAR_W, 4, fill / BAR_W, ui.boost)
+        }
     }
 }
 
@@ -340,12 +346,17 @@ function revealPlayers(hud: Hud) {
     const time = now()
     const k = 1 - Math.exp(-Math.min(50, time - hud.fadedAt) / REVEAL_MS)
     hud.fadedAt = time
-    for (const panel of [hud.left, hud.right]) {
-        const target = entities.children.some((rig) => rig.visible && isBehind(rig, panel, hud))
-            ? REVEAL_ALPHA
-            : 1
-        panel.alpha += (target - panel.alpha) * k
-    }
+    reveal(hud.left, hud, k)
+    reveal(hud.right, hud, k)
+}
+
+function reveal(panel: Panel, hud: Hud, k: number) {
+    let target = 1
+    const rigs = entities.children
+    for (let i = 0; i < rigs.length; i++)
+        if (rigs[i].visible && isBehind(rigs[i], panel, hud)) target = REVEAL_ALPHA
+    const step = (target - panel.alpha) * k
+    panel.alpha = Math.abs(target - panel.alpha) < 0.002 ? target : panel.alpha + step
 }
 
 function isBehind(rig: PIXI.Container, panel: Panel, hud: Hud) {

@@ -78,9 +78,10 @@ export function drawStands() {
         if (won && !match.winner?.draw) celebrate(time)
         else keepWatching(time, isUrgent(match))
     }
-    for (const { fans, flashes, reach, hop } of stands) {
-        for (const fan of fans) drawFan(fan, time, reach, !!hop)
-        for (const light of flashes) drawFlash(light, time)
+    for (let i = 0; i < stands.length; i++) {
+        const { fans, flashes, reach, hop } = stands[i]
+        for (let j = 0; j < fans.length; j++) drawFan(fans[j], time, reach, !!hop)
+        for (let j = 0; j < flashes.length; j++) drawFlash(flashes[j], time)
     }
 }
 

@@ -8,6 +8,7 @@ import {
     State,
     Texture,
     UniformGroup,
+    type DestroyOptions,
     type Renderer,
     type TextureSource,
     type WebGLRenderer,
@@ -173,6 +174,13 @@ export class Quads extends RenderContainer {
         shared!.transform.uniforms.uTransformMatrix = this.groupTransform
         this.call.size = this.used * 6
         encoder.draw(this.call)
+    }
+
+    override destroy(options?: DestroyOptions) {
+        super.destroy(options)
+        this.geometry.destroy()
+        this.buffer.destroy()
+        this.shader.destroy()
     }
 
     private write(frame: Frame, color: number, glows: boolean) {

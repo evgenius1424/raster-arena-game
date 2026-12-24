@@ -57,6 +57,9 @@ const ui = {
     end: null as HTMLElement | null,
 }
 const track = {
+    state: null as State | null,
+    shownSecond: -1,
+    theme: '',
     drain: false,
     phase: '',
     second: -1,
@@ -94,15 +97,21 @@ export function mountMatchHud(root: HTMLElement) {
         Match.setReady(!me.ready)
         if (!me.ready) Sound.play('readyUp')
     })
-    const loop = () => {
-        render()
-        requestAnimationFrame(loop)
-    }
-    requestAnimationFrame(loop)
+    requestAnimationFrame(followClock)
+}
+
+function followClock() {
+    requestAnimationFrame(followClock)
+    const state = matchState()
+    const second = state.leftMs === null ? -1 : Math.ceil(state.leftMs / 1000)
+    if (state !== track.state || second !== track.shownSecond || theme.id !== track.theme) render()
 }
 
 function render() {
     const state = matchState()
+    track.state = state
+    track.shownSecond = state.leftMs === null ? -1 : Math.ceil(state.leftMs / 1000)
+    track.theme = theme.id
     if (state.phase !== track.phase) enterPhase(state, track.phase)
     if (state.drain && !track.drain) {
         showBanner('Overtime', 'Health drains until one is left', 'mh-warn')

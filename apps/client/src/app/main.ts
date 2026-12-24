@@ -102,6 +102,7 @@ const room = createRoomControl({
     network,
     botLevel: () => botLevel,
 })
+const onlinePlayers: Player[] = []
 const remoteBotWrappers: Remote[] = []
 let remoteBotWrapperSource: Player[] | null = null
 const autopilot = {
@@ -180,8 +181,8 @@ if (import.meta.env.DEV) {
     void import('../render/camera').then((m) => (window.__ra!.getView = m.getView))
 }
 
-requestAnimationFrame((ts) => {
-    gameLoop(ts, localPlayer)
+requestAnimationFrame((timestamp) => {
+    gameLoop(timestamp)
     requestAnimationFrame(hideLoader)
     void warmAhead()
 })
@@ -340,9 +341,12 @@ function afterReset() {
 }
 
 function visiblePlayers() {
-    return network.isActive()
-        ? [localPlayer, ...network.getRemotePlayers()]
-        : BotManager.getAllPlayers()
+    if (!network.isActive()) return BotManager.getAllPlayers()
+    const others = network.getRemotePlayers()
+    onlinePlayers.length = others.length + 1
+    onlinePlayers[0] = localPlayer
+    for (let i = 0; i < others.length; i++) onlinePlayers[i + 1] = others[i]
+    return onlinePlayers
 }
 
 function readTerrain() {
@@ -371,9 +375,10 @@ function listenForMatchSounds() {
 }
 
 function playFrameSounds(players: Player[]) {
-    for (const cue of watchTerrain(players, performance.now())) {
-        Render.playTerrainCue(cue)
-        Sound.terrain(cue)
+    const cues = watchTerrain(players, performance.now())
+    for (let i = 0; i < cues.length; i++) {
+        Render.playTerrainCue(cues[i])
+        Sound.terrain(cues[i])
     }
     Sound.frame(players, Projectiles.getAll(), Physics.getTickMs())
 }
@@ -414,10 +419,11 @@ function setupPointerLock() {
     })
 }
 
-function gameLoop(timestamp: number, player: Player) {
+function gameLoop(timestamp: number) {
+    requestAnimationFrame(gameLoop)
+    const player = localPlayer
     if (network.isActive()) {
         stepNetworkFrame(timestamp, player)
-        requestAnimationFrame((ts) => gameLoop(ts, player))
         return
     }
 
@@ -425,13 +431,11 @@ function gameLoop(timestamp: number, player: Player) {
         Physics.consumeTicks(slowMotionTime(timestamp))
         Render.renderGame(player, BotManager.getBots())
         playFrameSounds(BotManager.getAllPlayers())
-        requestAnimationFrame((ts) => gameLoop(ts, player))
         return
     }
 
-    for (const p of BotManager.getAllPlayers()) {
-        p.prevAimAngle = p.aimAngle
-    }
+    const players = BotManager.getAllPlayers()
+    for (let i = 0; i < players.length; i++) players[i].prevAimAngle = players[i].aimAngle
 
     if (!autopilot.enabled) readHumanInput(player)
     if (Match.frozen) clearInputFrame(player.input)
@@ -440,10 +444,9 @@ function gameLoop(timestamp: number, player: Player) {
     const steps = Physics.consumeTicks(slowMotionTime(timestamp))
     for (let i = 0; i < steps; i++) stepLocalTick(player)
 
-    Match.dress(BotManager.getAllPlayers())
+    Match.dress(players)
     Render.renderGame(player, BotManager.getBots())
-    playFrameSounds(BotManager.getAllPlayers())
-    requestAnimationFrame((ts) => gameLoop(ts, player))
+    playFrameSounds(players)
 }
 
 function stepLocalTick(player: Player) {
@@ -463,8 +466,7 @@ function stepLocalTick(player: Player) {
 
 function stepNetworkFrame(timestamp: number, player: Player) {
     player.prevAimAngle = player.aimAngle
-    const others = network.getRemotePlayers()
-    if (autopilot.enabled) stepAutopilot(timestamp, [player, ...others])
+    if (autopilot.enabled) stepAutopilot(timestamp, visiblePlayers())
     else readHumanInput(player)
     applyMovementInput(player, player.input)
     player.input.pitchDelta = 0
@@ -473,14 +475,15 @@ function stepNetworkFrame(timestamp: number, player: Player) {
     network.step(steps)
     room.stepBots(timestamp, steps)
 
-    const remotePlayers = network.getRemotePlayers()
-    for (const p of [player, ...remotePlayers]) p.decayVisualCorrection(timestamp - lastFrameAt)
+    const players = visiblePlayers()
+    for (let i = 0; i < players.length; i++)
+        players[i].decayVisualCorrection(timestamp - lastFrameAt)
     lastFrameAt = timestamp
 
     netStats.update(timestamp)
-    Match.dress([player, ...remotePlayers])
-    Render.renderGame(player, getRemoteBotWrappers(remotePlayers))
-    playFrameSounds([player, ...remotePlayers])
+    Match.dress(players)
+    Render.renderGame(player, getRemoteBotWrappers(network.getRemotePlayers()))
+    playFrameSounds(players)
 }
 
 function getRemoteBotWrappers(remotePlayers: Player[]) {

@@ -1,4 +1,5 @@
 import * as PIXI from 'pixi.js'
+import { Color } from 'pixi.js'
 import {
     findTerrain,
     type Pad,
@@ -20,13 +21,15 @@ import {
 } from '../themes/terrain'
 import { liquid, terrain, theme } from './app'
 import { now } from './clock'
-import { burst, emit, rand } from './fx'
+import { FRAMES, FX, burst, emit, rand } from './fx'
+import { Quads, corners, pen } from './quads'
 import { visualRandom } from './random'
 import { artSprite, canvasTexture } from './textures'
 import type { Point } from '../themes/types'
 
 const LIQUID_ALPHA = 0.88
 const WAVE_STEP = 8
+const CREST = 0.9
 const EMBER_MS = 220
 const CHEVRONS = 3
 const CHEVRON_RISE = 26
@@ -89,13 +92,22 @@ function mountPool(pool: Pool, density: number) {
         flow.alpha = dir > 0 ? 0.9 : 0.55
         return flow
     })
-    const crest = new PIXI.Graphics()
+    const crest = new Quads((Math.ceil(pool.width / WAVE_STEP) + 1) * 2)
+    crest.setSource(FX.white.source)
     crest.position.set(pool.x, pool.y + LAVA_DIP)
     const group = new PIXI.Container()
     group.alpha = LIQUID_ALPHA
     group.addChild(body, ...flows, crest)
     liquid.addChild(group)
-    return { ...pool, flows, crest, nextEmber: 0 }
+    const { top, crest: crestColor } = theme.terrain.lava
+    return {
+        ...pool,
+        flows,
+        crest,
+        top: Color.shared.setValue(top).toNumber(),
+        crestColor: Color.shared.setValue(crestColor).toNumber(),
+        nextEmber: 0,
+    }
 }
 
 function mountPad({ x, y }: Pad, density: number) {
@@ -126,18 +138,18 @@ function mountPortal({ x, y, pair }: Portal, entrance: boolean, density: number)
 
 function drawPool(pool: LivePool, time: number) {
     const { crest, flows, width } = pool
-    const { lava } = theme.terrain
     flows[0].tilePosition.x = time * 0.007
     flows[1].tilePosition.x = -time * 0.004
-    const wave = (x: number) =>
-        Math.sin(x * 0.045 + time * 0.0017) * 1.3 + Math.sin(x * 0.11 - time * 0.0023) * 0.7
-    const line = [0, 5]
-    for (let x = 0; x <= width; x += WAVE_STEP) line.push(x, wave(x) - 1)
-    line.push(width, 5)
-    crest.clear().poly(line).fill(lava.top)
-    crest.moveTo(0, wave(0) - 1)
-    for (let x = WAVE_STEP; x <= width; x += WAVE_STEP) crest.lineTo(x, wave(x) - 1)
-    crest.stroke({ width: 1.8, color: lava.crest })
+    crest.clear()
+    pen.alpha = LIQUID_ALPHA
+    for (let x = 0; x < width; x += WAVE_STEP) {
+        const next = Math.min(width, x + WAVE_STEP)
+        const from = wave(x, time) - 1
+        const to = wave(next, time) - 1
+        strip(crest, x, next, from, to, 5, 5, pool.top)
+        strip(crest, x, next, from - CREST, to - CREST, from + CREST, to + CREST, pool.crestColor)
+    }
+    crest.upload()
     if (time < pool.nextEmber) return
     pool.nextEmber = time + EMBER_MS * (0.5 + visualRandom())
     emit({
@@ -149,20 +161,44 @@ function drawPool(pool: LivePool, time: number) {
         size0: rand(3, 7),
         size1: 1,
         life: rand(40, 90),
-        color: lava.ember,
+        color: theme.terrain.lava.ember,
         alpha: 0.8,
         low: true,
     })
 }
 
-function drawPad({ y, plate, chevrons, kickedAt }: LivePad, time: number) {
+function wave(x: number, time: number) {
+    return Math.sin(x * 0.045 + time * 0.0017) * 1.3 + Math.sin(x * 0.11 - time * 0.0023) * 0.7
+}
+
+function strip(
+    layer: Quads,
+    left: number,
+    right: number,
+    topLeft: number,
+    topRight: number,
+    bottomLeft: number,
+    bottomRight: number,
+    color: number,
+) {
+    corners[0] = corners[6] = left
+    corners[2] = corners[4] = right
+    corners[1] = topLeft
+    corners[3] = topRight
+    corners[5] = bottomRight
+    corners[7] = bottomLeft
+    layer.shape(FRAMES.white, color, false)
+}
+
+function drawPad(pad: LivePad, time: number) {
+    const { y, plate, chevrons, kickedAt } = pad
     const kick = Math.max(0, 1 - (time - kickedAt) / KICK_MS)
     plate.y = y - 5 * kick * kick
-    chevrons.forEach((sprite, i) => {
+    for (let i = 0; i < chevrons.length; i++) {
         const t = (time / CHEVRON_MS + i / CHEVRONS) % 1
-        sprite.y = y - 10 - t * CHEVRON_RISE
-        sprite.alpha = Math.sin(t * Math.PI) * (0.65 + 0.35 * kick)
-    })
+        chevrons[i].y = y - 10 - t * CHEVRON_RISE
+        chevrons[i].alpha = Math.sin(t * Math.PI) * (0.65 + 0.35 * kick)
+    }
 }
 
 function launch({ x, y }: Point) {

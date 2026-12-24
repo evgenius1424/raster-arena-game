@@ -1,4 +1,4 @@
-import { blastRagdoll } from './ragdoll'
+import { blastRagdolls } from './ragdoll'
 import { blastProps, nudgeProps } from './props'
 import { blastGarland } from './garland'
 import { advance, acquire, releaseMissing, profiles, type Strip } from './trails'
@@ -11,7 +11,7 @@ import { Settings } from '../core/settings'
 import { WeaponId } from '../core/weaponId'
 import { Projectiles, type Projectile } from '../game/projectiles'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { beams, projectiles, ragdolls, renderer, theme, trails } from './app'
+import { beams, projectiles, renderer, theme, trails } from './app'
 import { packAtlas, type Atlas } from './atlas'
 import { getRenderPosition, getView, shake } from './camera'
 import { now as clockNow, drawTimed, type Timed } from './clock'
@@ -20,7 +20,7 @@ import { FRAMES, burst, emit, prepareFx, rand, updateFx } from './fx'
 import { corners, pen } from './quads'
 import type { Point, ProjectileFx, ProjectileKind, SolidGrid } from '../themes/types'
 import type { Player } from '../game/player'
-import type { ContactEvent, RigRoot } from './rig'
+import type { ContactEvent } from './rig'
 import type { Remote } from './sprites'
 
 const CROUCH_Y_OFFSET = 4
@@ -166,7 +166,7 @@ export function addExplosion(
     blastProps(x, y, r)
     blastGarland(x, y, r)
     if (!energy) throwScraps(x, y, r, 11)
-    for (const root of ragdolls.children as RigRoot[]) blastRagdoll(root.ragdoll, x, y, r)
+    blastRagdolls(x, y, r)
     const face = hitFace(grid, theme.id, x, y, proj?.velocityX, proj?.velocityY, plasma ? 4 : 8)
     if (face) {
         if (quality.fx.decals) mark(marks, face, grid!, clockNow(), true)

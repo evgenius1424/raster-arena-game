@@ -5,8 +5,7 @@ import {
     cleanupBotSprite,
     initPlayerSprites,
     refreshRigs,
-    updateBotSprites,
-    updatePlayerSprite,
+    updateSprites,
     type Remote,
 } from './sprites'
 import { keepScenes, prepareScene, renderMap, updateItemSprites, warmScene } from './map'
@@ -101,7 +100,7 @@ function applyTheme() {
 function renderGame(player: Player, bots: Remote[] = []) {
     const started = performance.now()
     startLights(player)
-    renderPlayers(player, bots)
+    updateSprites(player, bots)
     const players = performance.now()
     renderEffects(player, bots)
     const effects = performance.now()
@@ -138,11 +137,6 @@ function setNetDebugOverlay(text: string | null, visible: boolean) {
     hud.netDebug.text = text ?? ''
 }
 
-function renderPlayers(player: Player, bots: Remote[]) {
-    updatePlayerSprite(player)
-    updateBotSprites(bots)
-}
-
 function renderEffects(player: Player, bots: Remote[]) {
     updateItemSprites()
     renderFx(player, bots)
@@ -155,7 +149,8 @@ function cameraSubject(player: Player, bots: Remote[]) {
     }
     diedAt ??= now()
     if (now() - diedAt < SPECTATE_AFTER_MS) return player
-    return bots.find((bot) => !bot.player.dead)?.player ?? player
+    for (let i = 0; i < bots.length; i++) if (!bots[i].player.dead) return bots[i].player
+    return player
 }
 
 function readFpsFlag() {

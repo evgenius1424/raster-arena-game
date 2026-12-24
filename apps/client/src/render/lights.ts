@@ -1,7 +1,7 @@
 import { fxLight } from './app'
 import { now } from './clock'
 import { quality, PROFILES } from './quality'
-import { FRAMES, FX } from './fx'
+import { FRAMES } from './fx'
 import { pen } from './quads'
 import {
     RAYS,
@@ -113,6 +113,7 @@ function lightRig(pool: LightPool, rig: Rig) {
     const x = (eye.x = root.x + body.scale.x * head.x),
         y = (eye.y = root.y + head.y)
     let best = 0.07
+    let color = 0
     for (let i = 0; i < pool.cap; i++) {
         const s = pool.slots[i]
         if (s.power <= best) continue
@@ -122,13 +123,12 @@ function lightRig(pool: LightPool, rig: Rig) {
         if (a <= best || !visible(pool.grid, s, eye)) continue
         best = a
         const side = (dx < 0 ? -1 : 1) * body.scale.x
-        rim.texture = FX.falloff
-        rim.visible = true
-        rim.anchor.set(0.5, 0)
         rim.rotation = (side * Math.PI) / 2
         rim.position.set(head.x + side * 5, head.y - 3)
-        rim.scale.set(0.87, 0.12)
-        rim.tint = s.color
-        rim.alpha = Math.min(0.55, (a - 0.07) * 1.6)
+        color = s.color
+    }
+    if (best > 0.07) {
+        rim.tint = color
+        rim.alpha = Math.min(0.55, (best - 0.07) * 1.6)
     }
 }

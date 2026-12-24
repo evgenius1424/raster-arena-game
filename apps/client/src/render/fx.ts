@@ -1,4 +1,4 @@
-import { beams, fxGlow, fxLight, fxSmoke, renderer, trails, weather } from './app'
+import { beams, fxGlow, fxLight, fxSmoke, renderer, shadows, trails, weather } from './app'
 import { packAtlas, type Atlas, type Frame } from './atlas'
 import { now as clockNow } from './clock'
 import { pen } from './quads'
@@ -15,6 +15,8 @@ const PICTURES = {
     mark: { width: 64, height: 64, paint: drawMark },
     spark: { width: 64, height: 16, paint: drawSpark },
     strip: { width: 64, height: 16, paint: drawStrip },
+    soft: { width: 64, height: 64, paint: drawShade(0.32) },
+    dense: { width: 64, height: 64, paint: drawShade(0.78) },
     paper: { width: 16, height: 10, paint: drawPaper },
     falloff: { width: 8, height: 32, paint: drawFalloff },
     flake: { width: 16, height: 16, paint: drawPath('M1 8A7 7 0 1 0 15 8A7 7 0 1 0 1 8Z') },
@@ -101,7 +103,8 @@ export function initFxTextures() {
     Object.assign(FX, textures)
     Object.assign(FRAMES, frames)
     PARTICLES.forEach((name, i) => (particleFrames[i] = frames[name]))
-    for (const layer of [weather, fxLight, fxSmoke, trails, fxGlow, beams]) layer.setSource(source)
+    for (const layer of [weather, shadows, fxLight, fxSmoke, trails, fxGlow, beams])
+        layer.setSource(source)
 }
 
 export function prepareFx() {
@@ -292,6 +295,18 @@ function drawMark(ctx: CanvasRenderingContext2D, w: number) {
     g.addColorStop(1, '#ffffff00')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, w, w)
+}
+
+function drawShade(middle: number): Painter {
+    return (ctx, w) => {
+        const c = w / 2
+        const g = ctx.createRadialGradient(c, c, 0, c, c, c)
+        g.addColorStop(0, '#03020a')
+        g.addColorStop(0.45, `rgba(3,2,10,${middle})`)
+        g.addColorStop(1, 'rgba(3,2,10,0)')
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, w, w)
+    }
 }
 
 function drawFalloff(ctx: CanvasRenderingContext2D, w: number, h: number) {

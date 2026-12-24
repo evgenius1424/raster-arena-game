@@ -1,3 +1,4 @@
+import { hypot } from '../core/math'
 import { blocked } from './swing'
 import type { CharacterSizes, Point, SolidTiles } from '../themes/types'
 
@@ -48,8 +49,20 @@ const lengths: (keyof LimbSizes | null)[] = [
 ]
 const radius = [4, 4, 5, 2, 2, 2, 2, 3, 2, 3, 2]
 
+const thrown: Ragdoll[] = []
+
 export function createRagdoll() {
-    const points = parents.map((parent, i) => ({ parent, r: radius[i], x: 0, y: 0, angle: 0 }))
+    const points = parents.map((parent, i) => ({
+        parent,
+        r: radius[i],
+        x: 0.5,
+        y: 0.5,
+        px: 0.5,
+        py: 0.5,
+        angle: 0.5,
+        oldAngle: 0.5,
+        length: 0.5,
+    }))
     return { points, active: false } as Ragdoll
 }
 
@@ -71,6 +84,7 @@ export function startRagdoll(
     d.steps = 0
     d.until = REST
     d.active = true
+    if (!thrown.includes(d)) thrown.push(d)
     d.pushed = false
     for (let i = 0; i < d.points.length; i++) {
         const p = d.points[i]
@@ -82,12 +96,19 @@ export function startRagdoll(
     }
 }
 
+export function blastRagdolls(x: number, y: number, r: number) {
+    for (let i = thrown.length - 1; i >= 0; i--) {
+        if (thrown[i].active) blastRagdoll(thrown[i], x, y, r)
+        else thrown.splice(i, 1)
+    }
+}
+
 export function blastRagdoll(d: Ragdoll, x: number, y: number, r: number) {
     if (!d.active || d.pushed || d.steps >= 240) return
     const hip = d.points[0],
         dx = hip.x - x,
         dy = hip.y - y
-    const k = 1 - Math.hypot(dx, dy) / r
+    const k = 1 - hypot(dx, dy) / r
     if (k <= 0 || blocked(d.grid, x, y, dx, dy)) return
     d.pushed = true
     d.until = d.steps + 90
@@ -111,7 +132,7 @@ export function advanceRagdoll(d: Ragdoll, ms: number) {
 
 function step(d: Ragdoll) {
     const points = d.points
-    const contact = d.steps > 9 && points.some((p) => solid(d.grid, p.x, p.y + p.r + 0.2))
+    const contact = d.steps > 9 && touchesGround(d)
     const damping = contact ? 0.82 : 1
     for (const p of points) {
         const x = p.x,
@@ -128,7 +149,7 @@ function step(d: Ragdoll) {
                 a = points[p.parent]
             const x = p.x - a.x,
                 y = p.y - a.y
-            const k = 0.5 * (1 - p.length / (Math.hypot(x, y) || 1))
+            const k = 0.5 * (1 - p.length / (hypot(x, y) || 1))
             a.x += x * k
             a.y += y * k
             p.x -= x * k
@@ -159,7 +180,7 @@ function step(d: Ragdoll) {
     }
     if (
         d.steps &&
-        (Math.abs(h.x - d.origin) > 128 || points.some((p) => solid(d.grid, p.x, p.y)))
+        (Math.abs(h.x - d.origin) > 128 || stuck(d))
     ) {
         for (const p of points) {
             p.x = p.px
@@ -222,7 +243,18 @@ function clamp(x: number, a: number, b: number) {
 }
 
 function falling(d: Ragdoll) {
-    return d.points.some((p) => p.y - p.py > 0.12)
+    for (const p of d.points) if (p.y - p.py > 0.12) return true
+    return false
+}
+
+function touchesGround(d: Ragdoll) {
+    for (const p of d.points) if (solid(d.grid, p.x, p.y + p.r + 0.2)) return true
+    return false
+}
+
+function stuck(d: Ragdoll) {
+    for (const p of d.points) if (solid(d.grid, p.x, p.y)) return true
+    return false
 }
 
 function groundBelow(g: SolidTiles, p: RagdollPoint) {

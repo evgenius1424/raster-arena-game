@@ -20,6 +20,12 @@ export type Mover = Partial<Pick<Player, 'velocityX' | 'velocityY' | 'crouch'>>
 interface Spring {
     x: number
     v: number
+    target: number
+    pull: number
+}
+
+interface Clock {
+    dt: number
 }
 
 const TRAIL_FORWARD = -0.12
@@ -48,19 +54,20 @@ export function flinch(damage: number, direction: number, age: number) {
 
 export function createMotion() {
     return {
-        hips: spring(),
-        torso: spring(),
-        head: spring(),
-        arms: spring(),
-        gear: spring(),
-        trail: spring(),
-        trailTip: spring(),
-        crouch: spring(),
-        gait: spring(),
-        stop: spring(),
-        grip: spring(),
-        front: { x: 3.5, y: 0 },
-        back: { x: -3.5, y: 0 },
+        dt: 0.5,
+        hips: spring(0.72),
+        torso: spring(0.45),
+        head: spring(0.36),
+        arms: spring(0.27),
+        gear: spring(0.24),
+        trail: spring(0.2),
+        trailTip: spring(0.17),
+        crouch: spring(0.55),
+        gait: spring(0.52),
+        stop: spring(0.4),
+        grip: spring(0.64),
+        front: { x: 3.5, y: 0.5 },
+        back: { x: -3.5, y: 0.5 },
         x: NaN,
         y: NaN,
         direction: 0,
@@ -69,44 +76,44 @@ export function createMotion() {
         crouched: false,
         supportFront: false,
         fired: false,
-        vx: 0,
-        vy: 0,
-        phase: 0,
-        walk: 0,
-        impact: 0,
-        stance: 0,
+        vx: 0.5,
+        vy: 0.5,
+        phase: 0.5,
+        walk: 0.5,
+        impact: 0.5,
+        stance: 0.5,
         weapon: -1,
         cooldown: 0,
-        kick: 0,
-        elapsed: 0,
+        kick: 0.5,
+        elapsed: 0.5,
         plant: false,
         landing: false,
-        hipX: 0,
-        hipY: 0,
-        lean: 0,
-        headX: 0,
-        headTurn: 0,
-        armX: 0,
-        sway: 0,
-        trailSway: 0,
-        tipSway: 0,
-        recoil: 0,
-        elbow: 0,
-        wrist: 0,
-        cos: 0,
-        sin: 0,
-        rotation: 0,
-        cut: 0,
-        tipX: 0,
-        tipY: 0,
-        aimX: 0,
-        aimY: 0,
-        start: 0,
-        anchor: 0,
-        from: 0,
-        height: 0,
-        stride: 0,
-        length: 0,
+        hipX: 0.5,
+        hipY: 0.5,
+        lean: 0.5,
+        headX: 0.5,
+        headTurn: 0.5,
+        armX: 0.5,
+        sway: 0.5,
+        trailSway: 0.5,
+        tipSway: 0.5,
+        recoil: 0.5,
+        elbow: 0.5,
+        wrist: 0.5,
+        cos: 0.5,
+        sin: 0.5,
+        rotation: 0.5,
+        cut: 0.5,
+        tipX: 0.5,
+        tipY: 0.5,
+        aimX: 0.5,
+        aimY: 0.5,
+        start: 0.5,
+        anchor: 0.5,
+        from: 0.5,
+        height: 0.5,
+        stride: 0.5,
+        length: 0.5,
     }
 }
 
@@ -140,7 +147,7 @@ export function updateMotion(
         m.direction = m.phase = 0
         m.impact = m.kick = m.elapsed = 0
         m.weapon = -1
-        for (const v of channels) m[v].x = m[v].v = 0
+        for (let i = 0; i < channels.length; i++) m[channels[i]].x = m[channels[i]].v = 0
         m.front.x = 3.5
         m.back.x = -3.5
         m.front.y = m.back.y = 0
@@ -155,16 +162,33 @@ export function updateMotion(
     if (!moving && m.direction && grounded) m.stop.v = 0.95
     const weight = Math.max(-1, Math.min(1, vx / 3.5))
     m.crouched = !!p.crouch
-    const stance = (m.stance = step(m.crouch, Number(m.crouched), 0.55, dt))
-    m.walk = step(m.gait, moving ? 1 : 0, 0.52, dt)
-    const hip = step(m.hips, weight, 0.72, dt) * facing
-    const torso = step(m.torso, weight, 0.45, dt) * facing
-    const head = step(m.head, weight, 0.36, dt) * facing
-    const arms = step(m.arms, weight, 0.27, dt) * facing
-    m.sway = step(m.gear, weight * 0.32 + vy * 0.045, 0.24, dt) * facing
-    const lift = Math.max(-0.3, Math.min(1.1, vy * 0.16))
-    m.trailSway = trail(m.trail, weight * 0.75 + lift * facing, 0.2, dt, facing)
-    m.tipSway = trail(m.trailTip, m.trail.x * 1.35, 0.17, dt, facing)
+    m.dt = dt
+    m.crouch.target = m.crouched ? 1 : 0
+    m.gait.target = moving ? 1 : 0
+    m.hips.target = m.torso.target = m.head.target = m.arms.target = weight
+    m.gear.target = weight * 0.32 + vy * 0.045
+    m.trail.target = weight * 0.75 + Math.max(-0.3, Math.min(1.1, vy * 0.16)) * facing
+    m.stop.target = 0
+    step(m.crouch, m)
+    step(m.gait, m)
+    step(m.hips, m)
+    step(m.torso, m)
+    step(m.head, m)
+    step(m.arms, m)
+    step(m.gear, m)
+    step(m.trail, m)
+    step(m.stop, m)
+    m.trailTip.target = m.trail.x * 1.35
+    step(m.trailTip, m)
+    const stance = (m.stance = m.crouch.x)
+    const hip = m.hips.x * facing
+    const torso = m.torso.x * facing
+    const head = m.head.x * facing
+    const arms = m.arms.x * facing
+    m.walk = m.gait.x
+    m.sway = m.gear.x * facing
+    m.trailSway = Math.max(TRAIL_FORWARD, m.trail.x * facing)
+    m.tipSway = Math.max(TRAIL_FORWARD, m.trailTip.x * facing)
     const breath =
         moving || !grounded
             ? 0
@@ -175,7 +199,7 @@ export function updateMotion(
         (12.5 - s.hipY) * stance +
         (1 - stance) * (m.walk + breath) +
         m.impact +
-        step(m.stop, 0, 0.4, dt)
+        m.stop.x
     m.lean = (0.21 * torso - (grounded ? 0 : 0.06)) * (1 - stance) + 0.5 * stance
     m.headX = (head - torso) * 2
     m.headTurn = 0.08 * head + 0.2 * stance
@@ -225,7 +249,11 @@ export function updateWeapon(m: Motion, id: number, cooldown: number, dt: number
         m.grip.x = m.weapon < 0 ? 0 : 1
         m.grip.v = m.kick = 0
         m.weapon = id
-    } else step(m.grip, 0, 0.64, dt)
+    } else {
+        m.dt = dt
+        m.grip.target = 0
+        step(m.grip, m)
+    }
     m.fired = cooldown > m.cooldown + 1
     m.cooldown = cooldown
     m.kick = m.fired ? 1 : m.kick < 0.00001 ? 0 : m.kick * Math.exp((-3 * dt) / spec.recovery)
@@ -280,24 +308,22 @@ function profile(
     return { kick, rotation, absorption, elbow, wrist, recovery }
 }
 
-function spring(): Spring {
-    return { x: 0, v: 0 }
+function spring(pull: number): Spring {
+    return { x: 0.5, v: 0.5, target: 0.5, pull }
 }
 
-function trail(s: Spring, target: number, w: number, dt: number, facing: number) {
-    return Math.max(TRAIL_FORWARD, step(s, target, w, dt) * facing)
-}
-
-function step(s: Spring, target: number, w: number, dt: number) {
+function step(s: Spring, { dt }: Clock) {
+    const { target, pull } = s
     const delta = s.x - target
     if (Math.abs(delta) < 1e-6 && Math.abs(s.v) < 1e-6) {
         s.v = 0
-        return (s.x = target)
+        s.x = target
+        return
     }
-    const j = (s.v + w * delta) * dt
-    const decay = Math.exp(-w * dt)
-    s.v = (s.v - w * j) * decay
-    return (s.x = target + (delta + j) * decay)
+    const j = (s.v + pull * delta) * dt
+    const decay = Math.exp(-pull * dt)
+    s.v = (s.v - pull * j) * decay
+    s.x = target + (delta + j) * decay
 }
 
 function beginStep(m: Motion, x: number, s: CharacterSizes, facing: number) {
