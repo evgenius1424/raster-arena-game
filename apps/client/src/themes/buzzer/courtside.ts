@@ -7,6 +7,8 @@ import { SKINS } from './crowd'
 import { ballSeams, circle, line, type Ctx } from './draw'
 import { lettering } from './jumbotron'
 
+const DISTANCE = 0x9ba3b8
+
 type Crew = (ctx: Ctx, rng: Rng, side: number) => void
 
 const CREW: [number, Crew][] = [
@@ -67,7 +69,7 @@ export function paintCourtside(
                 y: foot,
                 look: dancers.fans.length,
                 scale: unit,
-                tint: 0xffffff,
+                tint: DISTANCE,
             })
             dancers.fans.push(dancer(paint, rng, side))
         } else paint(ctx, rng, side)
@@ -79,6 +81,7 @@ export function paintCourtside(
 export function paintBasket(ctx: Ctx, bowl: Bowl, side: number) {
     const foot = onCourt(bowl, 57, 25)
     ctx.save()
+    ctx.globalAlpha = 0.62
     ctx.translate(bowl.w / 2, 0)
     ctx.scale(-side, 1)
     ctx.translate(foot.x - bowl.w / 2, foot.y)

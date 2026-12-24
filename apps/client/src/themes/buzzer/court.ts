@@ -13,10 +13,10 @@ const FEET = 47
 const DEEP = 50
 const PLANK = 1.7
 const REACH = 0.378
-const MAPLE = ['#ac7f50', '#b28655', '#a7794c', '#b88c5b', '#a17548', '#ae8253']
-const LINE = '#f4ead6'
-const KEY = '#2c5296'
-const APRON = '#24447f'
+const MAPLE = ['#80603d', '#856541', '#7c5b39', '#8a6946', '#775637', '#81623f']
+const LINE = '#c4b69c'
+const KEY = '#25427a'
+const APRON = '#1f386a'
 
 export function onCourt({ w, h }: Bowl, feet: number, deep: number): Point & { scale: number } {
     const z = 1 + (RECEDE * deep) / DEEP
@@ -38,7 +38,7 @@ export function paintSidelines(ctx: Ctx, bowl: Bowl) {
     line(ctx, '#0d1530', edge(0.656), 1.6)
     ctx.save()
     ctx.clip(new Path2D(`${edge(0.655)}V${h}H0Z`))
-    line(ctx, '#d99a52', outline(bowl, FEET + 4.4, -4, DEEP + 4), 1)
+    line(ctx, '#8f6b45', outline(bowl, FEET + 4.4, -4, DEEP + 4), 1)
     ctx.globalAlpha = 0.2
     for (let x = -w * 0.2; x < w * 1.2; x += 26)
         line(ctx, '#14285a', `M${w / 2 + (x - w / 2) * 0.65} ${h * 0.655}L${x} ${h}`, 0.6)
