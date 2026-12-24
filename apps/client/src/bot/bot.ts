@@ -126,14 +126,14 @@ export class Bot {
     private departedGoal!: number
     private revisitAt!: number
     private edgePenalty!: Map<number, number>
-    private progress!: { best: number; since: number }
+    private readonly progress = { best: Infinity, since: 0 }
     private pendingWeapon!: number
     private weaponTimer!: number
     private triggerTimer!: number
     private holdTimer!: number
     private burst!: number
     private restTimer!: number
-    private wander!: number
+    private wander = 0.5
     evasion!: Evasion | null
     private evadedProjectiles!: Set<number>
     private nextJuke!: number
@@ -141,10 +141,10 @@ export class Bot {
     private turnTimer!: number
     private itemSeen!: Map<Item, { active: boolean; at: number }>
     private hopCheckedAt?: number
-    private lastTargetPitch: number | null = null
+    private lastTargetPitch = NaN
     private leadTarget?: number
     private leadUntil = 0
-    private lead = 1
+    private lead = 0.5
     private evadeRollout?: Rollout
     private evasionKeys?: MoveKeys
     private readonly threats: Threat[] = []
@@ -185,7 +185,7 @@ export class Bot {
         this.revisitAt = 0
         this.mode = Mode.ROAM
         this.edgePenalty = new Map()
-        this.progress = { best: Infinity, since: 0 }
+        this.startProgress(Infinity)
         this.pendingWeapon = -1
         this.weaponTimer = 0
         this.triggerTimer = 0
@@ -294,7 +294,7 @@ export class Bot {
 
         if (goal !== this.goal) {
             this.goal = goal
-            this.progress = { best: Infinity, since: this.tick }
+            this.startProgress(Infinity)
         }
         this.trackProgress(paths.dist[goal])
         if (!this.executor.inScript) this.executor.follow(routeTo(graph, paths, goal))
@@ -426,7 +426,7 @@ export class Bot {
             input.pitchDelta = this.motor.step(pitch, 0, 0)
             this.triggerTimer = 0
             this.holdTimer = 0
-            this.lastTargetPitch = null
+            this.lastTargetPitch = NaN
             return
         }
 
@@ -441,7 +441,9 @@ export class Bot {
             targetPitch = Math.atan2(aim.y - origin.y, Math.abs(aim.x - origin.x))
         }
         targetPitch += this.stepWander()
-        const targetSpeed = this.lastTargetPitch == null ? 0 : targetPitch - this.lastTargetPitch
+        const targetSpeed = Number.isNaN(this.lastTargetPitch)
+            ? 0
+            : targetPitch - this.lastTargetPitch
         this.lastTargetPitch = targetPitch
         const delta = this.motor.step(pitch, targetPitch, clamp(targetSpeed, -0.1, 0.1))
         input.pitchDelta = delta
@@ -697,14 +699,19 @@ export class Bot {
 
     trackProgress(distance: number) {
         if (distance < this.progress.best - 2) {
-            this.progress = { best: distance, since: this.tick }
+            this.startProgress(distance)
             return
         }
         if (distance > 0 && this.tick - this.progress.since > PROGRESS_WINDOW) {
             this.penalize(this.executor.edge)
-            this.progress = { best: Infinity, since: this.tick }
+            this.startProgress(Infinity)
             this.goal = -1
         }
+    }
+
+    startProgress(best: number) {
+        this.progress.best = best
+        this.progress.since = this.tick
     }
 
     updateItemMemory() {

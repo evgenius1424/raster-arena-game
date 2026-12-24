@@ -39,6 +39,7 @@ npm run bots:ladder -w @game/client          # how the bot levels score against 
 npm run glows:bake -w @game/client           # after a theme's opening screen changes (loader)
 npm run guide:shoot -w @game/client coral    # after a theme is added or redrawn
 npm run bench -w @game/client                # rendering cost
+npm run gc -w @game/client                   # garbage per frame, pauses and late frames in a match
 scripts/update-vps.sh                        # deploy the server from main
 ```
 
@@ -51,6 +52,7 @@ scripts/update-vps.sh                        # deploy the server from main
 - Baked nav graphs replay exact movement. If `movement_matches_the_paths_baked_into_the_nav_graphs` fails, movement changed: rebake, then update its digest.
 - Bots never write player state. They fill an `InputFrame`, like a human.
 - Art and sound never change the simulation. Visual randomness comes from `render/random.ts`, not `core/random.ts`.
+- Code that runs every frame or tick creates no objects: reuse buffers, loop by index, and pass objects instead of fractions. Check it with `npm run gc -w @game/client`.
 - Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.
 - No comments that restate code. Public functions and constants first, helpers last.
 - Design notes and plans live in [GitHub issues](https://github.com/evgenius1424/raster-arena-game/issues?q=label%3Adocumentation), not in the repo.

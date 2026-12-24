@@ -102,19 +102,19 @@ function createProjectile() {
 }
 
 function readProjectile(row: Float64Array, at: number, round: number) {
-    const id = row[at]
+    const id = row[at] | 0
     const index = indexOf(id)
     const proj =
         index >= 0
             ? state.projectiles[index]
-            : Projectiles.create(PROJECTILE_KINDS[row[at + 1]], 0, 0, 0, 0, row[at + 8], id)
+            : Projectiles.create(PROJECTILE_KINDS[row[at + 1]], 0, 0, 0, 0, row[at + 8] | 0, id)
     proj.x = row[at + 2]
     proj.y = row[at + 3]
     proj.prevX = row[at + 4]
     proj.prevY = row[at + 5]
     proj.velocityX = row[at + 6]
     proj.velocityY = row[at + 7]
-    proj.age = row[at + 9]
+    proj.age = row[at + 9] | 0
     proj.round = round
 }
 

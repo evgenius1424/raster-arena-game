@@ -129,7 +129,7 @@ export const Map = {
             const active = row[base + i] === 0
             const changed = item.active !== active
             item.active = active
-            item.respawnTimer = row[base + i]
+            item.respawnTimer = row[base + i] | 0
             if (changed) onChange?.(item)
         }
     },

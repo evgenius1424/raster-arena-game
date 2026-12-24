@@ -373,7 +373,10 @@ function findNodes(graph: NavGraph, rollout: Rollout) {
                 continue
             const id = graph.nodes.length
             const lava = Map.getTile(col, row - 1) === Tile.LAVA
-            graph.nodes.push({ id, col, row, x, y, crouch, lava })
+            const node = { id, col, row, x: 0.5, y: 0.5, crouch, lava }
+            node.x = x
+            node.y = y
+            graph.nodes.push(node)
             graph.nodeAt[row * graph.cols + col] = id
         }
     }

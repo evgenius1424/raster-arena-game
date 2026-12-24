@@ -12,18 +12,20 @@ const HALF_PI = Math.PI / 2
 export { KeyBit }
 
 export function createInputFrame() {
-    return {
+    const frame = {
         up: false,
         down: false,
         left: false,
         right: false,
         lookLeft: false,
         lookRight: false,
-        pitchDelta: 0,
+        pitchDelta: 0.5,
         fire: false,
         weaponSwitch: -1,
         weaponScroll: 0,
     }
+    frame.pitchDelta = 0
+    return frame
 }
 
 export function clearInputFrame(frame: InputFrame) {

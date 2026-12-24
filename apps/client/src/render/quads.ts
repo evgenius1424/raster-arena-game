@@ -85,8 +85,13 @@ export class Quads extends RenderContainer {
             data: this.floats,
             usage: BufferUsage.VERTEX | BufferUsage.COPY_DST,
         })
-        const { indices, state } = shared
+        const { state } = shared
         const buffer = this.buffer
+        // Pixi destroys a geometry's index buffer with it, so no two layers can share one.
+        const indexBuffer = new Buffer({
+            data: shared.indices.subarray(0, this.capacity * 6),
+            usage: BufferUsage.INDEX | BufferUsage.COPY_DST | BufferUsage.STATIC,
+        })
         const stride = WORDS * 4
         this.geometry = new Geometry({
             attributes: {
@@ -94,7 +99,7 @@ export class Quads extends RenderContainer {
                 aUV: { buffer, format: 'float32x2', stride, offset: 8 },
                 aColor: { buffer, format: 'unorm8x4', stride, offset: 16 },
             },
-            indexBuffer: indices,
+            indexBuffer,
         })
         this.call = {
             geometry: this.geometry,
@@ -253,9 +258,6 @@ function createShared() {
     return {
         transform,
         state,
-        indices: new Buffer({
-            data: indices,
-            usage: BufferUsage.INDEX | BufferUsage.COPY_DST | BufferUsage.STATIC,
-        }),
+        indices,
     }
 }

@@ -4,6 +4,8 @@ import { DEFAULT_SKIN } from '../core/outfits'
 import { createInputFrame } from './input'
 
 const CORRECTION_KEPT_PER_MS = 0.99
+// A field that starts whole and turns into a fraction makes V8 rebuild its object and drop fast code.
+const FRACTION = 0.5
 
 let nextPlayerId = 1
 
@@ -12,14 +14,14 @@ export class Player {
     skin = DEFAULT_SKIN
     look = 0
 
-    x = 0
-    y = 0
-    prevX = 0
-    prevY = 0
-    visualCorrectionX = 0
-    visualCorrectionY = 0
-    velocityX = 0
-    velocityY = 0
+    x = FRACTION
+    y = FRACTION
+    prevX = FRACTION
+    prevY = FRACTION
+    visualCorrectionX = FRACTION
+    visualCorrectionY = FRACTION
+    velocityX = FRACTION
+    velocityY = FRACTION
 
     keyUp = false
     keyDown = false
@@ -28,7 +30,7 @@ export class Player {
     crouch = false
 
     doublejumpCountdown = 0
-    speedJump = 0
+    speedJump = FRACTION
 
     cacheOnGround = false
 
@@ -38,8 +40,8 @@ export class Player {
     respawnTimer = 0
     spawnProtection = 0
 
-    aimAngle = 0
-    prevAimAngle = 0
+    aimAngle = FRACTION
+    prevAimAngle = FRACTION
     facingLeft = false
     weapons = PhysicsConstants.DEFAULT_AMMO.map((ammo) => ammo !== 0)
     ammo = createAmmoArray()
@@ -49,6 +51,13 @@ export class Player {
 
     boosted = false
     boostTimer = 0
+
+    constructor() {
+        this.x = this.y = this.prevX = this.prevY = 0
+        this.visualCorrectionX = this.visualCorrectionY = 0
+        this.velocityX = this.velocityY = this.speedJump = 0
+        this.aimAngle = this.prevAimAngle = 0
+    }
 
     isOnGround() {
         return this.cacheOnGround

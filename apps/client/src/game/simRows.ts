@@ -49,7 +49,7 @@ const damage = {
     type: 'damage' as const,
     attacker_id: 0,
     target_id: 0,
-    amount: 0,
+    amount: 0.5,
     killed: false,
 }
 
@@ -61,15 +61,16 @@ export function readEvents(rows: SimRows, read: EventReader) {
     for (let i = 0; i < count; i++) read(eventAt(wasmMemory().f64, base + i * EVENT_STRIDE))
 }
 
+// `| 0` keeps ids whole for V8. One object with a fractional `id` slows every object that starts with one.
 function eventAt(row: Float64Array, at: number): SimEvent {
     switch (row[at]) {
         case 0:
-            weaponFired.player_id = row[at + 1]
-            weaponFired.weapon_id = row[at + 2]
+            weaponFired.player_id = row[at + 1] | 0
+            weaponFired.weapon_id = row[at + 2] | 0
             return weaponFired
         case 1:
-            projectileSpawn.owner_id = row[at + 1]
-            projectileSpawn.id = row[at + 2]
+            projectileSpawn.owner_id = row[at + 1] | 0
+            projectileSpawn.id = row[at + 2] | 0
             projectileSpawn.kind = PROJECTILE_KINDS[row[at + 3]]
             projectileSpawn.x = row[at + 4]
             projectileSpawn.y = row[at + 5]
@@ -81,25 +82,25 @@ function eventAt(row: Float64Array, at: number): SimEvent {
         case 3:
             return readBeam(shaft, row, at)
         case 4:
-            bulletImpact.player_id = row[at + 1]
+            bulletImpact.player_id = row[at + 1] | 0
             bulletImpact.x = row[at + 2]
             bulletImpact.y = row[at + 3]
             bulletImpact.radius = row[at + 4]
             return bulletImpact
         case 5:
-            gauntlet.player_id = row[at + 1]
+            gauntlet.player_id = row[at + 1] | 0
             gauntlet.x = row[at + 2]
             gauntlet.y = row[at + 3]
             return gauntlet
         case 6:
-            explosion.id = row[at + 2]
+            explosion.id = row[at + 2] | 0
             explosion.kind = PROJECTILE_KINDS[row[at + 3]]
             explosion.x = row[at + 4]
             explosion.y = row[at + 5]
             return explosion
         default:
-            damage.attacker_id = row[at + 1]
-            damage.target_id = row[at + 2]
+            damage.attacker_id = row[at + 1] | 0
+            damage.target_id = row[at + 2] | 0
             damage.amount = row[at + 3]
             damage.killed = row[at + 4] !== 0
             return damage
@@ -107,7 +108,7 @@ function eventAt(row: Float64Array, at: number): SimEvent {
 }
 
 function readBeam(out: ReturnType<typeof beam>, row: Float64Array, at: number) {
-    out.player_id = row[at + 1]
+    out.player_id = row[at + 1] | 0
     out.start_x = row[at + 2]
     out.start_y = row[at + 3]
     out.end_x = row[at + 4]
