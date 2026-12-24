@@ -36,12 +36,13 @@ pub fn encode_turns<'a>(
     first_tick: u32,
     turns: impl IntoIterator<Item = (&'a Turn, u32)>,
     size_limit: usize,
-) -> Vec<u8> {
+) -> (Vec<u8>, u32) {
     let mut out = vec![MSG_TURNS];
     out.extend_from_slice(&first_tick.to_le_bytes());
     out.extend_from_slice(&[0; 4]);
     let header = out.len();
     let mut aims = Vec::new();
+    let mut count = 0;
     for (turn, consumed) in turns {
         let start = out.len();
         write_turn(&mut out, turn, &mut aims);
@@ -50,8 +51,9 @@ pub fn encode_turns<'a>(
             break;
         }
         out[CONSUMED_AT..header].copy_from_slice(&consumed.to_le_bytes());
+        count += 1;
     }
-    out
+    (out, count)
 }
 
 pub fn decode_inputs(bytes: &[u8]) -> Result<InputPacket, DecodeError> {
@@ -137,7 +139,7 @@ fn read_turn(reader: &mut Reader<'_>, aims: &mut Vec<Option<u16>>) -> Result<Tur
 fn write_input(out: &mut Vec<u8>, input: &PlayerInput, last_aim: &mut Option<u16>) {
     let aim = aim_to_steps(input.aim_angle);
     let aim_moved = *last_aim != Some(aim);
-    let choice = input.weapon_switch.is_some() || input.weapon_scroll != 0;
+    let choice = input.chooses();
     let flags = [
         (input.key_up, KEY_UP),
         (input.key_down, KEY_DOWN),
@@ -297,10 +299,14 @@ mod tests {
         };
         let turns: Vec<Turn> = (0..5).map(turn).collect();
         let numbered = || turns.iter().zip(100..);
-        let all = decode_turns(&encode_turns(40, numbered(), 1000)).unwrap();
+        let (bytes, count) = encode_turns(40, numbered(), 1000);
+        assert_eq!(count, 5);
+        let all = decode_turns(&bytes).unwrap();
         assert_eq!((all.first_tick, all.consumed), (40, 104));
         assert_eq!(all.turns, turns);
-        let some = decode_turns(&encode_turns(40, numbered(), 16)).unwrap();
+        let (bytes, count) = encode_turns(40, numbered(), 16);
+        assert_eq!(count, 2);
+        let some = decode_turns(&bytes).unwrap();
         assert_eq!(some.turns, turns[..2]);
         assert_eq!(some.consumed, 101);
     }
@@ -312,7 +318,7 @@ mod tests {
             inputs: vec![PlayerInput::default()],
             checksum: Some(1),
         };
-        let bytes = encode_turns(1, [(&turn, 1)], 1000);
+        let (bytes, _) = encode_turns(1, [(&turn, 1)], 1000);
         for len in (0..9).chain(10..bytes.len()) {
             assert!(decode_turns(&bytes[..len]).is_err(), "{len}");
         }

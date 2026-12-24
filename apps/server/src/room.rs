@@ -113,6 +113,16 @@ impl RoomHandle {
     }
 
     #[cfg(test)]
+    pub fn closing_on_first_command() -> Arc<Self> {
+        let (tx, mut rx) = mpsc::channel(1);
+        tokio::spawn(async move { rx.recv().await.is_some() });
+        Arc::new(Self {
+            id: RoomId::from("closing"),
+            tx,
+        })
+    }
+
+    #[cfg(test)]
     pub async fn contains_player(&self, player_id: PlayerId) -> bool {
         let (response_tx, response_rx) = oneshot::channel();
         if self

@@ -106,6 +106,10 @@ impl PlayerInput {
         }
     }
 
+    pub fn chooses(self) -> bool {
+        self.weapon_switch.is_some() || self.weapon_scroll != 0
+    }
+
     pub fn held(self) -> Self {
         Self {
             weapon_switch: None,

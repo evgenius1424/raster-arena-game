@@ -16,3 +16,6 @@ rand = { version = "0.8", default-features = false }
 rand_chacha = "0.3"
 serde = { version = "1", features = ["derive"] }
 smallvec = "1"
+
+[dev-dependencies]
+state_graph = { path = "../state_graph" }

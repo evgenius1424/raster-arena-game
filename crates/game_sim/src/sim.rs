@@ -55,6 +55,7 @@ pub struct SimState {
     game: Match,
 }
 
+#[derive(Clone)]
 pub struct Sim {
     config: SimConfig,
     map: GameMap,

@@ -56,9 +56,9 @@ pub struct Match {
     version: u64,
     reset_pending: bool,
     round: u32,
-    team_rounds: [u32; 3],
+    team_scores: [i32; 3],
     eliminated: Vec<u64>,
-    round_check_pending: bool,
+    check_pending: bool,
 }
 
 impl Outfit {
@@ -95,9 +95,9 @@ impl Match {
             version: 1,
             reset_pending: false,
             round: 0,
-            team_rounds: [0; 3],
+            team_scores: [0; 3],
             eliminated: Vec::new(),
-            round_check_pending: false,
+            check_pending: false,
         };
         game.restart(now_ms);
         game
@@ -189,7 +189,7 @@ impl Match {
         self.winner = None;
         self.round = 0;
         self.eliminated.clear();
-        self.round_check_pending = false;
+        self.check_pending = false;
         self.warmup_since_ms = None;
         self.zero_scores();
         self.clear_ready();
@@ -250,9 +250,7 @@ impl Match {
         self.eliminated.retain(|other| *other != id);
         if self.entries.len() != before {
             self.touch();
-            if self.rules().rounds && self.scoring() {
-                self.round_check_pending = true;
-            }
+            self.check_pending |= self.scoring();
         }
     }
 
@@ -294,27 +292,21 @@ impl Match {
         if let Some(entry) = self.entry_mut(victim) {
             entry.deaths += 1;
         }
-        let attacker = attacker.filter(|id| *id != victim && self.entry(*id).is_some());
-        match attacker {
-            Some(id) => {
-                let teams = self.recipe.mode.teams();
-                if let Some(entry) = self.entry_mut(id) {
-                    let friendly = teams && Some(entry.team) == victim_team;
-                    entry.frags += if friendly { -1 } else { 1 };
-                }
-            }
-            None => {
-                if let Some(entry) = self.entry_mut(victim) {
-                    entry.frags -= 1;
-                }
-            }
+        let payer = attacker.unwrap_or(victim);
+        let teams = self.recipe.mode.teams();
+        if let Some(entry) = self.entry_mut(payer) {
+            let friendly = teams && Some(entry.team) == victim_team;
+            let points = if payer == victim || friendly { -1 } else { 1 };
+            entry.frags += points;
+            let team = entry.team;
+            self.team_scores[team as usize] += points;
         }
         if self.rules().rounds && !self.eliminated.contains(&victim) {
             self.eliminated.push(victim);
         }
         self.touch();
         if self.rules().rounds {
-            self.round_check_pending = true;
+            self.check_pending = true;
         } else {
             self.check_score_end();
         }
@@ -323,15 +315,19 @@ impl Match {
 
     pub fn step(&mut self, now_ms: u64) {
         self.now_ms = now_ms;
-        if std::mem::take(&mut self.round_check_pending) && self.scoring() {
-            self.check_round_end();
-        }
         let enough = self.has_opponents();
+        if std::mem::take(&mut self.check_pending) && self.scoring() {
+            if self.rules().rounds {
+                self.check_round_end();
+            } else if self.phase == Phase::Overtime && enough {
+                self.check_score_end();
+            }
+        }
         match self.phase {
             Phase::Warmup => self.step_warmup(enough),
             Phase::Countdown => {
                 if !enough {
-                    self.enter(Phase::Warmup);
+                    self.restart(now_ms);
                 } else if self.elapsed_ms() >= self.recipe.countdown_ms {
                     if self.round == 0 {
                         self.zero_scores();
@@ -363,7 +359,7 @@ impl Match {
                 if !enough {
                     self.restart(now_ms);
                 } else if self.elapsed_ms() >= self.recipe.overtime_cap_ms {
-                    self.finish(Winner::Draw);
+                    self.finish(self.leader());
                 }
             }
             Phase::Ended => {
@@ -383,14 +379,7 @@ impl Match {
     }
 
     pub fn team_score(&self, team: u8) -> i32 {
-        if self.rules().rounds {
-            return self.team_rounds.get(team as usize).copied().unwrap_or(0) as i32;
-        }
-        self.entries
-            .iter()
-            .filter(|entry| entry.team == team)
-            .map(|entry| entry.frags)
-            .sum()
+        self.team_scores.get(team as usize).copied().unwrap_or(0)
     }
 
     pub fn score_of(&self, entry: &Entry) -> i32 {
@@ -482,35 +471,15 @@ impl Match {
     }
 
     fn check_round_end(&mut self) {
-        let alive: Vec<&Entry> = self
+        let eliminated = &self.eliminated;
+        let mut alive = self
             .entries
-            .iter()
-            .filter(|entry| !self.eliminated.contains(&entry.id))
-            .collect();
-        let round_winner = if self.recipe.mode.teams() {
-            let red = alive.iter().any(|entry| entry.team == 1);
-            let blue = alive.iter().any(|entry| entry.team == 2);
-            match (red, blue) {
-                (true, true) => return,
-                (true, false) => Winner::Team(1),
-                (false, true) => Winner::Team(2),
-                (false, false) => Winner::Draw,
-            }
-        } else {
-            match alive.as_slice() {
-                [] => Winner::Draw,
-                [last] => Winner::Player(last.id),
-                _ => return,
-            }
-        };
-        match round_winner {
-            Winner::Team(team) => self.team_rounds[team as usize] += 1,
-            Winner::Player(id) => {
-                if let Some(entry) = self.entry_mut(id) {
-                    entry.rounds += 1;
-                }
-            }
-            Winner::Draw => {}
+            .iter_mut()
+            .filter(|entry| !eliminated.contains(&entry.id));
+        match (alive.next(), alive.next()) {
+            (Some(_), Some(_)) => return,
+            (Some(last), None) => last.rounds += 1,
+            _ => {}
         }
         let before = self.phase;
         self.check_score_end();
@@ -558,7 +527,7 @@ impl Match {
             entry.shots = 0;
             entry.hits = 0;
         }
-        self.team_rounds = [0; 3];
+        self.team_scores = [0; 3];
     }
 
     fn clear_ready(&mut self) {
@@ -600,5 +569,7 @@ impl Match {
     }
 }
 
+#[cfg(test)]
+mod model;
 #[cfg(test)]
 mod tests;

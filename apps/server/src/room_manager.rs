@@ -95,6 +95,30 @@ impl RoomManager {
         Ok(room)
     }
 
+    pub async fn enter(
+        &self,
+        player_id: PlayerId,
+        card: &PlayerCard,
+        config: &RoomConfig,
+        map: &GameMap,
+        links: &Links,
+    ) -> Result<Arc<RoomHandle>, String> {
+        loop {
+            let room = self
+                .get_or_create_room(config.clone(), map.clone())
+                .await
+                .map_err(|err| err.to_string())?;
+            match self
+                .join_room(player_id, card.clone(), &room, links.clone())
+                .await
+            {
+                Ok(()) => return Ok(room),
+                Err(JoinError::RoomClosing) => tokio::task::yield_now().await,
+                Err(err) => return Err(err.reason().to_string()),
+            }
+        }
+    }
+
     pub async fn join_room(
         &self,
         player_id: PlayerId,
@@ -151,7 +175,7 @@ mod tests {
     use std::sync::atomic::Ordering;
 
     use super::RoomManager;
-    use crate::room::{Links, PlayerCard, PlayerId, RoomConfig};
+    use crate::room::{Links, PlayerCard, PlayerId, RoomConfig, RoomHandle};
     use game_sim::GameMap;
 
     fn map() -> GameMap {
@@ -273,6 +297,29 @@ mod tests {
             .await
             .is_ok());
         assert_eq!(manager.current_players().await, 1);
+    }
+
+    #[tokio::test]
+    async fn a_join_that_meets_a_closing_room_lands_in_a_new_one() {
+        let manager = RoomManager::new(50, 8);
+        let closing = RoomHandle::closing_on_first_command();
+        manager
+            .names
+            .write()
+            .await
+            .insert("eta".to_string(), closing.id().clone());
+        manager
+            .rooms
+            .write()
+            .await
+            .insert(closing.id().clone(), Arc::clone(&closing));
+        let (tx, _rx) = links();
+        let room = manager
+            .enter(PlayerId(1), &card("p1"), &config("eta", 8), &map(), &tx)
+            .await
+            .expect("a new room");
+        assert_ne!(room.id(), closing.id());
+        assert!(room.contains_player(PlayerId(1)).await);
     }
 
     #[tokio::test]

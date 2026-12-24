@@ -17,6 +17,7 @@ const SAME_SHOT_TICKS: u64 = 10;
 const SAME_BLAST_DISTANCE: f32 = 48.0;
 const TELEPORT_DISTANCE: f32 = 120.0;
 
+#[derive(Clone)]
 pub struct Replica {
     me: PlayerId,
     confirmed: Sim,
@@ -162,6 +163,11 @@ impl Replica {
 
     pub fn take_corrections(&mut self) -> Vec<Correction> {
         std::mem::take(&mut self.corrections)
+    }
+
+    #[cfg(test)]
+    pub fn is_synced(&self) -> bool {
+        self.synced
     }
 
     #[cfg(test)]
