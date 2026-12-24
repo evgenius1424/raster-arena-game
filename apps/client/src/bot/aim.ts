@@ -1,19 +1,28 @@
+import type { BotParams } from './params'
+import type { Rng } from '../core/random'
+
 const MIN_DURATION = 2
 const MAX_DURATION = 16
 
+interface Flick {
+    amplitude: number
+    duration: number
+    tick: number
+}
+
 export class AimMotor {
-    constructor(random) {
-        this.random = random
-        this.move = null
-        this.dwell = 0
-    }
+    params!: BotParams
+    private move: Flick | null = null
+    private dwell = 0
+
+    constructor(private readonly random: Rng) {}
 
     reset() {
         this.move = null
         this.dwell = 0
     }
 
-    step(pitch, targetPitch, targetSpeed) {
+    step(pitch: number, targetPitch: number, targetSpeed: number) {
         const p = this.params
         let delta = targetSpeed * p.trackingGain
         const error = targetPitch - pitch
@@ -39,7 +48,7 @@ export class AimMotor {
         return clamp(delta, -p.aimMaxSpeed, p.aimMaxSpeed)
     }
 
-    plan(error) {
+    plan(error: number): Flick {
         const p = this.params
         const size = Math.abs(error)
         const gain =
@@ -51,17 +60,17 @@ export class AimMotor {
     }
 }
 
-export function gaussian(random) {
+export function gaussian(random: Rng) {
     const u = Math.max(1e-9, random())
     const v = random()
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v)
 }
 
-function minimumJerk(t) {
+function minimumJerk(t: number) {
     const x = clamp(t, 0, 1)
     return x * x * x * (10 - 15 * x + 6 * x * x)
 }
 
-function clamp(v, min, max) {
+function clamp(v: number, min: number, max: number) {
     return v < min ? min : v > max ? max : v
 }

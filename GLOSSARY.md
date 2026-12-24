@@ -8,9 +8,9 @@ Paths starting with `src/` are inside `apps/client/`.
 
 | Term           | Means                                                                                                                                              | Where                                                                      | _Not_             |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------- |
-| **Map**        | A text grid of tiles, spawns and items                                                                                                             | `apps/client/public/maps`, `src/game/map.js`, `crates/game_sim/src/map.rs` | level             |
+| **Map**        | A text grid of tiles, spawns and items                                                                                                             | `apps/client/public/maps`, `src/game/map.ts`, `crates/game_sim/src/map.rs` | level             |
 | **Tile**       | One 32×16 px grid cell. It is **solid** or open                                                                                                    | `crates/physics_core/src/tilemap.rs`                                       | brick, block      |
-| **Terrain**    | Tiles that act on a player: jump pads, lava, teleporters                                                                                           | `src/game/terrain.js`, `src/render/terrain.js`, `src/themes/terrain.ts`    | hazard            |
+| **Terrain**    | Tiles that act on a player: jump pads, lava, teleporters                                                                                           | `src/game/terrain.ts`, `src/render/terrain.ts`, `src/themes/terrain.ts`    | hazard            |
 | **Jump pad**   | A tile (`^`) that throws a player about 13 rows up                                                                                                 | `crates/physics_core/src/movement.rs`                                      | bouncer, launcher |
 | **Lava**       | A liquid tile (`~`) that burns. Each theme draws its own: metal, brew, live water, ice water, embers, a river of fire, hot cheese, a volcanic vent | `burn_players` in `crates/game_sim/src/sim.rs`                             | acid, water       |
 | **Teleporter** | An entrance (`u`, `v`) and its one-way exit (`U`, `V`). Speed is kept                                                                              | `crates/physics_core/src/movement.rs`                                      |                   |
@@ -19,32 +19,32 @@ Paths starting with `src/` are inside `apps/client/`.
 | **Pickup**     | The event of a player taking an item                                                                                                               | `crates/game_sim/src/game.rs`                                              |                   |
 | **Boost**      | The timed damage multiplier item                                                                                                                   | `crates/physics_core/src/constants.rs`                                     | quad, power       |
 | **Tick**       | One 20 ms simulation step, 50 per second                                                                                                           | `crates/physics_core/src/constants.rs`                                     | frame             |
-| **Frame**      | One drawn picture, at the display's rate                                                                                                           | `src/render/index.js`                                                      | tick              |
+| **Frame**      | One drawn picture, at the display's rate                                                                                                           | `src/render/index.ts`                                                      | tick              |
 
 ## Players and combat
 
 | Term           | Means                                                        | Where                                                              | _Not_            |
 | -------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ | ---------------- |
-| **Player**     | Anyone in a match, human or bot                              | `src/game/player.js`, `crates/physics_core/src/types.rs`           | character, model |
-| **Bot**        | A computer player that only presses keys, like a human       | `src/bot/bot.js`                                                   |                  |
-| **Autopilot**  | A bot brain driving the local player                         | `src/app/main.js`                                                  | autobot          |
+| **Player**     | Anyone in a match, human or bot                              | `src/game/player.ts`, `crates/physics_core/src/types.rs`           | character, model |
+| **Bot**        | A computer player that only presses keys, like a human       | `src/bot/bot.ts`                                                   |                  |
+| **Autopilot**  | A bot brain driving the local player                         | `src/app/main.ts`                                                  | autobot          |
 | **Name**       | What others call a player. They can change it mid-match      | `src/core/playerName.ts`, `Sim::rename`                            | nickname         |
-| **Name tag**   | The name drawn above a player                                | `src/render/nameTags.js`                                           | label            |
-| **Skin**       | A player's colours. In team modes, the team's                | `src/core/outfits.js`                                              | model            |
+| **Name tag**   | The name drawn above a player                                | `src/render/nameTags.ts`                                           | label            |
+| **Skin**       | A player's colours. In team modes, the team's                | `src/core/outfits.ts`                                              | model            |
 | **Look**       | The figure a player wears, 0 to 3. It never changes physics  | `src/themes/*/looks.ts`                                            | class, model     |
-| **Outfit**     | A look and a colour. What a player leaves open is automatic  | `src/core/outfits.js`, `Outfit` in `crates/match_rules/src/lib.rs` | loadout          |
-| **Input**      | Raw keyboard and mouse state                                 | `src/core/input.js`                                                |                  |
-| **InputFrame** | What a human or bot asks for in one tick                     | `src/game/input.js`                                                | command          |
-| **Facing**     | Left or right: the run key, else the glide. Hits never turn  | `next_facing` in `crates/game_sim/src/sim.rs`, `src/game/input.js` |                  |
-| **Pitch**      | Aim up or down, relative to where the player faces           | `src/game/input.js`                                                |                  |
-| **Aim angle**  | World-space firing direction, from pitch and facing          | `src/game/player.js`                                               |                  |
-| **Projectile** | A flying shot: rocket, grenade, plasma or bfg                | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.js` | bullet, missile  |
+| **Outfit**     | A look and a colour. What a player leaves open is automatic  | `src/core/outfits.ts`, `Outfit` in `crates/match_rules/src/lib.rs` | loadout          |
+| **Input**      | Raw keyboard and mouse state                                 | `src/core/input.ts`                                                |                  |
+| **InputFrame** | What a human or bot asks for in one tick                     | `src/game/input.ts`                                                | command          |
+| **Facing**     | Left or right: the run key, else the glide. Hits never turn  | `next_facing` in `crates/game_sim/src/sim.rs`, `src/game/input.ts` |                  |
+| **Pitch**      | Aim up or down, relative to where the player faces           | `src/game/input.ts`                                                |                  |
+| **Aim angle**  | World-space firing direction, from pitch and facing          | `src/game/player.ts`                                               |                  |
+| **Projectile** | A flying shot: rocket, grenade, plasma or bfg                | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.ts` | bullet, missile  |
 | **Hitscan**    | A shot that lands instantly                                  | `crates/physics_core/src/weapon.rs`                                |                  |
-| **Beam**       | The `shaft` shot, redrawn each frame from the weapon's tip   | `src/render/effects.js`                                            | ray              |
+| **Beam**       | The `shaft` shot, redrawn each frame from the weapon's tip   | `src/render/effects.ts`                                            | ray              |
 | **Splash**     | Area damage around an explosion                              | `crates/physics_core/src/explosion.rs`                             |                  |
 | **Contacts**   | Which surfaces a player touches: floor, ceiling, low ceiling | `crates/physics_core/src/movement.rs`                              | collision flags  |
 | **Knockback**  | Velocity added by a hit or explosion                         | `crates/physics_core/src/explosion.rs`                             | push             |
-| **Kill**       | The event: a victim, an attacker and a weapon                | `src/game/match.js`                                                |                  |
+| **Kill**       | The event: a victim, an attacker and a weapon                | `src/game/match.ts`                                                |                  |
 | **Frag**       | The score unit. A suicide or team kill costs one             | `crates/match_rules/src/lib.rs`                                    | point            |
 
 ## Weapons
@@ -63,13 +63,13 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   | Tinsel        | Foxfire     | Lantern          | Theremin   | Speech    | Cooler         | Eel           |
 | 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   | North Star    | Dragon      | Firebird         | 1812       | Cake      | Last Shot      | Kraken        |
 
-`src/core/weaponId.js` and `WeaponId` in `crates/game_sim/src/game.rs` hold the ids.
+`src/core/weaponId.ts` and `WeaponId` in `crates/game_sim/src/game.rs` hold the ids.
 
 ## Matches
 
 | Term            | Means                                                            | Where                                                | _Not_              |
 | --------------- | ---------------------------------------------------------------- | ---------------------------------------------------- | ------------------ |
-| **Match**       | One contest: phases, scores, teams, winner                       | `crates/match_rules/src/lib.rs`, `src/game/match.js` | game, session      |
+| **Match**       | One contest: phases, scores, teams, winner                       | `crates/match_rules/src/lib.rs`, `src/game/match.ts` | game, session      |
 | **Mode**        | `practice`, `ffa`, `duel`, `team`, `rail`, `arena`               | `crates/match_rules/src/recipe.rs`                   | game type, `lance` |
 | **Recipe**      | A mode plus its limits and phase lengths                         | `crates/match_rules/src/recipe.rs`                   | config, settings   |
 | **Rules**       | What a mode allows: loadout, instakill, pickups, rounds          | `crates/match_rules/src/recipe.rs`                   |                    |
@@ -82,30 +82,30 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 | Term          | Means                                                                                     | Where                                                         | _Not_                |
 | ------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------- |
-| **Room**      | The place friends meet, named by a code                                                   | `src/app/roomControl.js`, `apps/server/src/room.rs`           | lobby                |
-| **Transport** | Where the match runs: `server` or `p2p`                                                   | `src/net/transport.js`                                        | lobby, connection    |
-| **Server**    | The Rust process that runs rooms                                                          | `apps/server`, `src/net/serverUrl.js`                         | backend              |
-| **LAN match** | A server room that one computer serves to its own network                                 | `scripts/lan.mjs`                                             | local host           |
+| **Room**      | The place friends meet, named by a code                                                   | `src/app/roomControl.ts`, `apps/server/src/room.rs`           | lobby                |
+| **Transport** | Where the match runs: `server` or `p2p`                                                   | `src/net/transport.ts`                                        | lobby, connection    |
+| **Server**    | The Rust process that runs rooms                                                          | `apps/server`, `src/net/serverUrl.ts`                         | backend              |
+| **LAN match** | A server room that one computer serves to its own network                                 | `scripts/lan.ts`                                              | local host           |
 | **Host**      | The browser that runs a `p2p` match                                                       | `crates/game_sim/src/host.rs`, `src/net/host`                 | owner                |
-| **Guest**     | A player joined to a host                                                                 | `src/net/p2p/room.js`                                         | client               |
-| **Member**    | A player in a server room                                                                 | `src/net/p2p/room.js`                                         |                      |
+| **Guest**     | A player joined to a host                                                                 | `src/net/p2p/room.ts`                                         | client               |
+| **Member**    | A player in a server room                                                                 | `src/net/p2p/room.ts`                                         |                      |
 | **Owner**     | The first player still in the room. Only they set the recipe                              | `crates/game_sim/src/host.rs`                                 | admin, host          |
 | **Peer**      | One connection, as seen by the host                                                       | `crates/game_sim/src/host.rs`                                 |                      |
-| **Signaling** | Swapping WebRTC offers before a connection exists                                         | `src/net/p2p/signaling.js`                                    |                      |
+| **Signaling** | Swapping WebRTC offers before a connection exists                                         | `src/net/p2p/signaling.ts`                                    |                      |
 | **Snapshot**  | The world state sent after a tick                                                         | `crates/game_sim/src/snapshot.rs`                             | update, state        |
-| **Playback**  | Drawing remote players slightly in the past, between two snapshots                        | `src/net/playback.js`                                         | interpolation buffer |
-| **Sim**       | The only copy of the rules. Runs offline, in a host's browser and in the server           | `crates/game_sim/src/sim.rs`, `src/game/sim.js`               | world, engine        |
-| **Sim event** | Something the sim did in a tick: a shot, hit, explosion or kill. Drives sound and effects | `crates/binary_protocol/src/types.rs`, `src/app/simEvents.js` | server event         |
+| **Playback**  | Drawing remote players slightly in the past, between two snapshots                        | `src/net/playback.ts`                                         | interpolation buffer |
+| **Sim**       | The only copy of the rules. Runs offline, in a host's browser and in the server           | `crates/game_sim/src/sim.rs`, `src/game/sim.ts`               | world, engine        |
+| **Sim event** | Something the sim did in a tick: a shot, hit, explosion or kill. Drives sound and effects | `crates/binary_protocol/src/types.rs`, `src/app/simEvents.ts` | server event         |
 
 ## Bots
 
-| Term          | Means                                                                                                | Where                                              | _Not_             |
-| ------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ----------------- |
-| **Bot level** | How well a bot plays: `potato`, `rookie`, `regular`, `veteran`, `nightmare`. Its name starts with it | `src/bot/levels.ts`                                | difficulty, skill |
-| **Nav graph** | Where a player can stand and how to get between those places                                         | `src/bot/nav/graph.js`                             | waypoints         |
-| **Script**    | The key presses that carry a player along one edge                                                   | `src/bot/nav/climb.js`                             | macro             |
-| **Bake**      | Computing something slow ahead of time: nav graphs, map textures                                     | `apps/client/botlab/bake.mjs`, `src/render/map.js` |                   |
-| **Bot lab**   | Headless matches that test and tune bots                                                             | `apps/client/botlab`                               |                   |
+| Term          | Means                                                                                                | Where                                             | _Not_             |
+| ------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ----------------- |
+| **Bot level** | How well a bot plays: `potato`, `rookie`, `regular`, `veteran`, `nightmare`. Its name starts with it | `src/bot/levels.ts`                               | difficulty, skill |
+| **Nav graph** | Where a player can stand and how to get between those places                                         | `src/bot/nav/graph.ts`                            | waypoints         |
+| **Script**    | The key presses that carry a player along one edge                                                   | `src/bot/nav/climb.ts`                            | macro             |
+| **Bake**      | Computing something slow ahead of time: nav graphs, map textures                                     | `apps/client/botlab/bake.ts`, `src/render/map.ts` |                   |
+| **Bot lab**   | Headless matches that test and tune bots                                                             | `apps/client/botlab`                              |                   |
 
 ## Look and sound
 
@@ -116,28 +116,28 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | **Glow**        | A tiny blurred picture of a theme's opening screen                                                                                                | `src/loader/glows.json`                               |                   |
 | **Placeholder** | Blank copy of a control on the opening screen. Edit with `Title.tsx`                                                                              | `src/loader/loader.html`                              | skeleton          |
 | **Character**   | A theme's body art for one look                                                                                                                   | `src/themes/types.ts`                                 | model, player     |
-| **Rig**         | The jointed sprites that animate a character                                                                                                      | `src/render/rig.js`                                   | skeleton          |
-| **Ragdoll**     | A defeated player’s jointed fall against the map                                                                                                  | `src/render/ragdoll.js`                               |                   |
-| **Prop**        | Hanging art that can swing without affecting play                                                                                                 | `src/render/props.js`                                 |                   |
+| **Rig**         | The jointed sprites that animate a character                                                                                                      | `src/render/rig.ts`                                   | skeleton          |
+| **Ragdoll**     | A defeated player’s jointed fall against the map                                                                                                  | `src/render/ragdoll.ts`                               |                   |
+| **Prop**        | Hanging art that can swing without affecting play                                                                                                 | `src/render/props.ts`                                 |                   |
 | **Open floor**  | First floor below a column’s solid top border                                                                                                     | `src/themes/grid.ts`                                  |                   |
-| **Garland**     | String of lights, paper lanterns or berries that twinkle and go dark after a blast                                                                | `src/render/garland.js`                               |                   |
+| **Garland**     | String of lights, paper lanterns or berries that twinkle and go dark after a blast                                                                | `src/render/garland.ts`                               |                   |
 | **Bulb**        | One light on a garland                                                                                                                            | `src/themes/types.ts`                                 | lamp              |
-| **Large map**   | A map bigger than one screenful. The camera follows the player                                                                                    | `src/render/camera.js`                                |                   |
-| **Scenery**     | Layers behind a large map that move slower than it does                                                                                           | `src/render/scenery.js`, `src/themes/scenery.ts`      | parallax          |
-| **Flyover**     | Art that crosses the sky behind the platforms now and then                                                                                        | `src/render/flyover.js`                               |                   |
-| **Scoreboard**  | A hanging screen in the scenery with the match clock and the top two scores                                                                       | `src/render/scoreboard.js`, `src/game/scoreFace.ts`   | match HUD         |
-| **Stands**      | Seats in the scenery whose fans jump and take photos when someone is fragged. In Coral Crown, fish that dart                                      | `src/render/stands.js`                                | crowd             |
-| **Weather**     | Slow rain, snow, petals, leaves or embers that land on open floors, or bubbles that rise                                                          | `src/render/weather.js`                               |                   |
-| **Bake ahead**  | A worker paints the next themes, and in the demo the next map, before a player asks. It returns plain data and art                                | `src/render/bakeAhead.js`, `src/render/bakeWorker.js` | precache          |
-| **Wipe**        | The sweep from the old picture to the new one on a theme or map change                                                                            | `src/render/wipe.js`                                  | transition        |
-| **Scraps**      | Paper or petals thrown by a theme's explosions                                                                                                    | `src/render/effects.js`                               |                   |
+| **Large map**   | A map bigger than one screenful. The camera follows the player                                                                                    | `src/render/camera.ts`                                |                   |
+| **Scenery**     | Layers behind a large map that move slower than it does                                                                                           | `src/render/scenery.ts`, `src/themes/scenery.ts`      | parallax          |
+| **Flyover**     | Art that crosses the sky behind the platforms now and then                                                                                        | `src/render/flyover.ts`                               |                   |
+| **Scoreboard**  | A hanging screen in the scenery with the match clock and the top two scores                                                                       | `src/render/scoreboard.ts`, `src/game/scoreFace.ts`   | match HUD         |
+| **Stands**      | Seats in the scenery whose fans jump and take photos when someone is fragged. In Coral Crown, fish that dart                                      | `src/render/stands.ts`                                | crowd             |
+| **Weather**     | Slow rain, snow, petals, leaves or embers that land on open floors, or bubbles that rise                                                          | `src/render/weather.ts`                               |                   |
+| **Bake ahead**  | A worker paints the next themes, and in the demo the next map, before a player asks. It returns plain data and art                                | `src/render/bakeAhead.ts`, `src/render/bakeWorker.ts` | precache          |
+| **Wipe**        | The sweep from the old picture to the new one on a theme or map change                                                                            | `src/render/wipe.ts`                                  | transition        |
+| **Scraps**      | Paper or petals thrown by a theme's explosions                                                                                                    | `src/render/effects.ts`                               |                   |
 | **Street**      | Bottom-row floors with a baked city reflection                                                                                                    | `src/themes/noir/map.ts`                              |                   |
-| **Effect**      | A short visual such as sparks, trails or smoke                                                                                                    | `src/render/effects.js`                               |                   |
-| **Quality**     | The `low`, `high` or `ultra` set of effects                                                                                                       | `src/render/quality.js`                               | graphics settings |
+| **Effect**      | A short visual such as sparks, trails or smoke                                                                                                    | `src/render/effects.ts`                               |                   |
+| **Quality**     | The `low`, `high` or `ultra` set of effects                                                                                                       | `src/render/quality.ts`                               | graphics settings |
 | **Preset**      | The data a sound is generated from                                                                                                                | `src/themes/foundry/sound.ts`                         |                   |
 | **Voice**       | One playing or synthesised layer of a sound                                                                                                       | `src/audio/synth.ts`                                  | channel           |
 | **Harmony**     | The chords and recorded instruments a theme plays its sounds with. The chord follows the audio clock                                              | `src/audio/harmony.ts`                                | music, key        |
 | **Bar**         | How long one chord lasts                                                                                                                          | `src/audio/harmony.ts`                                | beat              |
 | **Score**       | The notes one sound plays. Each moves to a pitch in the current chord, unless it is fixed                                                         | `src/audio/score.ts`                                  | melody            |
 | **Lab**         | The page for judging art and sound, `/lab.html`                                                                                                   | `src/lab`                                             | sandbox           |
-| **Demo**        | The live bot fight behind the opening menu                                                                                                        | `src/app/main.js`                                     | attract mode      |
+| **Demo**        | The live bot fight behind the opening menu                                                                                                        | `src/app/main.ts`                                     | attract mode      |

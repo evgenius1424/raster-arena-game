@@ -72,7 +72,7 @@ export class Player {
         if (Math.abs(this.visualCorrectionY) < 0.01) this.visualCorrectionY = 0
     }
 
-    switchWeapon(weaponId) {
+    switchWeapon(weaponId: number) {
         if (weaponId >= 0 && weaponId < PhysicsConstants.WEAPON_COUNT && this.weapons[weaponId]) {
             this.currentWeapon = weaponId
         }

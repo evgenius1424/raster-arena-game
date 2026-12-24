@@ -1,6 +1,7 @@
 import { WeaponId } from '../core/weaponId'
+import type { ItemType } from '../game/map'
 
-export const WEAPON_ITEM_MAP = {
+export const WEAPON_ITEM_MAP: Partial<Record<ItemType, number>> = {
     weapon_machine: WeaponId.MACHINE,
     weapon_shotgun: WeaponId.SHOTGUN,
     weapon_grenade: WeaponId.GRENADE,

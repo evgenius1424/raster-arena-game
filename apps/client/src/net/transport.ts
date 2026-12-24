@@ -1,20 +1,35 @@
 import { getServerUrl } from './serverUrl'
 
 export const SERVER_MAX_PING_MS = 150
-export const TRANSPORTS = ['auto', 'server', 'p2p']
+export const TRANSPORTS = ['auto', 'server', 'p2p'] as const
+
+export type TransportPreference = (typeof TRANSPORTS)[number]
+export type Transport = Exclude<TransportPreference, 'auto'>
+
+export interface Probe {
+    reachable: boolean
+    pingMs: number | null
+    players: number
+    maxPlayers: number
+}
+
+type Health = Partial<Pick<Probe, 'players' | 'maxPlayers'>>
 
 const PROBE_TIMEOUT_MS = 1500
 const PROBE_SAMPLES = 3
 const PREF_KEY = 'ra-transport'
 
-let cachedProbe = null
-let settledProbe = null
+let cachedProbe: Promise<Probe> | null = null
+let settledProbe: Probe | null = null
 
-export function chooseTransport(probe, preference = 'auto') {
+export function chooseTransport(
+    probe: Pick<Probe, 'reachable' | 'pingMs'> | null,
+    preference: TransportPreference = 'auto',
+): Transport {
     const serverUsable = !!probe?.reachable
     if (preference === 'p2p') return 'p2p'
     if (preference === 'server') return serverUsable ? 'server' : 'p2p'
-    return serverUsable && probe.pingMs <= SERVER_MAX_PING_MS ? 'server' : 'p2p'
+    return serverUsable && probe.pingMs! <= SERVER_MAX_PING_MS ? 'server' : 'p2p'
 }
 
 export function probeServer({ force = false, baseUrl = getServerUrl() } = {}) {
@@ -28,16 +43,16 @@ export function lastProbe() {
 
 export function transportPreference() {
     const saved = localStorage.getItem(PREF_KEY)
-    return TRANSPORTS.includes(saved) ? saved : 'auto'
+    return TRANSPORTS.find((transport) => transport === saved) ?? 'auto'
 }
 
-export function saveTransportPreference(value) {
-    if (TRANSPORTS.includes(value)) localStorage.setItem(PREF_KEY, value)
+export function saveTransportPreference(value: TransportPreference) {
+    localStorage.setItem(PREF_KEY, value)
 }
 
-async function runProbe(baseUrl) {
-    const samples = []
-    let health = null
+async function runProbe(baseUrl: string) {
+    const samples: number[] = []
+    let health: Health | null = null
     for (let i = 0; i < PROBE_SAMPLES; i++) {
         const started = performance.now()
         const body = await fetchHealth(baseUrl)
@@ -45,7 +60,7 @@ async function runProbe(baseUrl) {
         health = body
         samples.push(performance.now() - started)
     }
-    const result = health
+    const result: Probe = health
         ? {
               reachable: true,
               pingMs: Math.round(Math.min(...samples)),
@@ -57,7 +72,7 @@ async function runProbe(baseUrl) {
     return result
 }
 
-async function fetchHealth(baseUrl) {
+async function fetchHealth(baseUrl: string): Promise<Health | null> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
     try {

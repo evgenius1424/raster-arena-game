@@ -7,6 +7,7 @@ import {
     refreshRigs,
     updateBotSprites,
     updatePlayerSprite,
+    type Remote,
 } from './sprites'
 import { keepScenes, prepareScene, renderMap, updateItemSprites, warmScene } from './map'
 import { drawWipe, wipe } from './wipe'
@@ -32,12 +33,13 @@ import { drawScenery } from './scenery'
 import { cheer } from './stands'
 import { playTerrainCue } from './terrain'
 import { nameTags, refreshNameTags, updateNameTags } from './nameTags'
+import type { Player } from '../game/player'
 
 export const frameTimings = { players: 0, effects: 0, camera: 0, hud: 0, draw: 0 }
 
 let hud = createHUD()
 const SPECTATE_AFTER_MS = 4500
-let diedAt = null
+let diedAt: number | null = null
 const FPS_KEY = 'dev.fps'
 const fpsMeter = createFpsMeter()
 
@@ -72,11 +74,11 @@ export const Render = {
     playTerrainCue,
 }
 
-function initSprites(player) {
+function initSprites(player: Player) {
     initPlayerSprites(player)
 }
 
-function setHudVisible(visible) {
+function setHudVisible(visible: boolean) {
     hud.container.visible = visible
     aimLine.visible = visible
 }
@@ -95,7 +97,7 @@ function applyTheme() {
     renderMap()
 }
 
-function renderGame(player, bots = []) {
+function renderGame(player: Player, bots: Remote[] = []) {
     const started = performance.now()
     startLights(player)
     renderPlayers(player, bots)
@@ -124,28 +126,28 @@ function isFpsMeterVisible() {
     return fpsMeter.text.visible
 }
 
-function setFpsMeterVisible(visible) {
+function setFpsMeterVisible(visible: boolean) {
     fpsMeter.text.visible = visible
     fpsMeter.reset()
     localStorage.setItem(FPS_KEY, visible ? '1' : '0')
 }
 
-function setNetDebugOverlay(text, visible) {
+function setNetDebugOverlay(text: string | null, visible: boolean) {
     hud.netDebug.visible = !!visible
     hud.netDebug.text = text ?? ''
 }
 
-function renderPlayers(player, bots) {
+function renderPlayers(player: Player, bots: Remote[]) {
     updatePlayerSprite(player)
     updateBotSprites(bots)
 }
 
-function renderEffects(player, bots) {
+function renderEffects(player: Player, bots: Remote[]) {
     updateItemSprites()
     renderFx(player, bots)
 }
 
-function cameraSubject(player, bots) {
+function cameraSubject(player: Player, bots: Remote[]) {
     if (!player.dead) {
         diedAt = null
         return player

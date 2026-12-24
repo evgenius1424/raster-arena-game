@@ -1,45 +1,48 @@
 import { Physics } from './physics'
+import type { ProjectileKind } from '../themes/types'
+import type { SimEventOf } from '../net/protocol'
 
-const PROJECTILE_KINDS = Object.freeze(['rocket', 'grenade', 'plasma', 'bfg'])
+export type Projectile = ReturnType<typeof createProjectile>
+
+const PROJECTILE_KINDS: readonly ProjectileKind[] = Object.freeze([
+    'rocket',
+    'grenade',
+    'plasma',
+    'bfg',
+])
 const FIRST_LOCAL_ID = 1e9
 const LANDED_LINGER_TICKS = 50
 
 const state = {
-    projectiles: [],
+    projectiles: [] as Projectile[],
     nextLocalId: FIRST_LOCAL_ID,
     scratch: new Float32Array(12),
 }
 
 export const Projectiles = {
-    create(type, x, y, velocityX, velocityY, ownerId, id = state.nextLocalId++) {
-        const proj = {
-            id,
-            type,
-            x,
-            y,
-            prevX: x,
-            prevY: y,
-            velocityX,
-            velocityY,
-            ownerId,
-            age: 0,
-            active: true,
-            landedTicks: 0,
-            wasm: Physics.createWasmProjectile(
-                BigInt(id),
-                Math.max(0, PROJECTILE_KINDS.indexOf(type)),
-                x,
-                y,
-                velocityX,
-                velocityY,
-                BigInt(ownerId),
-            ),
-        }
+    create(
+        type: ProjectileKind,
+        x: number,
+        y: number,
+        velocityX: number,
+        velocityY: number,
+        ownerId: number,
+        id = state.nextLocalId++,
+    ) {
+        const proj = createProjectile(id, type, x, y, velocityX, velocityY, ownerId)
         state.projectiles.push(proj)
         return proj
     },
 
-    spawnFromEvent({ id, kind, x, y, velocity_x, velocity_y, owner_id }) {
+    spawnFromEvent({
+        id,
+        kind,
+        x,
+        y,
+        velocity_x,
+        velocity_y,
+        owner_id,
+    }: SimEventOf<'projectile_spawn'>) {
         this.remove(id)
         this.create(kind, x, y, velocity_x, velocity_y, owner_id, id)
     },
@@ -57,7 +60,7 @@ export const Projectiles = {
 
     getAll: () => state.projectiles,
 
-    remove(id) {
+    remove(id: number) {
         const index = state.projectiles.findIndex((proj) => proj.id === id)
         return index < 0 ? null : removeAt(index)
     },
@@ -67,7 +70,41 @@ export const Projectiles = {
     },
 }
 
-function stepProjectile(proj) {
+function createProjectile(
+    id: number,
+    type: ProjectileKind,
+    x: number,
+    y: number,
+    velocityX: number,
+    velocityY: number,
+    ownerId: number,
+) {
+    return {
+        id,
+        type,
+        x,
+        y,
+        prevX: x,
+        prevY: y,
+        velocityX,
+        velocityY,
+        ownerId,
+        age: 0,
+        active: true,
+        landedTicks: 0,
+        wasm: Physics.createWasmProjectile(
+            BigInt(id),
+            Math.max(0, PROJECTILE_KINDS.indexOf(type)),
+            x,
+            y,
+            velocityX,
+            velocityY,
+            BigInt(ownerId),
+        ),
+    }
+}
+
+function stepProjectile(proj: Projectile) {
     const landed = Physics.stepWasmProjectile(proj.wasm)
     proj.wasm.export_to_host(state.scratch)
     proj.x = state.scratch[1]
@@ -80,8 +117,8 @@ function stepProjectile(proj) {
     proj.active = !landed && state.scratch[8] > 0.5
 }
 
-function removeAt(index) {
-    const [proj] = state.projectiles.splice(index, 1)
+function removeAt(index: number) {
+    const proj = state.projectiles.splice(index, 1)[0]!
     proj.wasm.free()
     proj.active = false
     return proj

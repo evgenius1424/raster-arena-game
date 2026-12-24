@@ -1,10 +1,11 @@
 import { isLevel } from '../bot/levels'
 import { MAX_BOTS } from '../bot/params'
+import type { Limits } from '../game/match'
 import { Settings } from '../core/settings'
 
 const DEFAULT_BOTS = 2
 
-export function syncUrl(values) {
+export function syncUrl(values: Record<string, string | null>) {
     const params = new URLSearchParams(location.search)
     for (const [key, value] of Object.entries(values)) {
         if (value === null) params.delete(key)
@@ -13,9 +14,9 @@ export function syncUrl(values) {
     history.replaceState(null, '', `?${params}`)
 }
 
-export function readMatchParams() {
+export function readMatchParams(): [mode: string, limits: Limits] {
     const params = new URLSearchParams(location.search)
-    const number = (key) => Math.max(0, Math.floor(Number(params.get(key)) || 0))
+    const number = (key: string) => Math.max(0, Math.floor(Number(params.get(key)) || 0))
     return [
         params.get('mode') ?? 'practice',
         { timeLimitS: number('time'), fragLimit: number('frags') },
@@ -24,7 +25,7 @@ export function readMatchParams() {
 
 export function readBotLevel() {
     const level = new URLSearchParams(location.search).get('level')
-    return isLevel(level) ? level : Settings.botLevel
+    return level && isLevel(level) ? level : Settings.botLevel
 }
 
 export function readBotCount() {

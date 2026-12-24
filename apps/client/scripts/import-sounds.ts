@@ -2,14 +2,25 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+interface SoundCut {
+    src: string
+    out: string
+    start?: number
+    length?: number
+    fade?: number
+    gain?: number
+    highpass?: number
+    lowpass?: number
+}
+
 const [manifestPath, sourceDir = '.'] = process.argv.slice(2)
 if (!manifestPath) {
-    console.error('usage: node scripts/import-sounds.mjs <manifest.json> [source dir]')
+    console.error('usage: node --import tsx scripts/import-sounds.ts <manifest.json> [source dir]')
     process.exit(1)
 }
 
 const OUT = 'public/sounds'
-const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+const manifest: SoundCut[] = JSON.parse(readFileSync(manifestPath, 'utf8'))
 
 for (const entry of manifest) {
     const out = join(OUT, entry.out)
@@ -23,7 +34,7 @@ for (const entry of manifest) {
         `afade=t=out:st=${Math.max(0, (entry.length ?? 2) - (entry.fade ?? 0.15))}:d=${entry.fade ?? 0.15}`,
         `volume=${entry.gain ?? 0}dB`,
         'alimiter=limit=0.89:level=false',
-    ].filter(Boolean)
+    ].filter((filter) => filter !== null)
     execFileSync('ffmpeg', [
         '-y',
         '-loglevel',

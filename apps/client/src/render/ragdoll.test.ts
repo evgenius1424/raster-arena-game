@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { createRagdoll, startRagdoll, advanceRagdoll, blastRagdoll } from './ragdoll.js'
+import { createRagdoll, startRagdoll, advanceRagdoll, blastRagdoll } from './ragdoll'
 
 for (const map of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook', 'caldera'])
     test(map + ' ragdoll constraints and sleep', () => {
@@ -11,11 +11,15 @@ for (const map of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook', 
         )
             .trimEnd()
             .split('\n')
-        const grid = { tileW: 32, tileH: 16, solid: (x, y) => /[012]/.test(rows[y]?.[x] ?? '0') }
+        const grid = {
+            tileW: 32,
+            tileH: 16,
+            solid: (x: number, y: number) => /[012]/.test(rows[y]?.[x] ?? '0'),
+        }
         let seed = 42
         const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
         for (let n = 0; n < 200; n++) {
-            let c, r
+            let c: number, r: number
             do {
                 c = Math.floor(random() * rows[0].length)
                 r = Math.floor(random() * rows.length)

@@ -3,7 +3,7 @@ import { Physics } from '../src/game/physics'
 import { buildNavGraph, serializeNavGraph, restoreNavGraph } from '../src/bot/nav/graph'
 import { climbEdges } from '../src/bot/nav/climb'
 
-export function bake(mapText, options) {
+export function bake(mapText: string, options: Parameters<typeof climbEdges>[1]) {
     Map.loadFromText(mapText)
     Physics.setMap(Map.getText())
     const t0 = performance.now()

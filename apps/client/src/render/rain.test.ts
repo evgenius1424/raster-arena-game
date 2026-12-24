@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { openFloors } from '../themes/grid'
-import { rainPaths, sampleDrop, traceDrop } from './rain'
+import { rainPaths, sampleDrop, traceDrop, type DropPoint } from './rain'
 import { seedVisualRandom, visualRandom } from './random'
 
 const style = { amount: 64, slant: -0.065, splashMs: 200, color: 1, shade: 2 }
@@ -11,9 +11,9 @@ test('skip the entire roof, stop at the overhang and let gaps through', () => {
     const map = grid('######', '##...#', '#.#..#', '#...##', '####.#')
     assert.deepEqual([...openFloors(map)], [-1, 4, 2, 4, 3, -1])
     assert.equal(openFloors(map), openFloors(map))
-    assert.equal(traceDrop(map, 48, 0).start, 32)
-    assert.equal(traceDrop(map, 80, 0).end, 32)
-    assert.equal(traceDrop(map, 112, 0).end, 64)
+    assert.equal(traceDrop(map, 48, 0)!.start, 32)
+    assert.equal(traceDrop(map, 80, 0)!.end, 32)
+    assert.equal(traceDrop(map, 112, 0)!.end, 64)
     assert.equal(traceDrop(map, 5, 0), undefined)
     assert.deepEqual([...openFloors(grid('##', '#.', '#.'))], [-1, -1])
 })
@@ -22,7 +22,7 @@ test('reject a slanted path entering the side of a roof or the dry space below i
     const map = grid('####', '#..#', '#.##', '#..#', '#..#', '####')
     assert.equal(traceDrop(map, 55, 0.4), undefined)
     assert.equal(traceDrop(map, 38, 0.5), undefined)
-    assert.equal(traceDrop(map, 60, 0.5).end, 32)
+    assert.equal(traceDrop(map, 60, 0.5)!.end, 32)
 })
 
 for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook', 'caldera']) {
@@ -42,7 +42,7 @@ for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook',
                 const paths = rainPaths(map, seed, style)
                 assert.equal(paths.length, style.amount)
                 for (const path of paths) {
-                    const p = {}
+                    const p = {} as DropPoint
                     for (let y = path.start; y < path.end; y += 0.5) {
                         const x = path.x + (y - path.start) * path.slant
                         const col = Math.floor(x / map.tileW)
@@ -67,8 +67,8 @@ for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook',
         assert.equal(visualRandom(), expected)
         assert.deepEqual(paths, rainPaths(map, 73, style))
         for (const path of paths) {
-            const a = {},
-                b = {}
+            const a = {} as DropPoint,
+                b = {} as DropPoint
             for (let frame = 0; frame <= 60 * 4; frame++) {
                 sampleDrop(path, (frame * 1000) / 60, a)
                 if (frame % 5) continue
@@ -79,12 +79,12 @@ for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook',
     })
 }
 
-function grid(...rows) {
+function grid(...rows: string[]) {
     return {
         cols: rows[0].length,
         rows: rows.length,
         tileW: 32,
         tileH: 16,
-        solid: (x, y) => /[012#]/.test(rows[y]?.[x] ?? '#'),
+        solid: (x: number, y: number) => /[012#]/.test(rows[y]?.[x] ?? '#'),
     }
 }

@@ -1,9 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { loadBundle } from './load.mjs'
+import { loadBundle } from './load.ts'
 
-const lab = await loadBundle('arena.js')
+const lab = await loadBundle<typeof import('./arena')>('arena.ts')
 
 for (const map of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook', 'caldera']) {
     test(`bots leave completed goals outside combat on ${map}`, () => {

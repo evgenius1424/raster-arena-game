@@ -1,18 +1,18 @@
-import './env.mjs'
-import { build } from 'esbuild'
+import './env.ts'
+import { build, type Plugin } from 'esbuild'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
 import { mkdirSync, renameSync } from 'node:fs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const stubs = join(here, 'stubs')
-const STUBBED = [
-    [/(^|\/)render(\/index)?$/, 'noop.js'],
-    [/(^|\/)audio\/sound$/, 'noop.js'],
-    [/^@game\/game-wasm$/, 'wasm.js'],
+const STUBBED: [pattern: RegExp, file: string][] = [
+    [/(^|\/)render(\/index)?$/, 'noop.ts'],
+    [/(^|\/)audio\/sound$/, 'noop.ts'],
+    [/^@game\/game-wasm$/, 'wasm.ts'],
 ]
 
-export async function loadBundle(entry) {
+export async function loadBundle<T>(entry: string): Promise<T> {
     const outDir = join(here, '.cache')
     mkdirSync(outDir, { recursive: true })
     const outfile = join(outDir, `${entry.replace(/\W/g, '_')}.mjs`)
@@ -31,7 +31,7 @@ export async function loadBundle(entry) {
     return import(`${pathToFileURL(outfile).href}?t=${Date.now()}`)
 }
 
-function stubPlugin() {
+function stubPlugin(): Plugin {
     return {
         name: 'botlab-stubs',
         setup(b) {

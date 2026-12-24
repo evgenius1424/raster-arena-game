@@ -57,7 +57,7 @@ function paint({ kind, args }: Job) {
 }
 
 function startWorker() {
-    const started = new Worker(new URL('../../render/bakeWorker.js', import.meta.url), {
+    const started = new Worker(new URL('../../render/bakeWorker.ts', import.meta.url), {
         type: 'module',
     })
     started.onmessage = ({ data: { key, blob, error } }) => {

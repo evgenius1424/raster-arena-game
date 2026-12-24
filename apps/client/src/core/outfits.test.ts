@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { LOOK_COUNT, MULTIPLAYER_SKINS, assignOutfits } from './outfits'
+import {
+    LOOK_COUNT,
+    MULTIPLAYER_SKINS,
+    assignOutfits,
+    type Contestant,
+    type WornOutfit,
+} from './outfits'
 
-const auto = (id, team = 0) => ({ id, team, look: null, color: null })
-const combos = (outfits) => new Set([...outfits.values()].map((o) => `${o.skin}:${o.look}`)).size
+const auto = (id: number, team = 0): Contestant => ({ id, team, look: null, color: null })
+const combos = (outfits: Map<number, WornOutfit>) =>
+    new Set([...outfits.values()].map((o) => `${o.skin}:${o.look}`)).size
 
 test('eight automatic players are eight different combinations', () => {
     for (const ids of [
@@ -35,24 +42,24 @@ test('chosen outfits win over automatic ones and a taken colour gives the next f
     ])
     assert.deepEqual(outfits.get(2), { skin: MULTIPLAYER_SKINS[0], look: 0 })
     assert.deepEqual(outfits.get(3), { skin: MULTIPLAYER_SKINS[1], look: 0 })
-    assert.notEqual(outfits.get(1).look, 0)
+    assert.notEqual(outfits.get(1)!.look, 0)
     assert.equal(combos(outfits), 3)
 })
 
 test('teams share a colour and automatic players fill the missing looks', () => {
-    const team = (n) => [1, 2, 3, 4].map((i) => auto(i * 2 - n, n + 1))
+    const team = (n: number) => [1, 2, 3, 4].map((i) => auto(i * 2 - n, n + 1))
     const players = [...team(0), ...team(1)]
     players[0].look = 2
     players[0].color = 5
     const outfits = assignOutfits(players)
     for (const mates of [players.slice(0, 4), players.slice(4)]) {
-        const worn = mates.map((p) => outfits.get(p.id))
+        const worn = mates.map((p) => outfits.get(p.id)!)
         assert.equal(new Set(worn.map((o) => o.skin)).size, 1)
         assert.equal(new Set(worn.map((o) => o.look)).size, LOOK_COUNT)
     }
-    assert.equal(outfits.get(players[0].id).look, 2)
+    assert.equal(outfits.get(players[0].id)!.look, 2)
 })
 
 test('an unknown look falls back to the standard one', () => {
-    assert.equal(assignOutfits([{ ...auto(2), look: 6 }]).get(2).look, 0)
+    assert.equal(assignOutfits([{ ...auto(2), look: 6 }]).get(2)!.look, 0)
 })

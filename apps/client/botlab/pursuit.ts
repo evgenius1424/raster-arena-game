@@ -1,20 +1,38 @@
-import { loadBundle } from './load.mjs'
+import { loadBundle } from './load.ts'
 import { readFileSync } from 'node:fs'
+import type { Point } from '../src/themes/types'
 
 const FIXTURES = ['flat', 'crawl', 'shelf', 'gap', 'stairs', 'drop', 'divider']
 const SEEDS = [1, 2, 3, 5, 8, 13, 21, 34]
 const CAP = 500
 const REACH = 24
 
-const lab = await loadBundle('arena.js')
+type Cell = [col: number, row: number]
+
+interface Fixture {
+    start: Cell
+    target: Cell
+}
+
+interface Run {
+    reached: boolean
+    ticks: number
+    jumps: number
+    failures: number
+    loops: number
+}
+
+const lab = await loadBundle<typeof import('./arena')>('arena.ts')
 const only = process.argv[2]?.split(',')
 const level = process.argv[3] ?? 'veteran'
-const results = []
+const results: object[] = []
 
 for (const name of FIXTURES.filter((f) => !only || only.includes(f))) {
     const mapText = readFileSync(new URL(`fixtures/${name}.txt`, import.meta.url), 'utf8')
-    const spec = JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, import.meta.url), 'utf8'))
-    const runs = []
+    const spec: Fixture = JSON.parse(
+        readFileSync(new URL(`fixtures/${name}.json`, import.meta.url), 'utf8'),
+    )
+    const runs: Run[] = []
     for (const seed of SEEDS) runs.push(runPursuit(mapText, spec, seed))
     const reached = runs.filter((r) => r.reached)
     const ticks = runs.map((r) => (r.reached ? r.ticks : CAP)).sort((a, b) => a - b)
@@ -30,18 +48,18 @@ for (const name of FIXTURES.filter((f) => !only || only.includes(f))) {
 }
 console.table(results)
 
-function runPursuit(mapText, spec, seed) {
+function runPursuit(mapText: string, spec: Fixture, seed: number): Run {
     const arena = lab.createArena({ mapText, seed })
-    const target = arena.addDummy(at(lab, spec.target))
+    const target = arena.addDummy(at(spec.target))
     const bot = arena.addBot({
         level,
         passive: true,
-        at: at(lab, spec.start),
+        at: at(spec.start),
         goalOverride: (graph) => lab.nearestNode(graph, target.x, target.y),
     })
     let jumps = 0
     let failures = 0
-    const takeoffs = []
+    const takeoffs: number[] = []
     let loops = 0
     for (let t = 1; t <= CAP; t++) {
         const wasGrounded = bot.player.isOnGround()
@@ -62,7 +80,7 @@ function runPursuit(mapText, spec, seed) {
     return { reached: false, ticks: CAP, jumps, failures, loops }
 }
 
-function at(lab, [col, row]) {
+function at([col, row]: Cell): Point {
     const { TILE_W, TILE_H, PLAYER_HALF_H } = lab.PhysicsConstants
     return { x: col * TILE_W + TILE_W / 2, y: row * TILE_H - PLAYER_HALF_H }
 }

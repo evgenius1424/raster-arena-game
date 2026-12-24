@@ -1,13 +1,33 @@
+import type { Container } from 'pixi.js'
+
 const DRAW_CALLS = [
     'drawElements',
     'drawArrays',
     'drawElementsInstanced',
     'drawArraysInstanced',
     'drawRangeElements',
-]
+] as const
 const SOFTWARE = /swiftshader|llvmpipe|software|basic render/i
 
-export function createGlProbe(gl) {
+export interface HeapSize {
+    totalMB: number
+    objectsMB: number
+    buffersMB: number
+}
+
+export type GlProbe = ReturnType<typeof createGlProbe>
+
+declare global {
+    interface Window {
+        __settledHeap?(): Promise<HeapSize>
+    }
+
+    interface Performance {
+        memory?: { usedJSHeapSize: number }
+    }
+}
+
+export function createGlProbe(gl: WebGL2RenderingContext) {
     const counts = { draws: 0, binds: 0, uploads: 0 }
     for (const name of DRAW_CALLS) wrap(gl, name, () => counts.draws++)
     wrap(gl, 'bindTexture', () => counts.binds++)
@@ -21,13 +41,13 @@ export function createGlProbe(gl) {
     }
 }
 
-export function describeGpu(gl) {
+export function describeGpu(gl: WebGL2RenderingContext) {
     const info = gl.getExtension('WEBGL_debug_renderer_info')
-    const name = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
+    const name: string = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)
     return { renderer: name, rendering: SOFTWARE.test(name) ? 'software' : 'hardware' }
 }
 
-export function countVisible(node) {
+export function countVisible(node: Container): number {
     if (!node.visible) return 0
     let n = node.children.length ? 0 : 1
     for (const child of node.children) n += countVisible(child)
@@ -39,14 +59,16 @@ export function heapBytes() {
 }
 
 // Only the bench script can force a full collection; a plain page load reports null.
-export async function settledHeap() {
+export async function settledHeap(): Promise<HeapSize | null> {
     return (await window.__settledHeap?.()) ?? null
 }
 
-function wrap(gl, name, before) {
-    const original = gl[name]
+type GlCall = (typeof DRAW_CALLS)[number] | 'bindTexture' | 'texImage2D' | 'texSubImage2D'
+
+function wrap(gl: WebGL2RenderingContext, name: GlCall, before: () => void) {
+    const original = gl[name] as (...args: unknown[]) => void
     if (!original) return
-    gl[name] = function (...args) {
+    gl[name] = function (...args: unknown[]) {
         before()
         return original.apply(gl, args)
     }

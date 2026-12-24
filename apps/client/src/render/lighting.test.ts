@@ -32,7 +32,7 @@ test('profile caps apply under load and when changed live', () => {
         ['ultra', 24],
         ['high', 16],
         ['low', 6],
-    ]) {
+    ] as const) {
         const q = resolveQuality(name, parseFx('+lights'))
         assert.equal(q.maxLights, n)
         assert.equal(resolveQuality(name, parseFx('-lights')).fx.lights, false)
@@ -65,7 +65,7 @@ test('eight shooters mix colours before the receiving face saturates', () => {
     for (let i = 0; i < 8; i++) castLight(pool, 40, 8, i % 2 ? 0xff0000 : 0x0000ff, shot, 0, 2)
     beginLights(pool, 16, 40, 8, shot.attack)
     illuminate(pool, shot.attack)
-    const f = pool.faces.find((f) => f.x === 40)
+    const f = pool.faces.find((f) => f.x === 40)!
     assert.ok(f.sum > 3)
     assert.equal(f.alpha, MAX_REFLECTION)
     assert.equal(f.color, 0x7f007f)
@@ -88,7 +88,7 @@ test('a displaced reflection fades on its own surface without consuming a second
 
 test('a projectile keeps one slot even when a lower slot expires', () => {
     const pool = createLights(grid('....', '####'), 2)
-    const style = FOUNDRY_FX.projectile.plasma.light
+    const style = FOUNDRY_FX.projectile.plasma.light!
     castLight(pool, 5, 8, white, shot, 0, 2)
     for (let i = 0; i < 20; i++) {
         beginLights(pool, 2, 0, 0, i * 16)
@@ -139,8 +139,8 @@ test('30, 60 and 144 Hz agree on muzzle and explosion fades after dropped frames
         CORAL_FX,
     ]) {
         for (const style of [...Object.values(theme.muzzle), theme.explosion.rocket.light]) {
-            const samples = []
-            const early = []
+            const samples: number[] = []
+            const early: number[] = []
             for (const hz of [30, 60, 144]) {
                 const pool = createLights(grid('...', '###'), 1)
                 castLight(pool, 40, 8, white, style, 0, style.attack ? 2 : 3)
@@ -188,12 +188,12 @@ test('a barrel tip inside a wall lights from the open side', () => {
     assert.ok(muzzleBackoff(map, 90, 8, Math.PI) >= 6)
 })
 
-function grid(...rows) {
+function grid(...rows: string[]) {
     return {
         rows: rows.length,
         cols: rows[0].length,
         tileW: 32,
         tileH: 16,
-        solid: (c, r) => rows[r]?.[c] === '#',
+        solid: (c: number, r: number) => rows[r]?.[c] === '#',
     }
 }

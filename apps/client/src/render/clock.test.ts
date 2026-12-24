@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drawTimed, setClock } from './clock.js'
+import { drawTimed, setClock, type Timed } from './clock'
 
 for (const [effect, life] of [
     ['rail', 12],
@@ -8,13 +8,13 @@ for (const [effect, life] of [
     ['melee', 6],
     ['custom melee', 9],
     ['long rail', 31],
-]) {
+] as const) {
     test(effect + ' lifetime follows the render clock', () => {
         for (const hz of [60, 120, 144, 240]) {
             let frame = 0,
                 starts = 0
             setClock(() => 1234 + (frame * 1000) / hz)
-            const list = [{ life }]
+            const list: Timed[] = [{ life }]
             const duration = (life * 1000) / 60
             while (list.length && frame <= hz) {
                 drawTimed(list, (item, first) => {
@@ -33,8 +33,8 @@ for (const [effect, life] of [
 test('a shot fired again before it fades keeps one beam at full age', () => {
     let time = 0
     setClock(() => time)
-    const beam = { life: 10, started: null }
-    const list = [beam]
+    const beam: Timed = { life: 10, started: null }
+    const list: Timed[] = [beam]
     for (let frame = 0; frame < 60; frame++, time += 1000 / 60) {
         if (frame % 4 === 0) beam.started = null
         drawTimed(list, (item) => assert.ok(item.age <= 4 + 1e-8))

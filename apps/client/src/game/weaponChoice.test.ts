@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PickupSwitch, chooseAutoSwitch, createWeaponTracker, cycleWeapon } from './weaponChoice.js'
+import { PickupSwitch, chooseAutoSwitch, createWeaponTracker, cycleWeapon } from './weaponChoice'
+import { createInputFrame } from './input'
+import type { Player } from './player'
 
 const DEFAULT_AMMO = [-1, 100, 0, 0, 0, 0, 0, 0, 0]
 
@@ -62,7 +64,7 @@ test('respawning with the default loadout does not count as a pickup', () => {
 function setup() {
     const player = makePlayer()
     const tracker = createWeaponTracker()
-    const input = { weaponSwitch: -1, weaponScroll: 0, fire: false }
+    const input = createInputFrame()
     chooseAutoSwitch(tracker, player, input, PickupSwitch.BETTER)
     return { player, tracker, input }
 }
@@ -73,10 +75,10 @@ function makePlayer() {
         currentWeapon: 1,
         ammo: [...DEFAULT_AMMO],
         weapons: DEFAULT_AMMO.map((a) => a !== 0),
-    }
+    } as Player
 }
 
-function give(player, id, ammo) {
+function give(player: Player, id: number, ammo: number) {
     player.weapons[id] = true
     player.ammo[id] += ammo
 }

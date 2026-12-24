@@ -8,7 +8,12 @@ import {
     newRoomCode,
     openSignaling,
     readRoomParams,
+    type RoomParams,
 } from '../net/p2p/room'
+import type { NetworkClient, Predictor } from '../net/client'
+import type { HostSession } from '../net/host/hostSession'
+import type { HostRecipe } from '../net/host/hostSim'
+import type { RoomInfo } from '../ui/menu/types'
 import { getServerUrl } from '../net/serverUrl'
 import { chooseTransport, lastProbe, probeServer, transportPreference } from '../net/transport'
 import { copyText } from '../ui/clipboard'
@@ -19,11 +24,31 @@ const BOT_FILL_CHECK_MS = 1000
 const CREATED_KEY = 'ra-created'
 const MAX_ROOM_PLAYERS = 8
 
-export function createRoomControl({ network, predict, botLevel }) {
-    const active = { room: null, session: null, moved: false, mapName: null }
+declare global {
+    interface Window {
+        __hostSession?: HostSession
+    }
+}
+
+type ActiveRoom = RoomParams & Omit<RoomInfo, 'players' | 'online' | 'pingMs'>
+type RoomAddress = Pick<RoomParams, 'via' | 'code' | 'mode' | 'mapName'>
+
+interface RoomControlOptions {
+    network: NetworkClient
+    predict: Predictor
+    botLevel(): string
+}
+
+export function createRoomControl({ network, predict, botLevel }: RoomControlOptions) {
+    const active = {
+        room: null as ActiveRoom | null,
+        session: null as HostSession | null,
+        moved: false,
+        mapName: null as string | null,
+    }
     const botPeers = createBotPeers({ openLink: openBotLink, predict, level: botLevel })
     const botFill = { target: readBotFill(), adding: false }
-    let pendingRecipe = null
+    let pendingRecipe: HostRecipe | null = null
     setInterval(syncBotFill, BOT_FILL_CHECK_MS)
 
     return {
@@ -64,11 +89,11 @@ export function createRoomControl({ network, predict, botLevel }) {
         } catch (err) {
             if (room.role === 'guest' && (await moveToServer(room))) return
             if (room.via === 'server' && (await moveToBrowser(room, created))) return
-            fail(err.message)
+            fail(messageOf(err))
         }
     }
 
-    function setMap(name) {
+    function setMap(name: string) {
         active.mapName = name
     }
 
@@ -85,20 +110,20 @@ export function createRoomControl({ network, predict, botLevel }) {
         if (differs) Match.setMode(recipe.mode)
     }
 
-    function rejected(reason) {
+    function rejected(reason: string) {
         if (active.room) fail(reason === 'room_full' ? 'the match is full' : reason)
     }
 
-    function closed(recipe) {
+    function closed(recipe: { mode: string }) {
         if (active.room?.status !== 'joined') return
         active.room.status = 'closed'
         showMenu()
         if (active.room.role === 'guest') void moveToServer(active.room, recipe)
     }
 
-    function setBotFill(target) {
+    function setBotFill(target: number) {
         botFill.target = Math.max(0, Math.min(MAX_ROOM_PLAYERS, target))
-        syncUrl({ fill: botFill.target })
+        syncUrl({ fill: String(botFill.target) })
         syncBotFill()
         refreshMenu()
     }
@@ -123,7 +148,7 @@ export function createRoomControl({ network, predict, botLevel }) {
         }
     }
 
-    function info() {
+    function info(): RoomInfo | null {
         if (!active.room) return null
         const joined = active.room.status === 'joined'
         return {
@@ -134,7 +159,7 @@ export function createRoomControl({ network, predict, botLevel }) {
         }
     }
 
-    async function host({ mode, map } = {}) {
+    async function host({ mode, map }: { mode?: string; map?: string } = {}) {
         const probe = lastProbe() ?? (await probeServer())
         const room = {
             code: newRoomCode(),
@@ -159,7 +184,7 @@ export function createRoomControl({ network, predict, botLevel }) {
         return active.mapName ?? new URLSearchParams(location.search).get('mapfile') ?? 'crucible'
     }
 
-    async function hostPeerRoom(room) {
+    async function hostPeerRoom(room: RoomParams) {
         const signaling = await openSignaling(room.code)
         const { startHostSession } = await import('../net/host/hostSession')
         active.session = await startHostSession({
@@ -176,12 +201,12 @@ export function createRoomControl({ network, predict, botLevel }) {
             roomId: room.code,
             link: active.session.localLink,
         })
-        active.room.status = 'hosting'
-        if (active.room.created) showMenu()
+        updateRoom({ status: 'hosting' })
+        if (active.room?.created) showMenu()
         else refreshMenu()
     }
 
-    async function joinPeerRoom(room) {
+    async function joinPeerRoom(room: RoomParams) {
         const signaling = await openSignaling(room.code)
         try {
             await network.connect({
@@ -193,11 +218,11 @@ export function createRoomControl({ network, predict, botLevel }) {
         } finally {
             signaling.close()
         }
-        active.room.status = 'joined'
+        updateRoom({ status: 'joined' })
         setTimeout(() => void updateRoute(), 1000)
     }
 
-    async function joinServerRoom(room) {
+    async function joinServerRoom(room: RoomParams) {
         pendingRecipe = { mode: room.mode, timeLimitS: room.timeLimitS, fragLimit: room.fragLimit }
         await network.connect({
             url: getServerUrl(),
@@ -206,17 +231,16 @@ export function createRoomControl({ network, predict, botLevel }) {
             roomId: `friends-${room.code}`,
             map: room.mapName,
         })
-        active.room.status = 'joined'
-        active.room.route = 'server'
+        updateRoom({ status: 'joined', route: 'server' })
         refreshMenu()
     }
 
-    async function moveToServer(room, recipe = null) {
+    async function moveToServer(room: RoomParams, recipe: { mode: string } | null = null) {
         if (active.moved) return false
         active.moved = true
         const probe = await probeServer({ force: true })
         if (chooseTransport(probe, 'server') !== 'server') return false
-        const moved = {
+        const moved: RoomParams = {
             ...room,
             ...(recipe ?? {}),
             via: 'server',
@@ -234,19 +258,20 @@ export function createRoomControl({ network, predict, botLevel }) {
             await joinServerRoom(moved)
             return true
         } catch (err) {
-            fail(err.message)
+            fail(messageOf(err))
             return true
         }
     }
 
-    async function moveToBrowser(room, created) {
-        const moved = { ...room, via: 'p2p', role: created ? 'host' : 'guest' }
+    async function moveToBrowser(room: RoomParams, created: boolean) {
+        const moved: RoomParams = { ...room, via: 'p2p', role: created ? 'host' : 'guest' }
         active.moved = true
         active.room = {
             ...active.room,
             ...moved,
             status: 'connecting',
-            error: null,
+            link: active.room?.link ?? inviteLink(room.code),
+            error: undefined,
             notice: created
                 ? 'The game server is unreachable, so your browser hosts this match instead.'
                 : 'The game server is unreachable, so you join the host’s browser instead.',
@@ -257,25 +282,29 @@ export function createRoomControl({ network, predict, botLevel }) {
             if (created) await hostPeerRoom(moved)
             else await joinPeerRoom(moved)
         } catch (err) {
-            fail(err.message)
+            fail(messageOf(err))
         }
         return true
     }
 
     async function updateRoute() {
         if (!active.room || active.room.via === 'server') return
-        active.room.route = await network.getRoute().catch(() => null)
+        updateRoom({ route: await network.getRoute().catch(() => null) })
         refreshMenu()
     }
 
     async function openBotLink() {
-        if (active.session) return { link: active.session.addLocalPeer(), roomId: active.room.code }
-        return { url: getServerUrl(), roomId: `friends-${active.room.code}`, map: currentMap() }
+        const code = active.room?.code
+        if (active.session) return { link: active.session.addLocalPeer(), roomId: code }
+        return { url: getServerUrl(), roomId: `friends-${code}`, map: currentMap() }
     }
 
-    function fail(message) {
-        active.room.status = 'failed'
-        active.room.error = message
+    function updateRoom(changes: Partial<ActiveRoom>) {
+        if (active.room) Object.assign(active.room, changes)
+    }
+
+    function fail(message: string) {
+        updateRoom({ status: 'failed', error: message })
         showMenu()
     }
 }
@@ -285,7 +314,11 @@ function readBotFill() {
     return Math.max(0, Math.min(MAX_ROOM_PLAYERS, wanted))
 }
 
-function roomSearch(room) {
+function messageOf(error: unknown) {
+    return error instanceof Error ? error.message : String(error)
+}
+
+function roomSearch(room: RoomAddress) {
     const params = new URLSearchParams(location.search)
     params.delete('host')
     params.delete('join')

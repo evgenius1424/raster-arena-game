@@ -5,7 +5,27 @@ import { entities, renderer, theme, world } from './app'
 import { now } from './clock'
 import { particleCount } from './fx'
 import { canvasTexture } from './textures'
+import type { Player } from '../game/player'
 
+export type Hud = ReturnType<typeof createHUD>
+
+type Panel = PIXI.Container & { bg: PIXI.Graphics }
+
+interface ShownValues {
+    hp?: number
+    armor?: number
+    weapon?: number
+    ammo?: number
+    boost?: number
+}
+
+interface TextStyle {
+    weight?: PIXI.TextStyleFontWeight
+    spacing?: number
+    family?: string
+}
+
+const weaponTextures = new Map<string, PIXI.Texture>()
 let ui = theme.ui
 const HUD_FONT = 'ArenaSerif'
 let atlasReady = false
@@ -108,7 +128,7 @@ export function createHUD() {
         inventory,
         boostLabel,
         boostBar,
-        last: {},
+        last: {} as ShownValues,
         scale: 1,
         fadedAt: 0,
     }
@@ -118,7 +138,7 @@ export function createHUD() {
     return hud
 }
 
-export function layoutHUD(hud, width, height) {
+export function layoutHUD(hud: Hud, width: number, height: number) {
     const s = Math.min(1.4, Math.max(0.65, height / 1080))
     hud.scale = s
     for (const part of [hud.left, hud.right, hud.boost]) part.scale.set(s)
@@ -130,7 +150,7 @@ export function layoutHUD(hud, width, height) {
     hud.container.children.forEach((c) => setTextResolution(c, res))
 }
 
-export function updateHUD(player, hud) {
+export function updateHUD(player: Player, hud: Hud) {
     if (hud.container.visible) revealPlayers(hud)
     const hp = Math.max(0, player.health)
     const armor = Math.max(0, player.armor)
@@ -195,12 +215,17 @@ export function createFpsMeter() {
         gpu: 0,
         last: performance.now(),
         since: performance.now(),
+        reset,
+        tick,
     }
-    meter.reset = () => {
+    return meter
+
+    function reset() {
         meter.frames = meter.worst = meter.cpu = meter.gpu = 0
         meter.last = meter.since = performance.now()
     }
-    meter.tick = (cpu, gpu) => {
+
+    function tick(cpu: number, gpu: number) {
         const now = performance.now()
         meter.cpu += cpu
         meter.gpu += gpu
@@ -217,24 +242,22 @@ export function createFpsMeter() {
         meter.worst = 0
         meter.since = now
     }
-    return meter
 }
 
-function panelGroup() {
-    const group = new PIXI.Container()
-    group.bg = new PIXI.Graphics()
+function panelGroup(): Panel {
+    const group = Object.assign(new PIXI.Container(), { bg: new PIXI.Graphics() })
     group.addChild(group.bg)
     return group
 }
 
-function drawPanel(g, w, h) {
+function drawPanel(g: PIXI.Graphics, w: number, h: number) {
     g.clear()
     g.roundRect(0, 0, w, h, 10).fill({ color: ui.panel, alpha: 0.78 })
     g.roundRect(0, 0, w, h, 10).stroke({ width: 1, color: ui.panelEdge, alpha: 0.18 })
     g.roundRect(14, 0, w - 28, 2, 1).fill({ color: ui.panelEdge, alpha: 0.55 })
 }
 
-function drawBar(g, w, h, fraction, color) {
+function drawBar(g: PIXI.Graphics, w: number, h: number, fraction: number, color: number) {
     const main = Math.max(0, Math.min(1, fraction))
     const extra = Math.max(0, Math.min(1, fraction - 1))
     g.clear()
@@ -243,14 +266,14 @@ function drawBar(g, w, h, fraction, color) {
     if (extra > 0) g.roundRect(0, 0, w * extra, h, h / 2).fill({ color: 0xffffff, alpha: 0.55 })
 }
 
-function crossIcon(color) {
+function crossIcon(color: number) {
     const g = new PIXI.Graphics()
     g.roundRect(-3.5, -10, 7, 20, 2).fill({ color })
     g.roundRect(-10, -3.5, 20, 7, 2).fill({ color })
     return g
 }
 
-function shieldIcon(color) {
+function shieldIcon(color: number) {
     const g = new PIXI.Graphics()
     g.moveTo(0, -8)
         .lineTo(7, -5)
@@ -263,7 +286,12 @@ function shieldIcon(color) {
     return g
 }
 
-function text(value, size, color, { weight = '600', spacing = 0, family = ui.font } = {}) {
+function text(
+    value: string,
+    size: number,
+    color: number,
+    { weight = '600', spacing = 0, family = ui.font }: TextStyle = {},
+) {
     if (theme.bakeCombatArt && family === ui.font)
         return new PIXI.BitmapText({
             text: value,
@@ -287,25 +315,28 @@ function text(value, size, color, { weight = '600', spacing = 0, family = ui.fon
     })
 }
 
-function weaponTexture(id) {
-    const cache = (weaponTexture.cache ??= new Map())
+function weaponTexture(id: number) {
     const key = `${theme.id}:${id}`
-    if (!cache.has(key)) cache.set(key, canvasTexture(theme.weapon(id, ART_DENSITY).canvas))
-    return cache.get(key)
+    let texture = weaponTextures.get(key)
+    if (!texture) {
+        texture = canvasTexture(theme.weapon(id, ART_DENSITY).canvas)
+        weaponTextures.set(key, texture)
+    }
+    return texture
 }
 
-function fitSprite(sprite, w, h) {
+function fitSprite(sprite: PIXI.Sprite, w: number, h: number) {
     const tex = sprite.texture
     const k = Math.min(w / tex.width, h / tex.height)
     sprite.scale.set(k)
 }
 
-function setTextResolution(node, res) {
+function setTextResolution(node: PIXI.Container, res: number) {
     if (node instanceof PIXI.Text) node.resolution = res
     for (const child of node.children ?? []) setTextResolution(child, res)
 }
 
-function revealPlayers(hud) {
+function revealPlayers(hud: Hud) {
     const time = now()
     const k = 1 - Math.exp(-Math.min(50, time - hud.fadedAt) / REVEAL_MS)
     hud.fadedAt = time
@@ -317,7 +348,7 @@ function revealPlayers(hud) {
     }
 }
 
-function isBehind(rig, panel, hud) {
+function isBehind(rig: PIXI.Container, panel: Panel, hud: Hud) {
     const scale = world.scale.x
     const x = world.x + rig.x * scale
     const y = world.y + rig.y * scale

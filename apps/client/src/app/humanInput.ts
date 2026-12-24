@@ -1,5 +1,6 @@
 import { Input } from '../core/input'
 import { Settings } from '../core/settings'
+import type { Player } from '../game/player'
 import { chooseAutoSwitch, createWeaponTracker } from '../game/weaponChoice'
 
 const AIM_INPUT_SCALE = 0.5
@@ -8,7 +9,7 @@ const MAX_AIM_DELTA = 12
 const weaponTracker = createWeaponTracker()
 let lastMouseY = Input.mouseY
 
-export function readHumanInput(player) {
+export function readHumanInput(player: Player) {
     const input = player.input
     input.up = Input.keyUp
     input.down = Input.keyDown
@@ -54,6 +55,6 @@ function extractMouseDelta() {
     return delta
 }
 
-function clamp(val, min, max) {
+function clamp(val: number, min: number, max: number) {
     return val < min ? min : val > max ? max : val
 }

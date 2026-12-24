@@ -2,21 +2,22 @@ import { prepareInventory } from './hud'
 import { setEffectGrid, contactDust, prepareEffects } from './effects'
 import * as PIXI from 'pixi.js'
 import { hashString } from '../core/random'
-import { Map } from '../game/map'
+import { Map, type Item } from '../game/map'
 import { backdrop, items, renderer, theme, tiles } from './app'
 import { WEAPON_ITEM_MAP } from './constants'
+import type { ItemId, Point, MapGrid } from '../themes/types'
 import { getView, isLargeMap, mapDensity, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
 import { now as clockNow } from './clock'
 import { artSprite, canvasTexture } from './textures'
-import { bakeMapArt, createGrid } from '../themes/bake'
+import { bakeMapArt, createGrid, type MapArt } from '../themes/bake'
 import { bakeAhead, isBaking, keepBakes, releaseArt, takeBake } from './bakeAhead'
 import { mountProps, drawProps } from './props'
 import { mountGarland, drawGarland } from './garland'
 import { mountFlyover, drawFlyover } from './flyover'
 import { FX, emit } from './fx'
 import { setWeatherGrid } from './weather'
-import { addToScenery, mountScenery } from './scenery'
+import { addToScenery, mountScenery, type PlaceInScene } from './scenery'
 import { drawScoreboard, mountScoreboard } from './scoreboard'
 import { drawStands, mountStands } from './stands'
 import { drawTerrain, mountTerrain } from './terrain'
@@ -27,9 +28,23 @@ import { onRigContact, prepareWeapons, setRigGrid, weaponSprite } from './rig'
 const ITEM_BOB = 1.5
 const ITEM_GLOW = 43
 
-const itemSprites = []
+export interface Scene {
+    themeId?: string
+    text?: string
+}
+
+interface ItemSprite extends Point {
+    item: Item
+    sprite: PIXI.Sprite
+    glow: PIXI.Sprite
+    color: number
+    phase: number
+    active: boolean
+}
+
+const itemSprites: ItemSprite[] = []
 let rendering = false
-let mounted = null
+let mounted: MapArt | null = null
 
 onDensityChange(() => {
     if (!rendering && Map.getCols()) renderMap()
@@ -70,7 +85,7 @@ export function renderMap() {
     sprite.scale.set(1 / density)
     tiles.addChildAt(sprite, 0)
     mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)
-    const place = live.scenery
+    const place: PlaceInScene = live.scenery
         ? addToScenery
         : (node) => tiles.addChildAt(node, tiles.getChildIndex(sprite) + 1)
     mountStands(live.stands ?? [], grid, place)
@@ -84,13 +99,14 @@ export function renderMap() {
     )
 
     for (const item of Map.getItems()) {
-        const isWeapon = item.type.startsWith('weapon_')
+        const weaponId = WEAPON_ITEM_MAP[item.type]
+        const isWeapon = weaponId !== undefined
         const sprite = isWeapon
-            ? weaponSprite(WEAPON_ITEM_MAP[item.type])
-            : artSprite(theme.item(item.type, density))
+            ? weaponSprite(weaponId)
+            : artSprite(theme.item(item.type as ItemId, density))
         const color = isWeapon
-            ? (theme.fx.muzzle[WEAPON_ITEM_MAP[item.type]]?.color ?? 0xffffff)
-            : (theme.fx.item[item.type] ?? 0xffffff)
+            ? (theme.fx.muzzle[weaponId]?.color ?? 0xffffff)
+            : (theme.fx.item[item.type as ItemId] ?? 0xffffff)
         const glow = new PIXI.Sprite(FX.glow)
         glow.anchor.set(0.5)
         glow.blendMode = 'add'
@@ -99,7 +115,7 @@ export function renderMap() {
         const y = item.row * PhysicsConstants.TILE_H + PhysicsConstants.TILE_H / 2
         glow.position.set(x, y)
         sprite.position.set(x, y)
-        const entry = {
+        const entry: ItemSprite = {
             item,
             sprite,
             glow,
@@ -143,15 +159,15 @@ export function createMapGrid() {
     return createGrid(Map.getText(), PhysicsConstants.TILE_W, PhysicsConstants.TILE_H)
 }
 
-export function prepareScene(scene) {
+export function prepareScene(scene: Scene) {
     return bakeAhead(bakeJob(scene))
 }
 
-export function warmScene(scene) {
+export function warmScene(scene: Scene) {
     return isBaking() ? Promise.resolve() : prepareScene(scene)
 }
 
-export function keepScenes(scenes) {
+export function keepScenes(scenes: Scene[]) {
     keepBakes(scenes.map(bakeJob))
 }
 
@@ -168,12 +184,12 @@ function bakeJob({ themeId = theme.id, text = Map.getText() }) {
     }
 }
 
-function showItem(entry) {
+function showItem(entry: ItemSprite) {
     entry.sprite.visible = entry.item.active
     entry.glow.visible = entry.item.active
 }
 
-function respawnFlash(entry) {
+function respawnFlash(entry: ItemSprite) {
     emit({
         x: entry.x,
         y: entry.y,
@@ -187,7 +203,7 @@ function respawnFlash(entry) {
     emit({ x: entry.x, y: entry.y, size0: 40, size1: 20, color: entry.color, alpha: 0.8, life: 16 })
 }
 
-function mapSeed({ cols, rows, tile }) {
+function mapSeed({ cols, rows, tile }: Required<MapGrid>) {
     const param = new URLSearchParams(location.search).get('seed')
     const tiles = Array.from({ length: cols * rows }, (_, i) =>
         tile(i % cols, Math.floor(i / cols)),

@@ -1,7 +1,8 @@
+import type { SoundGrid } from '../audio/spatial'
 import { Sound } from '../audio/sound'
 import { Settings } from '../core/settings'
 import { playerName, savePlayerName } from '../core/playerName'
-import { playerOutfit, savePlayerOutfit } from '../core/playerOutfit'
+import { playerOutfit, savePlayerOutfit, type Outfit } from '../core/playerOutfit'
 import { loadMapText, Map } from '../game/map'
 import { Player } from '../game/player'
 import { Physics, PhysicsConstants } from '../game/physics'
@@ -13,11 +14,20 @@ import { BotManager } from '../bot/manager'
 import { MAX_BOTS } from '../bot/params'
 import { preloadNavGraph } from '../bot/nav/graph'
 import { NetworkClient } from '../net/client'
+import type { InputMessage } from '../net/protocol'
+import type { getView } from '../render/camera'
+import type { Scene } from '../render/map'
+import type { Remote } from '../render/sprites'
 import { createInputSender } from '../net/inputSender'
 import { readRoomParams } from '../net/p2p/room'
 import { Match } from '../game/match'
 import { createSim } from '../game/sim'
-import { createTerrainWatch, findTerrain } from '../game/terrain'
+import {
+    createTerrainWatch,
+    findTerrain,
+    type TerrainGrid,
+    type TerrainWatch,
+} from '../game/terrain'
 import { applyInput, applyMovementInput, applyWeaponInput, clearInputFrame } from '../game/input'
 import { mountOverlay, showMenu } from '../ui/overlay'
 import { isTouch } from '../ui/device'
@@ -25,7 +35,7 @@ import { mapAfter } from '../ui/menu/catalog'
 import { hideLoader } from '../loader'
 import { themeAfter } from '../themes'
 import { activeTheme, onThemeChange, saveTheme, setActiveTheme } from '../themes/active'
-import { createRecorder } from '../game/recorder'
+import { createRecorder, type Recorder } from '../game/recorder'
 import { mountDevPanel } from '../ui/devPanel'
 import { devSections } from './devTweaks'
 import { readHumanInput } from './humanInput'
@@ -43,9 +53,26 @@ const WARM_DELAY_MS = 600
 const LONGEST_WAIT_MS = 700
 const THEMES_AHEAD = isTouch ? 1 : 2
 const FAR_CHEER = 0.35
-let watchTerrain = null
+
+interface DevHandles {
+    localPlayer: Player
+    Physics: typeof Physics
+    Sound: typeof Sound
+    network: NetworkClient
+    Match: typeof Match
+    getView?: typeof getView
+}
+
+declare global {
+    interface Window {
+        __ra?: DevHandles
+        __recorder?: Recorder
+    }
+}
+
+let watchTerrain: TerrainWatch
 let wantedTheme = activeTheme.id
-let loadingMap = null
+let loadingMap: string | null = null
 let warming = 0
 
 initFxTextures()
@@ -77,12 +104,13 @@ const room = createRoomControl({
     predict: predictNetworkInput,
     botLevel: () => botLevel,
 })
-let remoteBotWrappers = []
-let remoteBotWrapperSource = null
+const remoteBotWrappers: Remote[] = []
+let remoteBotWrapperSource: Player[] | null = null
 const autopilot = {
     enabled: false,
     level: AUTOPILOT_LEVEL,
     controller: new Bot({ level: AUTOPILOT_LEVEL, player: localPlayer }),
+    lastTick: null as number | null,
 }
 
 Render.initSprites(localPlayer)
@@ -148,7 +176,7 @@ mountOverlay()
 if (room.info()?.created) showMenu()
 if (import.meta.env.DEV) {
     window.__ra = { localPlayer, Physics, Sound, network, Match }
-    void import('../render/camera').then((m) => (window.__ra.getView = m.getView))
+    void import('../render/camera').then((m) => (window.__ra!.getView = m.getView))
 }
 
 requestAnimationFrame((ts) => {
@@ -157,21 +185,21 @@ requestAnimationFrame((ts) => {
     void warmAhead()
 })
 
-function setBots(count) {
+function setBots(count: number) {
     const target = Math.max(0, Math.min(MAX_BOTS, Math.floor(count)))
     while (BotManager.getBots().length < target) BotManager.spawnBot()
-    while (BotManager.getBots().length > target) BotManager.removeBot(BotManager.getBots().at(-1))
+    while (BotManager.getBots().length > target) BotManager.removeBot(BotManager.getBots().at(-1)!)
     syncUrl({ bots: String(target) })
 }
 
-function setBotLevel(level) {
+function setBotLevel(level: string) {
     botLevel = Settings.setBotLevel(level)
     BotManager.setLevel(level)
     room.applyBotLevel()
     syncUrl({ level })
 }
 
-async function loadMap(name) {
+async function loadMap(name: string) {
     loadingMap = name
     stopWarming()
     const [text] = await Promise.all([loadMapText(name), preloadNavGraph(name)])
@@ -193,7 +221,7 @@ async function loadMap(name) {
     return text !== null
 }
 
-async function setTheme(id) {
+async function setTheme(id: string) {
     wantedTheme = id
     stopWarming()
     if (id === activeTheme.id) return void warmAhead()
@@ -202,7 +230,7 @@ async function setTheme(id) {
     void Render.wipe(() => setActiveTheme(id))
 }
 
-function delay(ms) {
+function delay(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
@@ -211,7 +239,7 @@ async function warmAhead() {
     const map = await nextMap()
     if (round !== warming) return
     const [nextTheme, ...laterThemes] = nextThemes()
-    const scenes = [nextTheme, map, ...laterThemes].filter(Boolean)
+    const scenes = [nextTheme, map, ...laterThemes].filter((scene) => scene !== null)
     Render.keepScenes(scenes)
     await delay(WARM_DELAY_MS)
     for (const scene of scenes) {
@@ -224,19 +252,19 @@ function stopWarming() {
     warming++
 }
 
-function nextThemes() {
+function nextThemes(): Scene[] {
     return Array.from({ length: THEMES_AHEAD }, (_, i) => ({
         themeId: themeAfter(wantedTheme, i + 1),
     }))
 }
 
 // Only the opening screen steps through maps, so a match keeps none ready.
-async function nextMap() {
+async function nextMap(): Promise<Scene | null> {
     if (!demo.active) return null
     const name = mapAfter(room.currentMap())
     void preloadNavGraph(name)
     const text = await loadMapText(name)
-    return text && { text }
+    return text ? { text } : null
 }
 
 function wantedMap() {
@@ -260,14 +288,14 @@ function endDemo() {
     void warmAhead()
 }
 
-function renamePlayer(name) {
+function renamePlayer(name: string) {
     const saved = savePlayerName(name)
     syncUrl({ name: null })
     Match.rename(saved)
     network.rename(saved)
 }
 
-function changeOutfit(changes) {
+function changeOutfit(changes: Partial<Outfit>) {
     const outfit = savePlayerOutfit(changes)
     Match.setOutfit(outfit)
     network.setOutfit(outfit)
@@ -279,7 +307,7 @@ function restartMatch() {
     Sound.matchStart()
 }
 
-function setMode(mode) {
+function setMode(mode: string) {
     Match.setMode(mode)
     afterReset()
     syncUrl({ mode })
@@ -307,7 +335,7 @@ function readTerrain() {
     watchTerrain = createTerrainWatch(terrain, PhysicsConstants.PLAYER_HALF_H - 1)
 }
 
-function terrainGrid() {
+function terrainGrid(): TerrainGrid & SoundGrid {
     return {
         cols: Map.getCols(),
         rows: Map.getRows(),
@@ -325,7 +353,7 @@ function listenForMatchSounds() {
     })
 }
 
-function playFrameSounds(players) {
+function playFrameSounds(players: Player[]) {
     for (const cue of watchTerrain(players, performance.now())) {
         Render.playTerrainCue(cue)
         Sound.terrain(cue)
@@ -337,10 +365,10 @@ function playFrameSounds(players) {
     })
 }
 
-function stepAutopilot(timestamp, players) {
+function stepAutopilot(timestamp: number, players: Player[]) {
     const tick = Math.floor(timestamp / Physics.getTickMs())
     const due =
-        autopilot.lastTick == null ? 1 : Math.min(AUTOPILOT_MAX_CATCHUP, tick - autopilot.lastTick)
+        autopilot.lastTick === null ? 1 : Math.min(AUTOPILOT_MAX_CATCHUP, tick - autopilot.lastTick)
     autopilot.lastTick = tick
     for (let i = 0; i < due; i++) autopilot.controller.update(players)
 }
@@ -373,7 +401,7 @@ function setupPointerLock() {
     })
 }
 
-function gameLoop(timestamp, player) {
+function gameLoop(timestamp: number, player: Player) {
     if (network.isActive()) {
         stepNetworkFrame(timestamp, player)
         requestAnimationFrame((ts) => gameLoop(ts, player))
@@ -405,7 +433,7 @@ function gameLoop(timestamp, player) {
     requestAnimationFrame((ts) => gameLoop(ts, player))
 }
 
-function stepLocalTick(player) {
+function stepLocalTick(player: Player) {
     BotManager.update()
     const players = BotManager.getAllPlayers()
     if (autopilot.enabled) autopilot.controller.update(players)
@@ -421,7 +449,7 @@ function stepLocalTick(player) {
     recorder?.capture(players, (p) => p !== localPlayer)
 }
 
-function stepNetworkFrame(timestamp, player) {
+function stepNetworkFrame(timestamp: number, player: Player) {
     network.flushSnapshots()
     player.prevAimAngle = player.aimAngle
 
@@ -453,7 +481,7 @@ function stepNetworkFrame(timestamp, player) {
     playFrameSounds([player, ...remotePlayers])
 }
 
-function getRemoteBotWrappers(remotePlayers) {
+function getRemoteBotWrappers(remotePlayers: Player[]) {
     if (remotePlayers !== remoteBotWrapperSource) {
         remoteBotWrapperSource = remotePlayers
         if (remoteBotWrappers.length > remotePlayers.length) {
@@ -509,7 +537,7 @@ function initNetwork() {
                 if (tick <= lastAppliedWorldSnapshotTick) return
                 lastAppliedWorldSnapshotTick = tick
             }
-            if (snapshot?.items) simEvents.watchItems(() => Map.setItemStates(snapshot.items))
+            if (snapshot?.items) simEvents.watchItems(() => Map.setItemStates(snapshot.items!))
             if (snapshot?.events) simEvents.apply(snapshot.events)
         },
         onPlayerLeft: (playerId) => {
@@ -519,20 +547,20 @@ function initNetwork() {
     network.setPredictor(predictNetworkInput)
 }
 
-function predictNetworkInput(player, input) {
+function predictNetworkInput(player: Player, input: InputMessage) {
     applyPredictedInput(player, input)
     Physics.stepPlayers([player], 1)
     player.update()
 }
 
-function syncTickRate(tickRate) {
+function syncTickRate(tickRate: number) {
     const hz = Number(tickRate)
     if (!Number.isFinite(hz) || hz <= 0) return
     Physics.setTickRateHz(hz)
     network.setServerTickRateHz(hz)
 }
 
-function applyPredictedInput(player, input) {
+function applyPredictedInput(player: Player, input: InputMessage) {
     if (!input) return
     player.keyUp = !!input.key_up
     player.keyDown = !!input.key_down
@@ -548,7 +576,7 @@ function applyPredictedInput(player, input) {
     applyWeaponInput(player, input.weapon_switch, input.weapon_scroll)
 }
 
-function setAutopilotEnabled(enabled, level = autopilot.level) {
+function setAutopilotEnabled(enabled: boolean, level = autopilot.level) {
     autopilot.enabled = enabled
     autopilot.level = level
     autopilot.controller = new Bot({ level, player: localPlayer })

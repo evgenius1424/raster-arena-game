@@ -3,7 +3,9 @@ import { Physics, PhysicsConstants } from '../src/game/physics'
 import { Player } from '../src/game/player'
 import { createSim } from '../src/game/sim'
 import { Projectiles } from '../src/game/projectiles'
-import { Bot } from '../src/bot/bot'
+import { Bot, type BotOptions } from '../src/bot/bot'
+import type { SimEvent, SimEventOf } from '../src/net/protocol'
+import type { Point } from '../src/themes/types'
 import { getNavGraph, nearestNode } from '../src/bot/nav/graph'
 import { setTunedParams } from '../src/bot/params'
 
@@ -13,7 +15,17 @@ export { WeaponId } from '../src/core/weaponId'
 export { registerBakedGraph } from '../src/bot/nav/graph'
 export { LEVELS } from '../src/bot/levels'
 
-export function createArena({ mapText, seed = 1 }) {
+export type Arena = ReturnType<typeof createArena>
+
+type Script = (player: Player, tick: number) => void
+
+interface Hit {
+    tick: number
+    victim: number
+    attacker: number
+}
+
+export function createArena({ mapText, seed = 1 }: { mapText: string; seed?: number }) {
     Map.loadFromText(mapText)
     Physics.setMap(Map.getText())
     Projectiles.clear()
@@ -22,14 +34,18 @@ export function createArena({ mapText, seed = 1 }) {
     const arena = {
         sim,
         tick: 0,
-        players: [],
-        bots: [],
-        scripted: [],
-        kills: [],
-        damage: [],
+        players: [] as Player[],
+        bots: [] as Bot[],
+        scripted: [] as { player: Player; script: Script | null }[],
+        kills: [] as Hit[],
+        damage: [] as Hit[],
+        addBot,
+        addDummy,
+        step,
     }
+    return arena
 
-    arena.addBot = (options = {}) => {
+    function addBot(options: BotOptions & { at?: Point } = {}): Bot {
         const bot = new Bot({
             level: 'veteran',
             seed: seed * 101 + arena.bots.length + 1,
@@ -42,7 +58,7 @@ export function createArena({ mapText, seed = 1 }) {
         return bot
     }
 
-    arena.addDummy = (at, script = null) => {
+    function addDummy(at: Point, script: Script | null = null): Player {
         const player = new Player()
         arena.players.push(player)
         arena.scripted.push({ player, script })
@@ -51,7 +67,7 @@ export function createArena({ mapText, seed = 1 }) {
         return player
     }
 
-    arena.step = () => {
+    function step(): void {
         arena.tick++
         for (const bot of arena.bots) bot.update(arena.players)
         for (const entry of arena.scripted) entry.script?.(entry.player, arena.tick)
@@ -60,20 +76,22 @@ export function createArena({ mapText, seed = 1 }) {
         Map.setItemTimers(sim.itemTimers())
     }
 
-    return arena
-
-    function record(event) {
+    function record(event: SimEvent) {
         if (event.type === 'projectile_spawn') Projectiles.spawnFromEvent(event)
         else if (event.type === 'projectile_remove') Projectiles.remove(event.id)
         else if (event.type === 'damage') recordDamage(event)
     }
 
-    function recordDamage({ target_id: victim, attacker_id: attacker, killed }) {
+    function recordDamage({
+        target_id: victim,
+        attacker_id: attacker,
+        killed,
+    }: SimEventOf<'damage'>) {
         const hit = { tick: arena.tick, victim, attacker }
         arena.damage.push(hit)
         if (killed) arena.kills.push(hit)
         const source = arena.players.find((p) => p.id === attacker)
-        arena.bots.find((bot) => bot.player.id === victim)?.onDamaged(source)
+        arena.bots.find((bot) => bot.player.id === victim)?.onDamaged(source!)
     }
 }
 

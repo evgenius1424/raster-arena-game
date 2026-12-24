@@ -1,6 +1,9 @@
 import { surfaces } from './grid'
+import type { SolidGrid } from './types'
 
-export const materials = {
+type Painter = (ctx: CanvasRenderingContext2D, w: number, h: number) => void
+
+export const materials: Record<string, string[]> = {
     foundry: ['steel', 'hazard', 'furnace', 'pipes'],
     wizard: ['stone', 'root', 'moonsilver', 'books'],
     noir: ['brick', 'concrete', 'iron'],
@@ -13,17 +16,22 @@ export const materials = {
     coral: ['reef', 'nacre', 'timber', 'branches', 'mosaic'],
 }
 
-const cache = new WeakMap()
+const cache = new WeakMap<SolidGrid, Record<string, Map<number, string>>>()
 
 // Walls keep the theme's base material. Each thin platform is built from one material end to end.
-export function materialAt(map, theme, col, row) {
+export function materialAt(map: SolidGrid, theme: string, col: number, row: number) {
     let byTheme = cache.get(map)
     if (!byTheme) cache.set(map, (byTheme = {}))
     const tiles = (byTheme[theme] ??= assign(map, theme))
     return tiles.get(row * map.cols + col) ?? materials[theme][0]
 }
 
-export function paintPlatforms(ctx, map, theme, painters) {
+export function paintPlatforms(
+    ctx: CanvasRenderingContext2D,
+    map: SolidGrid,
+    theme: string,
+    painters?: Record<string, Painter>,
+) {
     const brushes = { ...paint, ...painters }
     const { tileW: w, tileH: h } = map
     for (const run of surfaces(map).platforms) {
@@ -38,7 +46,7 @@ export function paintPlatforms(ctx, map, theme, painters) {
     }
 }
 
-const paint = {
+const paint: Record<string, Painter> = {
     gingerbread(ctx, w, h) {
         fill(ctx, '#8f5636', 1, 2, w - 2, h - 3)
         fill(ctx, '#6d3d2b', 1, h - 4, w - 2, 2)
@@ -92,9 +100,9 @@ const paint = {
     },
 }
 
-function assign(map, theme) {
+function assign(map: SolidGrid, theme: string) {
     const list = materials[theme]
-    const tiles = new Map()
+    const tiles = new Map<number, string>()
     for (const run of surfaces(map).platforms) {
         const kind = list[(run.row * 5 + run.from * 3) % (list.length * 2 - 1)]
         if (kind) for (let c = run.from; c <= run.to; c++) tiles.set(run.row * map.cols + c, kind)
@@ -102,7 +110,14 @@ function assign(map, theme) {
     return tiles
 }
 
-function fill(ctx, color, x, y, w, h) {
+function fill(
+    ctx: CanvasRenderingContext2D,
+    color: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+) {
     ctx.fillStyle = color
     ctx.fillRect(x, y, w, h)
 }

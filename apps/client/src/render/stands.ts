@@ -1,5 +1,5 @@
-import { Container, Sprite } from 'pixi.js'
-import { Match } from '../game/match'
+import { Container, Sprite, type Texture } from 'pixi.js'
+import { Match, type Phase } from '../game/match'
 import { isUrgent } from '../game/scoreFace'
 import { theme } from './app'
 import { getView } from './camera'
@@ -8,6 +8,8 @@ import { FX, burst, rand } from './fx'
 import { quality } from './quality'
 import { visualRandom } from './random'
 import { artSprite, canvasTexture } from './textures'
+import type { SolidGrid, Stands } from '../themes/types'
+import type { PlaceInScene } from './scenery'
 
 const FLASHES = 24
 const FLASH_MS = 150
@@ -20,13 +22,35 @@ const CONFETTI = 170
 const EDGE = 60
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
-let stands = []
-let phase = ''
+interface Fan {
+    sprite: Sprite
+    y: number
+    start: number
+    end: number
+}
+
+interface Flash {
+    sprite: Sprite
+    start: number
+}
+
+interface Stand {
+    textures: Texture[]
+    seats: Stands['seats']
+    fans: Fan[]
+    flashes: Flash[]
+    cursor: number
+    hop?: number
+    reach: number
+}
+
+let stands: Stand[] = []
+let phase: Phase | '' = ''
 let nextFlash = 0
 let nextHop = 0
-let size = null
+let size = { width: 0, height: 0 }
 
-export function mountStands(list, map, place) {
+export function mountStands(list: Stands[], map: SolidGrid, place: PlaceInScene) {
     for (const { textures } of stands) for (const texture of textures) texture.destroy(true)
     size = { width: map.cols * map.tileW, height: map.rows * map.tileH }
     stands = list.map((stand) => createStand(stand, place))
@@ -34,7 +58,7 @@ export function mountStands(list, map, place) {
     nextFlash = nextHop = now()
 }
 
-export function cheer(level) {
+export function cheer(level: number) {
     if (!lively()) return
     const time = now()
     for (const stand of stands) {
@@ -64,18 +88,18 @@ function lively() {
     return quality.fx.props && !calm.matches
 }
 
-function keepWatching(time, urgent) {
+function keepWatching(time: number, urgent: boolean) {
     if (time >= nextFlash) {
         flash(anyOf(stands), time)
         nextFlash = time + (urgent ? rand(90, 260) : rand(900, 3200))
     }
     if (time >= nextHop) {
-        stir(anyOf(anyOf(stands).fans), time, 0, rand(500, 1200))
+        stir(anyOf(anyOf(stands)?.fans ?? []), time, 0, rand(500, 1200))
         nextHop = time + (urgent ? rand(20, 80) : rand(700, 2200))
     }
 }
 
-function celebrate(time) {
+function celebrate(time: number) {
     for (const stand of stands) {
         for (const fan of stand.fans) stir(fan, time, 500, rand(2500, 4500))
         for (let i = 0; i < FLASHES; i++) flash(stand, time + rand(0, 3200))
@@ -108,7 +132,7 @@ function throwConfetti() {
     }))
 }
 
-function createStand({ depth, fans: art, seats, hop }, place) {
+function createStand({ depth, fans: art, seats, hop }: Stands, place: PlaceInScene): Stand {
     const layer = new Container()
     const textures = art.map(({ canvas }) => canvasTexture(canvas))
     const fans = seats.map(({ x, y, look, scale, tint }) => {
@@ -139,21 +163,22 @@ function createStand({ depth, fans: art, seats, hop }, place) {
     }
 }
 
-function stir(fan, time, delay, duration) {
+function stir(fan: Fan | undefined, time: number, delay: number, duration: number) {
     if (!fan || fan.end > time) return
     fan.start = time + visualRandom() * delay
     fan.end = fan.start + duration
 }
 
-function flash(stand, start) {
+function flash(stand: Stand | undefined, start: number) {
+    if (!stand || stand.hop) return
     const seat = anyOf(stand.seats)
-    if (!seat || stand.hop) return
+    if (!seat) return
     const light = stand.flashes[stand.cursor++ % FLASHES]
     light.start = start
     light.sprite.position.set(seat.x, seat.y)
 }
 
-function drawFan({ sprite, y, start, end }, time, reach, stays) {
+function drawFan({ sprite, y, start, end }: Fan, time: number, reach: number, stays: boolean) {
     const active = time >= start && time < end
     sprite.visible = active || stays
     if (stays) sprite.y = y
@@ -162,7 +187,7 @@ function drawFan({ sprite, y, start, end }, time, reach, stays) {
     sprite.y = y - Math.abs(Math.sin(((time - start) / HOP_MS) * Math.PI)) * reach
 }
 
-function drawFlash({ sprite, start }, time) {
+function drawFlash({ sprite, start }: Flash, time: number) {
     const age = (time - start) / FLASH_MS
     sprite.visible = age >= 0 && age < 1
     if (!sprite.visible) return
@@ -170,6 +195,6 @@ function drawFlash({ sprite, start }, time) {
     sprite.scale.set((FLASH_SIZE * (0.7 + 0.3 * age)) / FX.glow.width)
 }
 
-function anyOf(list) {
+function anyOf<T>(list: T[]): T | undefined {
     return list[Math.floor(visualRandom() * list.length)]
 }

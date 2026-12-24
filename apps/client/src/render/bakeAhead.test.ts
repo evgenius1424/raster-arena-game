@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { BakeJob } from './bakeAhead'
 
-const posted = []
-let worker
+const posted: string[] = []
+const workers: FakeWorker[] = []
 
-globalThis.OffscreenCanvas = class {}
-globalThis.Worker = class {
+class FakeWorker {
+    onmessage(_event: { data: object }) {}
     constructor() {
-        worker = this
+        workers.push(this)
     }
-    postMessage(job) {
+    postMessage(job: BakeJob) {
         posted.push(job.themeId)
     }
     terminate() {}
 }
+Object.assign(globalThis, { OffscreenCanvas: class {}, Worker: FakeWorker })
 const { bakeAhead, isBaking, keepBakes, takeBake } = await import('./bakeAhead')
 
 test('results that are no longer wanted are freed, even while they bake', async () => {
@@ -50,16 +52,16 @@ test('a newer request replaces the waiting one, and each result is taken once', 
 test('a failed worker lets every caller bake on its own thread', async () => {
     const running = bakeAhead(job('wizard'))
     const waiting = bakeAhead(job('buzzer'))
-    worker.onmessage({ data: { error: 'no canvas' } })
+    workers.at(-1)!.onmessage({ data: { error: 'no canvas' } })
     await Promise.all([running, waiting, bakeAhead(job('wedding'))])
     assert.equal(isBaking(), false)
     assert.equal(posted.at(-1), 'wizard')
 })
 
-function finish(art) {
-    worker.onmessage({ data: { art } })
+function finish(art: string) {
+    workers.at(-1)!.onmessage({ data: { art } })
 }
 
-function job(themeId) {
-    return { themeId, text: '0', seed: 1, density: 2, layered: false }
+function job(themeId: string): BakeJob {
+    return { themeId, text: '0', tileW: 32, tileH: 16, seed: 1, density: 2, layered: false }
 }

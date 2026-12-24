@@ -3,6 +3,8 @@ import TUNED from './tuned.json'
 
 export const MAX_BOTS = 7
 
+export type BotParams = Record<keyof typeof DEFAULT_PARAMS, number>
+
 export const DEFAULT_PARAMS = Object.freeze({
     reactionTicks: 10,
     reactionJitter: 3,
@@ -45,7 +47,7 @@ export const DEFAULT_PARAMS = Object.freeze({
     hopChance: 0.5,
 })
 
-const LEVEL_PARAMS = Object.freeze({
+const LEVEL_PARAMS: Record<string, Partial<BotParams>> = Object.freeze({
     potato: {
         reactionTicks: 24,
         reactionJitter: 10,
@@ -147,12 +149,15 @@ const LEVEL_PARAMS = Object.freeze({
     },
 })
 
-let tuned = { ...TUNED.params }
+let tuned: Partial<BotParams> = { ...TUNED.params }
 
-export function setTunedParams(params) {
+export function setTunedParams(params: Partial<BotParams>) {
     tuned = { ...params }
 }
 
-export function resolveParams(level = DEFAULT_LEVEL, overrides = {}) {
+export function resolveParams(
+    level = DEFAULT_LEVEL,
+    overrides: Partial<BotParams> = {},
+): BotParams {
     return { ...DEFAULT_PARAMS, ...tuned, ...(LEVEL_PARAMS[level] ?? {}), ...overrides }
 }

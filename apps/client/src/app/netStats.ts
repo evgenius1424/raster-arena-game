@@ -1,17 +1,18 @@
 import { Physics } from '../game/physics'
+import type { NetworkClient } from '../net/client'
 import { Render } from '../render'
 
-export function createNetStats(network) {
+export function createNetStats(network: NetworkClient) {
     let enabled = false
     let lastUpdateAt = 0
     let text = ''
 
-    function setEnabled(value) {
+    function setEnabled(value: boolean) {
         enabled = value
         if (!enabled) Render.setNetDebugOverlay('', false)
     }
 
-    function update(now) {
+    function update(now = 0) {
         if (!enabled || !network.isActive()) {
             Render.setNetDebugOverlay('', false)
             return
@@ -37,7 +38,7 @@ export function createNetStats(network) {
     return { isEnabled: () => enabled, setEnabled, update }
 }
 
-function round(value, digits = 2) {
+function round(value: number, digits = 2) {
     const m = 10 ** digits
     return Math.round(value * m) / m
 }

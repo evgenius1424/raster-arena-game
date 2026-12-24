@@ -18,17 +18,44 @@ import { setClock } from '../render/clock'
 import { fxStats, initFxTextures, particleCount } from '../render/fx'
 import { quality } from '../render/quality'
 import { seedVisualRandom } from '../render/random'
-import { SCENARIOS } from './scenarios'
-import { countVisible, createGlProbe, describeGpu, heapBytes, settledHeap } from './probe'
+import { SCENARIOS, type BenchScene, type Scenario } from './scenarios'
+import {
+    countVisible,
+    createGlProbe,
+    describeGpu,
+    heapBytes,
+    settledHeap,
+    type GlProbe,
+} from './probe'
 import { countOver, round, summarize } from './stats'
+import type { Remote } from '../render/sprites'
 
 const FRAME_MS = 1000 / 60
 const WARMUP_FRAMES = 60
 const FRAME_SLACK_MS = 2
-const PHASES = ['players', 'effects', 'camera', 'hud', 'draw', 'gpuWait']
+const PHASES = ['players', 'effects', 'camera', 'hud', 'draw', 'gpuWait'] as const
+
+type Phase = (typeof PHASES)[number]
+type FailedBench = { scenario: string; error: string }
+type Bakes = Awaited<ReturnType<typeof measureBakes>>
+
+export type BenchResult = Awaited<ReturnType<typeof measure>> & { bakes?: Bakes; error?: undefined }
+
+interface PlayControls {
+    speed: number
+    paused: boolean
+    steps: number
+}
+
+declare global {
+    interface Window {
+        __bench?: PlayControls
+        __benchResult?: BenchResult | FailedBench
+    }
+}
 
 const params = new URLSearchParams(location.search)
-const scenarioId = params.get('bench')
+const scenarioId = params.get('bench') ?? ''
 const seedText = params.get('seed') ?? '1'
 const view = params.get('view') === '1'
 const frameLimit = Number(params.get('frames')) || 0
@@ -40,14 +67,17 @@ if (Object.hasOwn(SCENARIOS, scenarioId)) {
     try {
         await start(SCENARIOS[scenarioId])
     } catch (error) {
-        finish({ scenario: scenarioId, error: String(error?.stack ?? error) })
+        finish({
+            scenario: scenarioId,
+            error: error instanceof Error ? (error.stack ?? String(error)) : String(error),
+        })
     }
 } else {
     const known = Object.keys(SCENARIOS).join(', ')
     finish({ scenario: scenarioId, error: `Unknown scenario. Use one of: ${known}` })
 }
 
-async function start(scenario) {
+async function start(scenario: Scenario) {
     const probe = createGlProbe(renderer.gl)
     const ctx = await createScene(scenario)
     if (view) return play(ctx, scenario)
@@ -57,12 +87,12 @@ async function start(scenario) {
         step(ctx)
         probe.waitForGpu()
     }
-    const result = await measure(ctx, scenario, probe)
+    const result: BenchResult = await measure(ctx, scenario, probe)
     if (scenarioId === 'churn') result.bakes = await measureBakes()
     finish(result)
 }
 
-async function createScene(scenario) {
+async function createScene(scenario: Scenario) {
     const seed = hashString(seedText)
     seedRandom(seed)
     seedVisualRandom(seed ^ 0x5f3759df)
@@ -75,22 +105,22 @@ async function createScene(scenario) {
     Match.init(sim, 'practice')
     sim.takeReset()
 
-    const ctx = {
+    const ctx: BenchScene = {
         seed,
         sim,
         scenario,
         memo: {},
-        players: [],
-        remotes: [],
-        autopilot: null,
+        players: [] as Player[],
+        remotes: [] as Remote[],
+        autopilot: null as Bot | null,
         mapStartedAt: 0,
         mapReadyMs: [],
         heapMarks: {},
         loadMap: (name) => loadMap(ctx, name),
         markHeap: async (name) => (ctx.heapMarks[name] = await settledHeap()),
-    }
+    } as Partial<BenchScene> as BenchScene
     if (scenario.bots) addBots(ctx, scenario.bots)
-    else addActors(ctx, scenario.actors)
+    else addActors(ctx, scenario.actors ?? 0)
     Match.dress(ctx.players)
     ctx.events = createSimEvents({
         getPlayers: () => ctx.players,
@@ -102,7 +132,7 @@ async function createScene(scenario) {
     return ctx
 }
 
-function addActors(ctx, count) {
+function addActors(ctx: BenchScene, count: number) {
     for (let i = 0; i < count; i++) {
         const player = new Player()
         Match.register(player, { name: `P${i + 1}`, local: i === 0 })
@@ -112,7 +142,7 @@ function addActors(ctx, count) {
     spreadOut(ctx)
 }
 
-function addBots(ctx, count) {
+function addBots(ctx: BenchScene, count: number) {
     const local = new Player()
     ctx.autopilot = new Bot({ level: 'veteran', player: local, seed: ctx.seed })
     Match.register(local, { name: 'P1', local: true })
@@ -122,7 +152,7 @@ function addBots(ctx, count) {
     ctx.remotes = BotManager.getBots()
 }
 
-function spreadOut({ sim, players }) {
+function spreadOut({ sim, players }: BenchScene) {
     const nodes = getNavGraph().nodes.filter((node) => !node.crouch)
     players.forEach((player, i) => {
         const node = nodes[Math.floor(((i + 0.5) / players.length) * nodes.length)]
@@ -130,7 +160,7 @@ function spreadOut({ sim, players }) {
     })
 }
 
-async function loadMap(ctx, name) {
+async function loadMap(ctx: BenchScene, name: string) {
     await Map.loadFromName(name)
     await preloadNavGraph(name)
     Physics.setMap(Map.getText())
@@ -141,12 +171,12 @@ async function loadMap(ctx, name) {
     spreadOut(ctx)
 }
 
-function renderMap(ctx) {
+function renderMap(ctx: BenchScene) {
     ctx.mapStartedAt = performance.now()
     Render.renderMap()
 }
 
-function step(ctx) {
+function step(ctx: BenchScene) {
     time += FRAME_MS
     for (const p of ctx.players) p.prevAimAngle = p.aimAngle
     if (ctx.scenario.pose) ctx.scenario.pose(ctx, (ctx.memo.frame = (ctx.memo.frame ?? -1) + 1))
@@ -157,7 +187,7 @@ function step(ctx) {
     Render.renderGame(ctx.players[0], ctx.remotes)
 }
 
-function tick(ctx) {
+function tick(ctx: BenchScene) {
     if (ctx.autopilot) {
         BotManager.update()
         ctx.autopilot.update(ctx.players)
@@ -169,10 +199,16 @@ function tick(ctx) {
     Match.advance(Physics.getTickMs())
 }
 
-async function measure(ctx, scenario, probe) {
+async function measure(ctx: BenchScene, scenario: Scenario, probe: GlProbe) {
     const frames = frameLimit || scenario.frames
-    const samples = { frame: [], interval: [] }
-    for (const phase of PHASES) samples[phase] = []
+    const samples = {
+        frame: [] as number[],
+        interval: [] as number[],
+        ...(Object.fromEntries(PHASES.map((phase) => [phase, []])) as unknown as Record<
+            Phase,
+            number[]
+        >),
+    }
     const totals = { particles: 0, drawCalls: 0, sprites: 0, textureBinds: 0, textureUploads: 0 }
     const peaks = { particles: 0, drawCalls: 0, sprites: 0 }
     const heapBefore = await settledHeap()
@@ -181,7 +217,7 @@ async function measure(ctx, scenario, probe) {
     const droppedBefore = fxStats.dropped
     let last = 0
     let allocated = 0
-    let mapDrawn = false
+    let mapDrawn: boolean | undefined = false
     let mapStartedAt = ctx.mapStartedAt
 
     for (let frame = 0; frame < frames; frame++) {
@@ -284,13 +320,13 @@ function managedTextures() {
     return renderer.texture.managedTextures.filter(Boolean).length
 }
 
-function play(ctx, scenario) {
-    const controls = { speed: 1, paused: false, steps: 0 }
+function play(ctx: BenchScene, scenario: Scenario) {
+    const controls: PlayControls = { speed: 1, paused: false, steps: 0 }
     let last = performance.now()
     let owed = 0
     let frame = 0
     window.__bench = controls
-    const loop = async (at) => {
+    const loop = async (at: number) => {
         owed = controls.paused ? 0 : Math.min(FRAME_MS, owed + (at - last) * controls.speed)
         last = at
         if (controls.steps > 0 || owed >= FRAME_MS - FRAME_SLACK_MS) {
@@ -304,7 +340,7 @@ function play(ctx, scenario) {
     requestAnimationFrame(loop)
 }
 
-function finish(result) {
+function finish(result: BenchResult | FailedBench) {
     window.__benchResult = result
     document.body.dataset.bench = result.error ? 'error' : 'done'
     const text = JSON.stringify(result, null, 4)
@@ -317,7 +353,7 @@ function finish(result) {
 }
 
 function nextFrame() {
-    return new Promise((resolve) => requestAnimationFrame(resolve))
+    return new Promise<number>((resolve) => requestAnimationFrame(resolve))
 }
 
 async function measureBakes() {
@@ -327,8 +363,8 @@ async function measureBakes() {
     for (const map of ['crucible', 'spire']) {
         if (!(await Map.loadFromName(map))) throw new Error('Missing map ' + map)
         for (const pack of listThemes()) {
-            const samples = []
-            let textureBytes
+            const samples: number[] = []
+            let textureBytes = 0
             for (let i = 0; i < 21; i++) {
                 const grid = createMapGrid()
                 const start = performance.now()

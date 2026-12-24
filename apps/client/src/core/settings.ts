@@ -1,5 +1,5 @@
 import { DEFAULT_LEVEL, isLevel } from '../bot/levels'
-import { PickupSwitch } from '../game/weaponChoice'
+import { PickupSwitch, type PickupMode } from '../game/weaponChoice'
 
 export const Settings = createSettings()
 
@@ -9,9 +9,9 @@ function createSettings() {
     const MIN = 0.005
     const MAX = 0.2
 
-    const clamp = (v) => Math.max(MIN, Math.min(MAX, v))
+    const clamp = (v: number) => Math.max(MIN, Math.min(MAX, v))
 
-    const stored = Number.parseFloat(localStorage.getItem(KEY))
+    const stored = Number.parseFloat(localStorage.getItem(KEY)!)
     const initial = Number.isFinite(stored) ? clamp(stored) : DEFAULT
 
     const railDefaults = {
@@ -20,12 +20,12 @@ function createSettings() {
         progressiveAlpha: true,
     }
 
-    const readInt = (key, fallback) => {
+    const readInt = (key: string, fallback: number) => {
         const val = Number.parseInt(localStorage.getItem(key) ?? '', 10)
         return Number.isFinite(val) ? val : fallback
     }
 
-    const readBool = (key, fallback) => {
+    const readBool = (key: string, fallback: boolean) => {
         const val = localStorage.getItem(key)
         if (val === null) return fallback
         return val === '1' || val === 'true'
@@ -37,32 +37,32 @@ function createSettings() {
 
     return {
         keyboardSensitivity: Math.max(50, Math.min(200, readInt('keyboardSensitivity', 100))),
-        setKeyboardSensitivity(percent) {
+        setKeyboardSensitivity(percent: number) {
             this.keyboardSensitivity = Math.max(50, Math.min(200, percent))
             localStorage.setItem('keyboardSensitivity', String(this.keyboardSensitivity))
             return this.keyboardSensitivity
         },
         showNames: readBool('showNames', true),
-        setShowNames(value) {
+        setShowNames(value: boolean) {
             this.showNames = value
             localStorage.setItem('showNames', value ? '1' : '0')
             return value
         },
         botLevel: isLevel(storedLevel) ? storedLevel : DEFAULT_LEVEL,
-        setBotLevel(value) {
+        setBotLevel(value: string) {
             this.botLevel = value
             localStorage.setItem('botLevel', value)
             return value
         },
         aimSensitivity: initial,
-        pickupSwitch: pickupModes.includes(storedPickup) ? storedPickup : PickupSwitch.BETTER,
-        setPickupSwitch(value) {
+        pickupSwitch: pickupModes.find((mode) => mode === storedPickup) ?? PickupSwitch.BETTER,
+        setPickupSwitch(value: PickupMode) {
             if (!pickupModes.includes(value)) return this.pickupSwitch
             this.pickupSwitch = value
             localStorage.setItem('weaponPickupSwitch', value)
             return this.pickupSwitch
         },
-        setAimSensitivity(value) {
+        setAimSensitivity(value: number) {
             this.aimSensitivity = clamp(value)
             localStorage.setItem(KEY, String(this.aimSensitivity))
             return this.aimSensitivity
@@ -70,19 +70,19 @@ function createSettings() {
         railWidth: readInt('railWidth', railDefaults.width),
         railTrailTime: readInt('railTrailTime', railDefaults.trailTime),
         railProgressiveAlpha: readBool('railProgressiveAlpha', railDefaults.progressiveAlpha),
-        setRailWidth(value) {
+        setRailWidth(value: number) {
             const next = Math.max(1, Math.min(32, Math.trunc(value)))
             this.railWidth = next
             localStorage.setItem('railWidth', String(next))
             return this.railWidth
         },
-        setRailTrailTime(value) {
+        setRailTrailTime(value: number) {
             const next = Math.max(1, Math.min(1000, Math.trunc(value)))
             this.railTrailTime = next
             localStorage.setItem('railTrailTime', String(next))
             return this.railTrailTime
         },
-        setRailProgressiveAlpha(value) {
+        setRailProgressiveAlpha(value: boolean) {
             const next = Boolean(value)
             this.railProgressiveAlpha = next
             localStorage.setItem('railProgressiveAlpha', next ? '1' : '0')

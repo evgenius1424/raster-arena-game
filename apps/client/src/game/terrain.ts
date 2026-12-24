@@ -1,4 +1,41 @@
 import { Tile } from './map'
+import type { Point } from '../themes/types'
+import type { Player } from './player'
+
+export interface TerrainGrid {
+    cols: number
+    rows: number
+    tileW: number
+    tileH: number
+    tile(col: number, row: number): number
+}
+
+export interface Pool extends Point {
+    width: number
+    height: number
+}
+
+export type Pad = Point
+
+export interface Portal extends Point {
+    pair: number
+}
+
+export type Terrain = ReturnType<typeof findTerrain>
+
+export type TerrainWatch = ReturnType<typeof createTerrainWatch>
+
+export type TerrainCue = { player: Player } & (
+    | ({ type: 'burn' } & Point)
+    | { type: 'launch'; pad: Pad }
+    | { type: 'teleport'; from: Portal; to: Portal }
+)
+
+interface Sighting extends Point {
+    vy: number
+    dead: boolean
+    sizzledAt: number
+}
 
 const LAUNCH_SPEED = -4.5
 const PAD_REACH = 48
@@ -6,11 +43,11 @@ const PORTAL_REACH = 48
 const PORTAL_MIDDLE = 24
 const SIZZLE_MS = 400
 
-export function findTerrain({ cols, rows, tileW, tileH, tile }) {
-    const pools = []
-    const pads = []
-    const entrances = []
-    const exits = []
+export function findTerrain({ cols, rows, tileW, tileH, tile }: TerrainGrid) {
+    const pools: Pool[] = []
+    const pads: Pad[] = []
+    const entrances: Portal[] = []
+    const exits: Portal[] = []
     for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
             const kind = tile(col, row)
@@ -31,10 +68,10 @@ export function findTerrain({ cols, rows, tileW, tileH, tile }) {
     return { pools, pads, entrances, exits }
 }
 
-export function createTerrainWatch(terrain, feet) {
-    const seen = new Map()
-    return (players, now) => {
-        const cues = []
+export function createTerrainWatch(terrain: Terrain, feet: number) {
+    const seen = new Map<number, Sighting>()
+    return (players: Player[], now: number) => {
+        const cues: TerrainCue[] = []
         for (const player of players) {
             const { x, y, velocityY: vy, dead } = player
             const last = seen.get(player.id)
@@ -54,28 +91,34 @@ export function createTerrainWatch(terrain, feet) {
     }
 }
 
-function findTrip({ entrances, exits }, last, { x, y }) {
+function findTrip({ entrances, exits }: Terrain, last: Point, { x, y }: Point) {
     if (Math.hypot(x - last.x, y - last.y) < PORTAL_REACH) return null
     const from = closeTo(entrances, last.x, last.y)
     const to = closeTo(exits, x, y)
     return from && to && from.pair === to.pair ? { from, to } : null
 }
 
-function padUnder({ pads }, x, y) {
+function padUnder({ pads }: Terrain, x: number, y: number) {
     return pads.find((pad) => Math.abs(pad.x - x) < PAD_REACH / 2 && pad.y - y < PAD_REACH * 2)
 }
 
-function closeTo(portals, x, y) {
+function closeTo(portals: Portal[], x: number, y: number) {
     return portals.find(
         (p) => Math.abs(p.x - x) < PORTAL_REACH && Math.abs(p.y - PORTAL_MIDDLE - y) < PORTAL_REACH,
     )
 }
 
-function inPool(pools, x, y) {
+function inPool(pools: Pool[], x: number, y: number) {
     return pools.some((p) => x >= p.x && x < p.x + p.width && y >= p.y && y < p.y + p.height)
 }
 
-function measurePool(tile, col, row, tileW, tileH) {
+function measurePool(
+    tile: TerrainGrid['tile'],
+    col: number,
+    row: number,
+    tileW: number,
+    tileH: number,
+) {
     let width = 1
     let height = 1
     while (tile(col + width, row) === Tile.LAVA) width++
@@ -83,14 +126,14 @@ function measurePool(tile, col, row, tileW, tileH) {
     return { x: col * tileW, y: row * tileH, width: width * tileW, height: height * tileH }
 }
 
-function isEntrance(kind) {
+function isEntrance(kind: number) {
     return kind === Tile.ENTRANCE_A || kind === Tile.ENTRANCE_B
 }
 
-function isExit(kind) {
+function isExit(kind: number) {
     return kind === Tile.EXIT_A || kind === Tile.EXIT_B
 }
 
-function pairOf(kind) {
+function pairOf(kind: number) {
     return kind < Tile.ENTRANCE_B ? 0 : 1
 }

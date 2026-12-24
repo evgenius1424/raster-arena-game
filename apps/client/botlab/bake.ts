@@ -1,9 +1,9 @@
-import { loadBundle } from './load.mjs'
+import { loadBundle } from './load.ts'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 const maps = (process.argv[2] ?? 'crucible,spire,bornagain,facecontrol,overlook,caldera').split(',')
 const budget = Number(process.argv[3] ?? 300)
-const lab = await loadBundle('bake-entry.js')
+const lab = await loadBundle<typeof import('./bake-entry')>('bake-entry.ts')
 
 for (const name of maps) {
     const url = new URL(`../public/maps/${name}.txt`, import.meta.url)

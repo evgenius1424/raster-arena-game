@@ -1,12 +1,19 @@
+import type { Player } from '../game/player'
+
+type Frame = ReturnType<typeof emptyFrame>
+
+export interface Sighting extends Frame {
+    id: number
+    player: Player
+}
+
 const HISTORY = 48
 
 export class Perception {
-    constructor() {
-        this.tick = 0
-        this.tracks = new Map()
-    }
+    private tick = 0
+    private readonly tracks = new Map<number, { player: Player; frames: Frame[]; last: number }>()
 
-    record(players, self) {
+    record(players: Player[], self: Player) {
         this.tick++
         for (const player of players) {
             if (player === self) continue
@@ -22,7 +29,7 @@ export class Perception {
             frame.vx = player.velocityX
             frame.vy = player.velocityY
             frame.dead = player.dead
-            frame.grounded = player.isOnGround?.() ?? false
+            frame.grounded = player.isOnGround()
             frame.crouch = player.crouch
             frame.facingLeft = player.facingLeft
             frame.weapon = player.currentWeapon
@@ -34,8 +41,8 @@ export class Perception {
         }
     }
 
-    observe(delay) {
-        const seen = []
+    observe(delay: number) {
+        const seen: Sighting[] = []
         const lag = Math.max(0, Math.min(HISTORY - 1, delay | 0))
         for (const track of this.tracks.values()) {
             const frame = track.frames[(this.tick - lag + HISTORY * 4) % HISTORY]

@@ -1,6 +1,15 @@
 import { applyExtrapolatedState, applyInterpolatedState } from './playerState'
 import { playbackTime } from './tickStream'
-import { DEFAULT_TUNING_PROFILE, adaptTuning, chooseProfile, tuningFor } from './tuning'
+import {
+    DEFAULT_TUNING_PROFILE,
+    adaptTuning,
+    chooseProfile,
+    tuningFor,
+    type LinkHealth,
+    type TuningProfile,
+} from './tuning'
+import type { Player } from '../game/player'
+import type { PlayerSnapshot, ServerMessageOf, Snapshot } from './protocol'
 
 const SNAPSHOT_INTERVAL_MS = 40
 const SNAPSHOT_INTERVAL_MIN_MS = 12
@@ -12,11 +21,33 @@ const TUNE_INTERVAL_MS = 1000
 const CLOCK_BLEND = 0.12
 const JITTER_BLEND = 0.2
 
+interface BufferedSnapshot {
+    tick: number
+    serverTimeMs: number
+    receivedAt: number
+    players: Map<number, PlayerSnapshot>
+}
+
 export class Playback {
+    profile: TuningProfile = DEFAULT_TUNING_PROFILE
+    tuning = tuningFor(DEFAULT_TUNING_PROFILE)
+    autoTune = true
+    buffer!: BufferedSnapshot[]
+    staleSnapshots!: number
+    extrapolationMs!: number
+    renderServerTimeMs!: number
+    private lastTick!: number
+    private snapshotIntervalMs!: number
+    private clockOffsetMs!: number
+    private clockReady!: boolean
+    private rttMs!: number
+    private jitterMs!: number
+    private interpDelayMs!: number
+    private underrunBoostMs!: number
+    private lastAppliedAt!: number | null
+    private lastTunedAt!: number
+
     constructor() {
-        this.profile = DEFAULT_TUNING_PROFILE
-        this.tuning = tuningFor(DEFAULT_TUNING_PROFILE)
-        this.autoTune = true
         this.reset()
     }
 
@@ -54,17 +85,17 @@ export class Playback {
         }
     }
 
-    setAutoTune(enabled) {
+    setAutoTune(enabled: boolean) {
         this.autoTune = enabled
         this.lastTunedAt = -Infinity
     }
 
-    setProfile(profile) {
+    setProfile(profile: TuningProfile) {
         this.profile = profile
         this.tuning = tuningFor(profile)
     }
 
-    tune(now, health) {
+    tune(now: number, health: Pick<LinkHealth, 'unackedInputs' | 'correctionErrorUnits'>) {
         if (!this.autoTune || now - this.lastTunedAt < TUNE_INTERVAL_MS) return
         this.lastTunedAt = now
         const link = { ...this.stats(), ...health }
@@ -72,10 +103,10 @@ export class Playback {
         this.tuning = adaptTuning(this.tuning, this.profile, link)
     }
 
-    insert(snapshot, tickMillis) {
-        const tick = Number(snapshot.tick ?? 0)
+    insert(snapshot: Snapshot, tickMillis: number) {
+        const { tick } = snapshot
         if (!Number.isFinite(tick) || tick < 0) return
-        const sentAt = Number(snapshot.server_time_ms)
+        const sentAt = snapshot.server_time_ms
         const serverTimeMs = Number.isFinite(sentAt) ? sentAt : tick * tickMillis
         if (tick <= this.lastTick) this.staleSnapshots++
         this.lastTick = Math.max(this.lastTick, tick)
@@ -85,7 +116,7 @@ export class Playback {
             tick,
             serverTimeMs,
             receivedAt: performance.now(),
-            players: new Map((snapshot.players ?? []).map((p) => [p.id, p])),
+            players: new Map(snapshot.players.map((p) => [p.id, p])),
         }
         const index = firstAtOrAfter(this.buffer, tick)
         const replaces = this.buffer[index]?.tick === tick
@@ -93,9 +124,8 @@ export class Playback {
         if (this.buffer.length > SNAPSHOT_BUFFER_MAX) this.buffer.shift()
     }
 
-    handlePong(msg, now = performance.now()) {
-        const clientSentAt = Number(msg.client_time_ms)
-        const serverTimeMs = Number(msg.server_time_ms)
+    handlePong(msg: Omit<ServerMessageOf<'pong'>, 'type'>, now = performance.now()) {
+        const { client_time_ms: clientSentAt, server_time_ms: serverTimeMs } = msg
         if (!Number.isFinite(clientSentAt) || !Number.isFinite(serverTimeMs)) return
 
         const rtt = Math.max(0, now - clientSentAt)
@@ -111,7 +141,7 @@ export class Playback {
         this.jitterMs += (Math.abs(rtt - this.rttMs) - this.jitterMs) * JITTER_BLEND
     }
 
-    apply(now, players, tickMillis) {
+    apply(now: number, players: Map<number, Player>, tickMillis: number) {
         const latest = this.buffer.at(-1)
         if (!latest) return
 
@@ -145,7 +175,7 @@ export class Playback {
         }
     }
 
-    trackInterval(serverTimeMs) {
+    trackInterval(serverTimeMs: number) {
         const previous = this.buffer.at(-1)
         const sample = previous ? serverTimeMs - previous.serverTimeMs : 0
         if (sample <= 0) return
@@ -164,7 +194,7 @@ export class Playback {
         return this.interpDelayMs
     }
 
-    updateUnderrunBoost(ahead) {
+    updateUnderrunBoost(ahead: number) {
         const { tuning } = this
         if (ahead > 0.1) {
             const boosted = this.underrunBoostMs + ahead * tuning.interpUnderrunGain
@@ -176,7 +206,7 @@ export class Playback {
     }
 }
 
-function firstAtOrAfter(buffer, tick) {
+function firstAtOrAfter(buffer: BufferedSnapshot[], tick: number) {
     let lo = 0
     let hi = buffer.length
     while (lo < hi) {
@@ -187,6 +217,6 @@ function firstAtOrAfter(buffer, tick) {
     return lo
 }
 
-function clamp(value, min, max) {
+function clamp(value: number, min: number, max: number) {
     return Math.max(min, Math.min(max, value))
 }

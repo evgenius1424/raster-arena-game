@@ -1,8 +1,32 @@
 import { loadIceServers, loadRtcConfig, waitForIceGatheringComplete } from '../rtc'
-import { startHostSim } from './hostSim'
+import { startHostSim, type HostRecipe } from './hostSim'
+import type { Channel, Link } from '../rtc'
+import type { Signaling } from '../p2p/signaling'
 
 const HOST_PEER = 1
 const PEER_TIMEOUT_MS = 5000
+
+interface HostSessionOptions {
+    mapName: string
+    recipe?: HostRecipe
+    roomId: string
+    signaling: Signaling
+    maxPlayers?: number
+    onPeersChange?(): void
+}
+
+type HostChannel = Pick<Channel, 'readyState' | 'send'>
+
+interface HostPeer {
+    pc?: RTCPeerConnection
+    control: HostChannel | null
+    game: HostChannel | null
+    lastSeen: number
+}
+
+type SendToHost = (bytes: Uint8Array<ArrayBuffer>) => void
+
+export type HostSession = Awaited<ReturnType<typeof startHostSession>>
 
 export async function startHostSession({
     mapName,
@@ -11,9 +35,9 @@ export async function startHostSession({
     signaling,
     maxPlayers = 8,
     onPeersChange = () => {},
-}) {
+}: HostSessionOptions) {
     void loadIceServers()
-    const peers = new Map()
+    const peers = new Map<number, HostPeer>()
     let nextPeer = HOST_PEER + 1
 
     const sim = await startHostSim({
@@ -32,7 +56,7 @@ export async function startHostSession({
     peers.set(HOST_PEER, localLink.hostSide)
     sim.connect(HOST_PEER)
 
-    const dropPeer = (peer) => {
+    const dropPeer = (peer: number) => {
         const entry = peers.get(peer)
         if (!entry) return
         peers.delete(peer)
@@ -51,7 +75,7 @@ export async function startHostSession({
     signaling.serve(async (offerSdp) => {
         const peer = nextPeer++
         const pc = new RTCPeerConnection(await loadRtcConfig())
-        const entry = { pc, control: null, game: null, lastSeen: performance.now() }
+        const entry: HostPeer = { pc, control: null, game: null, lastSeen: performance.now() }
 
         pc.addEventListener('connectionstatechange', () => {
             if (pc.connectionState === 'failed' || pc.connectionState === 'closed') dropPeer(peer)
@@ -83,7 +107,7 @@ export async function startHostSession({
 
     return {
         localLink,
-        addLocalPeer() {
+        addLocalPeer(): Link {
             const peer = nextPeer++
             const link = createLoopbackLink((bytes) => sim.receive(peer, bytes))
             const close = link.control.close.bind(link.control)
@@ -111,29 +135,30 @@ export async function startHostSession({
     }
 }
 
-function createLoopbackLink(sendToHost) {
+function createLoopbackLink(sendToHost: SendToHost) {
     const control = new LoopbackChannel(sendToHost)
     const game = new LoopbackChannel(sendToHost)
     return {
         control,
         game,
-        hostSide: {
-            control: { readyState: 'open', send: (bytes) => control.deliver(bytes) },
-            game: { readyState: 'open', send: (bytes) => game.deliver(bytes) },
-        },
+        hostSide: { control: hostChannel(control), game: hostChannel(game), lastSeen: 0 },
     }
 }
 
+function hostChannel(channel: LoopbackChannel): HostChannel {
+    return { readyState: 'open', send: (bytes) => channel.deliver(bytes) }
+}
+
 class LoopbackChannel extends EventTarget {
-    constructor(sendToHost) {
+    readyState: 'open' | 'closed' = 'open'
+    private queue: Uint8Array<ArrayBuffer>[] = []
+    private listening = false
+
+    constructor(private sendToHost: SendToHost) {
         super()
-        this.readyState = 'open'
-        this.sendToHost = sendToHost
-        this.queue = []
-        this.listening = false
     }
 
-    send(bytes) {
+    send(bytes: Uint8Array<ArrayBuffer>) {
         if (this.readyState === 'open') this.sendToHost(new Uint8Array(bytes))
     }
 
@@ -143,7 +168,7 @@ class LoopbackChannel extends EventTarget {
         queueMicrotask(() => this.dispatchEvent(new Event('close')))
     }
 
-    deliver(bytes) {
+    deliver(bytes: Uint8Array<ArrayBuffer>) {
         if (!this.listening) {
             this.queue.push(bytes)
             return
@@ -151,7 +176,11 @@ class LoopbackChannel extends EventTarget {
         this.dispatchEvent(new MessageEvent('message', { data: bytes.buffer }))
     }
 
-    addEventListener(type, listener, options) {
+    addEventListener(
+        type: string,
+        listener: (event: any) => void,
+        options?: AddEventListenerOptions,
+    ) {
         super.addEventListener(type, listener, options)
         if (type !== 'message' || this.listening) return
         this.listening = true

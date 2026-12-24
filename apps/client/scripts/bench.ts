@@ -4,6 +4,8 @@ import os from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build, preview } from 'vite'
+import type { BenchResult } from '../src/bench/main'
+import type { HeapSize } from '../src/bench/probe'
 
 const SCENARIOS = ['empty', 'moving', 'firing', 'projectiles', 'explosions', 'combat', 'churn']
 const RUN_TIMEOUT_MS = 600000
@@ -36,20 +38,35 @@ const { values: options } = parseArgs({
     },
 })
 
+interface ScenarioRuns {
+    countersMatch: boolean | null
+    runs: BenchResult[]
+}
+
+interface DevtoolsSession {
+    send(method: string): Promise<Record<string, number>>
+}
+
+interface Report {
+    label: string
+    machine: { cpu?: string }
+    results: Record<string, ScenarioRuns | undefined>
+}
+
 const { chromium } = loadPlaywright()
 const server = process.env.BENCH_URL ? null : await serveBuild()
-const base = process.env.BENCH_URL ?? server.resolvedUrls.local[0]
+const base = process.env.BENCH_URL ?? server!.resolvedUrls!.local[0]
 const browser = await chromium.launch({
     channel: options.channel,
     headless: !options.hardware,
     args: [...STEADY_ARGS, ...(options.hardware ? [] : SOFTWARE_ARGS)],
 })
-const results = {}
+const results: Record<string, ScenarioRuns> = {}
 let failed = false
 
 try {
     for (const scenario of options.scenarios.split(',')) {
-        const runs = []
+        const runs: BenchResult[] = []
         for (let i = 0; i < Number(options.runs); i++) runs.push(await runScenario(scenario))
         const expected = JSON.stringify(runs[0].counters)
         const matches = runs.every((run) => JSON.stringify(run.counters) === expected)
@@ -79,7 +96,7 @@ async function serveBuild() {
     })
 }
 
-async function runScenario(scenario) {
+async function runScenario(scenario: string): Promise<BenchResult> {
     const page = await browser.newPage({
         viewport: {
             width: Number(options.width ?? (options.hardware ? 1440 : 1280)),
@@ -89,8 +106,8 @@ async function runScenario(scenario) {
     })
     const devtools = await page.context().newCDPSession(page)
     await page.exposeFunction('__settledHeap', () => settledHeap(devtools))
-    const errors = []
-    page.on('pageerror', (error) => errors.push(String(error)))
+    const errors: string[] = []
+    page.on('pageerror', (error: Error) => errors.push(String(error)))
     const query = new URLSearchParams(options.query)
     query.set('bench', scenario)
     query.set('seed', options.seed)
@@ -104,7 +121,7 @@ async function runScenario(scenario) {
     return result
 }
 
-async function settledHeap(devtools) {
+async function settledHeap(devtools: DevtoolsSession): Promise<HeapSize> {
     for (let i = 0; i < 2; i++) {
         await devtools.send('HeapProfiler.collectGarbage')
         await new Promise((done) => setTimeout(done, 300))
@@ -117,28 +134,29 @@ async function settledHeap(devtools) {
     }
 }
 
-function megabytes(bytes) {
+function megabytes(bytes: number) {
     return Math.round((bytes / 2 ** 20) * 100) / 100
 }
 
-function report(scenario, runs, matches) {
+function report(scenario: string, runs: BenchResult[], matches: boolean | null) {
     for (const run of runs) {
         const { frameMs, longFrames, counters, perFrame, heap } = run
         console.log(
-            `${scenario.padEnd(12)} ${run.environment.rendering} · frame ms p50 ${frameMs.p50} p95 ${frameMs.p95} p99 ${frameMs.p99} max ${frameMs.max} · >8.3 ${longFrames.over8_3} >16.7 ${longFrames.over16_7} · draws ${perFrame.drawCalls} · particles ${counters.particlePeak} · heap ${heap.before.totalMB} → ${heap.after.totalMB} MB`,
+            `${scenario.padEnd(12)} ${run.environment.rendering} · frame ms p50 ${frameMs.p50} p95 ${frameMs.p95} p99 ${frameMs.p99} max ${frameMs.max} · >8.3 ${longFrames.over8_3} >16.7 ${longFrames.over16_7} · draws ${perFrame.drawCalls} · particles ${counters.particlePeak} · heap ${heap.before!.totalMB} → ${heap.after!.totalMB} MB`,
         )
     }
     if (runs.length > 1)
         console.log(`${scenario.padEnd(12)} counters ${matches ? 'match' : 'DIFFER'}`)
     const { afterFirstMapChange, afterBothMaps, after20MoreMapChanges: last } = runs[0].heap
     if (!last) return
-    const change = (from) => `${((last.totalMB / from.totalMB - 1) * 100).toFixed(1)}%`
+    const change = (from?: HeapSize | null) =>
+        `${((last.totalMB / from!.totalMB - 1) * 100).toFixed(1)}%`
     console.log(
         `${scenario.padEnd(12)} heap after 20 more map changes ${change(afterFirstMapChange)} vs the first, ${change(afterBothMaps)} vs both maps loaded`,
     )
 }
 
-async function save(path) {
+async function save(path: string) {
     const rendering = Object.values(results)[0].runs[0].environment.rendering
     const data = {
         label: rendering === 'software' ? 'software rendering' : 'hardware rendering',
@@ -157,8 +175,8 @@ async function save(path) {
     console.log(`wrote ${path}`)
 }
 
-async function compare(path) {
-    const before = JSON.parse(await readFile(path, 'utf8'))
+async function compare(path: string) {
+    const before: Report = JSON.parse(await readFile(path, 'utf8'))
     console.log(`\nagainst ${path} (${before.label}, ${before.machine.cpu})`)
     for (const [scenario, { runs }] of Object.entries(results)) {
         const old = before.results[scenario]?.runs[0]

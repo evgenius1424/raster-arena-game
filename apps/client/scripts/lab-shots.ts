@@ -33,7 +33,8 @@ await browser.close()
 
 async function loadPlaywright() {
     try {
-        return await import('playwright')
+        const name: string = 'playwright'
+        return await import(name)
     } catch {
         try {
             return createRequire(import.meta.url)('playwright')

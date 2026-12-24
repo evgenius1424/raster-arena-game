@@ -1,30 +1,46 @@
 import { getTheme } from '../themes'
 import { bakeMapArt, createGrid } from '../themes/bake'
 import { drawMapThumb, drawThemeThumb } from '../ui/menu/thumbArt'
+import type { BakeJob } from './bakeAhead'
 
-self.onmessage = async ({ data }) => {
+interface ThumbJob {
+    key: string
+    thumb: ThumbRequest
+}
+
+export type ThumbRequest =
+    | { kind: 'map'; args: Parameters<typeof drawMapThumb> }
+    | { kind: 'theme'; args: Parameters<typeof drawThemeThumb> }
+
+type BakeRequest = ThumbJob | BakeJob
+
+self.onmessage = async ({ data }: MessageEvent<BakeRequest>) => {
     try {
-        if (data.thumb) await sendThumb(data)
+        if ('thumb' in data) await sendThumb(data)
         else sendArena(data)
     } catch (error) {
         self.postMessage({ error: String(error) })
     }
 }
 
-function sendArena({ themeId, text, tileW, tileH, seed, density, layered }) {
+function sendArena({ themeId, text, tileW, tileH, seed, density, layered }: BakeJob) {
     const grid = createGrid(text, tileW, tileH)
-    const bitmaps = new Map()
+    const bitmaps = new Map<OffscreenCanvas, ImageBitmap>()
     const art = toBitmaps(bakeMapArt(getTheme(themeId), grid, seed, density, layered), bitmaps)
-    self.postMessage({ art }, [...bitmaps.values()])
+    self.postMessage({ art }, { transfer: [...bitmaps.values()] })
 }
 
-async function sendThumb({ key, thumb: { kind, args } }) {
-    const canvas = kind === 'map' ? drawMapThumb(...args) : drawThemeThumb(...args)
-    const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 })
+async function sendThumb({ key, thumb }: ThumbJob) {
+    const canvas =
+        thumb.kind === 'map' ? drawMapThumb(...thumb.args) : drawThemeThumb(...thumb.args)
+    const blob = await (canvas as unknown as OffscreenCanvas).convertToBlob({
+        type: 'image/webp',
+        quality: 0.9,
+    })
     self.postMessage({ key, blob })
 }
 
-function toBitmaps(value, bitmaps) {
+function toBitmaps(value: unknown, bitmaps: Map<OffscreenCanvas, ImageBitmap>): unknown {
     if (value instanceof OffscreenCanvas) {
         if (!bitmaps.has(value)) bitmaps.set(value, value.transferToImageBitmap())
         return bitmaps.get(value)

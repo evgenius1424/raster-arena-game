@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { aimPitch, applyMovementInput, createInputFrame } from './input'
+import { aimPitch, applyMovementInput, createInputFrame, type InputFrame } from './input'
+import type { Player } from './player'
 
 test('a run key turns the player and keeps the pitch', () => {
     const player = standing({ aimAngle: 0.4 })
@@ -38,7 +39,7 @@ test('aim that points behind the player comes back in front', () => {
     assert.ok(Math.cos(player.aimAngle) < 0)
 })
 
-function standing(state) {
+function standing(state?: Partial<Player>) {
     return {
         facingLeft: false,
         aimAngle: 0,
@@ -47,9 +48,9 @@ function standing(state) {
         keyLeft: false,
         keyRight: false,
         ...state,
-    }
+    } as Player
 }
 
-function press(player, keys) {
+function press(player: Player, keys: Partial<InputFrame>) {
     applyMovementInput(player, { ...createInputFrame(), ...keys })
 }

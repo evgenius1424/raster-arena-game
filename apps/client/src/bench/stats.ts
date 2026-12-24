@@ -1,11 +1,11 @@
-function percentile(sorted, p) {
+function percentile(sorted: number[], p: number) {
     if (!sorted.length) return 0
     return sorted[
         Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))
     ]
 }
 
-export function summarize(values) {
+export function summarize(values: number[]) {
     const sorted = [...values].sort((a, b) => a - b)
     const mean = values.reduce((sum, v) => sum + v, 0) / (values.length || 1)
     return {
@@ -17,11 +17,11 @@ export function summarize(values) {
     }
 }
 
-export function countOver(values, limit) {
+export function countOver(values: number[], limit: number) {
     return values.reduce((n, v) => n + (v > limit ? 1 : 0), 0)
 }
 
-export function round(value, digits = 3) {
+export function round(value: number, digits = 3) {
     const k = 10 ** digits
     return Math.round(value * k) / k
 }

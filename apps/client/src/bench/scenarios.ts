@@ -3,14 +3,21 @@ import { Graphics } from 'pixi.js'
 import { theme, world } from '../render/app'
 import { materials, materialAt } from '../themes/materials'
 import { WeaponId } from '../core/weaponId'
-import { createRandom } from '../core/random'
+import { createRandom, type Rng } from '../core/random'
 import { Map } from '../game/map'
 import { PhysicsConstants } from '../game/physics'
-import { Projectiles } from '../game/projectiles'
+import type { Player } from '../game/player'
+import { Projectiles, type Projectile } from '../game/projectiles'
+import type { Sim } from '../game/sim'
 import { Render } from '../render'
+import type { SimEvents } from '../app/simEvents'
+import type { Bot } from '../bot/bot'
+import type { Remote } from '../render/sprites'
+import type { Point, ProjectileKind } from '../themes/types'
+import type { HeapSize } from './probe'
 
-const FILL_KINDS = ['rocket', 'plasma', 'grenade', 'bfg']
-const LAUNCHERS = [WeaponId.ROCKET, WeaponId.PLASMA, WeaponId.GRENADE, WeaponId.BFG]
+const FILL_KINDS: ProjectileKind[] = ['rocket', 'plasma', 'grenade', 'bfg']
+const LAUNCHERS: number[] = [WeaponId.ROCKET, WeaponId.PLASMA, WeaponId.GRENADE, WeaponId.BFG]
 const LIVE_PROJECTILES = 48
 const SPAWNS_PER_TICK = 6
 const EXPLOSION_TICKS = 25
@@ -18,10 +25,66 @@ const EXPLOSIONS_AT_ONCE = 6
 const CHURN_FRAMES = 30
 const CHURN_CHANGES = 20
 // All three marks land on the same map.
-const HEAP_MARKS = { 0: 'afterFirstMapChange', 2: 'afterBothMaps', 20: 'after20MoreMapChanges' }
+const HEAP_MARKS: Record<number, HeapMark> = {
+    0: 'afterFirstMapChange',
+    2: 'afterBothMaps',
+    20: 'after20MoreMapChanges',
+}
 const CHURN_MAPS = ['spire', 'crucible']
 
-export const SCENARIOS = {
+export type HeapMark = 'afterFirstMapChange' | 'afterBothMaps' | 'after20MoreMapChanges'
+
+export interface Scenario {
+    label: string
+    frames: number
+    actors?: number
+    bots?: number
+    tick?(ctx: BenchScene): void
+    pose?(ctx: BenchScene, frame: number): void
+    beforeFrame?(ctx: BenchScene, frame: number): Promise<boolean>
+}
+
+export interface BenchScene {
+    seed: number
+    sim: Sim
+    scenario: Scenario
+    memo: Memo
+    players: Player[]
+    remotes: Remote[]
+    autopilot: Bot | null
+    events: SimEvents
+    mapStartedAt: number
+    mapReadyMs: number[]
+    heapMarks: Partial<Record<HeapMark, HeapSize | null>>
+    loadMap(name: string): Promise<void>
+    markHeap(name: HeapMark): Promise<unknown>
+}
+
+interface Memo {
+    frame?: number
+    tick?: number
+    right?: boolean
+    spire?: boolean
+    overlay?: boolean
+    walkers?: Walker[]
+    random?: Rng
+    shots?: Set<Projectile>
+    shot?: Projectile
+    trails?: Projectile[]
+    targets?: Point[]
+    guide?: Graphics
+    params?: URLSearchParams
+}
+
+interface Walker {
+    random: Rng
+    until: number
+    dir: number
+    jump: boolean
+    crouch: boolean
+}
+
+export const SCENARIOS: Record<string, Scenario> = {
     impacts: { label: 'Impacts · all weapons', frames: 540, actors: 1, pose: combatScene },
     splash: { label: 'Explosion · splash radius', frames: 540, actors: 1, pose: combatScene },
     trails: { label: 'Projectile trails', frames: 540, actors: 1, pose: combatScene },
@@ -75,41 +138,47 @@ const stations = {
     ],
 }
 
-function grounding({ sim, players, memo }) {
+function grounding({ sim, players, memo }: BenchScene) {
     const { TILE_W, TILE_H, PLAYER_HALF_H } = PhysicsConstants
-    if (!memo.stations) {
-        memo.stations =
-            new URLSearchParams(location.search).get('mapfile') === 'spire'
-                ? stations.spire
-                : stations.crucible
-        memo.tick = 0
+    const spots =
+        new URLSearchParams(location.search).get('mapfile') === 'spire'
+            ? stations.spire
+            : stations.crucible
+    if (memo.tick === undefined) {
         memo.right = true
         players.forEach((p, i) => {
-            const [x, row] = memo.stations[i]
+            const [x, row] = spots[i]
             sim.place(p, x * TILE_W, row * TILE_H - PLAYER_HALF_H)
         })
     }
+    const tick = memo.tick ?? 0
     for (let i = 0; i < 3; i++) {
-        const phase = (memo.tick + 35 * i) % 150
+        const phase = (tick + 35 * i) % 150
         players[i].input.down = phase >= 30 && phase < 62
         players[i].input.up = phase === 85
     }
     const runner = players[3]
-    const [left, , right] = memo.stations[3]
+    const [left, , right] = spots[3]
     if (runner.x >= right * TILE_W) memo.right = false
     if (runner.x <= left * TILE_W) memo.right = true
-    runner.input.right = memo.right
+    runner.input.right = !!memo.right
     runner.input.left = !memo.right
-    memo.tick++
+    memo.tick = tick + 1
 }
 
-function walk({ players, seed, memo }) {
-    memo.walkers ??= players.map((_, i) => ({ random: createRandom(seed + i), until: 0, dir: 1 }))
-    memo.tick = (memo.tick ?? 0) + 1
+function walk({ players, seed, memo }: BenchScene) {
+    const walkers = (memo.walkers ??= players.map((_, i) => ({
+        random: createRandom(seed + i),
+        until: 0,
+        dir: 1,
+        jump: false,
+        crouch: false,
+    })))
+    const tick = (memo.tick = (memo.tick ?? 0) + 1)
     players.forEach((player, i) => {
-        const walker = memo.walkers[i]
-        if (memo.tick >= walker.until) {
-            walker.until = memo.tick + 20 + Math.floor(walker.random() * 50)
+        const walker = walkers[i]
+        if (tick >= walker.until) {
+            walker.until = tick + 20 + Math.floor(walker.random() * 50)
             walker.dir = walker.random() < 0.5 ? -1 : 1
             walker.jump = walker.random() < 0.4
             walker.crouch = walker.random() < 0.15
@@ -118,18 +187,18 @@ function walk({ players, seed, memo }) {
         player.input.right = walker.dir > 0
         player.input.up = walker.jump && !walker.crouch
         player.input.down = walker.crouch
-        player.input.pitchDelta = Math.sin(memo.tick / 20 + i) * 0.03
+        player.input.pitchDelta = Math.sin(tick / 20 + i) * 0.03
     })
 }
 
-function fireEveryWeapon(ctx) {
+function fireEveryWeapon(ctx: BenchScene) {
     hold(ctx, (i) => 1 + (i % (PhysicsConstants.WEAPON_COUNT - 1)))
 }
 
-function fillWithProjectiles(ctx) {
+function fillWithProjectiles(ctx: BenchScene) {
     hold(ctx, (i) => LAUNCHERS[i % LAUNCHERS.length])
     const random = (ctx.memo.random ??= createRandom(ctx.seed))
-    const shots = (ctx.memo.shots ??= new Set())
+    const shots = (ctx.memo.shots ??= new Set<Projectile>())
     for (const shot of shots) {
         if (shot.active) continue
         shots.delete(shot)
@@ -144,7 +213,7 @@ function fillWithProjectiles(ctx) {
     }
 }
 
-function explode({ seed, memo }) {
+function explode({ seed, memo }: BenchScene) {
     memo.random ??= createRandom(seed)
     memo.tick = (memo.tick ?? 0) + 1
     if (memo.tick % EXPLOSION_TICKS) return
@@ -154,7 +223,7 @@ function explode({ seed, memo }) {
     }
 }
 
-async function changeMap(ctx, frame) {
+async function changeMap(ctx: BenchScene, frame: number) {
     const change = Math.floor(frame / CHURN_FRAMES)
     const offset = frame % CHURN_FRAMES
     if (offset === 0) await ctx.loadMap(CHURN_MAPS[change % CHURN_MAPS.length])
@@ -164,19 +233,19 @@ async function changeMap(ctx, frame) {
     return true
 }
 
-function hold({ sim, players, memo }, weaponOf) {
-    memo.tick = (memo.tick ?? 0) + 1
+function hold({ sim, players, memo }: BenchScene, weaponOf: (index: number) => number) {
+    const tick = (memo.tick = (memo.tick ?? 0) + 1)
     players.forEach((player, i) => {
         const weapon = weaponOf(i)
         sim.equip(player, weapon)
         player.input.fire = true
         player.input.lookLeft = i % 2 === 1
         player.input.lookRight = i % 2 === 0
-        player.input.pitchDelta = Math.cos(memo.tick / 30 + i) * 0.02
+        player.input.pitchDelta = Math.cos(tick / 30 + i) * 0.02
     })
 }
 
-function openPoint(random) {
+function openPoint(random: Rng): Point {
     for (let tries = 0; tries < 200; tries++) {
         const col = 1 + Math.floor(random() * (Map.getCols() - 2))
         const row = 1 + Math.floor(random() * (Map.getRows() - 2))
@@ -189,7 +258,7 @@ function openPoint(random) {
     return { x: PhysicsConstants.TILE_W * 1.5, y: PhysicsConstants.TILE_H * 1.5 }
 }
 
-function motion({ players, scenario, memo }, frame) {
+function motion({ players, scenario, memo }: BenchScene, frame: number) {
     const p = players[0]
     memo.spire ??= new URLSearchParams(location.search).get('mapfile') === 'spire'
     const t = frame % 120
@@ -230,7 +299,7 @@ function motion({ players, scenario, memo }, frame) {
         (scenario === SCENARIOS.recoil || scenario === SCENARIOS.run) && cycle === 15 ? 12 : 0
 }
 
-function lighting({ players, scenario, memo }, frame) {
+function lighting({ players, scenario, memo }: BenchScene, frame: number) {
     const p = players[0]
     const { TILE_W: w, TILE_H: h, PLAYER_HALF_H } = PhysicsConstants
     const t = frame % 90
@@ -276,7 +345,7 @@ function lighting({ players, scenario, memo }, frame) {
     shot.age = t - 15
 }
 
-function combatScene(ctx, frame) {
+function combatScene(ctx: BenchScene, frame: number) {
     const { players, scenario, memo } = ctx
     const p = players[0]
     if (scenario === SCENARIOS.dust) {
@@ -308,7 +377,7 @@ function combatScene(ctx, frame) {
     const kind = FILL_KINDS[cycle % 4]
     if (scenario === SCENARIOS.impacts) {
         memo.targets ??= targets(w, h)
-        if (t === 15) for (const point of memo.targets) strike(point, p)
+        if (t === 15) for (const point of memo.targets) strike(point, p.currentWeapon, p)
     } else if (scenario === SCENARIOS.splash) {
         const x = p.x + 34,
             y = p.y
@@ -323,9 +392,9 @@ function combatScene(ctx, frame) {
         }
         if (t === 15) Render.addExplosion(x, y, kind)
     } else {
-        memo.shots ??= FILL_KINDS.map((k) => Projectiles.create(k, p.x, p.y, 4, 0, p.id))
+        memo.trails ??= FILL_KINDS.map((k) => Projectiles.create(k, p.x, p.y, 4, 0, p.id))
         for (let i = 0; i < 4; i++) {
-            const shot = memo.shots[i]
+            const shot = memo.trails[i]
             shot.active = t >= 5 && t < 40
             shot.x = shot.prevX = p.x + 18 + (t - 5) * (memo.spire ? 2 : 4)
             shot.y = shot.prevY = p.y + 13 - i * 12
@@ -334,8 +403,8 @@ function combatScene(ctx, frame) {
     }
 }
 
-function targets(w, h) {
-    const points = []
+function targets(w: number, h: number) {
+    const points: Point[] = []
     const grid = {
         cols: Map.getCols(),
         rows: Map.getRows(),
@@ -344,7 +413,7 @@ function targets(w, h) {
         solid: Map.isSolid,
     }
     for (const kind of materials[theme.id]) {
-        let best,
+        let best: Point | undefined,
             score = Infinity
         for (let r = 4; r < Map.getRows() - 1; r++)
             for (let c = 1; c < Map.getCols() - 1; c++) {
@@ -371,8 +440,7 @@ function targets(w, h) {
     return points
 }
 
-function strike(point, player) {
-    const id = player.currentWeapon
+function strike(point: Point, id: number, player: Player) {
     const { x, y } = point
     const shot = { startX: x, startY: y - 38, trace: point }
     if (id === WeaponId.GAUNTLET) Render.addGauntletSpark(x, y)
@@ -383,7 +451,7 @@ function strike(point, player) {
     else Render.addExplosion(x, y, FILL_KINDS[LAUNCHERS.indexOf(id)])
 }
 
-function death({ players, memo, remotes }, frame) {
+function death({ players, memo, remotes }: BenchScene, frame: number) {
     const params = (memo.params ??= new URLSearchParams(location.search))
     const pose = params.get('pose'),
         fight = pose === 'fight',
@@ -433,14 +501,14 @@ function death({ players, memo, remotes }, frame) {
         p.velocityY = p.cacheOnGround ? 0 : 1.5
         p.fireCooldown = !victim && (t === 30 || (fight && t % 24 === 0)) ? 12 : 0
         if (victim && t === 30) {
-            noteHit(p, { x: p.x - dir, currentWeapon: weapon })
+            noteHit(p, { x: p.x - dir, currentWeapon: weapon } as Player)
             if (weapon === WeaponId.RAIL)
                 Render.addRailShot({
                     startX: p.x - dir * 45,
                     startY: p.y - 10,
                     trace: { x: p.x + dir * 25, y: p.y - 10 },
                 })
-            else strike({ x: p.x - dir * 7, y: p.y }, weapon)
+            else strike({ x: p.x - dir * 7, y: p.y }, weapon, p)
         }
     }
 }

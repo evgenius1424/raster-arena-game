@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { SERVER_MAX_PING_MS, chooseTransport, probeServer } from './transport.js'
+import { SERVER_MAX_PING_MS, chooseTransport, probeServer } from './transport'
 
 const server = (pingMs: number) => ({ reachable: true, pingMs })
 const offline = { reachable: false, pingMs: null }

@@ -1,7 +1,11 @@
+import type { Player } from '../game/player'
+import type { PlayerSnapshot } from './protocol'
+
 const TELEPORT_DISTANCE = 120
 
-export function applyPlayerState(player, state, isRemote) {
-    if (!player || !state) return
+export type MovementState = ReturnType<typeof captureMovementState>
+
+export function applyPlayerState(player: Player, state: PlayerSnapshot, isRemote: boolean) {
     player.prevX = player.x
     player.prevY = player.y
     player.x = state.x ?? player.x
@@ -31,7 +35,12 @@ export function applyPlayerState(player, state, isRemote) {
     }
 }
 
-export function applyInterpolatedState(player, a, b, t) {
+export function applyInterpolatedState(
+    player: Player,
+    a: PlayerSnapshot,
+    b: PlayerSnapshot,
+    t: number,
+) {
     player.prevX = player.x
     player.prevY = player.y
     player.prevAimAngle = player.aimAngle
@@ -57,7 +66,12 @@ export function applyInterpolatedState(player, a, b, t) {
     if (Array.isArray(b.ammo)) player.ammo = b.ammo
 }
 
-export function applyExtrapolatedState(player, state, extrapolationMs, serverTickMillis) {
+export function applyExtrapolatedState(
+    player: Player,
+    state: PlayerSnapshot,
+    extrapolationMs: number,
+    serverTickMillis: number,
+) {
     const dt = extrapolationMs / serverTickMillis
     player.prevX = player.x
     player.prevY = player.y
@@ -79,7 +93,7 @@ export function applyExtrapolatedState(player, state, extrapolationMs, serverTic
     if (Array.isArray(state.ammo)) player.ammo = state.ammo
 }
 
-export function captureAim(player) {
+export function captureAim(player: Player) {
     return {
         aimAngle: player.aimAngle,
         prevAimAngle: player.prevAimAngle,
@@ -87,7 +101,7 @@ export function captureAim(player) {
     }
 }
 
-export function captureMovementState(player) {
+export function captureMovementState(player: Player) {
     return {
         x: player.x,
         y: player.y,
@@ -98,7 +112,7 @@ export function captureMovementState(player) {
     }
 }
 
-export function applyMovementState(player, movementState) {
+export function applyMovementState(player: Player, movementState: MovementState) {
     player.x = movementState.x
     player.y = movementState.y
     player.prevX = movementState.prevX
@@ -107,17 +121,17 @@ export function applyMovementState(player, movementState) {
     player.velocityY = movementState.velocityY
 }
 
-function faceRemote(player, left) {
+function faceRemote(player: Player, left: boolean) {
     if (typeof left !== 'boolean' || player.facingLeft === left) return
     player.facingLeft = left
     player.prevAimAngle = player.aimAngle
 }
 
-function lerp(a, b, t) {
+function lerp(a: number, b: number, t: number) {
     return a + (b - a) * t
 }
 
-function lerpAngle(a, b, t) {
+function lerpAngle(a: number, b: number, t: number) {
     let diff = b - a
     while (diff > Math.PI) diff -= Math.PI * 2
     while (diff < -Math.PI) diff += Math.PI * 2

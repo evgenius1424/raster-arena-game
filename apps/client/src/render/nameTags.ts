@@ -4,6 +4,8 @@ import { Match } from '../game/match'
 import { PhysicsConstants } from '../game/physics'
 import { theme, world } from './app'
 import { getRenderPosition } from './camera'
+import type { Remote } from './sprites'
+import type { Player } from '../game/player'
 
 const FONT_SIZE = 13
 const GAP = 7
@@ -11,10 +13,10 @@ const EDGE = 4
 
 export const nameTags = new PIXI.Container()
 
-const tags = new Map()
+const tags = new Map<number, PIXI.Text>()
 let peeking = false
 
-export function peekNameTags(held) {
+export function peekNameTags(held: boolean) {
     peeking = held
 }
 
@@ -22,11 +24,11 @@ export function refreshNameTags() {
     for (const id of [...tags.keys()]) remove(id)
 }
 
-export function updateNameTags(remotes) {
+export function updateNameTags(remotes: Remote[]) {
     nameTags.visible = Settings.showNames || peeking
     if (!nameTags.visible) return
     const teams = Match.state.teams
-    const seen = new Set()
+    const seen = new Set<number>()
     for (const { player } of remotes) {
         const name = Match.nameOf(player.id)
         if (name === '?' || (player.dead && !theme.bakeCombatArt)) continue
@@ -39,7 +41,7 @@ export function updateNameTags(remotes) {
     for (const id of [...tags.keys()]) if (!seen.has(id)) remove(id)
 }
 
-function tagFor(id) {
+function tagFor(id: number) {
     let tag = tags.get(id)
     if (tag) return tag
     tag = new PIXI.Text({
@@ -58,7 +60,7 @@ function tagFor(id) {
     return tag
 }
 
-function place(tag, player, name, teams) {
+function place(tag: PIXI.Text, player: Player, name: string, teams: boolean) {
     if (tag.text !== name) tag.text = name
     tag.tint = teams ? theme.skinColor(player.skin) : theme.ui.text
     const pos = getRenderPosition(player)
@@ -72,7 +74,7 @@ function place(tag, player, name, teams) {
     )
 }
 
-function remove(id) {
-    tags.get(id).destroy()
+function remove(id: number) {
+    tags.get(id)?.destroy()
     tags.delete(id)
 }

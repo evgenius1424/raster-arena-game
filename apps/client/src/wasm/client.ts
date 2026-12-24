@@ -1,7 +1,9 @@
-let wasmModule = null
-let wasmModulePromise = null
+export type WasmModule = typeof import('@game/game-wasm')
 
-export async function initWasm() {
+let wasmModule: WasmModule | null = null
+let wasmModulePromise: Promise<WasmModule> | null = null
+
+export async function initWasm(): Promise<WasmModule> {
     if (wasmModule) return wasmModule
 
     if (!wasmModulePromise) {

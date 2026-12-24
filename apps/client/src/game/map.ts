@@ -1,6 +1,25 @@
-const TEAM_COLORS = { neutral: null, red: 0xff4444, blue: 0x4444ff }
+import type { ItemId } from '../themes/types'
+import type { ItemSnapshot } from '../net/protocol'
 
-const TILE_CHARS = { 0: 'neutral', 1: 'red', 2: 'blue' }
+type TileColor = 'neutral' | 'red' | 'blue'
+
+export type ItemType = ItemId | `weapon_${string}`
+
+export interface Item {
+    type: ItemType
+    row: number
+    col: number
+    active: boolean
+    respawnTimer: number
+}
+
+const TEAM_COLORS: Record<TileColor, number | null> = {
+    neutral: null,
+    red: 0xff4444,
+    blue: 0x4444ff,
+}
+
+const TILE_CHARS: Record<string, TileColor> = { 0: 'neutral', 1: 'red', 2: 'blue' }
 
 export const Tile = Object.freeze({
     OPEN: 0,
@@ -13,7 +32,7 @@ export const Tile = Object.freeze({
     EXIT_B: 7,
 })
 
-const TILE_TOKENS = {
+const TILE_TOKENS: Record<string, number> = {
     '^': Tile.JUMP_PAD,
     '~': Tile.LAVA,
     u: Tile.ENTRANCE_A,
@@ -22,7 +41,7 @@ const TILE_TOKENS = {
     V: Tile.EXIT_B,
 }
 
-const ITEM_TOKENS = {
+const ITEM_TOKENS: Record<string, ItemType> = {
     H: 'health100',
     h: 'health25',
     5: 'health5',
@@ -40,10 +59,17 @@ const ITEM_TOKENS = {
     B: 'weapon_bfg',
 }
 
-const texts = new globalThis.Map()
-const state = { text: '', rows: 0, cols: 0, tiles: [], colors: [], items: [] }
+const texts = new globalThis.Map<string, string>()
+const state = {
+    text: '',
+    rows: 0,
+    cols: 0,
+    tiles: [] as number[],
+    colors: [] as (number | null)[][],
+    items: [] as Item[],
+}
 
-export function tileFromChar(char) {
+export function tileFromChar(char: string) {
     return TILE_CHARS[char] ? Tile.SOLID : (TILE_TOKENS[char] ?? Tile.OPEN)
 }
 
@@ -58,7 +84,7 @@ export const Map = {
             parseMapText(mapText)
         }
     },
-    async loadFromName(mapName) {
+    async loadFromName(mapName: string) {
         const mapText = await loadMapText(mapName)
         if (mapText) {
             parseMapText(mapText)
@@ -67,21 +93,21 @@ export const Map = {
         return false
     },
 
-    loadFromText(mapText) {
+    loadFromText(mapText: string) {
         parseMapText(mapText)
     },
 
-    isSolid(col, row) {
+    isSolid(col: number, row: number): boolean {
         return Map.getTile(col, row) === Tile.SOLID
     },
 
-    getTile(col, row) {
+    getTile(col: number, row: number): number {
         const { rows, cols, tiles } = state
         if (row < 0 || col < 0 || row >= rows || col >= cols) return Tile.SOLID
         return tiles[row * cols + col]
     },
 
-    getTileColor(col, row) {
+    getTileColor(col: number, row: number) {
         const { rows, cols, colors } = state
         if (row < 0 || col < 0 || row >= rows || col >= cols) return null
         return colors[row]?.[col] ?? null
@@ -93,26 +119,25 @@ export const Map = {
     getItems: () => state.items,
     getText: () => state.text,
 
-    setItemTimers(timers) {
+    setItemTimers(timers: ArrayLike<number>) {
         state.items.forEach((item, i) => {
             item.active = timers[i] === 0
             item.respawnTimer = timers[i]
         })
     },
-    setItemStates(itemStates) {
+    setItemStates(itemStates: ItemSnapshot[]) {
         if (!Array.isArray(itemStates) || itemStates.length !== state.items.length) return
         for (let i = 0; i < state.items.length; i++) {
             const src = itemStates[i]
             if (!src) continue
             state.items[i].active = !!src.active
-            state.items[i].respawnTimer =
-                src.respawn_timer ?? src.respawnTimer ?? state.items[i].respawnTimer
+            state.items[i].respawnTimer = src.respawn_timer ?? state.items[i].respawnTimer
         }
     },
 }
 
-export async function loadMapText(mapFile) {
-    if (texts.has(mapFile)) return texts.get(mapFile)
+export async function loadMapText(mapFile: string) {
+    if (texts.has(mapFile)) return texts.get(mapFile)!
     const response = await fetch(`/maps/${mapFile}.txt`)
 
     if (!response.ok) {
@@ -125,7 +150,7 @@ export async function loadMapText(mapFile) {
     return text
 }
 
-function parseMapText(mapText) {
+function parseMapText(mapText: string) {
     state.text = mapText
     const lines = mapText.replaceAll('\r', '').replace(/\n+$/, '').split('\n')
 

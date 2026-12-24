@@ -2,17 +2,38 @@ import { LEVELS } from '../bot/levels'
 import { Settings } from '../core/settings'
 import { Render } from '../render'
 import { TUNING_PROFILES } from '../net/tuning'
-import { PROFILES, quality, setQuality } from '../render/quality'
+import { PROFILES, quality, setQuality, type QualityProfile } from '../render/quality'
+import type { NetworkClient } from '../net/client'
+import type { Control, DevSection } from '../ui/devPanel'
 import { isShakeEnabled, setShakeEnabled } from '../render/camera'
+
+interface DevHooks {
+    network: NetworkClient
+    autopilot(): string
+    setAutopilot(level: string): void
+    netStats(): boolean
+    setNetStats(enabled: boolean): void
+}
 
 const AUTOPILOT_LEVELS = ['off', ...LEVELS.map((level) => level.id)]
 
-export function devSections({ network, autopilot, setAutopilot, netStats, setNetStats }) {
+export function devSections({
+    network,
+    autopilot,
+    setAutopilot,
+    netStats,
+    setNetStats,
+}: DevHooks): DevSection[] {
     return [
         {
             title: 'Performance',
             controls: [
-                choice('Quality', Object.keys(PROFILES), () => quality.profile, setQuality),
+                choice(
+                    'Quality',
+                    Object.keys(PROFILES) as QualityProfile[],
+                    () => quality.profile,
+                    setQuality,
+                ),
                 toggle('FPS meter', Render.isFpsMeterVisible, Render.setFpsMeterVisible),
                 toggle('Network stats', netStats, setNetStats, 'Shows while online'),
             ],
@@ -72,14 +93,29 @@ export function devSections({ network, autopilot, setAutopilot, netStats, setNet
     ]
 }
 
-function toggle(label, get, set, hint) {
+function toggle(
+    label: string,
+    get: () => boolean,
+    set: (value: boolean) => void,
+    hint?: string,
+): Control {
     return { kind: 'toggle', label, get, set, hint }
 }
 
-function choice(label, options, get, set) {
-    return { kind: 'choice', label, options, get, set }
+function choice<T extends string>(
+    label: string,
+    options: T[],
+    get: () => T,
+    set: (value: T) => void,
+): Control {
+    return { kind: 'choice', label, options, get, set: (value) => set(value as T) }
 }
 
-function slider(label, range, get, set) {
+function slider(
+    label: string,
+    range: { min: number; max: number; step: number },
+    get: () => number,
+    set: (value: number) => void,
+): Control {
     return { kind: 'slider', label, ...range, get, set }
 }

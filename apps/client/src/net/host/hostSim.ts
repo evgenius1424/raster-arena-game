@@ -1,13 +1,43 @@
+import type { HostCommand, HostReply } from './hostWorker'
+
 const FRAME_HEADER_LEN = 9
 
-export async function startHostSim({ mapName, recipe, roomId, maxPlayers = 8, onSend }) {
+export interface HostRecipe {
+    mode: string
+    timeLimitS: number
+    fragLimit: number
+}
+
+export interface HostSimOptions {
+    mapName: string
+    recipe?: HostRecipe
+    roomId: string
+    maxPlayers?: number
+    onSend(peer: number, bytes: Uint8Array<ArrayBuffer>, reliable: boolean): void
+}
+
+export interface HostFrame {
+    reliable: boolean
+    peer: number
+    bytes: Uint8Array<ArrayBuffer>
+}
+
+export async function startHostSim({
+    mapName,
+    recipe,
+    roomId,
+    maxPlayers = 8,
+    onSend,
+}: HostSimOptions) {
     const mapText = await loadMapText(mapName)
-    const worker = new Worker(new URL('./hostWorker.js', import.meta.url), { type: 'module' })
+    const worker = new Worker(new URL('./hostWorker.ts', import.meta.url), { type: 'module' })
+    const post = (command: HostCommand, transfer: Transferable[] = []) =>
+        worker.postMessage(command, transfer)
     let tick = 0
 
-    const ready = new Promise((resolve, reject) => {
+    const ready = new Promise<number>((resolve, reject) => {
         worker.onerror = (event) => reject(new Error(event.message || 'host worker failed'))
-        worker.onmessage = (event) => {
+        worker.onmessage = (event: MessageEvent<HostReply>) => {
             const msg = event.data
             if (msg.type === 'ready') {
                 resolve(msg.tickMillis)
@@ -21,7 +51,7 @@ export async function startHostSim({ mapName, recipe, roomId, maxPlayers = 8, on
         }
     })
 
-    worker.postMessage({ type: 'init', mapText, mapName, recipe, roomId, maxPlayers })
+    post({ type: 'init', mapText, mapName, recipe, roomId, maxPlayers })
     const tickMillis = await ready
 
     return {
@@ -29,22 +59,22 @@ export async function startHostSim({ mapName, recipe, roomId, maxPlayers = 8, on
         get tick() {
             return tick
         },
-        connect: (peer) => worker.postMessage({ type: 'connect', peer }),
-        receive: (peer, bytes) => {
+        connect: (peer: number) => post({ type: 'connect', peer }),
+        receive: (peer: number, bytes: Uint8Array<ArrayBuffer>) => {
             const copy = bytes.slice().buffer
-            worker.postMessage({ type: 'receive', peer, bytes: copy }, [copy])
+            post({ type: 'receive', peer, bytes: copy }, [copy])
         },
-        disconnect: (peer) => worker.postMessage({ type: 'disconnect', peer }),
+        disconnect: (peer: number) => post({ type: 'disconnect', peer }),
         stop: () => {
-            worker.postMessage({ type: 'stop' })
+            post({ type: 'stop' })
             worker.terminate()
         },
     }
 }
 
-export function parseFrames(buffer) {
+export function parseFrames(buffer: ArrayBuffer) {
     const view = new DataView(buffer)
-    const frames = []
+    const frames: HostFrame[] = []
     let offset = 0
     while (offset + FRAME_HEADER_LEN <= buffer.byteLength) {
         const reliable = view.getUint8(offset) === 1
@@ -57,7 +87,7 @@ export function parseFrames(buffer) {
     return frames
 }
 
-async function loadMapText(mapName) {
+async function loadMapText(mapName: string) {
     const response = await fetch(`/maps/${mapName}.txt`)
     if (!response.ok) throw new Error(`map ${mapName} not found`)
     return response.text()

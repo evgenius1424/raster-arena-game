@@ -1,20 +1,37 @@
+import type { Container, Sprite } from 'pixi.js'
 import { artSprite } from './textures'
 import { visualRandom } from './random'
 import { now } from './clock'
 import { quality } from './quality'
 import { activeTheme } from '../themes/active'
-import { push, swing } from './swing'
+import { push, swing, type Pendulum } from './swing'
+import type { LiveMap, Prop, SolidGrid } from '../themes/types'
 
-let props = [],
-    lamps = [],
-    grid,
-    last
+type LiveProp = Prop &
+    Pendulum & {
+        sprite: Sprite
+        links?: Sprite
+        nextNudge: number
+    }
 
-export function mountProps(layer, map, live) {
+type LiveLamp = LiveMap['lamps'][number] & {
+    sprite: Sprite
+    start: number
+    duration: number
+    depth: number
+    next: number
+}
+
+let props: LiveProp[] = [],
+    lamps: LiveLamp[] = [],
+    grid: SolidGrid,
+    last = 0
+
+export function mountProps(layer: Container, map: SolidGrid, live: LiveMap) {
     grid = map
-    props = live.props
+    props = live.props as LiveProp[]
     last = now()
-    lamps = live.lamps
+    lamps = live.lamps as LiveLamp[]
     for (let i = 0; i < lamps.length; i++) {
         const lamp = lamps[i]
         lamp.sprite = artSprite(lamp.art)
@@ -40,7 +57,7 @@ export function mountProps(layer, map, live) {
     }
 }
 
-export function blastProps(x, y, radius) {
+export function blastProps(x: number, y: number, radius: number) {
     if (!quality.fx.props) return
     const time = now()
     for (const lamp of lamps) {
@@ -50,7 +67,7 @@ export function blastProps(x, y, radius) {
     for (const p of props) push(p, grid, x, y, radius * 1.8, radius / 64)
 }
 
-export function nudgeProps(x, y) {
+export function nudgeProps(x: number, y: number) {
     if (!quality.fx.props) return
     const time = now()
     for (const p of props) {
@@ -100,7 +117,7 @@ export function drawProps() {
     }
 }
 
-function dip(lamp, time, depth, duration) {
+function dip(lamp: LiveLamp, time: number, depth: number, duration: number) {
     if (time - lamp.start < 340) return
     lamp.start = time
     lamp.depth = depth

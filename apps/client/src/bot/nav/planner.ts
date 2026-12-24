@@ -1,11 +1,17 @@
-import { Start } from './graph'
+import { Start, type NavEdge, type NavGraph } from './graph'
+
+export type Paths = ReturnType<typeof shortestPaths>
 
 const STILL_START_COST = 6
 const RUN_START_COST = 3
 const TRAP_COST = 1e6
 const LAVA_COST = 250
 
-export function shortestPaths(graph, source, penalty = null) {
+export function shortestPaths(
+    graph: NavGraph,
+    source: number,
+    penalty: ((edge: NavEdge) => number) | null = null,
+) {
     const n = graph.nodes.length
     const dist = new Float64Array(n).fill(Infinity)
     const via = new Int32Array(n).fill(-1)
@@ -39,9 +45,9 @@ export function shortestPaths(graph, source, penalty = null) {
     return { source, dist, via }
 }
 
-export function routeTo(graph, paths, target) {
+export function routeTo(graph: NavGraph, paths: Paths, target: number) {
     if (target < 0 || !Number.isFinite(paths.dist[target])) return null
-    const route = []
+    const route: NavEdge[] = []
     let node = target
     while (node !== paths.source) {
         const edgeId = paths.via[node]
@@ -53,7 +59,7 @@ export function routeTo(graph, paths, target) {
     return route.reverse()
 }
 
-function edgeCost(edge) {
+function edgeCost(edge: NavEdge) {
     if (edge.kind === 0) return edge.cost
     return edge.cost + (edge.start === Start.STILL ? STILL_START_COST : RUN_START_COST)
 }

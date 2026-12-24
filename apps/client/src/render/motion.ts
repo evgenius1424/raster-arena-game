@@ -1,3 +1,6 @@
+import type { Player } from '../game/player'
+import type { CharacterSizes, Point } from '../themes/types'
+
 export const RECOIL = [
     // Kick, shoulder rotation, absorption, elbow, wrist, recovery (frames).
     profile(1.6, 0.05, 0.6, 0.4, 0.2, 4), // gauntlet
@@ -11,27 +14,35 @@ export const RECOIL = [
     profile(5.2, 0.15, 1.8, 1.4, 0.55, 11), // BFG
 ]
 
+export type Motion = ReturnType<typeof createMotion>
+export type Mover = Partial<Pick<Player, 'velocityX' | 'velocityY' | 'crouch'>>
+
+interface Spring {
+    x: number
+    v: number
+}
+
 const TRAIL_FORWARD = -0.12
-const hits = new WeakMap()
-const weapons = new WeakMap()
-export function hitWeapon(player) {
+const hits = new WeakMap<Player, number>()
+const weapons = new WeakMap<Player, number | undefined>()
+export function hitWeapon(player: Player) {
     const weapon = weapons.get(player)
     weapons.delete(player)
     return weapon
 }
 
-export function noteHit(victim, attacker) {
+export function noteHit(victim: Player, attacker: Player | null | undefined) {
     weapons.set(victim, attacker?.currentWeapon)
     if (attacker && victim !== attacker) hits.set(victim, Math.sign(victim.x - attacker.x))
 }
 
-export function hitDirection(player, lastVx) {
+export function hitDirection(player: Player, lastVx: number) {
     const fromSource = hits.get(player)
     if (fromSource !== undefined) hits.delete(player)
     return fromSource || Math.sign((player.velocityX ?? 0) - lastVx)
 }
 
-export function flinch(damage, direction, age) {
+export function flinch(damage: number, direction: number, age: number) {
     return direction * (damage >= 25 ? 0.19 : 0.085) * Math.exp(-age / 70)
 }
 
@@ -55,6 +66,9 @@ export function createMotion() {
         direction: 0,
         facing: 1,
         grounded: false,
+        crouched: false,
+        supportFront: false,
+        fired: false,
         vx: 0,
         vy: 0,
         phase: 0,
@@ -67,10 +81,47 @@ export function createMotion() {
         elapsed: 0,
         plant: false,
         landing: false,
+        hipX: 0,
+        hipY: 0,
+        lean: 0,
+        headX: 0,
+        headTurn: 0,
+        armX: 0,
+        sway: 0,
+        trailSway: 0,
+        tipSway: 0,
+        recoil: 0,
+        elbow: 0,
+        wrist: 0,
+        cos: 0,
+        sin: 0,
+        rotation: 0,
+        cut: 0,
+        tipX: 0,
+        tipY: 0,
+        aimX: 0,
+        aimY: 0,
+        start: 0,
+        anchor: 0,
+        from: 0,
+        height: 0,
+        stride: 0,
+        length: 0,
     }
 }
 
-export function updateMotion(m, p, pos, s, facing, grounded, distance, dt, now, reset = false) {
+export function updateMotion(
+    m: Motion,
+    p: Mover,
+    pos: Point,
+    s: CharacterSizes,
+    facing: number,
+    grounded: boolean,
+    distance: number,
+    dt: number,
+    now: number,
+    reset = false,
+) {
     const vx = p.velocityX ?? 0,
         vy = p.velocityY ?? 0
     const dx = pos.x - m.x
@@ -168,7 +219,7 @@ export function updateMotion(m, p, pos, s, facing, grounded, distance, dt, now, 
     m.facing = facing
 }
 
-export function updateWeapon(m, id, cooldown, dt) {
+export function updateWeapon(m: Motion, id: number, cooldown: number, dt: number) {
     const spec = RECOIL[id] ?? RECOIL[1]
     if (m.weapon !== id) {
         m.grip.x = m.weapon < 0 ? 0 : 1
@@ -185,7 +236,14 @@ export function updateWeapon(m, id, cooldown, dt) {
     m.wrist = spec.wrist * m.kick
 }
 
-export function muzzle(m, pos, grip, angle, barrel, room) {
+export function muzzle(
+    m: Motion,
+    pos: Point,
+    grip: Point,
+    angle: number,
+    barrel: number,
+    room: number,
+) {
     const x = (m.cos = Math.cos(angle)),
         y = (m.sin = Math.sin(angle))
     const reach = barrel - m.recoil
@@ -209,21 +267,28 @@ const channels = [
     'gait',
     'stop',
     'grip',
-]
+] as const
 
-function profile(kick, rotation, absorption, elbow, wrist, recovery) {
+function profile(
+    kick: number,
+    rotation: number,
+    absorption: number,
+    elbow: number,
+    wrist: number,
+    recovery: number,
+) {
     return { kick, rotation, absorption, elbow, wrist, recovery }
 }
 
-function spring() {
+function spring(): Spring {
     return { x: 0, v: 0 }
 }
 
-function trail(s, target, w, dt, facing) {
+function trail(s: Spring, target: number, w: number, dt: number, facing: number) {
     return Math.max(TRAIL_FORWARD, step(s, target, w, dt) * facing)
 }
 
-function step(s, target, w, dt) {
+function step(s: Spring, target: number, w: number, dt: number) {
     const delta = s.x - target
     if (Math.abs(delta) < 1e-6 && Math.abs(s.v) < 1e-6) {
         s.v = 0
@@ -235,7 +300,7 @@ function step(s, target, w, dt) {
     return (s.x = target + (delta + j) * decay)
 }
 
-function beginStep(m, x, s, facing) {
+function beginStep(m: Motion, x: number, s: CharacterSizes, facing: number) {
     const foot = m.supportFront ? m.front : m.back
     const free = m.supportFront ? m.back : m.front
     m.start = x
@@ -246,7 +311,7 @@ function beginStep(m, x, s, facing) {
     m.length = Math.max(3, m.stride + foot.x * facing * m.direction)
 }
 
-function advance(m, x, s, facing) {
+function advance(m: Motion, x: number, s: CharacterSizes, facing: number) {
     const dir = m.direction * facing
     let d = (x - m.start) * m.direction
     while (d >= m.length) {

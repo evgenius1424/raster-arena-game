@@ -10,7 +10,7 @@ export interface MapArt {
 const TEAMS: Record<string, TileTeam> = { 1: 'red', 2: 'blue' }
 const EMPTY = ' 012'
 
-export function createGrid(text: string, tileW: number, tileH: number): MapGrid {
+export function createGrid(text: string, tileW: number, tileH: number): Required<MapGrid> {
     const lines = text.replaceAll('\r', '').split('\n')
     const rows = text.replaceAll('\r', '').replace(/\n+$/, '').split('\n').length
     const cols = Math.max(...lines.map((line) => line.length))

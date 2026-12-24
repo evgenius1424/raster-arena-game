@@ -1,44 +1,223 @@
-import { getWasmModuleSync, initWasm } from '../wasm/client'
+import { initWasm } from '../wasm/client'
+import type { Point } from '../themes/types'
+import type { Player } from './player'
+import type { WasmMap, WasmPlayerState, WasmProjectile } from '@game/game-wasm'
 
 const MAX_TICKS_PER_FRAME = 5
 const PLAYER_EXPORT_LEN = 10
 export const ROLLOUT_STRIDE = 5
 
+export interface Rollout {
+    state: WasmPlayerState
+    keys: Uint8Array
+    out: Float32Array
+    ticks: number
+}
+
+export interface Hittable extends Point {
+    crouch?: boolean
+}
+
+export interface RolloutStart extends Hittable {
+    velocityX?: number
+    velocityY?: number
+    doublejumpCountdown?: number
+    speedJump?: number
+}
+
+type Mirror = Pick<
+    Player,
+    | 'x'
+    | 'y'
+    | 'prevX'
+    | 'prevY'
+    | 'velocityX'
+    | 'velocityY'
+    | 'crouch'
+    | 'doublejumpCountdown'
+    | 'speedJump'
+    | 'dead'
+>
+
+const module = await initWasm()
+
+// Rust physics_core/src/constants.rs is the source of truth
+export const PhysicsConstants = readConstants()
+
 const runtime = {
     time: 0,
     alpha: 1,
-    module: null,
-    kernel: null,
-    map: null,
-    scratchInput: null,
-    scratchOutput: null,
-    scratchStatus: null,
-    playerStates: new Map(),
-    tickMs: 16,
+    kernel: new module.WasmPhysicsKernel(),
+    map: null as WasmMap | null,
+    scratchInput: new module.WasmPlayerInput(),
+    scratchOutput: new Float32Array(PLAYER_EXPORT_LEN),
+    scratchStatus: new Int32Array(8 + 2 * module.get_weapon_count()),
+    rayTracer: new module.WasmRayTracer(),
+    weaponKernel: new module.WasmWeaponKernel(),
+    blankState: null as WasmPlayerState | null,
+    playerStates: new Map<number, { state: WasmPlayerState; mirror: Mirror }>(),
+    tickMs: module.get_tick_millis(),
 }
 
-// Constants loaded from WASM - single source of truth from Rust
-export let PhysicsConstants = null
+export const Physics = {
+    setMap(text: string) {
+        runtime.map?.free()
+        runtime.map = new module.WasmMap(text)
+        runtime.playerStates.clear()
+    },
 
-async function initKernel() {
-    await initWasm()
-    const module = getWasmModuleSync()
-    runtime.module = module
-    runtime.kernel = new module.WasmPhysicsKernel()
-    runtime.map = null
-    runtime.scratchInput = new module.WasmPlayerInput()
-    runtime.scratchOutput = new Float32Array(PLAYER_EXPORT_LEN)
-    runtime.scratchStatus = new Int32Array(8 + 2 * module.get_weapon_count())
-    runtime.WasmMap = module.WasmMap
-    runtime.WasmPlayerState = module.WasmPlayerState
-    runtime.WasmProjectile = module.WasmProjectile
-    runtime.rayTracer = new module.WasmRayTracer()
-    runtime.weaponKernel = new module.WasmWeaponKernel()
+    consumeTicks(timestamp: number) {
+        if (!runtime.map) return 0
+        if (runtime.time === 0) runtime.time = timestamp - runtime.tickMs
 
-    // Load all constants from WASM - Rust physics_core/src/constants.rs is the source of truth
+        const delta = timestamp - runtime.time
+        let ticks = Math.trunc(delta / runtime.tickMs)
+        if (ticks === 0) {
+            runtime.alpha = delta / runtime.tickMs
+            return 0
+        }
+
+        if (ticks > MAX_TICKS_PER_FRAME) {
+            ticks = MAX_TICKS_PER_FRAME
+            runtime.time = timestamp - ticks * runtime.tickMs
+        }
+
+        runtime.time += ticks * runtime.tickMs
+        runtime.alpha = (timestamp - runtime.time) / runtime.tickMs
+        return ticks
+    },
+
+    setTickRateHz(tickRateHz: number) {
+        const hz = Number(tickRateHz)
+        if (!Number.isFinite(hz) || hz <= 0) return
+        runtime.tickMs = 1000 / hz
+    },
+
+    getTickMs() {
+        return runtime.tickMs
+    },
+
+    stepPlayers(players: Player[], ticks = 1) {
+        if (!runtime.map) return
+        let remaining = Math.max(0, ticks | 0)
+        while (remaining-- > 0) {
+            for (const player of players) {
+                stepPlayer(player)
+            }
+        }
+    },
+
+    getAlpha() {
+        return runtime.alpha
+    },
+
+    createRollout(maxTicks = 160): Rollout {
+        return {
+            state: new module.WasmPlayerState(0n),
+            keys: new Uint8Array(maxTicks),
+            out: new Float32Array(maxTicks * ROLLOUT_STRIDE),
+            ticks: 0,
+        }
+    },
+
+    rolloutFromPlayer(rollout: Rollout, player: Player, ticks: number) {
+        rollout.state.copy_from(syncedEntry(player).state)
+        return runRollout(rollout, ticks)
+    },
+
+    rolloutFromState(rollout: Rollout, start: RolloutStart, ticks: number) {
+        runtime.blankState ??= new module.WasmPlayerState(0n)
+        rollout.state.copy_from(runtime.blankState)
+        rollout.state.import_host_state(
+            start.x,
+            start.y,
+            start.x,
+            start.y,
+            start.velocityX ?? 0,
+            start.velocityY ?? 0,
+            !!start.crouch,
+            start.doublejumpCountdown ?? 0,
+            start.speedJump ?? 0,
+            false,
+            runtime.map!,
+        )
+        return runRollout(rollout, ticks)
+    },
+
+    hasMap() {
+        return !!runtime.map
+    },
+
+    createWasmProjectile(
+        id: bigint,
+        kind: number,
+        x: number,
+        y: number,
+        velocityX: number,
+        velocityY: number,
+        ownerId: bigint,
+    ) {
+        return new module.WasmProjectile(id, kind, x, y, velocityX, velocityY, ownerId)
+    },
+
+    stepWasmProjectile(projectile: WasmProjectile | null) {
+        if (!runtime.map || !projectile) return false
+        return projectile.step(runtime.map)
+    },
+
+    rayTrace(startX: number, startY: number, angle: number, maxDistance: number) {
+        if (!runtime.map) {
+            return {
+                hit: false,
+                hitWall: false,
+                x: startX + Math.cos(angle) * maxDistance,
+                y: startY + Math.sin(angle) * maxDistance,
+                distance: maxDistance,
+            }
+        }
+
+        runtime.rayTracer.trace(runtime.map, startX, startY, angle, maxDistance)
+        const hitWall = runtime.rayTracer.hit_wall()
+        return {
+            hit: hitWall,
+            hitWall,
+            x: runtime.rayTracer.x(),
+            y: runtime.rayTracer.y(),
+            distance: runtime.rayTracer.distance(),
+        }
+    },
+
+    hitscanReach(from: Point, to: Point, target: Hittable) {
+        return module.hitscan_reach(from.x, from.y, to.x, to.y, target.x, target.y, !!target.crouch)
+    },
+
+    fireOrigin(player: Player, weaponId = player.currentWeapon) {
+        if (!runtime.map) return { x: player.x, y: player.y }
+        const kernel = runtime.weaponKernel
+        kernel.fire_origin(
+            runtime.map,
+            player.x,
+            player.y,
+            !!player.crouch,
+            player.aimAngle,
+            weaponId,
+        )
+        return { x: kernel.origin_x(), y: kernel.origin_y() }
+    },
+
+    adoptState(player: Player, copyInto: (state: WasmPlayerState) => boolean) {
+        const entry = entryOf(player)
+        if (!copyInto(entry.state)) return
+        entry.state.export_to_host(runtime.scratchOutput)
+        entry.state.export_status(runtime.scratchStatus)
+        applyStatus(player, runtime.scratchStatus)
+        applyOutput(player, entry.mirror, runtime.scratchOutput)
+    },
+}
+
+function readConstants() {
     const weaponCount = module.get_weapon_count()
-    runtime.tickMs = module.get_tick_millis()
-    PhysicsConstants = {
+    return {
         WEAPON_COUNT: weaponCount,
         // Projectile physics
         GRENADE_GRAVITY: module.get_grenade_gravity(),
@@ -76,176 +255,18 @@ async function initKernel() {
     }
 }
 
-await initKernel()
-
-export const Physics = {
-    setMap(text) {
-        runtime.map?.free()
-        runtime.map = new runtime.WasmMap(text)
-        runtime.playerStates.clear()
-    },
-
-    consumeTicks(timestamp) {
-        if (!runtime.map) return 0
-        if (runtime.time === 0) runtime.time = timestamp - runtime.tickMs
-
-        const delta = timestamp - runtime.time
-        let ticks = Math.trunc(delta / runtime.tickMs)
-        if (ticks === 0) {
-            runtime.alpha = delta / runtime.tickMs
-            return 0
-        }
-
-        if (ticks > MAX_TICKS_PER_FRAME) {
-            ticks = MAX_TICKS_PER_FRAME
-            runtime.time = timestamp - ticks * runtime.tickMs
-        }
-
-        runtime.time += ticks * runtime.tickMs
-        runtime.alpha = (timestamp - runtime.time) / runtime.tickMs
-        return ticks
-    },
-
-    setTickRateHz(tickRateHz) {
-        const hz = Number(tickRateHz)
-        if (!Number.isFinite(hz) || hz <= 0) return
-        runtime.tickMs = 1000 / hz
-    },
-
-    getTickMs() {
-        return runtime.tickMs
-    },
-
-    stepPlayers(players, ticks = 1) {
-        if (!runtime.map) return
-        let remaining = Math.max(0, ticks | 0)
-        while (remaining-- > 0) {
-            for (const player of players) {
-                stepPlayer(player)
-            }
-        }
-    },
-
-    getAlpha() {
-        return runtime.alpha
-    },
-
-    createRollout(maxTicks = 160) {
-        return {
-            state: new runtime.WasmPlayerState(0n),
-            keys: new Uint8Array(maxTicks),
-            out: new Float32Array(maxTicks * ROLLOUT_STRIDE),
-            ticks: 0,
-        }
-    },
-
-    rolloutFromPlayer(rollout, player, ticks) {
-        rollout.state.copy_from(syncedEntry(player).state)
-        return runRollout(rollout, ticks)
-    },
-
-    rolloutFromState(rollout, start, ticks) {
-        runtime.blankState ??= new runtime.WasmPlayerState(0n)
-        rollout.state.copy_from(runtime.blankState)
-        rollout.state.import_host_state(
-            start.x,
-            start.y,
-            start.x,
-            start.y,
-            start.velocityX ?? 0,
-            start.velocityY ?? 0,
-            !!start.crouch,
-            start.doublejumpCountdown ?? 0,
-            start.speedJump ?? 0,
-            false,
-            runtime.map,
-        )
-        return runRollout(rollout, ticks)
-    },
-
-    hasMap() {
-        return !!runtime.map
-    },
-
-    createWasmProjectile(id, kind, x, y, velocityX, velocityY, ownerId) {
-        return new runtime.WasmProjectile(id, kind, x, y, velocityX, velocityY, ownerId)
-    },
-
-    stepWasmProjectile(projectile) {
-        if (!runtime.map || !projectile) return false
-        return projectile.step(runtime.map)
-    },
-
-    rayTrace(startX, startY, angle, maxDistance) {
-        if (!runtime.map) {
-            return {
-                hit: false,
-                hitWall: false,
-                x: startX + Math.cos(angle) * maxDistance,
-                y: startY + Math.sin(angle) * maxDistance,
-                distance: maxDistance,
-            }
-        }
-
-        runtime.rayTracer.trace(runtime.map, startX, startY, angle, maxDistance)
-        const hitWall = runtime.rayTracer.hit_wall()
-        return {
-            hit: hitWall,
-            hitWall,
-            x: runtime.rayTracer.x(),
-            y: runtime.rayTracer.y(),
-            distance: runtime.rayTracer.distance(),
-        }
-    },
-
-    hitscanReach(from, to, target) {
-        return runtime.module.hitscan_reach(
-            from.x,
-            from.y,
-            to.x,
-            to.y,
-            target.x,
-            target.y,
-            !!target.crouch,
-        )
-    },
-
-    fireOrigin(player, weaponId = player.currentWeapon) {
-        if (!runtime.map) return { x: player.x, y: player.y }
-        const kernel = runtime.weaponKernel
-        kernel.fire_origin(
-            runtime.map,
-            player.x,
-            player.y,
-            !!player.crouch,
-            player.aimAngle,
-            weaponId,
-        )
-        return { x: kernel.origin_x(), y: kernel.origin_y() }
-    },
-
-    adoptState(player, copyInto) {
-        const entry = entryOf(player)
-        if (!copyInto(entry.state)) return
-        entry.state.export_to_host(runtime.scratchOutput)
-        entry.state.export_status(runtime.scratchStatus)
-        applyStatus(player, runtime.scratchStatus)
-        applyOutput(player, entry.mirror, runtime.scratchOutput)
-    },
-}
-
-function runRollout(rollout, ticks) {
+function runRollout(rollout: Rollout, ticks: number) {
     const n = Math.min(ticks, rollout.keys.length)
     rollout.ticks = runtime.kernel.rollout(
         rollout.state,
         rollout.keys.subarray(0, n),
-        runtime.map,
+        runtime.map!,
         rollout.out,
     )
     return rollout.ticks
 }
 
-function syncedEntry(player) {
+function syncedEntry(player: Player) {
     const entry = entryOf(player)
     if (hasHostDiverged(player, entry.mirror)) {
         entry.state.import_host_state(
@@ -259,14 +280,14 @@ function syncedEntry(player) {
             player.doublejumpCountdown,
             player.speedJump,
             player.dead,
-            runtime.map,
+            runtime.map!,
         )
         entry.mirror.dead = player.dead
     }
     return entry
 }
 
-function entryOf(player) {
+function entryOf(player: Player) {
     let entry = runtime.playerStates.get(player.id)
     if (!entry) {
         entry = createEntry(player)
@@ -275,17 +296,17 @@ function entryOf(player) {
     return entry
 }
 
-function stepPlayer(player) {
+function stepPlayer(player: Player) {
     const entry = syncedEntry(player)
     runtime.scratchInput.set(player.keyUp, player.keyDown, player.keyLeft, player.keyRight)
-    runtime.kernel.step_player(entry.state, runtime.scratchInput, runtime.map)
+    runtime.kernel.step_player(entry.state, runtime.scratchInput, runtime.map!)
 
     entry.state.export_to_host(runtime.scratchOutput)
     applyOutput(player, entry.mirror, runtime.scratchOutput)
 }
 
-function createEntry(player) {
-    const state = new runtime.WasmPlayerState(toWasmPlayerId(player.id))
+function createEntry(player: Player) {
+    const state = new module.WasmPlayerState(BigInt(Math.trunc(player.id)))
     state.import_host_state(
         player.x,
         player.y,
@@ -297,7 +318,7 @@ function createEntry(player) {
         player.doublejumpCountdown,
         player.speedJump,
         player.dead,
-        runtime.map,
+        runtime.map!,
     )
     return {
         state,
@@ -316,14 +337,7 @@ function createEntry(player) {
     }
 }
 
-function toWasmPlayerId(value) {
-    if (typeof value === 'bigint') return value
-    if (typeof value === 'number') return BigInt(Math.trunc(value))
-    if (typeof value === 'string') return BigInt(value)
-    return 0n
-}
-
-function hasHostDiverged(player, mirror) {
+function hasHostDiverged(player: Player, mirror: Mirror) {
     return (
         player.x !== mirror.x ||
         player.y !== mirror.y ||
@@ -338,7 +352,7 @@ function hasHostDiverged(player, mirror) {
     )
 }
 
-function applyOutput(player, mirror, out) {
+function applyOutput(player: Player, mirror: Mirror, out: Float32Array) {
     player.x = out[0]
     player.y = out[1]
     player.prevX = out[2]
@@ -362,7 +376,7 @@ function applyOutput(player, mirror, out) {
     mirror.dead = player.dead
 }
 
-function applyStatus(player, status) {
+function applyStatus(player: Player, status: Int32Array) {
     const weaponCount = PhysicsConstants.WEAPON_COUNT
     player.health = status[0]
     player.armor = status[1]

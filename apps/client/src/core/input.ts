@@ -1,6 +1,6 @@
 import { createKeyboardAim } from '../game/keyboard'
 
-const WEAPON_STEP_KEYS = Object.freeze({
+const WEAPON_STEP_KEYS: Record<string, number> = Object.freeze({
     KeyQ: -1,
     KeyE: 1,
     Slash: -1,
@@ -20,7 +20,9 @@ const HELD_INPUTS = [
     'lookRight',
     'mouseDown',
     'fireKeyDown',
-]
+] as const
+
+type HeldInput = (typeof HELD_INPUTS)[number]
 
 export const Input = {
     keyboardAim: createKeyboardAim(),
@@ -58,7 +60,7 @@ export function resetInput() {
 }
 
 function initInputHandlers() {
-    const KEY_MAP = {
+    const KEY_MAP: Record<string, HeldInput> = {
         ArrowUp: 'aimUp',
         ArrowDown: 'aimDown',
         ArrowLeft: 'lookLeft',
@@ -70,11 +72,12 @@ function initInputHandlers() {
         Space: 'fireKeyDown',
     }
 
-    const handleKey = (e, pressed) => {
+    const handleKey = (e: KeyboardEvent, pressed: boolean) => {
         if (pressed && (e.repeat || e.metaKey || e.ctrlKey || e.altKey)) return
         if (
             pressed &&
-            (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+            ((e.target as HTMLElement).isContentEditable ||
+                /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName))
         )
             return
 

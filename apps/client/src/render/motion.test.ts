@@ -9,9 +9,11 @@ import {
     updateWeapon,
     muzzle,
     RECOIL,
-} from './motion.js'
+} from './motion'
 import { FOUNDRY_SIZES } from '../themes/foundry/character.ts'
 import { WIZARD_SIZES } from '../themes/wizard/character.ts'
+import type { Player } from '../game/player'
+import type { CharacterSizes } from '../themes/types'
 
 for (const sizes of [FOUNDRY_SIZES, WIZARD_SIZES]) {
     test('locked stance and level gait, stride ' + sizes.stride, () => {
@@ -19,10 +21,9 @@ for (const sizes of [FOUNDRY_SIZES, WIZARD_SIZES]) {
             for (const facing of [-1, 1])
                 for (const crouch of [false, true]) {
                     const m = createMotion()
-                    let anchor,
-                        hip,
-                        head,
+                    let anchor = 0,
                         plants = 0
+                    let hip: number | undefined, head: number | undefined
                     for (let i = 0; i < 3 * hz; i++) {
                         const x = (i * 150) / hz
                         updateMotion(
@@ -68,7 +69,7 @@ for (const sizes of [FOUNDRY_SIZES, WIZARD_SIZES]) {
 }
 test('reset locks after jump, correction and respawn', () => {
     const m = createMotion()
-    const frame = (x, vy = 0, dist = Infinity, reset = false) =>
+    const frame = (x: number, vy = 0, dist = Infinity, reset = false) =>
         updateMotion(
             m,
             { velocityX: 3, velocityY: vy },
@@ -132,8 +133,8 @@ test('main muzzle and rotation through kick, recovery and wall crop', () => {
                 }
 })
 test('incoming direction, knockback fallback and heavy flinch recovery', () => {
-    const p = { x: 100, velocityX: -2 }
-    noteHit(p, { x: 40 })
+    const p = { x: 100, velocityX: -2 } as Player
+    noteHit(p, { x: 40 } as Player)
     assert.equal(hitDirection(p, 0), 1)
     assert.equal(hitDirection(p, 0), -1)
     assert.ok(flinch(25, 1, 0) > flinch(24, 1, 0))
@@ -155,7 +156,7 @@ test('reversing at the same position keeps both feet continuous and a snap canno
 
 test('a hard landing or a wall stop at 30 fps is not mistaken for a teleport', () => {
     const m = createMotion()
-    const frame = (x, y, vx, vy, grounded) =>
+    const frame = (x: number, y: number, vx: number, vy: number, grounded: boolean) =>
         updateMotion(
             m,
             { velocityX: vx, velocityY: vy },
@@ -176,9 +177,9 @@ test('a hard landing or a wall stop at 30 fps is not mistaken for a teleport', (
     assert.ok(m.walk > 0 && m.walk < 1 && walk > 0)
 })
 
-function sample(hz, s) {
+function sample(hz: number, s: CharacterSizes) {
     const m = createMotion(),
-        out = []
+        out: number[][] = []
     for (let i = 0; i <= hz * 3; i++) {
         const t = i / hz,
             x = 132 * Math.min(t, Math.max(0, 2 - t))
@@ -214,7 +215,7 @@ test('hair and capes stream behind a runner, settle at rest and reset on a telep
     for (const facing of [-1, 1]) {
         const m = createMotion()
         let x = 0
-        const run = (vx, frames) => {
+        const run = (vx: number, frames: number) => {
             for (let i = 0; i < frames; i++) {
                 x += vx
                 const player = { velocityX: vx }

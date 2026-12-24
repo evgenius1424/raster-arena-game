@@ -1,21 +1,40 @@
 import { WeaponId } from '../core/weaponId'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { hasAmmo } from '../game/weaponChoice'
+import type { Point, ProjectileKind } from '../themes/types'
+import type { Player } from '../game/player'
+import type { Sighting } from './perception'
+import type { Projectile } from '../game/projectiles'
+
+export interface AimPoint extends Point {
+    lob?: boolean
+}
+
+interface WeaponProfile {
+    ideal: number
+    near: number
+    far: number
+    accuracy: number
+}
 
 const HIT_HALF = 14
 const SELF_SPLASH_SAFE = 72
 const GRENADE_PITCHES = Array.from({ length: 33 }, (_, i) => -1.45 + i * 0.075)
 const GRENADE_MAX_TICKS = 90
-const PROJECTILE_KIND_OF = {
+const PROJECTILE_KIND_OF: Record<number, number> = {
     [WeaponId.GRENADE]: 1,
     [WeaponId.ROCKET]: 0,
     [WeaponId.PLASMA]: 2,
     [WeaponId.BFG]: 3,
 }
 
-export const CONTINUOUS_WEAPONS = new Set([WeaponId.MACHINE, WeaponId.PLASMA, WeaponId.SHAFT])
+export const CONTINUOUS_WEAPONS = new Set<number>([
+    WeaponId.MACHINE,
+    WeaponId.PLASMA,
+    WeaponId.SHAFT,
+])
 
-export const WEAPON_PROFILE = {
+export const WEAPON_PROFILE: Record<number, WeaponProfile> = {
     [WeaponId.GAUNTLET]: { ideal: 10, near: 0, far: 34, accuracy: 0.9 },
     [WeaponId.MACHINE]: { ideal: 160, near: 0, far: 600, accuracy: 0.55 },
     [WeaponId.SHOTGUN]: { ideal: 50, near: 0, far: 220, accuracy: 0.75 },
@@ -27,7 +46,12 @@ export const WEAPON_PROFILE = {
     [WeaponId.BFG]: { ideal: 160, near: 80, far: 420, accuracy: 0.6 },
 }
 
-export function weaponValue(player, weaponId, distance, target) {
+export function weaponValue(
+    player: Player,
+    weaponId: number,
+    distance: number,
+    target: Sighting | null,
+) {
     if (!hasAmmo(player, weaponId)) return 0
     const profile = WEAPON_PROFILE[weaponId]
     if (distance > profile.far) return 0
@@ -47,7 +71,7 @@ export function weaponValue(player, weaponId, distance, target) {
     return (damage / rate) * accuracy * (0.6 + 0.4 * scarcity)
 }
 
-export function mostValuableWeapon(player, distance, target) {
+export function mostValuableWeapon(player: Player, distance: number, target: Sighting | null) {
     let best = player.currentWeapon
     let bestValue = weaponValue(player, best, distance, target)
     for (let w = 0; w < PhysicsConstants.WEAPON_COUNT; w++) {
@@ -60,7 +84,7 @@ export function mostValuableWeapon(player, distance, target) {
     return { weapon: best, value: bestValue }
 }
 
-export function aimPoint(weaponId, origin, target, lead = 1) {
+export function aimPoint(weaponId: number, origin: Point, target: Sighting, lead = 1): AimPoint {
     const speed = PhysicsConstants.getProjectileSpeed(weaponId)
     if (weaponId === WeaponId.GRENADE) return { x: target.x, y: target.y + 16, lob: true }
     if (!speed)
@@ -78,8 +102,8 @@ export function aimPoint(weaponId, origin, target, lead = 1) {
     return { x, y }
 }
 
-export function grenadePitch(origin, facingLeft, target) {
-    let best = null
+export function grenadePitch(origin: Point, facingLeft: boolean, target: Sighting) {
+    let best: number | null = null
     let bestMiss = Infinity
     for (const pitch of GRENADE_PITCHES) {
         const angle = facingLeft ? Math.PI - pitch : pitch
@@ -92,7 +116,7 @@ export function grenadePitch(origin, facingLeft, target) {
     return { pitch: best, miss: bestMiss }
 }
 
-export function lineClear(fromX, fromY, toX, toY, slack = 6) {
+export function lineClear(fromX: number, fromY: number, toX: number, toY: number, slack = 6) {
     const dx = toX - fromX
     const dy = toY - fromY
     const dist = Math.hypot(dx, dy)
@@ -101,7 +125,15 @@ export function lineClear(fromX, fromY, toX, toY, slack = 6) {
     return !trace.hitWall || trace.distance >= dist - slack
 }
 
-export function shotWindow(player, weaponId, angle, pitchError, distance, aim, looseness = 1) {
+export function shotWindow(
+    player: Player,
+    weaponId: number,
+    angle: number,
+    pitchError: number,
+    distance: number,
+    aim: AimPoint,
+    looseness = 1,
+) {
     if (!hasAmmo(player, weaponId)) return false
     const profile = WEAPON_PROFILE[weaponId]
     if (distance > profile.far) return false
@@ -118,7 +150,7 @@ export function shotWindow(player, weaponId, angle, pitchError, distance, aim, l
     return true
 }
 
-export function predictProjectile(projectile, ticks, out) {
+export function predictProjectile(projectile: Projectile, ticks: number, out: Float32Array) {
     const probe = Physics.createWasmProjectile(
         0n,
         PROJECTILE_KIND_OF[weaponOfType(projectile.type)] ?? 0,
@@ -126,14 +158,14 @@ export function predictProjectile(projectile, ticks, out) {
         projectile.y,
         projectile.velocityX,
         projectile.velocityY,
-        BigInt(Math.trunc(projectile.ownerId ?? 0)),
+        BigInt(Math.trunc(projectile.ownerId)),
     )
     probe.import_host_state(
         projectile.x,
         projectile.y,
         projectile.velocityX,
         projectile.velocityY,
-        projectile.age ?? 0,
+        projectile.age,
         true,
     )
     let n = 0
@@ -151,14 +183,14 @@ export function predictProjectile(projectile, ticks, out) {
     return n
 }
 
-function weaponOfType(type) {
+function weaponOfType(type: ProjectileKind) {
     if (type === 'grenade') return WeaponId.GRENADE
     if (type === 'plasma') return WeaponId.PLASMA
     if (type === 'bfg') return WeaponId.BFG
     return WeaponId.ROCKET
 }
 
-function simulateGrenadeMiss(origin, angle, target) {
+function simulateGrenadeMiss(origin: Point, angle: number, target: Sighting) {
     const speed = PhysicsConstants.getProjectileSpeed(WeaponId.GRENADE)
     let x = origin.x
     let y = origin.y

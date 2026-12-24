@@ -1,5 +1,12 @@
 import * as PIXI from 'pixi.js'
-import { findTerrain } from '../game/terrain'
+import {
+    findTerrain,
+    type Pad,
+    type Pool,
+    type Portal,
+    type TerrainCue,
+    type TerrainGrid,
+} from '../game/terrain'
 import {
     LAVA_DIP,
     PORTAL,
@@ -16,6 +23,7 @@ import { now } from './clock'
 import { burst, emit, rand } from './fx'
 import { visualRandom } from './random'
 import { artSprite, canvasTexture } from './textures'
+import type { Point } from '../themes/types'
 
 const LIQUID_ALPHA = 0.88
 const WAVE_STEP = 8
@@ -26,11 +34,15 @@ const CHEVRON_MS = 1100
 const KICK_MS = 260
 const SPIN = { entrance: 0.0032, exit: -0.0012 }
 
-let pools = []
-let pads = []
-let portals = []
+type LivePool = ReturnType<typeof mountPool>
+type LivePad = ReturnType<typeof mountPad>
+type LivePortal = ReturnType<typeof mountPortal>
 
-export function mountTerrain(grid, density) {
+let pools: LivePool[] = []
+let pads: LivePad[] = []
+let portals: LivePortal[] = []
+
+export function mountTerrain(grid: TerrainGrid, density: number) {
     for (const layer of [terrain, liquid])
         for (const child of layer.removeChildren())
             child.destroy({ children: true, texture: true, textureSource: true })
@@ -50,7 +62,7 @@ export function drawTerrain() {
     for (const { swirl, spin } of portals) swirl.rotation = time * spin
 }
 
-export function playTerrainCue(cue) {
+export function playTerrainCue(cue: TerrainCue) {
     if (cue.type === 'burn') splash(cue)
     else if (cue.type === 'launch') launch(cue.pad)
     else {
@@ -60,7 +72,7 @@ export function playTerrainCue(cue) {
     }
 }
 
-function mountPool(pool, density) {
+function mountPool(pool: Pool, density: number) {
     const body = new PIXI.Sprite(canvasTexture(lavaArt(theme.terrain, pool, density)))
     body.scale.set(1 / density)
     body.position.set(pool.x, pool.y + LAVA_DIP)
@@ -86,7 +98,7 @@ function mountPool(pool, density) {
     return { ...pool, flows, crest, nextEmber: 0 }
 }
 
-function mountPad({ x, y }, density) {
+function mountPad({ x, y }: Pad, density: number) {
     const plate = artSprite(padArt(theme.terrain, density))
     plate.position.set(x, y)
     const texture = canvasTexture(chevronArt(theme.terrain, density).canvas)
@@ -99,7 +111,7 @@ function mountPad({ x, y }, density) {
     return { x, y, plate, chevrons, kickedAt: -Infinity }
 }
 
-function mountPortal({ x, y, pair }, entrance, density) {
+function mountPortal({ x, y, pair }: Portal, entrance: boolean, density: number) {
     const group = new PIXI.Container()
     const swirl = artSprite(swirlArt(theme.terrain, pair, density))
     const squashed = new PIXI.Container()
@@ -112,12 +124,12 @@ function mountPortal({ x, y, pair }, entrance, density) {
     return { swirl, spin: entrance ? SPIN.entrance : SPIN.exit }
 }
 
-function drawPool(pool, time) {
+function drawPool(pool: LivePool, time: number) {
     const { crest, flows, width } = pool
     const { lava } = theme.terrain
     flows[0].tilePosition.x = time * 0.007
     flows[1].tilePosition.x = -time * 0.004
-    const wave = (x) =>
+    const wave = (x: number) =>
         Math.sin(x * 0.045 + time * 0.0017) * 1.3 + Math.sin(x * 0.11 - time * 0.0023) * 0.7
     const line = [0, 5]
     for (let x = 0; x <= width; x += WAVE_STEP) line.push(x, wave(x) - 1)
@@ -143,7 +155,7 @@ function drawPool(pool, time) {
     })
 }
 
-function drawPad({ y, plate, chevrons, kickedAt }, time) {
+function drawPad({ y, plate, chevrons, kickedAt }: LivePad, time: number) {
     const kick = Math.max(0, 1 - (time - kickedAt) / KICK_MS)
     plate.y = y - 5 * kick * kick
     chevrons.forEach((sprite, i) => {
@@ -153,7 +165,7 @@ function drawPad({ y, plate, chevrons, kickedAt }, time) {
     })
 }
 
-function launch({ x, y }) {
+function launch({ x, y }: Point) {
     const pad = pads.find((p) => p.x === x && p.y === y)
     if (pad) pad.kickedAt = now()
     const color = colorOf(theme.terrain.pad)
@@ -171,7 +183,7 @@ function launch({ x, y }) {
     }))
 }
 
-function flare({ x, y }, color) {
+function flare({ x, y }: Point, color: number) {
     const middle = y - PORTAL.height / 2
     emit({ x, y: middle, tex: 'ring', size0: 14, size1: 64, color, alpha: 0.9, life: 18 })
     burst(12, () => {
@@ -191,7 +203,7 @@ function flare({ x, y }, color) {
     })
 }
 
-function splash({ x, y }) {
+function splash({ x, y }: Point) {
     burst(8, () => ({
         x: x + rand(-8, 8),
         y: y - 14,
@@ -205,6 +217,6 @@ function splash({ x, y }) {
     }))
 }
 
-function colorOf(css) {
+function colorOf(css: string) {
     return Number.parseInt(css.slice(1), 16)
 }

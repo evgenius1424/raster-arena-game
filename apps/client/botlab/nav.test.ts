@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { loadBundle } from './load.mjs'
+import { loadBundle } from './load.ts'
 
 const MAPS_URL = new URL('../public/maps/', import.meta.url)
-const lab = await loadBundle('nav-entry.js')
+const lab = await loadBundle<typeof import('./nav-entry')>('nav-entry.ts')
 const maps = readdirSync(MAPS_URL)
     .filter((file) => file.endsWith('.txt'))
     .map((file) => file.replace('.txt', ''))

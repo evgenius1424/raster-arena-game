@@ -4,12 +4,31 @@ import { scoreFace } from '../game/scoreFace'
 import { theme } from './app'
 import { now } from './clock'
 import { canvasTexture } from './textures'
+import type { Scoreboard, SolidGrid } from '../themes/types'
+import type { PlaceInScene } from './scenery'
 
 const REFRESH_MS = 50
 
-let board = null
+interface Board {
+    scoreboard: Scoreboard
+    sprite: Sprite
+    density: number
+    ctx: CanvasRenderingContext2D
+    covers: Area[]
+    shown: string
+    next: number
+}
 
-export function mountScoreboard(scoreboard, cover, density, place) {
+type Area = [x: number, y: number, width: number, height: number]
+
+let board: Board | null = null
+
+export function mountScoreboard(
+    scoreboard: Scoreboard | undefined,
+    cover: SolidGrid | null,
+    density: number,
+    place: PlaceInScene,
+) {
     board?.sprite.texture.destroy(true)
     board = null
     if (!scoreboard) return
@@ -27,7 +46,7 @@ export function mountScoreboard(scoreboard, cover, density, place) {
         scoreboard,
         sprite,
         density,
-        ctx: canvas.getContext('2d'),
+        ctx: canvas.getContext('2d')!,
         covers: cover ? solidsOver(cover, scoreboard) : [],
         shown: '',
         next: 0,
@@ -44,13 +63,13 @@ export function drawScoreboard() {
     const { ctx, density, scoreboard, covers, sprite } = board
     ctx.setTransform(density, 0, 0, density, 0, 0)
     ctx.clearRect(0, 0, scoreboard.width, scoreboard.height)
-    theme.scoreFace(ctx, face)
+    theme.scoreFace?.(ctx, face)
     for (const area of covers) ctx.clearRect(...area)
     sprite.texture.source.update()
 }
 
-function solidsOver({ tileW, tileH, solid }, { x, y, width, height }) {
-    const areas = []
+function solidsOver({ tileW, tileH, solid }: SolidGrid, { x, y, width, height }: Scoreboard) {
+    const areas: Area[] = []
     for (let row = Math.floor(y / tileH); row * tileH < y + height; row++)
         for (let col = Math.floor(x / tileW); col * tileW < x + width; col++)
             if (solid(col, row)) areas.push([col * tileW - x, row * tileH - y, tileW, tileH])

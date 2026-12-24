@@ -1,19 +1,20 @@
-const store = new Map()
+const store = new Map<string, string>()
+const page = globalThis as unknown as Record<string, unknown>
 const element = () => null
 
-globalThis.localStorage ??= {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-    removeItem: (k) => store.delete(k),
+page.localStorage ??= {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: unknown) => store.set(k, String(v)),
+    removeItem: (k: string) => store.delete(k),
 }
-globalThis.document ??= {
+page.document ??= {
     addEventListener() {},
     getElementById: element,
     querySelector: element,
     pointerLockElement: null,
 }
-globalThis.window ??= globalThis
-globalThis.addEventListener ??= () => {}
-globalThis.removeEventListener ??= () => {}
-globalThis.location ??= { search: '' }
-globalThis.history ??= { replaceState() {} }
+page.window ??= globalThis
+page.addEventListener ??= () => {}
+page.removeEventListener ??= () => {}
+page.location ??= { search: '' }
+page.history ??= { replaceState() {} }

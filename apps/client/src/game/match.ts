@@ -1,8 +1,75 @@
-import { assignOutfits } from '../core/outfits'
+import { assignOutfits, type WornOutfit, type Contestant } from '../core/outfits'
 import { encodeReady, encodeRecipe } from '../net/protocol'
+import type { Player } from './player'
+import type { MenuActions } from '../ui/menu/types'
+import type { Sim } from './sim'
+import type { Outfit } from '../core/playerOutfit'
+
+export type Phase = 'warmup' | 'countdown' | 'live' | 'overtime' | 'ended'
+
+export interface Limits {
+    timeLimitS: number
+    fragLimit: number
+}
+
+export type Winner = { player?: number; team?: number; draw?: boolean }
+
+export interface Rules {
+    loadout: 'default' | 'rail' | 'full'
+    instakill: boolean
+    pickups: boolean
+    friendlyFire: boolean
+    rounds: boolean
+}
+
+export interface MatchPlayer extends Contestant {
+    name: string
+    frags: number
+    deaths: number
+    rounds: number
+    ready: boolean
+    shots: number
+    hits: number
+}
+
+export interface MatchSnapshot {
+    v: number
+    mode: string
+    phase: Phase
+    left: number | null
+    time: number
+    frags: number
+    teams: boolean
+    winner: Winner | null
+    score: [number, number]
+    players: MatchPlayer[]
+    round: number
+    rules: Rules
+    eliminated: number[]
+    drain: boolean
+}
+
+export type MatchState = (typeof Match)['state']
+
+export type Standing = ReturnType<(typeof Match)['standings']>[number]
+
+export interface KillEvent {
+    victim: string
+    attacker: string | null
+    weapon: number | null
+    localInvolved: boolean
+    attackerLocal: boolean
+    victimLocal: boolean
+}
+
+interface RosterEntry {
+    id: number
+    local: boolean
+    player: Player
+}
 
 const MODES = ['practice', 'ffa', 'duel', 'team', 'rail', 'arena']
-const EMPTY_STATE = Object.freeze({
+const EMPTY_STATE = Object.freeze<MatchSnapshot>({
     v: 0,
     mode: 'practice',
     phase: 'live',
@@ -22,34 +89,36 @@ const EMPTY_STATE = Object.freeze({
         rounds: false,
     },
     eliminated: [],
+    drain: false,
 })
 
-const roster = new Map()
-const killListeners = new Set()
-const changeListeners = new Set()
+const roster = new Map<number, RosterEntry>()
+const killListeners = new Set<(event: KillEvent) => void>()
+const changeListeners = new Set<() => void>()
 const state = {
     paused: false,
-    actions: {},
-    sim: null,
+    actions: {} as MenuActions,
+    sim: null! as Sim,
+    send: null as ((bytes: Uint8Array<ArrayBuffer>) => void) | null,
     remote: false,
-    localId: null,
-    offlineId: null,
+    localId: null as number | null,
+    offlineId: null! as number,
     snapshot: EMPTY_STATE,
-    outfits: new Map(),
+    outfits: new Map<number, WornOutfit>(),
     receivedAt: 0,
     clockMs: 0,
     limits: { timeLimitS: 0, fragLimit: 0 },
 }
 
 export const Match = {
-    init(sim, mode = 'practice', { timeLimitS = 0, fragLimit = 0 } = {}) {
+    init(sim: Sim, mode = 'practice', { timeLimitS = 0, fragLimit = 0 } = {}) {
         state.sim = sim
         state.limits = { timeLimitS, fragLimit }
         sim.setRecipe(normalizeMode(mode), timeLimitS, fragLimit)
         refresh()
     },
-    register(player, { name, local = false }) {
-        if (roster.has(player.id)) return roster.get(player.id)
+    register(player: Player, { name, local = false }: { name: string; local?: boolean }) {
+        if (roster.has(player.id)) return roster.get(player.id)!
         const entry = { id: player.id, local, player }
         roster.set(player.id, entry)
         if (local) state.localId = state.offlineId = player.id
@@ -57,31 +126,31 @@ export const Match = {
         refresh()
         return entry
     },
-    setOutfit(outfit) {
+    setOutfit(outfit: Outfit) {
         state.sim.setOutfit(state.offlineId, outfit)
         refresh()
     },
-    rename(name, id = state.offlineId) {
+    rename(name: string, id = state.offlineId) {
         state.sim.rename(id, name)
         refresh()
     },
-    unregister(player) {
+    unregister(player: Player) {
         if (!roster.delete(player.id)) return
         state.sim.leave(player)
         refresh()
     },
-    announceKill(victimId, attackerId, weapon) {
+    announceKill(victimId: number, attackerId: number, weapon: number | null) {
         const suicide = !attackerId || attackerId === victimId
         emitKill(victimId, suicide ? null : attackerId, suicide ? null : weapon)
     },
-    advance(ms) {
+    advance(ms: number) {
         if (state.remote) return
         state.clockMs += ms
         refresh()
         readyBots()
     },
-    applyRemote(json, localId) {
-        let parsed
+    applyRemote(json: string, localId: number) {
+        let parsed: MatchSnapshot
         try {
             parsed = JSON.parse(json)
         } catch {
@@ -100,10 +169,10 @@ export const Match = {
         state.localId = state.offlineId
         refresh(true)
     },
-    setSender(fn) {
+    setSender(fn: (bytes: Uint8Array<ArrayBuffer>) => void) {
         state.send = fn
     },
-    setMode(mode) {
+    setMode(mode: string) {
         const { timeLimitS, fragLimit } = state.limits
         if (state.remote) {
             state.send?.(encodeRecipe(normalizeMode(mode), timeLimitS, fragLimit))
@@ -112,7 +181,7 @@ export const Match = {
         state.sim.setRecipe(normalizeMode(mode), timeLimitS, fragLimit)
         refresh(true)
     },
-    setReady(ready) {
+    setReady(ready: boolean) {
         if (state.localId === null) return
         if (state.remote) {
             state.send?.(encodeReady(ready))
@@ -158,7 +227,7 @@ export const Match = {
             drain: !!s.drain,
         }
     },
-    teamOf(id) {
+    teamOf(id: number) {
         return state.snapshot.players.find((p) => p.id === id)?.team ?? 0
     },
     get frozen() {
@@ -171,34 +240,34 @@ export const Match = {
     get canChangeRecipe() {
         return !state.remote || state.snapshot.players[0]?.id === state.localId
     },
-    nameOf(id) {
+    nameOf(id: number) {
         return state.snapshot.players.find((p) => p.id === id)?.name ?? '?'
     },
-    outfitOf(id) {
+    outfitOf(id: number) {
         return state.outfits.get(id)
     },
-    dress(players) {
+    dress(players: Player[]) {
         for (const p of players) Object.assign(p, state.outfits.get(p.id))
     },
     reset() {
         state.sim.restart()
         refresh(true)
     },
-    onKill(fn) {
+    onKill(fn: (event: KillEvent) => void) {
         killListeners.add(fn)
         return () => killListeners.delete(fn)
     },
-    onChange(fn) {
+    onChange(fn: () => void) {
         changeListeners.add(fn)
         return () => changeListeners.delete(fn)
     },
     get paused() {
         return state.paused
     },
-    setPaused(value) {
+    setPaused(value: boolean) {
         state.paused = value
     },
-    setActions(actions) {
+    setActions(actions: MenuActions) {
         state.actions = actions
     },
     get actions() {
@@ -210,7 +279,7 @@ function readyBots() {
     const phase = state.snapshot.phase
     if (phase !== 'warmup' && phase !== 'ended') return
     for (const p of state.snapshot.players) {
-        if (!p.ready && roster.has(p.id) && !roster.get(p.id).local) state.sim.setReady(p.id, true)
+        if (!p.ready && roster.has(p.id) && !roster.get(p.id)!.local) state.sim.setReady(p.id, true)
     }
 }
 
@@ -223,13 +292,13 @@ function refresh(force = false) {
     emitChange()
 }
 
-function setSnapshot(snapshot) {
+function setSnapshot(snapshot: MatchSnapshot) {
     state.snapshot = snapshot
     state.outfits = assignOutfits(snapshot.players)
 }
 
-function emitKill(victimId, attackerId, weapon) {
-    const event = {
+function emitKill(victimId: number, attackerId: number | null, weapon: number | null) {
+    const event: KillEvent = {
         victim: Match.nameOf(victimId),
         attacker: attackerId === null ? null : Match.nameOf(attackerId),
         weapon,
@@ -244,7 +313,7 @@ function emitChange() {
     for (const fn of changeListeners) fn()
 }
 
-function normalizeMode(mode) {
+function normalizeMode(mode: string) {
     return MODES.includes(mode) ? mode : 'practice'
 }
 

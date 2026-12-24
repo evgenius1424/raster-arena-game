@@ -2,11 +2,14 @@ import * as PIXI from 'pixi.js'
 import { scenery } from './app'
 import { getView } from './camera'
 import { canvasTexture } from './textures'
+import type { SceneryLayer } from '../themes/types'
 
-let layers = []
+export type PlaceInScene = (node: PIXI.Container, depth: number) => void
+
+let layers: { sprite: PIXI.Container; depth: number }[] = []
 let size = { width: 0, height: 0 }
 
-export function mountScenery(art, width, height) {
+export function mountScenery(art: SceneryLayer[], width: number, height: number) {
     for (const child of scenery.removeChildren())
         child.destroy({ texture: true, textureSource: true })
     scenery.mask = null
@@ -23,7 +26,7 @@ export function mountScenery(art, width, height) {
     scenery.mask = frame
 }
 
-export function addToScenery(node, depth) {
+export function addToScenery(node: PIXI.Container, depth: number) {
     const at = layers.findLastIndex((layer) => layer.depth === depth)
     scenery.addChildAt(node, scenery.getChildIndex(layers[at].sprite) + 1)
     layers.splice(at + 1, 0, { sprite: node, depth })

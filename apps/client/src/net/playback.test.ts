@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { Player } from '../game/player'
 import { Playback } from './playback'
+import type { PlayerSnapshot, Snapshot } from './protocol'
 import { applyInterpolatedState } from './playerState'
 import { adaptTuning, chooseProfile, tuningFor } from './tuning'
 
@@ -17,7 +19,7 @@ const calm = {
 test('remote players move between two snapshots', () => {
     const playback = started()
     for (let tick = 0; tick <= 20; tick += 2) playback.insert(snapshot(tick, tick * 10), TICK_MS)
-    const player = {}
+    const player = {} as Player
     playback.apply(400, new Map([[7, player]]), TICK_MS)
     assert.equal(player.x, playback.renderServerTimeMs / 2)
 })
@@ -30,7 +32,7 @@ test('a remote player turns at once and never aims behind', () => {
         Object.assign(entry.players[0], { facing_left: left, aim_angle: left ? Math.PI : 0 })
         playback.insert(entry, TICK_MS)
     }
-    const player = { aimAngle: 0, facingLeft: false }
+    const player = { aimAngle: 0, facingLeft: false } as Player
     for (let now = 0; now <= 480; now += 7) {
         playback.apply(now, new Map([[7, player]]), TICK_MS)
         assert.equal(Math.cos(player.aimAngle) < 0, player.facingLeft)
@@ -51,7 +53,7 @@ test('late snapshots are kept in tick order and counted as stale', () => {
 test('extrapolation stops at its limit when snapshots stop', () => {
     const playback = started()
     playback.insert(snapshot(5, 0, 1), TICK_MS)
-    const player = {}
+    const player = {} as Player
     playback.apply(5000, new Map([[7, player]]), TICK_MS)
     assert.equal(playback.extrapolationMs, playback.tuning.maxExtrapolationMs)
     assert.equal(player.x, playback.extrapolationMs / TICK_MS)
@@ -72,13 +74,15 @@ function started() {
     return playback
 }
 
-function snapshot(tick, x, vx = 0) {
-    return { tick, server_time_ms: tick * TICK_MS, players: [{ id: 7, x, y: 0, vx, vy: 0 }] }
+function snapshot(tick: number, x: number, vx = 0): Snapshot {
+    const state = { id: 7, x, y: 0, vx, vy: 0 } as PlayerSnapshot
+    return { tick, server_time_ms: tick * TICK_MS, players: [state] }
 }
 
 test('a remote player who teleports appears at the exit without crossing the map', () => {
-    const player = { x: 0, y: 0, aimAngle: 0 }
-    const at = (x) => ({ x, y: 100, vx: 0, vy: 0, aim_angle: 0, facing_left: false })
+    const player = { x: 0, y: 0, aimAngle: 0 } as Player
+    const at = (x: number) =>
+        ({ x, y: 100, vx: 0, vy: 0, aim_angle: 0, facing_left: false }) as PlayerSnapshot
     applyInterpolatedState(player, at(40), at(500), 0.25)
     assert.equal(player.x, 500)
     assert.equal(player.prevX, 500)

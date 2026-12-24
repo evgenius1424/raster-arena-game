@@ -1,22 +1,25 @@
 import { RealtimeClient } from '@supabase/realtime-js'
 
-import { createSignaling } from './signaling'
+import { createSignaling, type SignalMessage } from './signaling'
 
 const SUBSCRIBE_TIMEOUT_MS = 10000
 
-export async function createSupabaseSignaling(roomCode, { url, anonKey }) {
+export async function createSupabaseSignaling(
+    roomCode: string,
+    { url, anonKey }: { url: string; anonKey: string },
+) {
     const client = new RealtimeClient(`${url.replace(/\/$/, '')}/realtime/v1`, {
         params: { apikey: anonKey },
     })
     const channel = client.channel(`raster-arena:${roomCode}`, {
         config: { broadcast: { self: false } },
     })
-    const listeners = []
-    channel.on('broadcast', { event: 'signal' }, ({ payload }) => {
+    const listeners: ((message: SignalMessage) => void)[] = []
+    channel.on('broadcast', { event: 'signal' }, ({ payload }: { payload: SignalMessage }) => {
         for (const listener of listeners) listener(payload)
     })
 
-    await new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
         channel.subscribe((status, err) => {
             if (status === 'SUBSCRIBED') resolve()
             else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED')

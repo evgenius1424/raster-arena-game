@@ -1,14 +1,34 @@
 import initWasm, { WasmHost, get_tick_millis } from '@game/game-wasm'
+import type { HostRecipe } from './hostSim'
 
 const MAX_CATCH_UP_TICKS = 5
 
-let host = null
+interface HostInit {
+    type: 'init'
+    mapText: string
+    mapName: string
+    recipe?: HostRecipe
+    roomId: string
+    maxPlayers: number
+}
+
+export type HostCommand =
+    | HostInit
+    | { type: 'connect' | 'disconnect'; peer: number }
+    | { type: 'receive'; peer: number; bytes: ArrayBuffer }
+    | { type: 'stop' }
+
+export type HostReply =
+    | { type: 'ready'; tickMillis: number }
+    | { type: 'frames'; frames: ArrayBuffer; tick: number }
+
+let host: WasmHost | null = null
 let tickMillis = 20
 let startedAt = 0
 let ticksDone = 0
-let timer = null
+let timer: ReturnType<typeof setInterval> | undefined
 
-self.onmessage = async (event) => {
+self.onmessage = async (event: MessageEvent<HostCommand>) => {
     const msg = event.data
     switch (msg.type) {
         case 'init':
@@ -32,7 +52,7 @@ self.onmessage = async (event) => {
     }
 }
 
-async function start({ mapText, mapName, recipe, roomId, maxPlayers }) {
+async function start({ mapText, mapName, recipe, roomId, maxPlayers }: HostInit) {
     await initWasm()
     tickMillis = get_tick_millis()
     host = new WasmHost(mapText, mapName, roomId, maxPlayers)
@@ -40,12 +60,12 @@ async function start({ mapText, mapName, recipe, roomId, maxPlayers }) {
     startedAt = performance.now()
     ticksDone = 0
     timer = setInterval(loop, tickMillis / 2)
-    self.postMessage({ type: 'ready', tickMillis })
+    reply({ type: 'ready', tickMillis })
 }
 
 function stop() {
     clearInterval(timer)
-    timer = null
+    timer = undefined
     host?.free()
     host = null
 }
@@ -67,7 +87,11 @@ function now() {
 
 function flush() {
     if (!host) return
-    const frames = host.drain()
-    if (frames.length === 0) return
-    self.postMessage({ type: 'frames', frames: frames.buffer, tick: host.tick() }, [frames.buffer])
+    const { buffer } = host.drain() as Uint8Array<ArrayBuffer>
+    if (buffer.byteLength === 0) return
+    reply({ type: 'frames', frames: buffer, tick: host.tick() }, [buffer])
+}
+
+function reply(message: HostReply, transfer: Transferable[] = []) {
+    self.postMessage(message, { transfer })
 }

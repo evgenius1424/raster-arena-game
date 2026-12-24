@@ -1,12 +1,40 @@
-import { blocked } from './swing.js'
+import { blocked } from './swing'
+import type { CharacterSizes, Point, SolidTiles } from '../themes/types'
+
+export type LimbSizes = Pick<
+    CharacterSizes,
+    'torso' | 'neck' | 'upperArm' | 'foreArm' | 'thigh' | 'shin'
+>
+
+export interface RagdollPoint extends Point {
+    parent: number
+    r: number
+    px: number
+    py: number
+    angle: number
+    oldAngle: number
+    length: number
+}
+
+export interface Ragdoll {
+    points: RagdollPoint[]
+    active: boolean
+    pushed: boolean
+    grid: SolidTiles
+    facing: number
+    origin: number
+    direction: number
+    steps: number
+    until: number
+}
 
 const dt = 1 / 120
 const REST = 108
 const LATEST_REST = 168
 const GROUND_ROWS = 3
 const parents = [-1, 0, 1, 1, 3, 1, 5, 0, 7, 0, 9]
-const lengths = [
-    '',
+const lengths: (keyof LimbSizes | null)[] = [
+    null,
     'torso',
     'neck',
     'upperArm',
@@ -21,13 +49,20 @@ const lengths = [
 const radius = [4, 4, 5, 2, 2, 2, 2, 3, 2, 3, 2]
 
 export function createRagdoll() {
-    return {
-        points: parents.map((parent, i) => ({ parent, r: radius[i], x: 0, y: 0, angle: 0 })),
-        active: false,
-    }
+    const points = parents.map((parent, i) => ({ parent, r: radius[i], x: 0, y: 0, angle: 0 }))
+    return { points, active: false } as Ragdoll
 }
 
-export function startRagdoll(d, grid, sizes, facing, vx, vy, direction, weapon) {
+export function startRagdoll(
+    d: Ragdoll,
+    grid: SolidTiles,
+    sizes: LimbSizes,
+    facing: number,
+    vx: number,
+    vy: number,
+    direction: number,
+    weapon: number | undefined,
+) {
     d.grid = grid
     d.facing = facing
     d.origin = d.points[0].x
@@ -39,14 +74,15 @@ export function startRagdoll(d, grid, sizes, facing, vx, vy, direction, weapon) 
     d.pushed = false
     for (let i = 0; i < d.points.length; i++) {
         const p = d.points[i]
-        p.length = sizes[lengths[i]] || 0
+        const name = lengths[i]
+        p.length = name ? sizes[name] : 0
         const weight = i === 1 || i === 2 ? 1.32 : i >= 7 ? 0.68 : 1
         p.px = p.x - clamp(vx * 50 + direction * power * weight, -325, 325) * dt
         p.py = p.y - clamp(vy * 50 - power * 0.63, -240, 340) * dt
     }
 }
 
-export function blastRagdoll(d, x, y, r) {
+export function blastRagdoll(d: Ragdoll, x: number, y: number, r: number) {
     if (!d.active || d.pushed || d.steps >= 240) return
     const hip = d.points[0],
         dx = hip.x - x,
@@ -61,7 +97,7 @@ export function blastRagdoll(d, x, y, r) {
     }
 }
 
-export function advanceRagdoll(d, ms) {
+export function advanceRagdoll(d: Ragdoll, ms: number) {
     const target = Math.floor(ms * 0.12 + 1e-7)
     let moved = false
     while (d.steps < target && (d.steps < d.until || (d.steps < LATEST_REST && falling(d)))) {
@@ -73,7 +109,7 @@ export function advanceRagdoll(d, ms) {
     return moved
 }
 
-function step(d) {
+function step(d: Ragdoll) {
     const points = d.points
     const contact = d.steps > 9 && points.some((p) => solid(d.grid, p.x, p.y + p.r + 0.2))
     const damping = contact ? 0.82 : 1
@@ -133,7 +169,7 @@ function step(d) {
     }
 }
 
-function project(d) {
+function project(d: Ragdoll) {
     const pts = d.points
     for (let i = 1; i < pts.length; i++) {
         const p = pts[i],
@@ -153,16 +189,16 @@ function project(d) {
         p.y = a.y + p.length * Math.sin(angle)
     }
 }
-function shift(points, x, y) {
+function shift(points: RagdollPoint[], x: number, y: number) {
     for (const p of points) {
         p.x += x
         p.y += y
     }
 }
-function solid(g, x, y) {
+function solid(g: SolidTiles, x: number, y: number) {
     return g.solid(Math.floor(x / g.tileW), Math.floor(y / g.tileH))
 }
-function collide(g, p) {
+function collide(g: SolidTiles, p: RagdollPoint) {
     const { tileW: w, tileH: h } = g
     const x = p.x,
         y = p.y,
@@ -181,22 +217,22 @@ function collide(g, p) {
     }
     return x !== p.x || y !== p.y
 }
-function clamp(x, a, b) {
+function clamp(x: number, a: number, b: number) {
     return Math.max(a, Math.min(x, b))
 }
 
-function falling(d) {
+function falling(d: Ragdoll) {
     return d.points.some((p) => p.y - p.py > 0.12)
 }
 
-function groundBelow(g, p) {
+function groundBelow(g: SolidTiles, p: RagdollPoint) {
     const col = Math.floor(p.x / g.tileW)
     const row = Math.floor(p.y / g.tileH)
     for (let r = row + 1; r <= row + GROUND_ROWS; r++) if (g.solid(col, r)) return r * g.tileH
     return null
 }
 
-function settle(d) {
+function settle(d: Ragdoll) {
     const p = d.points
     const dx = d.direction * d.facing
     for (let i = 1; i < p.length; i++) {

@@ -1,4 +1,23 @@
 import { aimPitch, frameKeyMask } from './input'
+import type { Player } from './player'
+
+export type RecordFrame = [
+    tick: number,
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    flags: number,
+    pitch: number,
+    weapon: number,
+    health: number,
+]
+
+export interface RecordStream {
+    id: number
+    bot: boolean
+    frames: RecordFrame[]
+}
 
 const RECORD_VERSION = 1
 const RecordFlag = Object.freeze({
@@ -9,11 +28,13 @@ const RecordFlag = Object.freeze({
     DEAD: 256,
 })
 
-export function createRecorder({ map, tickMillis }) {
-    const streams = new Map()
+export type Recorder = ReturnType<typeof createRecorder>
+
+export function createRecorder({ map, tickMillis }: { map: string; tickMillis: number }) {
+    const streams = new Map<number, RecordStream>()
     let tick = 0
     return {
-        capture(players, isBot) {
+        capture(players: Player[], isBot: (player: Player) => boolean) {
             tick++
             for (const player of players) {
                 let stream = streams.get(player.id)
@@ -48,7 +69,7 @@ export function createRecorder({ map, tickMillis }) {
     }
 }
 
-function encodeFrame(player, tick) {
+function encodeFrame(player: Player, tick: number): RecordFrame {
     const flags =
         frameKeyMask(player.input) |
         (player.input.fire ? RecordFlag.FIRE : 0) |
@@ -69,6 +90,6 @@ function encodeFrame(player, tick) {
     ]
 }
 
-function round(value) {
+function round(value: number) {
     return Math.round(value * 100) / 100
 }

@@ -39,14 +39,26 @@ const PROFILES = {
     },
 }
 
-export const TUNING_PROFILES = Object.keys(PROFILES)
+export type TuningProfile = keyof typeof PROFILES
+export type Tuning = typeof BASE
+
+export interface LinkHealth {
+    extrapolationMs: number
+    jitterMs: number
+    underrunBoostMs: number
+    staleSnapshots: number
+    unackedInputs: number
+    correctionErrorUnits: number
+}
+
+export const TUNING_PROFILES = Object.keys(PROFILES) as TuningProfile[]
 export const DEFAULT_TUNING_PROFILE = 'balanced'
 
-export function tuningFor(profile) {
+export function tuningFor(profile: TuningProfile): Tuning {
     return { ...PROFILES[profile] }
 }
 
-export function chooseProfile(link) {
+export function chooseProfile(link: LinkHealth): TuningProfile {
     if (
         link.extrapolationMs > 12 ||
         link.jitterMs > 18 ||
@@ -65,7 +77,7 @@ export function chooseProfile(link) {
     return mild ? 'balanced' : 'aggressive'
 }
 
-export function adaptTuning(tuning, profile, link) {
+export function adaptTuning(tuning: Tuning, profile: TuningProfile, link: LinkHealth) {
     const target = tuningFor(profile)
     target.reconcileDeadzoneUnits = clamp(
         0.35 + link.jitterMs * 0.02 + link.correctionErrorUnits * 0.015,
@@ -82,11 +94,13 @@ export function adaptTuning(tuning, profile, link) {
         25,
         120,
     )
-    const next = {}
-    for (const key in target) next[key] = tuning[key] + (target[key] - tuning[key]) * MIX
+    const next = { ...target }
+    for (const key of Object.keys(target) as (keyof Tuning)[]) {
+        next[key] = tuning[key] + (target[key] - tuning[key]) * MIX
+    }
     return next
 }
 
-function clamp(value, min, max) {
+function clamp(value: number, min: number, max: number) {
     return Math.max(min, Math.min(max, value))
 }

@@ -7,7 +7,28 @@ import {
     findFinalLanding,
     lastUpTick,
     locateNode,
+    type AirEdge,
+    type NavEdge,
+    type NavGraph,
 } from './graph'
+import type { Player } from '../../game/player'
+
+export interface MoveKeys {
+    left: boolean
+    right: boolean
+    up: boolean
+    down: boolean
+}
+
+interface Plan {
+    keys: Uint8Array
+    path: Float32Array
+}
+
+interface RunningScript extends Plan {
+    edge: NavEdge & { hop?: boolean }
+    tick: number
+}
 
 export const ExecEvent = Object.freeze({ NONE: 0, ARRIVED: 1, FAILED: 2, DISTURBED: 3 })
 
@@ -27,18 +48,18 @@ const REVERSE_DECEL = 1.15
 const GROUND_FRICTION = 1.14
 
 export class Executor {
-    constructor(player) {
-        this.player = player
-        this.rollout = Physics.createRollout(MAX_SCRIPT_TICKS + LANDING_SLACK + 8)
-        this.keys = { left: false, right: false, up: false, down: false }
-        this.route = []
-        this.index = 0
-        this.script = null
-        this.backingUp = false
-        this.event = ExecEvent.NONE
-        this.failedEdge = null
-        this.rolloutsUsed = 0
-    }
+    readonly keys: MoveKeys = { left: false, right: false, up: false, down: false }
+    route: NavEdge[] = []
+    index = 0
+    event: number = ExecEvent.NONE
+    failedEdge: NavEdge | null = null
+    rolloutsUsed = 0
+    private readonly rollout = Physics.createRollout(MAX_SCRIPT_TICKS + LANDING_SLACK + 8)
+    script: RunningScript | null = null
+    private backingUp = false
+    private backupStall = NaN
+
+    constructor(private readonly player: Player) {}
 
     reset() {
         this.route = []
@@ -49,17 +70,17 @@ export class Executor {
         this.failedEdge = null
     }
 
-    follow(route) {
+    follow(route: NavEdge[] | null) {
         const current = this.route[this.index]
         this.route = route ?? []
         this.index = 0
         if (this.route[0] !== current) this.backingUp = false
     }
 
-    hop(graph, count) {
+    hop(graph: NavGraph, count: number) {
         const player = this.player
         const first = this.route[this.index]
-        const allowed = new Set()
+        const allowed = new Set<number>()
         for (let i = 0; i < count; i++) allowed.add(this.route[this.index + i].to)
         const target = graph.nodes[this.route[this.index + count - 1].to]
         const dir = first.dir
@@ -106,7 +127,7 @@ export class Executor {
         return true
     }
 
-    get edge() {
+    get edge(): NavEdge | null {
         return this.script?.edge ?? this.route[this.index] ?? null
     }
 
@@ -114,7 +135,7 @@ export class Executor {
         return !!this.script
     }
 
-    update(graph) {
+    update(graph: NavGraph) {
         this.event = ExecEvent.NONE
         this.failedEdge = null
         this.rolloutsUsed = 0
@@ -138,7 +159,7 @@ export class Executor {
         return this.keys
     }
 
-    walk(graph, edge) {
+    walk(graph: NavGraph, edge: NavEdge) {
         const player = this.player
         const to = graph.nodes[edge.to]
         const next = this.route[this.index + 1]
@@ -156,7 +177,7 @@ export class Executor {
         this.keys.down = edge.crouch
     }
 
-    approachStill(graph, edge) {
+    approachStill(graph: NavGraph, edge: AirEdge) {
         const player = this.player
         const from = graph.nodes[edge.from]
         const dx = from.x - player.x
@@ -173,7 +194,7 @@ export class Executor {
         this.keys.down = from.crouch
     }
 
-    approachRun(graph, edge) {
+    approachRun(graph: NavGraph, edge: AirEdge) {
         const player = this.player
         const from = graph.nodes[edge.from]
         const dir = edge.dir
@@ -209,7 +230,7 @@ export class Executor {
         setDir(this.keys, dir)
     }
 
-    launch(graph, edge) {
+    launch(graph: NavGraph, edge: AirEdge) {
         const plan = this.verify(graph, edge, edge.keys) ?? this.repair(graph, edge)
         if (!plan) {
             this.fail(edge)
@@ -219,7 +240,7 @@ export class Executor {
         this.stepScript(graph)
     }
 
-    verify(graph, edge, keys) {
+    verify(graph: NavGraph, edge: AirEdge, keys: Uint8Array): Plan | null {
         const rollout = this.rollout
         const tail = keys[keys.length - 1] & ~KeyBit.UP
         const ticks = Math.min(rollout.keys.length, keys.length + LANDING_SLACK)
@@ -240,7 +261,7 @@ export class Executor {
         return { keys: rollout.keys.slice(0, length), path }
     }
 
-    repair(graph, edge) {
+    repair(graph: NavGraph, edge: AirEdge) {
         const changes = changePoints(edge.keys)
         let tries = 0
         for (const shift of REPAIR_SHIFTS) {
@@ -255,8 +276,8 @@ export class Executor {
         return null
     }
 
-    stepScript(graph) {
-        const script = this.script
+    stepScript(graph: NavGraph) {
+        const script = this.script!
         const player = this.player
         if (script.tick > 0) {
             const t = script.tick - 1
@@ -289,7 +310,7 @@ export class Executor {
         this.event = ExecEvent.ARRIVED
     }
 
-    fail(edge) {
+    fail(edge: NavEdge) {
         this.script = null
         this.backingUp = false
         this.event = ExecEvent.FAILED
@@ -299,19 +320,19 @@ export class Executor {
     }
 }
 
-export function setKeys(keys, mask) {
+export function setKeys(keys: MoveKeys, mask: number) {
     keys.up = (mask & KeyBit.UP) !== 0
     keys.down = (mask & KeyBit.DOWN) !== 0
     keys.left = (mask & KeyBit.LEFT) !== 0
     keys.right = (mask & KeyBit.RIGHT) !== 0
 }
 
-function setDir(keys, dir) {
+function setDir(keys: MoveKeys, dir: number) {
     keys.left = dir < 0
     keys.right = dir > 0
 }
 
-function stopAction(distance, speed) {
+function stopAction(distance: number, speed: number) {
     if (speed <= STILL_SPEED) return 1
     const coast = coastDistance(speed)
     if (coast <= distance - LAUNCH_TOLERANCE_X) return 1
@@ -319,7 +340,7 @@ function stopAction(distance, speed) {
     return 0
 }
 
-function coastDistance(speed) {
+function coastDistance(speed: number) {
     let distance = 0
     let v = speed
     while (v > 0.2) {
@@ -329,7 +350,7 @@ function coastDistance(speed) {
     return distance
 }
 
-function brakeDistance(speed) {
+function brakeDistance(speed: number) {
     let distance = 0
     let v = speed
     while (v > STILL_SPEED) {
@@ -339,20 +360,20 @@ function brakeDistance(speed) {
     return distance + 1
 }
 
-function reachableSpeed(speed, distance) {
+function reachableSpeed(speed: number, distance: number) {
     if (distance <= 0) return speed
     return Math.sqrt(Math.max(0, speed) ** 2 + 2 * GROUND_ACCEL * distance)
 }
 
-function changePoints(keys) {
-    const points = []
+function changePoints(keys: Uint8Array) {
+    const points: number[] = []
     for (let t = 1; t < keys.length; t++) {
         if (keys[t] !== keys[t - 1]) points.push(t)
     }
     return points
 }
 
-function shiftChange(keys, point, shift) {
+function shiftChange(keys: Uint8Array, point: number, shift: number) {
     const target = point + shift
     if (target <= 0 || target >= keys.length) return null
     const next = keys.slice()

@@ -1,9 +1,15 @@
-import { surfaces } from '../themes/grid'
+import { surfaces, type Run } from '../themes/grid'
+import type { SolidGrid } from '../themes/types'
+
+export interface Span {
+    left: number
+    right: number
+}
 
 export const FADE_HEIGHT = 64
 const FOOT_REACH = 9
 
-export function findSurface(grid, x, feet) {
+export function findSurface(grid: SolidGrid, x: number, feet: number) {
     const { cols, rows, tileW, tileH } = grid
     const { receivers } = surfaces(grid)
     const first = Math.max(0, Math.floor((x - FOOT_REACH) / tileW))
@@ -18,7 +24,7 @@ export function findSurface(grid, x, feet) {
     return null
 }
 
-export function clipSpan(out, run, tileW, x, radius) {
+export function clipSpan(out: Span, run: Run, tileW: number, x: number, radius: number) {
     out.left = Math.max(run.from * tileW, x - radius)
     out.right = Math.min((run.to + 1) * tileW, x + radius)
 }

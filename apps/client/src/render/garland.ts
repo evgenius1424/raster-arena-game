@@ -1,18 +1,24 @@
-import { Container, Sprite } from 'pixi.js'
+import { Container, Sprite, type ColorSource } from 'pixi.js'
 import { garland } from './app'
 import { now } from './clock'
 import { FX } from './fx'
 import { quality } from './quality'
-import { twinkle } from './twinkle'
+import { twinkle, type Light } from './twinkle'
+import type { Bulb, Point } from '../themes/types'
 
 const GLOW = 17
 const CORE = 5
 const DARK_MS = 900
 const RELIGHT_MS = 1400
 
-let lights = []
+interface GarlandLight extends Point, Light {
+    glow: Sprite
+    core: Sprite
+}
 
-export function mountGarland(bulbs) {
+let lights: GarlandLight[] = []
+
+export function mountGarland(bulbs: Bulb[]) {
     for (const child of garland.removeChildren()) child.destroy({ children: true })
     const glows = garland.addChild(new Container())
     const cores = garland.addChild(new Container())
@@ -27,7 +33,7 @@ export function mountGarland(bulbs) {
     }))
 }
 
-export function blastGarland(x, y, radius) {
+export function blastGarland(x: number, y: number, radius: number) {
     if (!quality.fx.props) return
     for (const light of lights) {
         const distance = Math.hypot(light.x - x, light.y - y)
@@ -46,7 +52,7 @@ export function drawGarland() {
     }
 }
 
-function addDot(layer, x, y, size, tint) {
+function addDot(layer: Container, x: number, y: number, size: number, tint: ColorSource) {
     const dot = layer.addChild(new Sprite(FX.glow))
     dot.anchor.set(0.5)
     dot.position.set(x, y)

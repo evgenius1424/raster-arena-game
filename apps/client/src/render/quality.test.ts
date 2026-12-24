@@ -41,6 +41,6 @@ test('switching the profile updates the live object render code reads', () => {
     setQuality('high')
     assert.equal(live.fx.lights, true)
     assert.equal(live.fx.shadows, true)
-    for (const profile of ['low', 'high', 'ultra'])
+    for (const profile of ['low', 'high', 'ultra'] as const)
         assert.equal(resolveQuality(profile, parseFx('-shadows')).fx.shadows, false)
 })

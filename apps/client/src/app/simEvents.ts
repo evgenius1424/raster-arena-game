@@ -4,26 +4,38 @@ import { itemPosition } from '../game/items'
 import { Map } from '../game/map'
 import { Match } from '../game/match'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { Projectiles } from '../game/projectiles'
+import type { Player } from '../game/player'
+import { Projectiles, type Projectile } from '../game/projectiles'
 import { Render } from '../render'
+import type { SimEvent, SimEventOf } from '../net/protocol'
+import type { RailShot } from '../render/effects'
 import { noteHit } from '../render/motion'
+import type { Point } from '../themes/types'
 
 const GAUNTLET_SPARK_OFFSET = PhysicsConstants.GAUNTLET_RANGE
-const IMPACTS_PER_SHOT = {
+const IMPACTS_PER_SHOT: Record<number, number> = {
     [WeaponId.MACHINE]: 1,
     [WeaponId.SHOTGUN]: PhysicsConstants.SHOTGUN_PELLETS,
 }
 
-export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }) {
+interface SimEventOptions {
+    getPlayers(): Player[]
+    localPlayer: Player
+    onDamage?(victim: Player, attacker: Player | null): void
+}
+
+export type SimEvents = ReturnType<typeof createSimEvents>
+
+export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }: SimEventOptions) {
     let seenItems = false
 
     return { apply, watchItems, forgetItems }
 
-    function apply(events) {
-        const bulletShooters = []
-        const meleeAttackers = []
-        const meleeHits = new Set()
-        const removed = new globalThis.Map()
+    function apply(events: SimEvent[]) {
+        const bulletShooters: (Player | null)[] = []
+        const meleeAttackers: (Player | null)[] = []
+        const meleeHits = new Set<number>()
+        const removed = new globalThis.Map<string, Projectile | null | undefined>()
 
         events.forEach((event, i) => {
             switch (event.type) {
@@ -65,7 +77,7 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
         })
     }
 
-    function watchItems(update) {
+    function watchItems(update: () => void) {
         const before = Map.getItems().map((item) => item.active)
         update()
         if (seenItems) announceItemChanges(before)
@@ -76,7 +88,7 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
         seenItems = false
     }
 
-    function applyDamage(event, meleeHits) {
+    function applyDamage(event: SimEventOf<'damage'>, meleeHits: Set<number>) {
         const target = playerById(event.target_id)
         if (!target) return
         const attacker = playerById(event.attacker_id)
@@ -85,7 +97,7 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
             Sound.meleeHit(attacker)
         }
         noteHit(target, attacker)
-        onDamage(target, attacker, event)
+        onDamage(target, attacker)
         if (event.killed) {
             Match.announceKill(target.id, event.attacker_id, attacker?.currentWeapon ?? null)
             Sound.death(target, event.amount)
@@ -94,11 +106,11 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
         }
     }
 
-    function playerById(id) {
+    function playerById(id: number) {
         return getPlayers().find((player) => player.id === id) ?? null
     }
 
-    function announceItemChanges(before) {
+    function announceItemChanges(before: boolean[]) {
         Map.getItems().forEach((item, i) => {
             if (before[i] === item.active) return
             const at = itemPosition(item)
@@ -114,7 +126,11 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
     }
 }
 
-function addBulletImpact(event, shooter, next) {
+function addBulletImpact(
+    event: SimEventOf<'bullet_impact'>,
+    shooter: Player | null | undefined,
+    next?: SimEvent,
+) {
     Render.addBulletImpact(event.x, event.y, {
         radius: event.radius,
         dx: shooter ? event.x - shooter.x : undefined,
@@ -123,7 +139,7 @@ function addBulletImpact(event, shooter, next) {
     if (next?.type !== 'damage') Sound.impact(event.x, event.y)
 }
 
-function addGauntletSpark(event, attacker) {
+function addGauntletSpark(event: SimEventOf<'gauntlet'>, attacker?: Player | null) {
     if (!attacker || attacker.dead) {
         Render.addGauntletSpark(event.x, event.y)
         return
@@ -136,10 +152,10 @@ function addGauntletSpark(event, attacker) {
     )
 }
 
-function beam({ start_x, start_y, end_x, end_y }) {
+function beam({ start_x, start_y, end_x, end_y }: SimEventOf<'rail' | 'shaft'>): RailShot {
     return { startX: start_x, startY: start_y, trace: { x: end_x, y: end_y } }
 }
 
-function spot({ x, y }) {
+function spot({ x, y }: Point) {
     return `${x},${y}`
 }

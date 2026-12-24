@@ -11,7 +11,7 @@ export function createKeyboardAim() {
     let held = 0
     let pending = 0
 
-    function advance(now) {
+    function advance(now: number) {
         const dt = Math.max(0, Math.min(50, now - last)) / 1000
         last = now
         if (!direction) return
@@ -20,13 +20,13 @@ export function createKeyboardAim() {
     }
 
     return {
-        change(next, now) {
+        change(next: number, now: number) {
             if (next === direction) return
             advance(now)
             direction = next
             held = 0
         },
-        read(now) {
+        read(now: number) {
             advance(now)
             const radians = pending
             pending = 0
@@ -38,7 +38,7 @@ export function createKeyboardAim() {
     }
 }
 
-function turnAfter(seconds) {
+function turnAfter(seconds: number) {
     const sinceFine = Math.max(0, seconds - FINE_AIM_SECONDS)
     const ramp = Math.min(AIM_RAMP_SECONDS, sinceFine)
     const boosted = (ramp * ramp) / (2 * AIM_RAMP_SECONDS) + sinceFine - ramp

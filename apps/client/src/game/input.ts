@@ -1,4 +1,10 @@
 import { cycleWeapon } from './weaponChoice'
+import type { Player } from './player'
+
+export type InputFrame = ReturnType<typeof createInputFrame>
+
+type Steering = Pick<InputFrame, 'left' | 'right'> &
+    Partial<Pick<InputFrame, 'lookLeft' | 'lookRight'>>
 
 const HALF_PI = Math.PI / 2
 
@@ -19,7 +25,7 @@ export function createInputFrame() {
     }
 }
 
-export function clearInputFrame(frame) {
+export function clearInputFrame(frame: InputFrame) {
     frame.up = false
     frame.down = false
     frame.left = false
@@ -33,7 +39,7 @@ export function clearInputFrame(frame) {
     return frame
 }
 
-export function applyMovementInput(player, frame) {
+export function applyMovementInput(player: Player, frame: InputFrame) {
     face(player, nextFacing(player, frame))
     player.keyUp = frame.up
     player.keyDown = frame.down
@@ -42,7 +48,7 @@ export function applyMovementInput(player, frame) {
     if (frame.pitchDelta) setAimPitch(player, aimPitch(player) + frame.pitchDelta)
 }
 
-export function applyInput(player) {
+export function applyInput(player: Player) {
     const input = player.input
     applyMovementInput(player, input)
     input.pitchDelta = 0
@@ -51,7 +57,7 @@ export function applyInput(player) {
     input.weaponScroll = 0
 }
 
-export function nextFacing(player, { left, right, lookLeft, lookRight }) {
+export function nextFacing(player: Player, { left, right, lookLeft, lookRight }: Steering) {
     if (left !== right) return left
     const wasRunning = player.keyLeft !== player.keyRight
     const wanted = !!lookLeft === !!lookRight ? player.facingLeft : !!lookLeft
@@ -60,7 +66,7 @@ export function nextFacing(player, { left, right, lookLeft, lookRight }) {
     return wanted
 }
 
-export function applyWeaponInput(player, weaponSwitch, weaponScroll) {
+export function applyWeaponInput(player: Player, weaponSwitch: number, weaponScroll: number) {
     if (Number.isInteger(weaponSwitch) && weaponSwitch >= 0) {
         if (player.weapons[weaponSwitch]) player.switchWeapon(weaponSwitch)
         return
@@ -70,18 +76,18 @@ export function applyWeaponInput(player, weaponSwitch, weaponScroll) {
     if (next >= 0) player.switchWeapon(next)
 }
 
-export function aimPitch(player) {
+export function aimPitch(player: Player) {
     return player.facingLeft
         ? normalizeAngle(Math.PI - player.aimAngle)
         : normalizeAngle(player.aimAngle)
 }
 
-function setAimPitch(player, pitch) {
+function setAimPitch(player: Player, pitch: number) {
     const clamped = Math.max(-HALF_PI, Math.min(HALF_PI, pitch))
     player.aimAngle = player.facingLeft ? normalizeAngle(Math.PI - clamped) : clamped
 }
 
-export function frameKeyMask(frame) {
+export function frameKeyMask(frame: InputFrame) {
     return (
         (frame.up ? KeyBit.UP : 0) |
         (frame.down ? KeyBit.DOWN : 0) |
@@ -90,7 +96,7 @@ export function frameKeyMask(frame) {
     )
 }
 
-function face(player, left) {
+function face(player: Player, left: boolean) {
     player.facingLeft = left
     const cos = Math.cos(player.aimAngle)
     if (Math.abs(cos) < 1e-6 || cos < 0 === left) return
@@ -98,7 +104,7 @@ function face(player, left) {
     player.prevAimAngle = player.aimAngle
 }
 
-function normalizeAngle(angle) {
+function normalizeAngle(angle: number) {
     while (angle > Math.PI) angle -= Math.PI * 2
     while (angle < -Math.PI) angle += Math.PI * 2
     return angle

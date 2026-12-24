@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { inputTicks, playbackTime } from './tickStream.js'
+import type { InputMessage } from './protocol'
+import { inputTicks, playbackTime } from './tickStream'
 
 test('catch-up repeats held movement but applies weapon edges only once', () => {
-    const input = { key_right: true, weapon_scroll: 1, weapon_switch: 3 }
+    const input = { key_right: true, weapon_scroll: 1, weapon_switch: 3 } as InputMessage
     assert.deepEqual(inputTicks(4, input, 0), [])
     const batch = inputTicks(4, input, 3)
     assert.deepEqual(

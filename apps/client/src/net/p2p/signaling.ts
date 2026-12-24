@@ -1,6 +1,18 @@
 const EXCHANGE_TIMEOUT_MS = 15000
 
-export function createLocalSignaling(roomCode) {
+export type SignalMessage = { type: 'offer' | 'answer'; id: string; sdp: string }
+
+export interface SignalTransport {
+    post(message: SignalMessage): void
+    listen(listener: (message: SignalMessage) => void): void
+    close(): void
+}
+
+export type Signaling = ReturnType<typeof createSignaling>
+
+type ServeHandler = (offerSdp: string) => Promise<string | undefined>
+
+export function createLocalSignaling(roomCode: string) {
     const channel = new BroadcastChannel(`raster-arena:${roomCode}`)
     return createSignaling({
         post: (msg) => channel.postMessage(msg),
@@ -9,9 +21,9 @@ export function createLocalSignaling(roomCode) {
     })
 }
 
-export function createSignaling(transport) {
-    const pending = new Map()
-    let serveHandler = null
+export function createSignaling(transport: SignalTransport) {
+    const pending = new Map<string, (sdp: string) => void>()
+    let serveHandler: ServeHandler | null = null
 
     transport.listen(async (msg) => {
         if (msg?.type === 'answer') {
@@ -25,7 +37,7 @@ export function createSignaling(transport) {
     })
 
     return {
-        exchange(offerSdp) {
+        exchange(offerSdp: string): Promise<string> {
             const id = crypto.randomUUID()
             return new Promise((resolve, reject) => {
                 const timeout = setTimeout(() => {
@@ -40,7 +52,7 @@ export function createSignaling(transport) {
                 transport.post({ type: 'offer', id, sdp: offerSdp })
             })
         },
-        serve(handler) {
+        serve(handler: ServeHandler) {
             serveHandler = handler
         },
         close() {

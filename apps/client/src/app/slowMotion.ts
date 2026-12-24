@@ -6,7 +6,7 @@ const SLOW_MO_SCALE = 0.25
 
 const slowMo = { last: 0, time: 0, until: 0 }
 
-export function watchFinalFrag(isOnline) {
+export function watchFinalFrag(isOnline: () => boolean) {
     let phase = Match.state.phase
     Match.onChange(() => {
         const next = Match.state.phase
@@ -18,7 +18,7 @@ export function watchFinalFrag(isOnline) {
     })
 }
 
-export function slowMotionTime(timestamp) {
+export function slowMotionTime(timestamp: number) {
     if (!slowMo.last) slowMo.time = timestamp
     const dt = slowMo.last ? timestamp - slowMo.last : 0
     slowMo.last = timestamp

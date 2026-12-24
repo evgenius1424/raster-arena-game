@@ -1,4 +1,4 @@
-import { Mesh, MeshGeometry, Sprite } from 'pixi.js'
+import { Mesh, MeshGeometry, Sprite, type WebGLRenderer } from 'pixi.js'
 import { fxLight } from './app'
 import { now } from './clock'
 import { quality, PROFILES } from './quality'
@@ -13,23 +13,33 @@ import {
     lightShape,
     muzzleBackoff,
     visible,
+    type LightFace,
+    type LightPool,
+    type LightSlot,
 } from './lighting'
+import type { Rig } from './rig'
+import type { LightStyle, SolidGrid } from '../themes/types'
+import type { Player } from '../game/player'
 
 const texture = falloff()
-let pool
-const rigs = new Array(16)
+type LitFace = LightFace & { sprite: Sprite }
+type LitSlot = LightSlot & { glow: Glow }
+type Glow = ReturnType<typeof createGlow>
+
+let pool: LightPool<LitSlot, LitFace> | undefined
+const rigs = new Array<Rig>(16)
 let count = 0
 
-export function prepareLight(renderer) {
+export function prepareLight(renderer: WebGLRenderer) {
     renderer.texture.bind(texture)
 }
 
-export function setLightGrid(grid) {
+export function setLightGrid(grid: SolidGrid) {
     if (pool) {
         for (const f of pool.faces) f.sprite.destroy()
         for (const s of pool.slots) s.glow.destroy()
     }
-    pool = createLights(grid, PROFILES.ultra.maxLights)
+    pool = createLights(grid, PROFILES.ultra.maxLights) as LightPool<LitSlot, LitFace>
     for (const f of pool.faces) {
         const s = (f.sprite = new Sprite(texture))
         s.anchor.set(0.5, 0)
@@ -44,7 +54,7 @@ export function setLightGrid(grid) {
     for (const s of pool.slots) fxLight.addChild((s.glow = createGlow()))
 }
 
-export function startLights(player) {
+export function startLights(player?: Player) {
     count = 0
     if (!pool) return
     const cap = quality.fx.lights ? quality.maxLights : 0
@@ -59,7 +69,14 @@ export function startLights(player) {
     }
 }
 
-export function flash(x, y, color, style, importance, angle = 0) {
+export function flash(
+    x: number,
+    y: number,
+    color: number,
+    style: LightStyle,
+    importance: number,
+    angle = 0,
+) {
     if (!pool || !quality.fx.lights) return
     const back = muzzleBackoff(pool.grid, x, y, angle)
     x -= Math.cos(angle) * back
@@ -75,11 +92,11 @@ export function flash(x, y, color, style, importance, angle = 0) {
     glow.tint = color
 }
 
-export function registerRim(rig) {
+export function registerRim(rig: Rig) {
     if (pool?.cap && count < rigs.length) rigs[count++] = rig
 }
 
-export function trackLight(id, x, y, color, style) {
+export function trackLight(id: number, x: number, y: number, color: number, style: LightStyle) {
     if (pool?.cap) castLight(pool, x, y, color, style, now(), 1, id)
 }
 
@@ -90,7 +107,7 @@ export function activeLights() {
 export function drawLights() {
     if (!pool?.cap) return
     illuminate(pool, now())
-    for (let i = 0; i < count; i++) lightRig(rigs[i])
+    for (let i = 0; i < count; i++) lightRig(pool, rigs[i])
     for (let i = 0; i < pool.faces.length; i++) {
         const f = pool.faces[i]
         const s = f.sprite
@@ -106,7 +123,7 @@ export function drawLights() {
     }
 }
 
-function lightRig(rig) {
+function lightRig(pool: LightPool, rig: Rig) {
     const { head, root, rim, body } = rig
     const x = root.x + body.scale.x * head.x,
         y = root.y + head.y
@@ -150,7 +167,7 @@ function falloff() {
     const canvas = document.createElement('canvas')
     canvas.width = 8
     canvas.height = 32
-    const ctx = canvas.getContext('2d')
+    const ctx = canvas.getContext('2d')!
     const g = ctx.createLinearGradient(0, 0, 0, 32)
     g.addColorStop(0, 'white')
     g.addColorStop(0.22, 'rgba(255,255,255,0.65)')

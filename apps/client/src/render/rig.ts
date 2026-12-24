@@ -1,4 +1,10 @@
-import { createRagdoll, startRagdoll, advanceRagdoll } from './ragdoll'
+import {
+    createRagdoll,
+    startRagdoll,
+    advanceRagdoll,
+    type Ragdoll,
+    type RagdollPoint,
+} from './ragdoll'
 import { quality } from './quality'
 import { nudgeProps } from './props'
 import { reflectPlayer } from './weather'
@@ -11,16 +17,21 @@ import {
     updateMotion,
     updateWeapon,
     muzzle,
+    type Motion,
 } from './motion'
 import { findSurface } from './surface'
 import * as PIXI from 'pixi.js'
 import { activeTheme as theme } from '../themes/active'
 import { WeaponId } from '../core/weaponId'
-import { getView } from './camera'
+import { getView, type RenderPosition } from './camera'
 import { now as clockNow } from './clock'
 import { canvasTexture } from './textures'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { muzzleFlash, playerDeath, playerHit, playerSpawn, setMuzzle } from './effects'
+import type { Art, CharacterArt, Point, SolidGrid, ThemePack, WeaponArt } from '../themes/types'
+import type { Run } from '../themes/grid'
+import type { Shadow } from './shadows'
+import type { Player } from '../game/player'
 
 const BACK_SHADE = 0.38
 const WALL_GAP = 1
@@ -34,35 +45,133 @@ const SOLE = 1.2
 const HIT_TINT = 0xff9a8a
 const HIT_FLASH_MS = 90
 const RUN_DUST_SPEED = 2.5
-let grid
-let contactListener
 
-export function setRigGrid(map) {
+export type ContactEvent = 'landing' | 'stop' | 'plant'
+
+export type ContactListener = (
+    event: ContactEvent,
+    playerId: number,
+    x: number,
+    y: number,
+    value: number,
+    direction?: number,
+) => void
+
+export type RigRoot = PIXI.Container & { ragdoll: Ragdoll }
+
+export interface Rig {
+    root: RigRoot
+    body: PIXI.Container
+    skinId: string
+    look: number
+    density: number
+    backArm: Limb
+    frontArm: Limb
+    backLeg: Limb
+    frontLeg: Limb
+    rim: PIXI.Sprite
+    torso: PIXI.Sprite
+    head: PIXI.Sprite
+    hair: PartSprite
+    hairTip: PartSprite
+    gear: PartSprite
+    weapon: PIXI.Sprite
+    weaponId: number
+    art: WeaponArt | null
+    barrel: number
+    weaponCut?: number
+    weaponCutArt?: WeaponArt
+    rear: Grip
+    front: Grip
+    motion: Motion
+    phase: number
+    stance: number
+    impact: number
+    walk: number
+    lastTime: number
+    last: RigState | null
+    baseTint: number
+    coatColor: number
+    hitUntil: number
+    hitAt: number
+    hitDirection: number
+    damage: number
+    killerWeapon?: number
+    vx: number
+    vy: number
+    runDir: number
+    pendingKick: boolean
+    surface?: Run | null
+    shadow?: Shadow
+    seen: number
+    unseen: boolean
+    deadSince: number | null
+    deathGrid?: SolidGrid
+    deathTheme?: ThemePack
+    settled: boolean
+    settledY: number
+    fall: number
+    floor: number
+}
+
+interface RigState {
+    health: number
+    vx: number
+    vy: number
+    dead: boolean
+    spawn: number
+    grounded?: boolean
+}
+
+interface Limb {
+    upper: PIXI.Sprite
+    lower: PIXI.Sprite
+    stretch: number
+}
+
+interface Grip extends Point {
+    dx: number
+    dy: number
+}
+
+type PartSprite = PIXI.Sprite & { at?: Point }
+
+interface Part {
+    art: Art
+    texture: PIXI.Texture
+}
+
+type Parts = Partial<Record<keyof CharacterArt, Part>>
+
+let grid: SolidGrid | undefined
+let contactListener: ContactListener | undefined
+
+export function setRigGrid(map: SolidGrid) {
     grid = map
 }
-export function onRigContact(listener) {
+export function onRigContact(listener: ContactListener) {
     contactListener = listener
 }
 
-const partCache = new Map()
-const weaponCache = new Map()
+const partCache = new Map<string, Parts>()
+const weaponCache = new Map<string, PIXI.Texture>()
 
-export function createRig(skinId, look = 0) {
-    const root = new PIXI.Container()
+export function createRig(skinId: string, look = 0) {
+    const root = Object.assign(new PIXI.Container(), { ragdoll: createRagdoll() })
     const body = new PIXI.Container()
     root.addChild(body)
-    root.ragdoll = createRagdoll()
     const s = () => new PIXI.Sprite()
-    const rig = {
+    const limb = () => ({ upper: s(), lower: s(), stretch: 1 })
+    const rig: Rig = {
         root,
         body,
         skinId,
         look,
         density: 0,
-        backArm: { upper: s(), lower: s() },
-        frontArm: { upper: s(), lower: s() },
-        backLeg: { upper: s(), lower: s() },
-        frontLeg: { upper: s(), lower: s() },
+        backArm: limb(),
+        frontArm: limb(),
+        backLeg: limb(),
+        frontLeg: limb(),
         rim: s(),
         torso: s(),
         head: s(),
@@ -70,24 +179,35 @@ export function createRig(skinId, look = 0) {
         hairTip: s(),
         weapon: s(),
         weaponId: -1,
+        art: null,
+        barrel: 0,
         phase: 0,
         stance: 0,
         impact: 0,
         walk: 0,
         motion: createMotion(),
         gear: s(),
-        rear: { x: 0, y: 0 },
-        front: { x: 0, y: 0 },
+        rear: { x: 0, y: 0, dx: 0, dy: 0 },
+        front: { x: 0, y: 0, dx: 0, dy: 0 },
         deadSince: null,
         lastTime: 0,
         baseTint: 0xffffff,
+        coatColor: 0,
         hitUntil: 0,
         hitAt: -Infinity,
         hitDirection: 0,
         damage: 0,
+        vx: 0,
+        vy: 0,
         last: null,
         runDir: 0,
         pendingKick: false,
+        seen: 0,
+        unseen: false,
+        settled: false,
+        settledY: 0,
+        fall: 0,
+        floor: Infinity,
     }
     body.addChild(
         rig.backArm.upper,
@@ -110,12 +230,12 @@ export function createRig(skinId, look = 0) {
     return rig
 }
 
-export function destroyRig(rig) {
+export function destroyRig(rig: Rig) {
     rig.root.destroy({ children: true })
 }
 
 // Half-pixel cuts share the base source. Prepare their frames before the first wall contact.
-export function prepareWeapons(renderer, density) {
+export function prepareWeapons(renderer: PIXI.WebGLRenderer, density: number) {
     for (const id of Object.values(WeaponId)) {
         const art = theme.weapon(id, density)
         renderer.texture.bind(weaponTexture(id, art))
@@ -124,7 +244,7 @@ export function prepareWeapons(renderer, density) {
     }
 }
 
-export function weaponSprite(weaponId) {
+export function weaponSprite(weaponId: number) {
     const art = theme.weapon(weaponId, getView().density)
     const sprite = new PIXI.Sprite(weaponTexture(weaponId, art))
     sprite.anchor.set(0.5)
@@ -132,7 +252,7 @@ export function weaponSprite(weaponId) {
     return sprite
 }
 
-export function updateRig(rig, player, pos) {
+export function updateRig(rig: Rig, player: Player, pos: RenderPosition) {
     if (rig.density !== getView().density) applyParts(rig)
     const now = clockNow()
     const dt = rig.lastTime ? Math.min(50, now - rig.lastTime) / 16.67 : 1
@@ -154,7 +274,8 @@ export function updateRig(rig, player, pos) {
 
     if (!player.dead) rig.body.scale.x = facing
 
-    const reset = rig.last?.dead || (player.spawnProtection ?? 0) > rig.last?.spawn + 1 || gap > 150
+    const reset =
+        rig.last?.dead || (player.spawnProtection ?? 0) > (rig.last?.spawn ?? NaN) + 1 || gap > 150
     react(rig, player, pos, now)
     rig.body.tint = now < rig.hitUntil ? HIT_TINT : rig.baseTint
     if (player.dead) return updateDead(rig, now)
@@ -178,7 +299,7 @@ export function updateRig(rig, player, pos) {
         sizes,
         facing,
         grounded,
-        run ? run.row * grid.tileH - feetY : Infinity,
+        run ? run.row * grid!.tileH - feetY : Infinity,
         dt,
         now,
         reset,
@@ -299,7 +420,7 @@ export function updateRig(rig, player, pos) {
     )
 }
 
-function placeCloth(rig, m) {
+function placeCloth(rig: Rig, m: Motion) {
     const { gear, hair, hairTip, torso, head } = rig
     if (gear.at) hang(gear, torso, m.trailSway * CAPE_SWAY)
     else {
@@ -311,16 +432,16 @@ function placeCloth(rig, m) {
     hang(hairTip, hair, m.tipSway)
 }
 
-function hang(sprite, parent, angle) {
+function hang(sprite: PartSprite, parent: PIXI.Sprite, angle: number) {
     const c = Math.cos(parent.rotation),
         s = Math.sin(parent.rotation)
-    const { x, y } = sprite.at
+    const { x, y } = sprite.at!
     sprite.position.set(parent.x + x * c - y * s, parent.y + x * s + y * c)
     sprite.rotation = angle
 }
 
-function react(rig, player, pos, now) {
-    const state = {
+function react(rig: Rig, player: Player, pos: RenderPosition, now: number) {
+    const state: RigState = {
         health: player.health ?? 0,
         vy: player.velocityY ?? 0,
         vx: player.velocityX ?? 0,
@@ -354,16 +475,16 @@ function react(rig, player, pos, now) {
     }
 }
 
-function skinTint(rig) {
+function skinTint(rig: Rig) {
     return parseInt(theme.skinColor(rig.skinId).slice(1), 16)
 }
 
-function hand(out, target, blend, give) {
-    out.x = target.x + (out.dx ?? 0) * blend
-    out.y = target.y + (out.dy ?? 0) * blend + give
+function hand(out: Grip, target: Point, blend: number, give: number) {
+    out.x = target.x + out.dx * blend
+    out.y = target.y + out.dy * blend + give
 }
 
-function updateDead(rig, now) {
+function updateDead(rig: Rig, now: number) {
     const m = rig.motion
     const { hipY, thigh, shin } = theme.sizes
     const feet = hipY + thigh + shin
@@ -375,8 +496,8 @@ function updateDead(rig, now) {
         rig.settled = false
         rig.fall = rig.hitDirection || -m.facing
         const run = grid && findSurface(grid, rig.root.x, rig.root.y + feet)
-        rig.floor = run ? run.row * grid.tileH : Infinity
-        if (quality.fx.ragdoll && grid && !rig.unseen) releaseRagdoll(rig, d)
+        rig.floor = run ? run.row * grid!.tileH : Infinity
+        if (quality.fx.ragdoll && grid && !rig.unseen) releaseRagdoll(rig, d, grid)
     }
     rig.weapon.visible = false
     const t = now - rig.deadSince
@@ -416,7 +537,14 @@ function updateDead(rig, now) {
     placeCloth(rig, m)
 }
 
-function placeLimb(limb, origin, target, a, b, bendSign) {
+function placeLimb(
+    limb: Limb,
+    origin: Point,
+    target: Point,
+    a: number,
+    b: number,
+    bendSign: number,
+) {
     const dx = target.x - origin.x
     const dy = target.y - origin.y
     const d = Math.sqrt(dx * dx + dy * dy)
@@ -445,19 +573,19 @@ function placeLimb(limb, origin, target, a, b, bendSign) {
     limb.lower.rotation = lowerAngle - Math.PI / 2
 }
 
-function stretch(limb, scale) {
+function stretch(limb: Limb, scale: number) {
     limb.stretch = scale
     limb.upper.scale.y = limb.upper.scale.x * scale
     limb.lower.scale.y = limb.lower.scale.x * scale
 }
 
-function wallRoom(pos, facing, grip, aim, barrel) {
+function wallRoom(pos: RenderPosition, facing: number, grip: Point, aim: number, barrel: number) {
     const world = facing === 1 ? aim : Math.PI - aim
     const hit = Physics.rayTrace(pos.x + grip.x * facing, pos.y + grip.y, world, barrel + WALL_GAP)
     return hit.hitWall ? Math.max(0, hit.distance - WALL_GAP) : Infinity
 }
 
-function keepVisible(point, rear, end, dir) {
+function keepVisible(point: Point, rear: Point, end: Point, dir: Point) {
     const along = (point.x - end.x) * dir.x + (point.y - end.y) * dir.y
     if (along <= -GRIP_MARGIN) return point
     const shift = along + GRIP_MARGIN
@@ -466,7 +594,7 @@ function keepVisible(point, rear, end, dir) {
     return back > 0 ? fixed : rear
 }
 
-function cropWeapon(rig, art, cut) {
+function cropWeapon(rig: Rig, art: WeaponArt, cut: number) {
     const reach = art.reach ?? 0
     const step = Math.max(-reach, Math.round(cut * 2) / 2)
     if (rig.weaponCut === step && rig.weaponCutArt === art) return
@@ -480,7 +608,7 @@ function cropWeapon(rig, art, cut) {
     )
 }
 
-function croppedTexture(weaponId, art, step) {
+function croppedTexture(weaponId: number, art: WeaponArt, step: number) {
     const reach = art.reach ?? 0
     const key = `${theme.id}:${weaponId}:${art.density}:${step}`
     let tex = weaponCache.get(key)
@@ -499,7 +627,7 @@ function croppedTexture(weaponId, art, step) {
     return tex
 }
 
-function socket(pivot, dir, point, origin) {
+function socket(pivot: Point, dir: Point, point: Point, origin: Point) {
     const lx = point.x - origin.x
     const ly = point.y - origin.y
     const c = dir.x,
@@ -507,8 +635,8 @@ function socket(pivot, dir, point, origin) {
     return { x: pivot.x + lx * c - ly * s, y: pivot.y + lx * s + ly * c }
 }
 
-function setWeapon(rig, weaponId) {
-    if (rig.weaponId === weaponId) return rig.art
+function setWeapon(rig: Rig, weaponId: number) {
+    if (rig.art && rig.weaponId === weaponId) return rig.art
     const art = (rig.art = theme.weapon(weaponId, rig.density))
     rig.barrel = PhysicsConstants.getBarrelLength(weaponId)
     rig.weaponId = weaponId
@@ -517,7 +645,7 @@ function setWeapon(rig, weaponId) {
     return art
 }
 
-function weaponTexture(weaponId, art) {
+function weaponTexture(weaponId: number, art: WeaponArt) {
     const key = `${theme.id}:${weaponId}:${art.density}`
     let tex = weaponCache.get(key)
     if (!tex) {
@@ -527,7 +655,7 @@ function weaponTexture(weaponId, art) {
     return tex
 }
 
-function applyParts(rig) {
+function applyParts(rig: Rig) {
     rig.backLeg.stretch = rig.frontLeg.stretch = rig.backArm.stretch = rig.frontArm.stretch = 1
     rig.density = getView().density
     if (theme.weather) rig.coatColor = skinTint(rig)
@@ -549,19 +677,22 @@ function applyParts(rig) {
     rig.weaponId = -1
 }
 
-function getParts({ skinId, look, density }, shade) {
+function getParts({ skinId, look, density }: Rig, shade: number) {
     const key = `${theme.id}:${skinId}:${look}:${density}:${shade}`
     let parts = partCache.get(key)
     if (parts) return parts
     const art = theme.character(theme.skinColor(skinId), look, shade, density)
-    parts = {}
-    for (const [name, part] of Object.entries(art))
-        parts[name] = { art: part, texture: canvasTexture(part.canvas) }
+    parts = Object.fromEntries(
+        Object.entries(art).map(([name, part]) => [
+            name,
+            { art: part, texture: canvasTexture(part.canvas) },
+        ]),
+    ) as Parts
     partCache.set(key, parts)
     return parts
 }
 
-function setPart(sprite, part) {
+function setPart(sprite: PartSprite, part: Part | undefined) {
     sprite.visible = !!part
     if (!part) return
     sprite.at = part.art.at
@@ -569,7 +700,7 @@ function setPart(sprite, part) {
     anchor(sprite, part.art)
 }
 
-function anchor(sprite, art) {
+function anchor(sprite: PIXI.Sprite, art: Art) {
     sprite.anchor.set(
         (art.pivot.x * art.density) / art.canvas.width,
         (art.pivot.y * art.density) / art.canvas.height,
@@ -577,18 +708,18 @@ function anchor(sprite, art) {
     sprite.scale.set(1 / art.density)
 }
 
-function clamp(v, lo, hi) {
+function clamp(v: number, lo: number, hi: number) {
     return v < lo ? lo : v > hi ? hi : v
 }
 
-function clampAngle(a) {
+function clampAngle(a: number) {
     let v = a
     while (v > Math.PI) v -= Math.PI * 2
     while (v < -Math.PI) v += Math.PI * 2
     return v
 }
 
-function releaseRagdoll(rig, d) {
+function releaseRagdoll(rig: Rig, d: Ragdoll, grid: SolidGrid) {
     const p = d.points,
         f = rig.body.scale.x
     const sizes = theme.sizes
@@ -602,17 +733,17 @@ function releaseRagdoll(rig, d) {
     startRagdoll(d, grid, sizes, f, rig.vx, rig.vy, rig.fall, rig.killerWeapon)
 }
 
-function seedPoint(p, rig, s, length = 0) {
+function seedPoint(p: RagdollPoint, rig: Rig, s: PIXI.Sprite, length = 0) {
     p.x = rig.root.x + rig.body.scale.x * (s.x - Math.sin(s.rotation) * length)
     p.y = rig.root.y + s.y + Math.cos(s.rotation) * length
 }
 
-function seedLimb(points, i, rig, limb, length) {
+function seedLimb(points: RagdollPoint[], i: number, rig: Rig, limb: Limb, length: number) {
     seedPoint(points[i], rig, limb.lower)
     seedPoint(points[i + 1], rig, limb.lower, length * limb.stretch)
 }
 
-function drawRagdoll(rig, d, t) {
+function drawRagdoll(rig: Rig, d: Ragdoll, t: number) {
     const p = d.points
     posePart(rig, rig.torso, p[0], p[1].angle + Math.PI / 2)
     posePart(rig, rig.head, p[2], p[2].angle + Math.PI / 2)
@@ -637,13 +768,13 @@ function drawRagdoll(rig, d, t) {
     if (hairTip.visible) hang(hairTip, hair, trail * 0.93)
 }
 
-function poseLimb(rig, limb, p, base, i) {
+function poseLimb(rig: Rig, limb: Limb, p: RagdollPoint[], base: number, i: number) {
     if (limb.stretch !== 1) stretch(limb, 1)
     posePart(rig, limb.upper, p[base], p[i].angle - Math.PI / 2)
     posePart(rig, limb.lower, p[i], p[i + 1].angle - Math.PI / 2)
 }
 
-function posePart(rig, s, p, angle) {
+function posePart(rig: Rig, s: PIXI.Sprite, p: RagdollPoint, angle: number) {
     s.position.set((p.x - rig.root.x) * rig.body.scale.x, p.y - rig.root.y)
     s.rotation = angle
 }

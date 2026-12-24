@@ -1,4 +1,9 @@
-export function createInputSender(client, player) {
+import type { Player } from '../game/player'
+import type { NetworkClient } from './client'
+
+export type InputSender = ReturnType<typeof createInputSender>
+
+export function createInputSender(client: NetworkClient, player: Player) {
     let weaponSwitch = -1
     let weaponScroll = 0
 
@@ -7,7 +12,7 @@ export function createInputSender(client, player) {
             if (player.input.weaponSwitch >= 0) weaponSwitch = player.input.weaponSwitch
             weaponScroll += player.input.weaponScroll
         },
-        send(ticks) {
+        send(ticks: number) {
             const input = {
                 key_up: player.keyUp,
                 key_down: player.keyDown,

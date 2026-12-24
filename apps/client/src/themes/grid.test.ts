@@ -54,12 +54,12 @@ test('supports need a clear underside outside low passages', () => {
     assert.deepEqual(surfaces(grid('.....', '.###.', '.....', '#####')).supports, [])
 })
 
-function grid(...rows) {
+function grid(...rows: string[]) {
     return {
         rows: rows.length,
         cols: rows[0].length,
         tileW: 32,
         tileH: 16,
-        solid: (c, r) => rows[r]?.[c] === '#',
+        solid: (c: number, r: number) => rows[r]?.[c] === '#',
     }
 }

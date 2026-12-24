@@ -57,7 +57,7 @@ async function initApp() {
 
     await Assets.init({ skipDetections: true })
 
-    const app = new PIXI.Application()
+    const app = new PIXI.Application<PIXI.WebGLRenderer>()
     try {
         await app.init({
             width: innerWidth,
@@ -71,7 +71,7 @@ async function initApp() {
             skipExtensionImports: true,
         })
     } catch (err) {
-        console.error(`renderer init failed: ${err?.message ?? err}`)
+        console.error(`renderer init failed: ${err instanceof Error ? err.message : err}`)
         throw err
     }
 

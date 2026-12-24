@@ -1,6 +1,37 @@
+import type { Sprite } from 'pixi.js'
 import { materialAt } from '../themes/materials'
+import type { Point, SolidGrid } from '../themes/types'
 
-export function hitFace(grid, theme, x, y, dx = 0, dy = 0, reach = 5) {
+export interface Face extends Point {
+    nx: number
+    ny: number
+    col: number
+    row: number
+    material: string
+}
+
+export interface MarkSlot extends Point {
+    active: boolean
+    width: number
+    height: number
+    time: number
+    sprite?: Sprite
+}
+
+export interface Marks {
+    next: number
+    slots: MarkSlot[]
+}
+
+export function hitFace(
+    grid: SolidGrid | null,
+    theme: string,
+    x: number,
+    y: number,
+    dx = 0,
+    dy = 0,
+    reach = 5,
+) {
     if (!grid) return null
     const { tileW: w, tileH: h } = grid
     let best = reach + 0.001,
@@ -21,8 +52,12 @@ export function hitFace(grid, theme, x, y, dx = 0, dy = 0, reach = 5) {
                 const nx = xs[i],
                     ny = ys[i]
                 if (grid.solid(c + nx, r + ny)) continue
-                const px = nx ? (c + (nx > 0)) * w : Math.max(c * w, Math.min(x, (c + 1) * w))
-                const py = ny ? (r + (ny > 0)) * h : Math.max(r * h, Math.min(y, (r + 1) * h))
+                const px = nx
+                    ? (c + (nx > 0 ? 1 : 0)) * w
+                    : Math.max(c * w, Math.min(x, (c + 1) * w))
+                const py = ny
+                    ? (r + (ny > 0 ? 1 : 0)) * h
+                    : Math.max(r * h, Math.min(y, (r + 1) * h))
                 const score = Math.hypot(x - px, y - py) + (0.001 * (nx * dx + ny * dy)) / speed
                 if (score >= best) continue
                 best = score
@@ -40,20 +75,21 @@ export function hitFace(grid, theme, x, y, dx = 0, dy = 0, reach = 5) {
     return found ? face : null
 }
 
-export function ringDiameter(radius) {
+export function ringDiameter(radius: number) {
     return (radius * 2) / 0.82
 }
 
-export function createMarks() {
-    return { next: 0, slots: Array.from({ length: 64 }, () => ({ active: false })) }
+export function createMarks(): Marks {
+    const slot = { active: false, x: 0, y: 0, width: 0, height: 0, time: 0 }
+    return { next: 0, slots: Array.from({ length: 64 }, () => ({ ...slot })) }
 }
 
-export function clearMarks(pool) {
+export function clearMarks(pool: Marks) {
     pool.next = 0
     for (const slot of pool.slots) slot.active = false
 }
 
-export function mark(pool, f, grid, time, burn) {
+export function mark(pool: Marks, f: Face | null, grid: SolidGrid, time: number, burn: boolean) {
     if (!f) return
     const slot = pool.slots[pool.next]
     pool.next = (pool.next + 1) % pool.slots.length
@@ -75,4 +111,4 @@ export function mark(pool, f, grid, time, burn) {
 }
 const xs = [0, 0, -1, 1],
     ys = [-1, 1, 0, 0]
-const face = {}
+const face: Face = { x: 0, y: 0, nx: 0, ny: 0, col: 0, row: 0, material: '' }

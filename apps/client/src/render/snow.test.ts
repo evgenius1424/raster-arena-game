@@ -2,14 +2,16 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { openFloors } from '../themes/grid'
-import { flightAt } from './flight'
-import { rainPaths, sampleFlake } from './rain'
+import { flightAt, type FlightSpot } from './flight'
+import { rainPaths, sampleFlake, type DropPoint } from './rain'
 import { twinkle } from './twinkle'
 
 const style = {
     amount: 100,
     slant: -0.06,
     splashMs: 900,
+    color: 1,
+    shade: 2,
     snow: { sway: 5, minSpeed: 0.016, maxSpeed: 0.03 },
 }
 const flyover = { crossMs: 24000, everyMs: 58000, y: 100, bob: 9 }
@@ -20,7 +22,7 @@ for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook',
         const floors = openFloors(map)
         const paths = rainPaths(map, 5, style)
         assert.equal(paths.length, style.amount)
-        const p = {}
+        const p = {} as DropPoint
         for (const path of paths) {
             const begin = path.period - path.offset
             assert.ok((path.end - path.start) / path.duration <= style.snow.maxSpeed)
@@ -49,7 +51,7 @@ test('bulbs twinkle slowly, go dark after a blast and come back', () => {
 })
 
 test('the sleigh stays inside the map, fades at both ends and then rests', () => {
-    const out = {}
+    const out = {} as FlightSpot
     assert.equal(flightAt(0, flyover, 640, 50, out).alpha, 0)
     for (let t = 9000; t < 33000; t += 100) {
         flightAt(t, flyover, 640, 50, out)
@@ -61,7 +63,7 @@ test('the sleigh stays inside the map, fades at both ends and then rests', () =>
     assert.equal(flightAt(9000 + 58000, flyover, 640, 50, out).x, 50)
 })
 
-function load(name) {
+function load(name: string) {
     const rows = readFileSync(new URL(`../../public/maps/${name}.txt`, import.meta.url), 'utf8')
         .trimEnd()
         .split(/\r?\n/)
@@ -70,6 +72,6 @@ function load(name) {
         rows: rows.length,
         tileW: 32,
         tileH: 16,
-        solid: (x, y) => /[012#]/.test(rows[y]?.[x] ?? '#'),
+        solid: (x: number, y: number) => /[012#]/.test(rows[y]?.[x] ?? '#'),
     }
 }

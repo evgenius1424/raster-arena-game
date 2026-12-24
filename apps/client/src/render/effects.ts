@@ -1,7 +1,7 @@
 import { blastRagdoll } from './ragdoll'
 import { blastProps, nudgeProps } from './props'
 import { blastGarland } from './garland'
-import { advance, acquire, releaseMissing, profiles } from './trails'
+import { advance, acquire, releaseMissing, profiles, type Strip } from './trails'
 import { quality } from './quality'
 import { hitFace, ringDiameter, createMarks, clearMarks, mark } from './combat'
 import { drawWeather, waterSpray } from './weather'
@@ -9,36 +9,85 @@ import { activeLights, flash, drawLights, trackLight } from './lights'
 import * as PIXI from 'pixi.js'
 import { Settings } from '../core/settings'
 import { WeaponId } from '../core/weaponId'
-import { Projectiles } from '../game/projectiles'
+import { Projectiles, type Projectile } from '../game/projectiles'
 import { Physics, PhysicsConstants } from '../game/physics'
 import { aimLine, beams, projectiles, ragdolls, renderer, theme } from './app'
 import { getRenderPosition, getView, shake } from './camera'
-import { now as clockNow, drawTimed } from './clock'
+import { now as clockNow, drawTimed, type Aged, type Timed } from './clock'
 import { visualRandom } from './random'
 import { canvasTexture } from './textures'
 import { FX, burst, emit, rand, updateFx } from './fx'
+import type { Point, ProjectileFx, ProjectileKind, SolidGrid } from '../themes/types'
+import type { Player } from '../game/player'
+import type { ContactEvent, RigRoot } from './rig'
+import type { Remote } from './sprites'
 
 const CROUCH_Y_OFFSET = 4
 const RETICLE_RADIUS = 3
 const MUZZLE_SNAP = 10
 const RETICLE_REACH = 64
-const WEAPONS_WITHOUT_RETICLE = new Set([WeaponId.GAUNTLET, WeaponId.SHAFT])
-const METALS = new Set(['steel', 'iron', 'hazard', 'furnace', 'pipes', 'moonsilver'])
+const WEAPONS_WITHOUT_RETICLE = new Set<number>([WeaponId.GAUNTLET, WeaponId.SHAFT])
+const METALS = new Set<string>(['steel', 'iron', 'hazard', 'furnace', 'pipes', 'moonsilver'])
 const PELLET_SPARK_BUDGET = 5
 const BEAM_LIFE = 10
 const BEAM_FADE = 4
 
-const state = { rails: [], shafts: [], melee: [], focus: null, players: [], pellets: 0 }
-const pools = { body: [], glow: [] }
-const projectileTextures = new Map()
-const reticle = { glow: null, bloom: 0, cooldown: 0, last: 0 }
-const strips = [],
-    art = {}
-const muzzles = new Map()
+export interface RailShot {
+    startX: number
+    startY: number
+    trace: Point
+}
+
+export interface ImpactOptions {
+    radius?: number
+    dx?: number
+    dy?: number
+}
+
+export interface MeleeOptions {
+    maxAge?: number
+    followPlayer?: Player | null
+    weaponTipOffset?: number
+}
+
+interface Segment {
+    x1: number
+    y1: number
+    x2: number
+    y2: number
+}
+
+interface RailBeam extends Timed, Segment {}
+
+interface HeldBeam extends Timed {
+    player: Player
+}
+
+interface MeleeSpark extends Timed, Point {
+    followPlayer: Player | null
+    weaponTipOffset: number
+}
+
+interface Muzzle extends Point {
+    aimX: number
+    aimY: number
+    t: number
+}
+
+const rails: RailBeam[] = [],
+    shafts: HeldBeam[] = [],
+    melee: MeleeSpark[] = []
+const state = { focus: null as Player | null, players: [] as Player[], pellets: 0 }
+const pools = { body: [] as PIXI.Sprite[], glow: [] as PIXI.Sprite[] }
+const projectileTextures = new Map<string, PIXI.Texture>()
+const reticle = { glow: null as PIXI.Sprite | null, bloom: 0, cooldown: 0, last: 0 }
+const strips: Strip[] = [],
+    art = {} as Record<ProjectileKind, PIXI.Texture>
+const muzzles = new Map<number, Muzzle>()
 
 const SMOKE_SPACING = 8
 const energyLight = { radius: 46, attack: 0, decay: 110, power: 0.32 }
-const tones = {
+const tones: Record<string, number> = {
     brick: 0x967975,
     steel: 0xffbc68,
     iron: 0xff994f,
@@ -66,13 +115,13 @@ const tones = {
 }
 const marks = createMarks()
 const markLayer = new PIXI.Container()
-let grid
-export function setEffectGrid(map) {
+let grid: SolidGrid | null = null
+export function setEffectGrid(map: SolidGrid) {
     grid = map
     beams.blendMode = theme.fx.rail.edge == null ? 'add' : 'normal'
     clearMarks(marks)
     if (!markLayer.parent) {
-        projectiles.parent.addChildAt(markLayer, projectiles.parent.getChildIndex(projectiles))
+        projectiles.parent!.addChildAt(markLayer, projectiles.parent!.getChildIndex(projectiles))
         const stain = markTexture()
         for (const slot of marks.slots) {
             slot.sprite = new PIXI.Sprite(stain)
@@ -83,11 +132,11 @@ export function setEffectGrid(map) {
     markLayer.visible = false
     releaseMissing(strips)
     const density = getView().density
-    for (const kind of Object.keys(profiles)) {
+    for (const kind of Object.keys(profiles) as ProjectileKind[]) {
         const key = `${theme.id}:${kind}:${density}`
         if (!projectileTextures.has(key))
             projectileTextures.set(key, canvasTexture(theme.projectile(kind, density).canvas))
-        art[kind] = projectileTextures.get(key)
+        art[kind] = projectileTextures.get(key)!
     }
     if (!strips.length)
         for (let i = 0; i < 96; i++) {
@@ -96,17 +145,33 @@ export function setEffectGrid(map) {
             sprite.visible = false
             sprite.blendMode = 'add'
             projectiles.addChild(sprite)
-            strips.push({ sprite, id: null, time: 0, length: 0, x: 0, y: 0, live: false })
+            strips.push({
+                sprite,
+                id: null,
+                time: 0,
+                length: 0,
+                x: 0,
+                y: 0,
+                width: 0,
+                angle: 0,
+                moved: 0,
+                live: false,
+            })
         }
 }
 
 export function prepareEffects() {
     for (const texture of Object.values(art)) renderer.texture.bind(texture)
     for (const texture of Object.values(FX)) if (texture) renderer.texture.bind(texture)
-    renderer.texture.bind(marks.slots[0].sprite.texture)
+    renderer.texture.bind(marks.slots[0].sprite!.texture)
 }
 
-export function addExplosion(x, y, type, proj) {
+export function addExplosion(
+    x: number,
+    y: number,
+    type: ProjectileKind,
+    proj?: Pick<Projectile, 'velocityX' | 'velocityY'> | null,
+) {
     const style = theme.fx.explosion[type] ?? theme.fx.explosion.rocket
     const plasma = type === 'plasma',
         bfg = type === 'bfg',
@@ -120,10 +185,10 @@ export function addExplosion(x, y, type, proj) {
     blastProps(x, y, r)
     blastGarland(x, y, r)
     if (!energy) throwScraps(x, y, r, 11)
-    for (const root of ragdolls.children) blastRagdoll(root.ragdoll, x, y, r)
+    for (const root of ragdolls.children as RigRoot[]) blastRagdoll(root.ragdoll, x, y, r)
     const face = hitFace(grid, theme.id, x, y, proj?.velocityX, proj?.velocityY, plasma ? 4 : 8)
     if (face) {
-        if (quality.fx.decals) mark(marks, face, grid, clockNow(), true)
+        if (quality.fx.decals) mark(marks, face, grid!, clockNow(), true)
         impactSparks(
             face.x,
             face.y,
@@ -217,7 +282,7 @@ export function addExplosion(x, y, type, proj) {
     }
 }
 
-export function setMuzzle(id, x, y, aimX = x, aimY = y) {
+export function setMuzzle(id: number, x: number, y: number, aimX = x, aimY = y) {
     const m = muzzles.get(id)
     if (m) {
         m.x = x
@@ -228,9 +293,9 @@ export function setMuzzle(id, x, y, aimX = x, aimY = y) {
     } else muzzles.set(id, { x, y, aimX, aimY, t: clockNow() })
 }
 
-export function addRailShot(shot) {
+export function addRailShot(shot: RailShot) {
     shot = fromMuzzle(shot)
-    state.rails.push({
+    rails.push({
         x1: shot.startX,
         y1: shot.startY,
         x2: shot.trace.x,
@@ -261,22 +326,22 @@ export function addRailShot(shot) {
     impactSparks(shot.trace.x, shot.trace.y, theme.fx.rail.glow, 6, 1.2, dx, dy, true)
 }
 
-export function holdBeam(player) {
-    const shot = state.shafts.find((held) => held.player === player)
+export function holdBeam(player: Player) {
+    const shot = shafts.find((held) => held.player === player)
     if (shot) shot.started = null
-    else state.shafts.push({ player, started: null, life: BEAM_LIFE })
+    else shafts.push({ player, started: null, life: BEAM_LIFE })
 }
 
-export function addBulletImpact(x, y, options = {}) {
+export function addBulletImpact(x: number, y: number, options: ImpactOptions = {}) {
     const { radius = 2.5, dx, dy } = options
     if (radius >= 2.5) return impactSparks(x, y, theme.fx.impact, 3, radius / 2.5, dx, dy)
     if (++state.pellets <= PELLET_SPARK_BUDGET)
         impactSparks(x, y, theme.fx.impact, state.pellets % 2, 0.68, dx, dy)
 }
 
-export function addGauntletSpark(x, y, options = {}) {
+export function addGauntletSpark(x: number, y: number, options: MeleeOptions = {}) {
     if (hitFace(grid, theme.id, x, y)) impactSparks(x, y, theme.fx.melee, 2, 0.85)
-    state.melee.push({
+    melee.push({
         x,
         y,
         started: null,
@@ -286,7 +351,7 @@ export function addGauntletSpark(x, y, options = {}) {
     })
 }
 
-export function muzzleFlash(x, y, angle, weaponId) {
+export function muzzleFlash(x: number, y: number, angle: number, weaponId: number) {
     const style = theme.fx.muzzle[weaponId] ?? theme.fx.muzzle[1]
     const color = style.color
     const big = weaponId === 2 || weaponId === 4 || weaponId === 8
@@ -312,7 +377,7 @@ export function muzzleFlash(x, y, angle, weaponId) {
     })
 }
 
-export function playerHit(x, y) {
+export function playerHit(x: number, y: number) {
     burst(5, () => {
         const a = rand(0, Math.PI * 2)
         const v = rand(1.2, 2.6)
@@ -333,7 +398,7 @@ export function playerHit(x, y) {
     })
 }
 
-export function playerDeath(x, y, color, powder) {
+export function playerDeath(x: number, y: number, color: number, powder?: number) {
     color = theme.fx.death ?? color
     throwScraps(x, y, 46, 9)
     if (powder != null) burstPowder(x, y, powder)
@@ -390,7 +455,7 @@ export function playerDeath(x, y, color, powder) {
     }))
 }
 
-export function playerSpawn(x, y, color) {
+export function playerSpawn(x: number, y: number, color: number) {
     emit({ x, y: y - 20, size0: 14, size1: 8, color, alpha: 0.9, life: 18, stretch: 0 })
     emit({ x, y: y + 22, tex: 'ring', size0: 8, size1: 56, color, alpha: 0.8, life: 18 })
     burst(16, (i) => ({
@@ -408,7 +473,14 @@ export function playerSpawn(x, y, color) {
     }))
 }
 
-export function contactDust(event, id, x, y, value, direction) {
+export function contactDust(
+    event: ContactEvent,
+    id: number,
+    x: number,
+    y: number,
+    value: number,
+    direction?: number,
+) {
     if (event === 'plant' && !direction) return
     const f = hitFace(grid, theme.id, x, y, 0, 1, 6)
     if (!f || f.ny !== -1) return
@@ -441,7 +513,7 @@ export function contactDust(event, id, x, y, value, direction) {
     }
 }
 
-export function renderEffects(player, bots) {
+export function renderEffects(player: Player, bots: Remote[]) {
     state.players = [player, ...bots.map((bot) => bot.player)]
     state.focus = player && !player.dead ? player : null
     state.pellets = 0
@@ -450,14 +522,14 @@ export function renderEffects(player, bots) {
     drawLights()
     if (theme.weather) drawWeather(activeLights())
     beams.clear()
-    drawTimed(state.rails, drawRail)
-    drawTimed(state.shafts, drawShaft)
-    drawTimed(state.melee, drawMelee)
+    drawTimed(rails, drawRail)
+    drawTimed(shafts, drawShaft)
+    drawTimed(melee, drawMelee)
     updateFx()
     renderAimLine(player)
 }
 
-function kickSnow(event, x, y, value, direction) {
+function kickSnow(event: ContactEvent, x: number, y: number, value: number, direction?: number) {
     const strength = event === 'landing' ? Math.min(1.6, value * 0.55) : 0.85
     burst(Math.ceil(strength * 6), (i) => {
         const side = direction || (i % 2 ? 1 : -1)
@@ -481,7 +553,7 @@ function kickSnow(event, x, y, value, direction) {
     })
 }
 
-function throwScraps(x, y, reach, count) {
+function throwScraps(x: number, y: number, reach: number, count: number) {
     const colors = theme.fx.scraps
     if (!colors) return
     burst(count, (i) => {
@@ -507,7 +579,7 @@ function throwScraps(x, y, reach, count) {
     })
 }
 
-function burstPowder(x, y, color) {
+function burstPowder(x: number, y: number, color: number) {
     burst(12, () => ({
         x: x + rand(-7, 7),
         y: y + rand(-16, 14),
@@ -543,7 +615,7 @@ function drawMarks() {
     if (!markLayer.visible) return
     const time = clockNow()
     for (const slot of marks.slots) {
-        const sprite = slot.sprite
+        const sprite = slot.sprite!
         const age = time - slot.time
         if (age >= 5500) slot.active = false
         sprite.visible = slot.active
@@ -595,8 +667,7 @@ function renderProjectiles() {
         body.y = y
         body.rotation = proj.type === 'grenade' ? proj.age * 0.25 : angle
 
-        if (theme.fx.projectile[proj.type]?.light)
-            trackLight(proj.id, x, y, style.glow, style.light)
+        if (style.light) trackLight(proj.id, x, y, style.glow, style.light)
         trail(proj, style, x, y, now)
     }
     for (let i = count; i < pools.body.length && pools.body[i].visible; i++) {
@@ -605,14 +676,14 @@ function renderProjectiles() {
     releaseMissing(strips)
 }
 
-function fromMuzzle(shot) {
+function fromMuzzle(shot: RailShot): RailShot {
     const m = nearestMuzzle(shot.startX, shot.startY, MUZZLE_SNAP)
     return m ? { ...shot, startX: m.x, startY: m.y } : shot
 }
 
-function nearestMuzzle(x, y, radius) {
+function nearestMuzzle(x: number, y: number, radius: number) {
     const now = clockNow()
-    let best = null
+    let best: Muzzle | null = null
     let bestD = radius
     for (const m of muzzles.values()) {
         if (now - m.t > 250) continue
@@ -625,7 +696,7 @@ function nearestMuzzle(x, y, radius) {
     return best
 }
 
-function trail(proj, style, x, y, now) {
+function trail(proj: Projectile, style: ProjectileFx, x: number, y: number, now: number) {
     if (!profiles[proj.type]) return
     const slot = acquire(strips, proj.id)
     if (!slot) return
@@ -640,7 +711,7 @@ function trail(proj, style, x, y, now) {
     if (style.trail === 'smoke') smoke(slot, x, y, proj.type === 'rocket')
 }
 
-function smoke(slot, x, y, rocket) {
+function smoke(slot: Strip, x: number, y: number, rocket: boolean) {
     slot.gap = slot.length ? (slot.gap ?? 0) + slot.moved : 0
     const dx = Math.cos(slot.angle),
         dy = Math.sin(slot.angle)
@@ -665,7 +736,7 @@ function smoke(slot, x, y, rocket) {
     }
 }
 
-function shakeFrom(x, y, radius) {
+function shakeFrom(x: number, y: number, radius: number) {
     const p = state.focus
     if (!p) return
     const d = Math.hypot(p.x - x, p.y - y)
@@ -673,16 +744,26 @@ function shakeFrom(x, y, radius) {
     if (k > 0) shake(k * Math.min(1, radius / 38) * 4)
 }
 
-function impactSparks(x, y, color, count, scale, dx = 0, dy = 0, energy = false, bullet = true) {
+function impactSparks(
+    x: number,
+    y: number,
+    color: number,
+    count: number,
+    scale: number,
+    dx = 0,
+    dy = 0,
+    energy = false,
+    bullet = true,
+) {
     const f = hitFace(grid, theme.id, x, y, dx, dy)
     const kind = f?.material
-    const metal = METALS.has(kind)
+    const metal = !!kind && METALS.has(kind)
     const bright = metal || kind === 'ice' || energy || !f
-    const tint = energy || !f ? color : tones[kind]
+    const tint = energy || !f ? color : tones[f.material]
     if (f) {
         x = f.x + f.nx
         y = f.y + f.ny
-        if (bullet && quality.fx.decals) mark(marks, f, grid, clockNow(), energy)
+        if (bullet && quality.fx.decals) mark(marks, f, grid!, clockNow(), energy)
         if (energy) flash(x, y, color, energyLight, 1, Math.atan2(-f.ny, -f.nx))
     }
     emit({
@@ -698,8 +779,8 @@ function impactSparks(x, y, color, count, scale, dx = 0, dy = 0, energy = false,
         emit({
             x,
             y,
-            vx: f.nx,
-            vy: f.ny - 0.25,
+            vx: f!.nx,
+            vy: f!.ny - 0.25,
             tex: 'puff',
             add: false,
             size0: 13,
@@ -730,7 +811,7 @@ function impactSparks(x, y, color, count, scale, dx = 0, dy = 0, energy = false,
     }
 }
 
-function drawRail(shot) {
+function drawRail(shot: Aged<RailBeam>) {
     const t = shot.age / shot.life
     const alpha = Settings.railProgressiveAlpha ? 1 - t : 1 - t * t
     const k = Math.max(0.25, Settings.railWidth / 8)
@@ -744,7 +825,7 @@ function drawRail(shot) {
     line(shot, 0.8 * k, theme.fx.rail.core, alpha)
 }
 
-function drawShaft({ player, age, life }, fired) {
+function drawShaft({ player, age, life }: Aged<HeldBeam>, fired: boolean) {
     const tip = muzzles.get(player.id)
     if (!tip || player.dead || player.currentWeapon !== WeaponId.SHAFT) return
     const end = beamEnd(player, tip)
@@ -769,7 +850,7 @@ function drawShaft({ player, age, life }, fired) {
     line(shot, 1.2, theme.fx.shaft.core, alpha)
 }
 
-function beamEnd(shooter, tip) {
+function beamEnd(shooter: Player, tip: Point) {
     const { aimAngle } = getRenderPosition(shooter)
     const end = Physics.rayTrace(tip.x, tip.y, aimAngle, PhysicsConstants.SHAFT_RANGE)
     let reach = 1
@@ -782,7 +863,7 @@ function beamEnd(shooter, tip) {
     return { x: tip.x + (end.x - tip.x) * reach, y: tip.y + (end.y - tip.y) * reach }
 }
 
-function drawMelee(hit, first) {
+function drawMelee(hit: Aged<MeleeSpark>, first: boolean) {
     const c = meleeCenter(hit)
     const alpha = 1 - hit.age / hit.life
     for (let j = 0; j < 6; j++) {
@@ -796,7 +877,7 @@ function drawMelee(hit, first) {
         emit({ x: c.x, y: c.y, size0: 12, size1: 16, color: theme.fx.melee, alpha: 0.7, life: 4 })
 }
 
-function meleeCenter(hit) {
+function meleeCenter(hit: MeleeSpark) {
     const player = hit.followPlayer
     if (!player || player.dead) return hit
     const tip = muzzles.get(player.id)
@@ -809,7 +890,7 @@ function meleeCenter(hit) {
     }
 }
 
-function renderAimLine(player) {
+function renderAimLine(player: Player) {
     aimLine.clear()
     const glow = reticle.glow ?? createReticleGlow()
     glow.visible = false
@@ -865,12 +946,12 @@ function createReticleGlow() {
     const glow = new PIXI.Sprite(FX.glow)
     glow.anchor.set(0.5)
     glow.blendMode = 'add'
-    aimLine.parent.addChildAt(glow, aimLine.parent.getChildIndex(aimLine))
+    aimLine.parent!.addChildAt(glow, aimLine.parent!.getChildIndex(aimLine))
     reticle.glow = glow
     return glow
 }
 
-function line(s, width, color, alpha) {
+function line(s: Segment, width: number, color: number, alpha: number) {
     beams.moveTo(s.x1, s.y1)
     beams.lineTo(s.x2, s.y2)
     beams.stroke({ width, color, alpha })
@@ -894,7 +975,7 @@ function glowSprite() {
 function markTexture() {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = 64
-    const c = canvas.getContext('2d')
+    const c = canvas.getContext('2d')!
     const g = c.createRadialGradient(32, 32, 0, 32, 32, 32)
     g.addColorStop(0, '#fffffff2')
     g.addColorStop(0.52, '#ffffffbd')

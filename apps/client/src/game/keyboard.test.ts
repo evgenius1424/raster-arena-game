@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FINE_AIM_SPEED, STEADY_AIM_SPEED, createKeyboardAim } from './keyboard.js'
+import { FINE_AIM_SPEED, STEADY_AIM_SPEED, createKeyboardAim } from './keyboard'
 
 const FRAME_RATES = [30, 60, 120, 144]
 
@@ -42,7 +42,7 @@ test('every new press and every reversal starts fine again', () => {
     assertClose(aim.read(850), -FINE_AIM_SPEED * 0.02)
 })
 
-function hold(ms, fps) {
+function hold(ms: number, fps: number) {
     const aim = createKeyboardAim()
     aim.read(0)
     aim.change(1, 0)
@@ -52,10 +52,10 @@ function hold(ms, fps) {
     return total + aim.read(ms + 5)
 }
 
-function degrees(radians) {
+function degrees(radians: number) {
     return (radians * 180) / Math.PI
 }
 
-function assertClose(actual, expected) {
+function assertClose(actual: number, expected: number) {
     assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} is not ${expected}`)
 }

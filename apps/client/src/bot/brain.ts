@@ -1,7 +1,12 @@
-import { Map } from '../game/map'
+import { Map, type Item } from '../game/map'
 import { PhysicsConstants } from '../game/physics'
 import { itemPosition, ITEM_DEFS } from '../game/items'
 import { WEAPON_PROFILE, lineClear } from './combat'
+import type { Bot } from './bot'
+import type { Sighting } from './perception'
+import type { NavGraph } from './nav/graph'
+import type { Paths } from './nav/planner'
+import type { Player } from '../game/player'
 
 const HORIZON_TICKS = 900
 const EYE_OFFSET = -10
@@ -12,9 +17,11 @@ export const Mode = Object.freeze({
     RETREAT: 'retreat',
     COLLECT: 'collect',
     ROAM: 'roam',
-})
+} as const)
 
-export function chooseMode(bot, target) {
+export type ModeName = (typeof Mode)[keyof typeof Mode]
+
+export function chooseMode(bot: Bot, target: Sighting | null): ModeName {
     const p = bot.player
     const params = bot.params
     const strength = p.health + p.armor * 0.67
@@ -24,7 +31,13 @@ export function chooseMode(bot, target) {
     return Mode.ENGAGE
 }
 
-export function scoreGoals(bot, graph, paths, target, mode) {
+export function scoreGoals(
+    bot: Bot,
+    graph: NavGraph,
+    paths: Paths,
+    target: Sighting | null,
+    mode: ModeName,
+) {
     const p = bot.params
     const weapon = bot.player.currentWeapon
     const profile = WEAPON_PROFILE[weapon]
@@ -66,7 +79,7 @@ export function scoreGoals(bot, graph, paths, target, mode) {
     return scores
 }
 
-export function bestGoal(scores, current, stickiness) {
+export function bestGoal(scores: Float64Array, current: number, stickiness: number) {
     let best = -1
     let bestScore = -Infinity
     for (let i = 0; i < scores.length; i++) {
@@ -79,8 +92,8 @@ export function bestGoal(scores, current, stickiness) {
     return best
 }
 
-export function itemsByNode(graph) {
-    const byNode = new globalThis.Map()
+export function itemsByNode(graph: NavGraph) {
+    const byNode = new globalThis.Map<number, Item>()
     for (const item of Map.getItems()) {
         const pos = itemPosition(item)
         let best = -1
@@ -97,12 +110,12 @@ export function itemsByNode(graph) {
     return byNode
 }
 
-export function itemBenefit(player, item) {
+export function itemBenefit(player: Player, item: Item) {
     const def = ITEM_DEFS[item.type]
     if (!def) return 0
     switch (def.kind) {
         case 'health': {
-            const room = Math.max(0, (def.max ?? PhysicsConstants.MAX_HEALTH) - player.health)
+            const room = Math.max(0, def.max - player.health)
             return Math.min(room, def.amount) / 50
         }
         case 'armor':
@@ -118,6 +131,6 @@ export function itemBenefit(player, item) {
     }
 }
 
-function clamp(v, min, max) {
+function clamp(v: number, min: number, max: number) {
     return v < min ? min : v > max ? max : v
 }

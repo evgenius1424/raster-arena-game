@@ -1,7 +1,14 @@
 import { WeaponId } from '../core/weaponId'
 import { PhysicsConstants } from './physics'
+import type { Item, ItemType } from './map'
 
-export const ITEM_DEFS = {
+export type ItemDef =
+    | { kind: 'health'; amount: number; max: number }
+    | { kind: 'armor'; amount: number }
+    | { kind: 'boost' }
+    | { kind: 'weapon'; weaponId: number }
+
+export const ITEM_DEFS: Record<ItemType, ItemDef> = {
     health5: { kind: 'health', amount: 5, max: PhysicsConstants.MAX_HEALTH },
     health25: { kind: 'health', amount: 25, max: PhysicsConstants.MAX_HEALTH },
     health50: { kind: 'health', amount: 50, max: PhysicsConstants.MAX_HEALTH },
@@ -19,7 +26,7 @@ export const ITEM_DEFS = {
     weapon_bfg: { kind: 'weapon', weaponId: WeaponId.BFG },
 }
 
-export function itemPosition(item) {
+export function itemPosition(item: Pick<Item, 'col' | 'row'>) {
     return {
         x: item.col * PhysicsConstants.TILE_W + PhysicsConstants.TILE_W / 2,
         y: item.row * PhysicsConstants.TILE_H + PhysicsConstants.TILE_H / 2,

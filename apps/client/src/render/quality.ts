@@ -1,4 +1,22 @@
-export const PROFILES = {
+export interface FxFlags {
+    ragdoll: boolean
+    props: boolean
+    decals: boolean
+    lights: boolean
+    smoke: boolean
+    rain: boolean
+    shadows: boolean | 'simple'
+}
+
+export type QualityProfile = 'low' | 'high' | 'ultra'
+
+interface Quality {
+    maxLights: number
+    maxParticles: number
+    fx: FxFlags
+}
+
+export const PROFILES: Record<QualityProfile, Quality> = {
     low: {
         maxLights: 6,
         maxParticles: 750,
@@ -45,25 +63,26 @@ const STORAGE_KEY = 'dev.quality'
 const search = globalThis.location?.search ?? ''
 const overrides = parseFx(new URLSearchParams(search).get('fx'))
 
-export const quality = { profile: '', maxLights: 0, maxParticles: 0, fx: {} }
+export const quality = resolveQuality(
+    readProfile(search, globalThis.localStorage?.getItem(STORAGE_KEY)),
+    overrides,
+)
 
-apply(readProfile(search, globalThis.localStorage?.getItem(STORAGE_KEY)))
-
-export function setQuality(profile) {
-    if (!Object.hasOwn(PROFILES, profile)) return
+export function setQuality(profile: string) {
+    if (!isProfile(profile)) return
     apply(profile)
     globalThis.localStorage?.setItem(STORAGE_KEY, profile)
 }
 
 // A bench run ignores the saved choice, so the URL alone says what was measured.
-export function readProfile(search, stored) {
+export function readProfile(search: string, stored: string | null | undefined) {
     const params = new URLSearchParams(search)
     const wanted = params.get('quality') ?? (params.has('bench') ? null : stored)
-    return Object.hasOwn(PROFILES, wanted ?? '') ? wanted : DEFAULT_PROFILE
+    return wanted && isProfile(wanted) ? wanted : DEFAULT_PROFILE
 }
 
-export function parseFx(text) {
-    const flags = {}
+export function parseFx(text: string | null): Partial<FxFlags> {
+    const flags: Record<string, boolean> = {}
     for (const token of (text ?? '').split(',')) {
         const match = /^([+-]?)(\w+)$/.exec(token.trim())
         if (match) flags[match[2]] = match[1] !== '-'
@@ -71,7 +90,7 @@ export function parseFx(text) {
     return flags
 }
 
-export function resolveQuality(profile, flags = {}) {
+export function resolveQuality(profile: QualityProfile, flags: Partial<FxFlags> = {}) {
     const base = PROFILES[profile]
     return {
         profile,
@@ -81,6 +100,10 @@ export function resolveQuality(profile, flags = {}) {
     }
 }
 
-function apply(profile) {
+function apply(profile: QualityProfile) {
     Object.assign(quality, resolveQuality(profile, overrides))
+}
+
+function isProfile(name: string): name is QualityProfile {
+    return Object.hasOwn(PROFILES, name)
 }

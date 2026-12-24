@@ -36,10 +36,12 @@ void main() {
     finalColor = texture(uTexture, vUV) * old * uAlpha;
 }`
 
-let cover = null
+type Cover = ReturnType<typeof createCover> & { start?: number }
+
+let cover: Cover | null = null
 let latest = 0
 
-export async function wipe(change) {
+export async function wipe<T>(change: () => T | Promise<T>) {
     const id = ++latest
     setCover(createCover())
     try {
@@ -93,13 +95,13 @@ function createCover() {
     return { mesh: new Mesh({ geometry, shader }), texture, style, armed: false, shown: false }
 }
 
-function setCover(next) {
+function setCover(next: Cover | null) {
     if (cover) {
         const { mesh, texture } = cover
         const { geometry, shader } = mesh
         mesh.destroy()
         geometry.destroy()
-        shader.destroy()
+        shader?.destroy()
         texture.destroy(true)
     }
     cover = next

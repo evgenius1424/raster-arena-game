@@ -3,14 +3,46 @@ import { fxGlow, fxSmoke } from './app'
 import { now as clockNow } from './clock'
 import { quality } from './quality'
 import { visualRandom } from './random'
+import type { Point } from '../themes/types'
 
-export const FX = { strip: null, glow: null, puff: null, spark: null, ring: null, paper: null }
 export const fxStats = { emitted: 0, dropped: 0 }
 
 const TEX_SIZE = { glow: 128, puff: 96, spark: 64, ring: 128, paper: 16 }
-const particles = [],
-    spare = []
-const pools = { glow: [], smoke: [] }
+
+type ParticleTexture = keyof typeof TEX_SIZE
+type ParticleLayer = 'glow' | 'smoke'
+type Painter = (ctx: CanvasRenderingContext2D, width: number, height: number) => void
+type SpritePool = PIXI.Sprite[] & { cursor: number }
+
+export interface ParticleSpec extends Point {
+    tex?: ParticleTexture
+    layer?: ParticleLayer
+    add?: boolean
+    low?: boolean
+    vx?: number
+    vy?: number
+    gravity?: number
+    drag?: number
+    life?: number
+    delay?: number
+    expansion?: number
+    size0?: number
+    size1?: number
+    alpha?: number
+    fadeIn?: number
+    color?: number
+    rotation?: number
+    spin?: number
+    stretch?: number
+}
+
+type Particle = Required<Omit<ParticleSpec, 'add' | 'low'>> & { age: number }
+
+export const FX = {} as Record<ParticleTexture | 'strip', PIXI.Texture>
+
+const particles: Particle[] = [],
+    spare: Particle[] = []
+const pools = { glow: createPool(), smoke: createPool() }
 const LAYERS = { glow: () => fxGlow, smoke: () => fxSmoke }
 let lastTime = 0
 
@@ -23,7 +55,7 @@ export function initFxTextures() {
     FX.ring = texture(TEX_SIZE.ring, TEX_SIZE.ring, drawRing)
 }
 
-export function emit(p) {
+export function emit(p: ParticleSpec) {
     const layer = p.layer ?? (p.add === false ? 'smoke' : 'glow')
     if (layer === 'smoke' && !quality.fx.smoke) return
     const cap = quality.maxParticles
@@ -32,7 +64,7 @@ export function emit(p) {
         return
     }
     fxStats.emitted++
-    const record = spare.pop() ?? {}
+    const record = spare.pop() ?? ({} as Particle)
     record.tex = p.tex ?? 'glow'
     record.layer = layer
     record.x = p.x
@@ -56,7 +88,7 @@ export function emit(p) {
     particles.push(record)
 }
 
-export function burst(count, make) {
+export function burst(count: number, make: (index: number) => ParticleSpec) {
     for (let i = 0; i < count; i++) emit(make(i))
 }
 
@@ -95,11 +127,11 @@ export function particleCount() {
     return particles.length
 }
 
-export function rand(min, max) {
+export function rand(min: number, max: number) {
     return min + visualRandom() * (max - min)
 }
 
-function draw(p) {
+function draw(p: Particle) {
     const t = p.age / p.life
     const sprite = take(pools[p.layer], LAYERS[p.layer](), p.layer !== 'smoke')
     const tex = FX[p.tex]
@@ -121,7 +153,11 @@ function draw(p) {
     }
 }
 
-function take(pool, layer, additive) {
+function createPool(): SpritePool {
+    return Object.assign([], { cursor: 0 })
+}
+
+function take(pool: SpritePool, layer: PIXI.Container, additive: boolean) {
     const index = pool.cursor++
     if (index < pool.length) {
         const sprite = pool[index]
@@ -136,25 +172,25 @@ function take(pool, layer, additive) {
     return s
 }
 
-function hideTail(pool) {
+function hideTail(pool: SpritePool) {
     for (let i = pool.cursor; i < pool.length && pool[i].visible; i++) pool[i].visible = false
 }
 
-function easeOut(t) {
+function easeOut(t: number) {
     return 1 - (1 - t) * (1 - t)
 }
 
-function texture(w, h, paint) {
+function texture(w: number, h: number, paint: Painter) {
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
-    paint(canvas.getContext('2d'), w, h)
+    paint(canvas.getContext('2d')!, w, h)
     const tex = PIXI.Texture.from(canvas)
     tex.source.scaleMode = 'linear'
     return tex
 }
 
-function drawGlow(ctx, w) {
+function drawGlow(ctx: CanvasRenderingContext2D, w: number) {
     const c = w / 2
     const g = ctx.createRadialGradient(c, c, 0, c, c, c)
     g.addColorStop(0, 'rgba(255,255,255,1)')
@@ -166,7 +202,7 @@ function drawGlow(ctx, w) {
     ctx.fillRect(0, 0, w, w)
 }
 
-function drawPuff(ctx, w) {
+function drawPuff(ctx: CanvasRenderingContext2D, w: number) {
     const c = w / 2
     for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2
@@ -182,7 +218,7 @@ function drawPuff(ctx, w) {
     }
 }
 
-function drawSpark(ctx, w, h) {
+function drawSpark(ctx: CanvasRenderingContext2D, w: number, h: number) {
     const g = ctx.createLinearGradient(0, 0, w, 0)
     g.addColorStop(0, 'rgba(255,255,255,0)')
     g.addColorStop(0.7, 'rgba(255,255,255,0.8)')
@@ -193,12 +229,12 @@ function drawSpark(ctx, w, h) {
     ctx.fill()
 }
 
-function drawPaper(ctx, w, h) {
+function drawPaper(ctx: CanvasRenderingContext2D, w: number, h: number) {
     ctx.fillStyle = 'white'
     ctx.fillRect(1, 1, w - 2, h - 2)
 }
 
-function drawRing(ctx, w) {
+function drawRing(ctx: CanvasRenderingContext2D, w: number) {
     const c = w / 2
     const g = ctx.createRadialGradient(c, c, c * 0.55, c, c, c)
     g.addColorStop(0, 'rgba(255,255,255,0)')
@@ -208,7 +244,7 @@ function drawRing(ctx, w) {
     ctx.fillRect(0, 0, w, w)
 }
 
-function drawStrip(ctx, w, h) {
+function drawStrip(ctx: CanvasRenderingContext2D, w: number, h: number) {
     const g = ctx.createLinearGradient(0, 0, w, 0)
     g.addColorStop(0, 'rgba(255,255,255,0)')
     g.addColorStop(1, 'white')

@@ -1,16 +1,22 @@
-import { Bot } from './bot'
+import { Bot, type BotOptions } from './bot'
 import { DEFAULT_LEVEL, botName } from './levels'
 import { Match } from '../game/match'
 import { Render } from '../render'
+import type { Player } from '../game/player'
 
-const state = { bots: [], players: [], level: DEFAULT_LEVEL, spawned: 0 }
+const state = {
+    bots: [] as Bot[],
+    players: [] as Player[],
+    level: DEFAULT_LEVEL,
+    spawned: 0,
+}
 
 export const BotManager = {
-    init(localPlayer) {
+    init(localPlayer: Player) {
         state.players = [localPlayer]
     },
 
-    spawnBot(options = {}) {
+    spawnBot(options: BotOptions = {}) {
         const bot = new Bot({ level: state.level, ...options })
         bot.nameIndex = state.spawned++
         state.bots.push(bot)
@@ -19,7 +25,7 @@ export const BotManager = {
         return bot
     },
 
-    setLevel(level) {
+    setLevel(level: string) {
         state.level = level
         for (const bot of state.bots) {
             bot.setLevel(level)
@@ -27,7 +33,7 @@ export const BotManager = {
         }
     },
 
-    removeBot(bot) {
+    removeBot(bot: Bot) {
         Render.cleanupBotSprite(bot.player.id)
         Match.unregister(bot.player)
         state.bots = state.bots.filter((b) => b !== bot)
@@ -49,7 +55,7 @@ export const BotManager = {
     getBots: () => state.bots,
     getAllPlayers: () => state.players,
 
-    notifyDamage(victim, attacker) {
+    notifyDamage(victim: Player, attacker: Player | null) {
         if (!attacker || attacker === victim) return
         state.bots.find((bot) => bot.player === victim)?.onDamaged(attacker)
     },

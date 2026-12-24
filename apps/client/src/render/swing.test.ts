@@ -2,16 +2,17 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { push, swing } from './swing'
+import type { Design } from '../themes/props'
 import { placeProps } from '../themes/props'
 
 const grid = { tileW: 32, tileH: 16, solid: () => false }
 const prop = () => ({ angle: 0, speed: 0, x: 100, y: 16, length: 28, weight: 0.85 })
 
 test('ten blasts stay bounded and settle at either frame rate', () => {
-    function run(hz) {
+    function run(hz: number) {
         const p = prop()
         for (let n = 0; n < 10; n++) push(p, grid, 66, 35, 110, 1)
-        let sample
+        let sample = 0
         for (let i = 1; i <= 1.5 * hz; i++) {
             swing(p, 1 / hz)
             assert.ok(Math.abs(p.angle) <= (35 * Math.PI) / 180)
@@ -40,13 +41,14 @@ for (const name of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook',
             ...grid,
             cols: rows[0].length,
             rows: rows.length,
-            solid: (c, r) => '012'.includes(rows[r]?.[c] ?? '0'),
-            reserved: (c, r) => !'012 '.includes(rows[r]?.[c] ?? ' '),
+            solid: (c: number, r: number) => '012'.includes(rows[r]?.[c] ?? '0'),
+            team: () => null,
+            reserved: (c: number, r: number) => !'012 '.includes(rows[r]?.[c] ?? ' '),
         }
         const designs = [62, 16, 40, 28, 16, 16].map((width) => ({
             width,
             length: width === 16 ? 35 : 24,
-        }))
+        })) as Design[]
         const sites = placeProps(map, 17, [], designs)
         assert.deepEqual(sites, placeProps(map, 17, [], designs))
         assert.ok(sites.length >= 4)

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { loadBundle } from './load.mjs'
+import { loadBundle } from './load.ts'
 
 const [ticks = '6000', seeds = '6', maps = 'crucible,spire,bornagain'] = process.argv.slice(2)
-const lab = await loadBundle('arena.js')
+const lab = await loadBundle<typeof import('./arena')>('arena.ts')
 const levels = lab.LEVELS.map(({ id }) => id)
 const mapTexts = maps
     .split(',')
@@ -13,8 +13,15 @@ console.table(
     levels.slice(1).map((level, i) => ({ level, below: levels[i], ...against(level, levels[i]) })),
 )
 
-function against(level, rival) {
-    const total = { frags: 0, deaths: 0, shots: 0, hits: 0 }
+interface Total {
+    frags: number
+    deaths: number
+    shots: number
+    hits: number
+}
+
+function against(level: string, rival: string) {
+    const total: Total = { frags: 0, deaths: 0, shots: 0, hits: 0 }
     for (const mapText of mapTexts) {
         for (let seed = 1; seed <= Number(seeds); seed++) duel(mapText, seed, [level, rival], total)
     }
@@ -28,7 +35,7 @@ function against(level, rival) {
     }
 }
 
-function duel(mapText, seed, pair, total) {
+function duel(mapText: string, seed: number, pair: string[], total: Total) {
     const arena = lab.createArena({ mapText, seed })
     const order = seed % 2 ? pair : [...pair].reverse()
     const bots = order.map((level) => arena.addBot({ level }))
@@ -37,7 +44,7 @@ function duel(mapText, seed, pair, total) {
     const id = bot.player.id
     total.frags += arena.kills.filter((k) => k.attacker === id && k.victim !== id).length
     total.deaths += arena.kills.filter((k) => k.victim === id && k.attacker !== id).length
-    const { shots, hits } = arena.sim.matchState().players.find((p) => p.id === id)
+    const { shots, hits } = arena.sim.matchState().players.find((p) => p.id === id)!
     total.shots += shots
     total.hits += hits
 }

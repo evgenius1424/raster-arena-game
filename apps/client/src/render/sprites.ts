@@ -1,13 +1,18 @@
 import { getRenderPosition } from './camera'
 import { entities, ragdolls } from './app'
-import { createRig, destroyRig, updateRig } from './rig'
+import { createRig, destroyRig, updateRig, type Rig } from './rig'
 import { attachShadow, removeShadow, hideShadow, updateShadow } from './shadows'
+import type { Player } from '../game/player'
 
-const local = { rig: null }
-const remoteRigs = new Map()
+export interface Remote {
+    player: Player
+}
+
+const local: { rig: Rig | null } = { rig: null }
+const remoteRigs = new Map<number, Rig>()
 let frame = 0
 
-export function initPlayerSprites(player) {
+export function initPlayerSprites(player: Player) {
     if (local.rig) release(local.rig)
     local.rig = createRig(player.skin, player.look)
     attachShadow(local.rig)
@@ -18,7 +23,7 @@ export function refreshRigs() {
     for (const rig of [local.rig, ...remoteRigs.values()]) if (rig) rig.density = 0
 }
 
-export function updatePlayerSprite(player) {
+export function updatePlayerSprite(player: Player) {
     if (!local.rig) return
     if (!wears(local.rig, player)) {
         initPlayerSprites(player)
@@ -28,7 +33,7 @@ export function updatePlayerSprite(player) {
     layer(local.rig, player)
 }
 
-export function updateBotSprites(bots) {
+export function updateBotSprites(bots: Remote[]) {
     frame++
     for (const bot of bots) {
         if (!bot) continue
@@ -54,23 +59,23 @@ export function updateBotSprites(bots) {
     }
 }
 
-export function cleanupBotSprite(playerId) {
+export function cleanupBotSprite(playerId: number) {
     const rig = remoteRigs.get(playerId)
     if (!rig) return
     release(rig)
     remoteRigs.delete(playerId)
 }
 
-function wears(rig, player) {
+function wears(rig: Rig, player: Player) {
     return rig.skinId === player.skin && rig.look === player.look
 }
 
-function release(rig) {
+function release(rig: Rig) {
     removeShadow(rig)
     destroyRig(rig)
 }
 
-function layer(rig, player) {
+function layer(rig: Rig, player: Player) {
     const target = player.dead ? ragdolls : entities
     if (rig.root.parent !== target) target.addChild(rig.root)
     updateShadow(rig)

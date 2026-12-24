@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js'
 import { getView } from '../render/camera'
 import { createRig, updateRig } from '../render/rig'
 import { advanceLabTime } from './time'
+import type { Player } from '../game/player'
 
 const W = 360
 const H = 96
@@ -105,7 +106,7 @@ export async function mountCharacters(host: HTMLElement) {
                 spawnProtection: 0,
                 skin: p.skin ?? 'b',
                 isOnGround: () => !p.air,
-            }
+            } as unknown as Player
             updateRig(a.rig, player, {
                 x: a.x + player.velocityX * t * 50,
                 y: GROUND + (p.air ? -6 : 0),

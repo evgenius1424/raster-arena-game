@@ -1,4 +1,5 @@
 import { surfaces } from '../themes/grid'
+import type { LightStyle, Point, SolidGrid } from '../themes/types'
 
 export const MAX_REFLECTION = 0.38
 export const RAYS = 48
@@ -7,8 +8,42 @@ const RAY_STEP = 4
 const WALL_SPILL = 5
 const MUZZLE_BACKOFF = 16
 
-export function createLights(grid, capacity) {
-    const faces = []
+export interface LightFace extends Point {
+    nx: number
+    ny: number
+    length: number
+    depth: number
+    sum: number
+    r: number
+    g: number
+    b: number
+    color: number
+    alpha: number
+}
+
+export interface LightSlot extends Point {
+    power: number
+    owner: number | null
+    color: number
+    style: LightStyle
+    start: number
+    last: number
+    importance: number
+}
+
+export interface LightPool<
+    Slot extends LightSlot = LightSlot,
+    Face extends LightFace = LightFace,
+> extends Point {
+    grid: SolidGrid
+    faces: Face[]
+    slots: Slot[]
+    cap: number
+    time: number
+}
+
+export function createLights(grid: SolidGrid, capacity: number): LightPool {
+    const faces: LightFace[] = []
     const { tileW: w, tileH: h } = grid
     const { floors, ceilings, walls } = surfaces(grid)
     for (const run of floors.concat(ceilings)) {
@@ -23,7 +58,7 @@ export function createLights(grid, capacity) {
     return {
         grid,
         faces,
-        slots: Array.from({ length: capacity }, () => ({ power: 0, owner: null })),
+        slots: Array.from({ length: capacity }, () => ({ power: 0, owner: null }) as LightSlot),
         cap: capacity,
         x: 0,
         y: 0,
@@ -31,7 +66,7 @@ export function createLights(grid, capacity) {
     }
 }
 
-export function beginLights(pool, cap, x, y, time) {
+export function beginLights(pool: LightPool, cap: number, x: number, y: number, time: number) {
     pool.cap = cap
     pool.x = x
     pool.y = y
@@ -42,9 +77,18 @@ export function beginLights(pool, cap, x, y, time) {
     }
 }
 
-export function castLight(pool, x, y, color, style, time, importance, owner = null) {
+export function castLight<Slot extends LightSlot>(
+    pool: LightPool<Slot>,
+    x: number,
+    y: number,
+    color: number,
+    style: LightStyle,
+    time: number,
+    importance: number,
+    owner: number | null = null,
+) {
     const score = priority(pool, x, y, style.power, importance)
-    let target
+    let target: Slot | undefined
     let lowest = Infinity
     for (let i = 0; i < pool.cap; i++) {
         const s = pool.slots[i]
@@ -76,7 +120,7 @@ export function castLight(pool, x, y, color, style, time, importance, owner = nu
     return target
 }
 
-export function illuminate(pool, time) {
+export function illuminate(pool: LightPool, time: number) {
     const release = (Math.max(0, time - pool.time) * MAX_REFLECTION) / RELEASE_MS
     pool.time = time
     const faces = pool.faces
@@ -112,7 +156,14 @@ export function illuminate(pool, time) {
 }
 
 // Fills a fan around the source: a centre, then one point per ray where it meets a wall.
-export function lightShape(grid, x, y, radius, positions, uvs) {
+export function lightShape(
+    grid: SolidGrid,
+    x: number,
+    y: number,
+    radius: number,
+    positions: Float32Array,
+    uvs: Float32Array,
+) {
     uvs[0] = uvs[1] = 0.5
     for (let i = 0; i < RAYS; i++) {
         const angle = (i / RAYS) * Math.PI * 2
@@ -130,7 +181,7 @@ export function lightShape(grid, x, y, radius, positions, uvs) {
 }
 
 // A player pressed against a wall holds the barrel tip inside it.
-export function muzzleBackoff(grid, x, y, angle) {
+export function muzzleBackoff(grid: SolidGrid, x: number, y: number, angle: number) {
     let back = 0
     while (
         back < MUZZLE_BACKOFF &&
@@ -140,7 +191,7 @@ export function muzzleBackoff(grid, x, y, angle) {
     return back
 }
 
-export function visible(grid, x, y, tx, ty) {
+export function visible(grid: SolidGrid, x: number, y: number, tx: number, ty: number) {
     const { tileW: w, tileH: h } = grid
     let c = Math.floor(x / w),
         r = Math.floor(y / h)
@@ -165,11 +216,18 @@ export function visible(grid, x, y, tx, ty) {
     }
 }
 
-function solidAt(grid, x, y) {
+function solidAt(grid: SolidGrid, x: number, y: number) {
     return grid.solid(Math.floor(x / grid.tileW), Math.floor(y / grid.tileH))
 }
 
-function face(x, y, nx, ny, length, depth) {
+function face(
+    x: number,
+    y: number,
+    nx: number,
+    ny: number,
+    length: number,
+    depth: number,
+): LightFace {
     return {
         x,
         y,
@@ -186,7 +244,7 @@ function face(x, y, nx, ny, length, depth) {
     }
 }
 
-function priority(pool, x, y, power, importance) {
+function priority(pool: LightPool, x: number, y: number, power: number, importance: number) {
     const { grid } = pool
     const onScreen = x >= 0 && y >= 0 && x < grid.cols * grid.tileW && y < grid.rows * grid.tileH
     const dx = x - pool.x,
@@ -194,7 +252,7 @@ function priority(pool, x, y, power, importance) {
     return (power * importance * (onScreen ? 1 : 0.1)) / (1 + (dx * dx + dy * dy) / 90000)
 }
 
-function envelope(s, time) {
+function envelope(s: LightSlot, time: number) {
     const { attack, decay, power } = s.style
     const age = time - s.start
     if (attack && age < attack) return power * (0.6 + (0.4 * age) / attack)

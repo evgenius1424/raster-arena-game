@@ -1,6 +1,22 @@
+import type { Point, SolidTiles } from '../themes/types'
+
+export interface Pendulum extends Point {
+    length: number
+    weight: number
+    angle: number
+    speed: number
+}
+
 const LIMIT = (35 * Math.PI) / 180
 
-export function push(p, grid, x, y, radius, strength) {
+export function push(
+    p: Pendulum,
+    grid: SolidTiles,
+    x: number,
+    y: number,
+    radius: number,
+    strength: number,
+) {
     const dx = p.x - x,
         dy = p.y + p.length * 0.75 - y
     const distance = Math.hypot(dx, dy)
@@ -11,7 +27,7 @@ export function push(p, grid, x, y, radius, strength) {
     p.speed = Math.max(-max, Math.min(max, p.speed))
 }
 
-export function swing(p, dt) {
+export function swing(p: Pendulum, dt: number) {
     const phase = (dt * 11) / Math.sqrt(p.weight)
     const c = Math.cos(phase),
         s = Math.sin(phase),
@@ -22,7 +38,7 @@ export function swing(p, dt) {
     if (Math.abs(p.angle) + Math.abs(p.speed) < 0.0015) p.angle = p.speed = 0
 }
 
-export function blocked(grid, x, y, dx, dy) {
+export function blocked(grid: SolidTiles, x: number, y: number, dx: number, dy: number) {
     const vx = dx / grid.tileW,
         vy = dy / grid.tileH
     x /= grid.tileW
@@ -31,8 +47,8 @@ export function blocked(grid, x, y, dx, dy) {
         row = Math.floor(y)
     const sx = Math.sign(vx),
         sy = Math.sign(vy)
-    let tx = vx ? (col + (sx > 0) - x) / vx : Infinity
-    let ty = vy ? (row + (sy > 0) - y) / vy : Infinity
+    let tx = vx ? (col + (sx > 0 ? 1 : 0) - x) / vx : Infinity
+    let ty = vy ? (row + (sy > 0 ? 1 : 0) - y) / vy : Infinity
     while (Math.min(tx, ty) < 1) {
         if (tx < ty) {
             col += sx

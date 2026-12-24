@@ -1,7 +1,8 @@
-import { NetworkClient } from './client'
-import { createInputSender } from './inputSender'
+import { NetworkClient, type ConnectOptions, type Predictor } from './client'
+import { createInputSender, type InputSender } from './inputSender'
 import { encodeReady } from './protocol'
 import { Player } from '../game/player'
+import type { MatchSnapshot } from '../game/match'
 import { Physics } from '../game/physics'
 import { applyInput } from '../game/input'
 import { Bot } from '../bot/bot'
@@ -12,12 +13,29 @@ export const MAX_ONLINE_BOTS = 6
 
 const MAX_CATCHUP = 3
 
-export function isBotName(name) {
-    return typeof name === 'string' && name.endsWith(BOT_TAG)
+export type BotPeers = ReturnType<typeof createBotPeers>
+
+interface BotPeer {
+    player: Player
+    bot: Bot
+    client: NetworkClient
+    nameIndex: number
+    sender: InputSender
+    lastTick: number | null
 }
 
-export function createBotPeers({ openLink, predict, level }) {
-    const peers = []
+interface BotPeerOptions {
+    openLink(): Promise<Omit<ConnectOptions, 'username'>>
+    predict: Predictor
+    level(): string
+}
+
+export function isBotName(name: string) {
+    return name.endsWith(BOT_TAG)
+}
+
+export function createBotPeers({ openLink, predict, level }: BotPeerOptions) {
+    const peers: BotPeer[] = []
     let added = 0
 
     async function add() {
@@ -25,7 +43,7 @@ export function createBotPeers({ openLink, predict, level }) {
         const bot = new Bot({ level: level(), player })
         const client = new NetworkClient()
         const nameIndex = added++
-        const peer = {
+        const peer: BotPeer = {
             player,
             bot,
             client,
@@ -47,7 +65,7 @@ export function createBotPeers({ openLink, predict, level }) {
         }
     }
 
-    function remove(peer) {
+    function remove(peer: BotPeer) {
         const index = peers.indexOf(peer)
         if (index < 0) return
         peers.splice(index, 1)
@@ -61,11 +79,11 @@ export function createBotPeers({ openLink, predict, level }) {
         }
     }
 
-    function step(timestamp, ticks) {
+    function step(timestamp: number, ticks: number) {
         const tick = Math.floor(timestamp / Physics.getTickMs())
         for (const peer of peers) {
             if (!peer.client.isActive()) continue
-            stepPeer(peer, timestamp, tick, ticks)
+            stepPeer(peer, tick, ticks)
         }
     }
 
@@ -89,11 +107,11 @@ export function createBotPeers({ openLink, predict, level }) {
     }
 }
 
-function peerName({ bot, nameIndex }) {
+function peerName({ bot, nameIndex }: BotPeer) {
     return `${botName(bot.level, nameIndex)}${BOT_TAG}`
 }
 
-function stepPeer(peer, timestamp, tick, ticks) {
+function stepPeer(peer: BotPeer, tick: number, ticks: number) {
     const { client, player, bot, sender } = peer
     client.flushSnapshots()
     const others = client.getRemotePlayers()
@@ -111,8 +129,8 @@ function stepPeer(peer, timestamp, tick, ticks) {
     client.updateInterpolation()
 }
 
-function voteReady(peer, json) {
-    let state
+function voteReady(peer: BotPeer, json: string) {
+    let state: Partial<MatchSnapshot>
     try {
         state = JSON.parse(json)
     } catch {
