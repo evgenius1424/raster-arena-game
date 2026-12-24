@@ -10,6 +10,7 @@ import {
 } from '../game/physics'
 import { Projectiles } from '../game/projectiles'
 import { aimPitch, clearInputFrame, KeyBit, nextFacing } from '../game/input'
+import { hypot } from '../core/math'
 import { createRandom, type Rng } from '../core/random'
 import { DEFAULT_LEVEL } from './levels'
 import { resolveParams, type BotParams } from './params'
@@ -36,6 +37,7 @@ import {
 } from './brain'
 import {
     CONTINUOUS_WEAPONS,
+    EYE_OFFSET,
     WEAPON_PROFILE,
     aimPoint,
     mostValuableWeapon,
@@ -231,11 +233,13 @@ export class Bot {
         const view = this.perception.observe(this.reaction)
         const team = Match.teamOf(player.id)
         const { enemies } = this
-        enemies.length = 0
-        for (const e of view) {
+        let count = 0
+        for (let i = 0; i < view.length; i++) {
+            const e = view[i]
             if (e.dead || e.protected) continue
-            if (team === 0 || Match.teamOf(e.id) !== team) enemies.push(e)
+            if (team === 0 || Match.teamOf(e.id) !== team) enemies[count++] = e
         }
+        enemies.length = count
         const target = this.pickTarget(enemies)
 
         this.updateFight(target)
@@ -355,7 +359,7 @@ export class Bot {
             if (edge.cost > JUKE_MAX_COST || this.penalty(edge) > 0) continue
             const to = graph.nodes[edge.to]
             if (to.lava) continue
-            if (target && this.canSee(target) && !lineClear(to.x, to.y - 10, target.x, target.y, 8))
+            if (target && this.canSee(target) && !lineClear(to, EYE_OFFSET, target, 8))
                 continue
             const air = edge.kind === EdgeKind.AIR
             const weight = air ? p.jukeJumpChance : 1 - p.jukeJumpChance
@@ -444,13 +448,13 @@ export class Bot {
         input.pitchDelta = delta
 
         const inFront = facingLeft ? aim.x <= origin.x + 4 : aim.x >= origin.x - 4
-        const distance = Math.hypot(aim.x - origin.x, aim.y - origin.y)
+        const distance = hypot(aim.x - origin.x, aim.y - origin.y)
         const nextPitch = clamp(pitch + delta, -Math.PI / 2, Math.PI / 2)
         const angle = facingLeft ? Math.PI - nextPitch : nextPitch
         const reachable =
             aim.lob ||
             PhysicsConstants.getSplashRadius(weapon) > 0 ||
-            lineClear(origin.x, origin.y, target.x, target.y, 10)
+            lineClear(origin, 0, target, 10)
         const open =
             inFront &&
             reachable &&
@@ -520,7 +524,7 @@ export class Bot {
             return
         }
         if (!target) return
-        const distance = Math.hypot(target.x - player.x, target.y - player.y)
+        const distance = hypot(target.x - player.x, target.y - player.y)
         const weapon = mostValuableWeapon(player, distance, target)
         if (weapon === player.currentWeapon) return
         const value = weaponValue(player, weapon, distance, target)
@@ -605,24 +609,27 @@ export class Bot {
     observedThreats() {
         const { threats, threatPool } = this
         const horizon = this.params.dodgeHorizon
-        threats.length = 0
-        for (const proj of Projectiles.getAll()) {
+        const projectiles = Projectiles.getAll()
+        let count = 0
+        for (let i = 0; i < projectiles.length; i++) {
+            const proj = projectiles[i]
             if (!proj.active || proj.ownerId === this.player.id) continue
             if (proj.age < this.reaction) continue
             if (this.evadedProjectiles.has(proj.id)) continue
             const dx = this.player.x - proj.x
             const dy = this.player.y - proj.y
             if (dx * proj.velocityX + dy * proj.velocityY <= 0 && proj.type !== 'grenade') continue
-            if (Math.hypot(dx, dy) > 420) continue
-            const threat = (threatPool[threats.length] ??= {
+            if (hypot(dx, dy) > 420) continue
+            const threat = (threatPool[count] ??= {
                 id: 0,
                 path: new Float32Array(horizon * FORECAST_STRIDE),
                 ticks: 0,
             })
             threat.id = proj.id
             threat.ticks = predictProjectile(proj, horizon, threat.path)
-            threats.push(threat)
+            threats[count++] = threat
         }
+        threats.length = count
         return threats
     }
 
@@ -634,8 +641,9 @@ export class Bot {
         const player = this.player
         let best: Sighting | null = null
         let bestScore = -Infinity
-        for (const enemy of enemies) {
-            const dist = Math.hypot(enemy.x - player.x, enemy.y - player.y)
+        for (let i = 0; i < enemies.length; i++) {
+            const enemy = enemies[i]
+            const dist = hypot(enemy.x - player.x, enemy.y - player.y)
             let score = -dist / 100
             if (enemy.id === this.targetId) score += 1.5
             if (this.canSee(enemy)) score += 2
@@ -650,7 +658,7 @@ export class Bot {
 
     updateFight(target: Sighting | null) {
         if (target) {
-            const distance = Math.hypot(target.x - this.player.x, target.y - this.player.y)
+            const distance = hypot(target.x - this.player.x, target.y - this.player.y)
             const reach = WEAPON_PROFILE[this.player.currentWeapon].far * FIGHT_RANGE
             if (distance <= reach && this.canSee(target)) this.fightUntil = this.tick + FIGHT_LINGER
         } else {
@@ -660,7 +668,7 @@ export class Bot {
     }
 
     canSee(target: Point) {
-        return lineClear(this.player.x, this.player.y - 10, target.x, target.y, 8)
+        return lineClear(this.player, EYE_OFFSET, target, 8)
     }
 
     currentNode(graph: NavGraph) {
@@ -755,7 +763,8 @@ function endsInLava(out: Float32Array, horizon: number) {
 
 function threatClearance(out: Float32Array, horizon: number, threats: Threat[]) {
     let clearance = Infinity
-    for (const threat of threats) {
+    for (let i = 0; i < threats.length; i++) {
+        const threat = threats[i]
         const n = Math.min(threat.ticks, horizon)
         for (let t = 0; t < n; t++) {
             const bx = out[t * ROLLOUT_STRIDE]
@@ -763,7 +772,7 @@ function threatClearance(out: Float32Array, horizon: number, threats: Threat[]) 
             const px = threat.path[t * FORECAST_STRIDE]
             const py = threat.path[t * FORECAST_STRIDE + 1]
             const exploded = threat.path[t * FORECAST_STRIDE + 2] === 1
-            const d = Math.hypot(bx - px, by - py)
+            const d = hypot(bx - px, by - py)
             const margin = exploded ? d - DANGER_SPLASH + DANGER_DIRECT : d
             if (margin < clearance) clearance = margin
             if (exploded) break

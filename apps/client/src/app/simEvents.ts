@@ -1,3 +1,4 @@
+import { hypot } from '../core/math'
 import { Sound } from '../audio/sound'
 import { WeaponId } from '../core/weaponId'
 import { itemPosition } from '../game/items'
@@ -110,7 +111,7 @@ export function createSimEvents({ getPlayers, localPlayer, onDamage = () => {} }
         const at = itemPosition(item)
         if (item.active) return Sound.itemRespawn(item.type, at)
         const near =
-            Math.hypot(localPlayer.x - at.x, localPlayer.y - at.y) <=
+            hypot(localPlayer.x - at.x, localPlayer.y - at.y) <=
             PhysicsConstants.PICKUP_RADIUS * 1.5
         Sound.pickup(item.type, at, near ? localPlayer : null)
     }
@@ -127,7 +128,7 @@ function isStruck(player: Player, { x, y }: Point) {
 function isMeleeHit(attacker: Player, target: Player) {
     return (
         attacker.currentWeapon === WeaponId.GAUNTLET &&
-        Math.hypot(attacker.x - target.x, attacker.y - target.y) < MELEE_HIT_DISTANCE
+        hypot(attacker.x - target.x, attacker.y - target.y) < MELEE_HIT_DISTANCE
     )
 }
 

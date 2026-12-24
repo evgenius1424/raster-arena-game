@@ -1,3 +1,4 @@
+import { hypot } from '../../core/math'
 import { Map, Tile } from '../../game/map'
 import { Physics, PhysicsConstants, ROLLOUT_STRIDE, type Rollout } from '../../game/physics'
 import { KeyBit } from '../../game/input'
@@ -337,7 +338,7 @@ export function nearestNode(graph: NavGraph, x: number, y: number, maxRows = 40)
                 const id = nodeIndex(graph, col + dc, row)
                 if (id < 0) continue
                 const node = graph.nodes[id]
-                const dist = Math.hypot(node.x - x, (node.y - y) * 1.5)
+                const dist = hypot(node.x - x, (node.y - y) * 1.5)
                 if (dist < bestDist) {
                     bestDist = dist
                     best = id
@@ -584,7 +585,7 @@ function teleportedAt(out: Float32Array, t: number) {
     const base = t * ROLLOUT_STRIDE
     const dx = out[base] - out[base - ROLLOUT_STRIDE]
     const dy = out[base + 1] - out[base + 1 - ROLLOUT_STRIDE]
-    return Math.hypot(dx, dy) > TELEPORT_DISTANCE
+    return hypot(dx, dy) > TELEPORT_DISTANCE
 }
 
 function besidePad({ col, row }: NavNode) {

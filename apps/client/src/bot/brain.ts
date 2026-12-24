@@ -1,7 +1,8 @@
+import { hypot } from '../core/math'
 import { Map, type Item } from '../game/map'
 import { PhysicsConstants } from '../game/physics'
 import { itemPosition, ITEM_DEFS } from '../game/items'
-import { WEAPON_PROFILE, lineClear } from './combat'
+import { EYE_OFFSET, WEAPON_PROFILE, lineClear } from './combat'
 import type { Bot } from './bot'
 import type { Sighting } from './perception'
 import type { NavGraph } from './nav/graph'
@@ -9,7 +10,6 @@ import type { Paths } from './nav/planner'
 import type { Player } from '../game/player'
 
 const HORIZON_TICKS = 900
-const EYE_OFFSET = -10
 const ITEM_REACH = 20
 
 export const Mode = Object.freeze({
@@ -50,7 +50,8 @@ export function scoreGoals(
     scores.fill(-Infinity)
     const hotspots = bot.dangerMap
 
-    for (const node of graph.nodes) {
+    for (let i = 0; i < graph.nodes.length; i++) {
+        const node = graph.nodes[i]
         if (node.lava) continue
         const travel = paths.dist[node.id]
         if (!Number.isFinite(travel) || travel > HORIZON_TICKS) continue
@@ -59,8 +60,8 @@ export function scoreGoals(
         if (target) {
             const dx = target.x - node.x
             const dy = target.y - node.y
-            const dist = Math.hypot(dx, dy)
-            const sight = lineClear(node.x, node.y + EYE_OFFSET, target.x, target.y, 8)
+            const dist = hypot(dx, dy)
+            const sight = lineClear(node, EYE_OFFSET, target, 8)
             if (mode === Mode.ENGAGE || mode === Mode.COLLECT) {
                 const rangeFit = Math.exp(
                     -(((dist - profile.ideal) / Math.max(80, profile.ideal)) ** 2),
@@ -132,7 +133,7 @@ function placeItems(graph: NavGraph, items: Item[]) {
         let best = -1
         let bestDist = ITEM_REACH
         for (const node of graph.nodes) {
-            const d = Math.hypot(node.x - pos.x, node.y - pos.y)
+            const d = hypot(node.x - pos.x, node.y - pos.y)
             if (d < bestDist) {
                 bestDist = d
                 best = node.id

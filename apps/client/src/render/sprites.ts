@@ -10,6 +10,8 @@ export interface Remote {
 
 const local: { rig: Rig | null } = { rig: null }
 const remoteRigs = new Map<number, Rig>()
+let shown = 0
+
 export const shownRigs: Rig[] = []
 
 export function initPlayerSprites(player: Player) {
@@ -21,10 +23,11 @@ export function refreshRigs() {
 }
 
 export function updateSprites(player: Player, bots: Remote[]) {
-    shownRigs.length = 0
+    shown = 0
     shadows.clear()
     updatePlayerSprite(player)
     updateBotSprites(bots)
+    shownRigs.length = shown
     shadows.upload()
 }
 
@@ -50,7 +53,7 @@ function updatePlayerSprite(player: Player) {
     }
     updateRig(local.rig, player, getRenderPosition(player))
     drawShadow(local.rig)
-    shownRigs.push(local.rig)
+    shownRigs[shown++] = local.rig
 }
 
 function updateBotSprites(bots: Remote[]) {
@@ -63,7 +66,7 @@ function updateBotSprites(bots: Remote[]) {
         }
         updateRig(rig, player, getRenderPosition(player))
         drawShadow(rig)
-        shownRigs.push(rig)
+        shownRigs[shown++] = rig
     }
 }
 

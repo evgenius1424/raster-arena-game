@@ -495,9 +495,9 @@ export function contactDust(
 }
 
 export function renderEffects(player: Player, bots: Remote[]) {
-    state.players.length = 0
-    state.players.push(player)
-    for (let i = 0; i < bots.length; i++) state.players.push(bots[i].player)
+    state.players.length = bots.length + 1
+    state.players[0] = player
+    for (let i = 0; i < bots.length; i++) state.players[i + 1] = bots[i].player
     state.focus = player && !player.dead ? player : null
     state.pellets = 0
     trails.clear()

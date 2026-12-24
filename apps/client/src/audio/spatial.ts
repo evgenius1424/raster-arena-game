@@ -42,14 +42,20 @@ const MIN_CUTOFF = 350
 
 export const CENTRED: Placement = { gain: 1, pan: 0, cutoff: 20000, wet: 0.06, distance: 0 }
 
+const spot = { x: 0.5, y: 0.5 }
+
 export function place(
     listener: Point,
-    source: Point,
+    from: Point,
     reach: number,
     grid: SoundGrid | null = null,
     field: PathField | null = null,
     out: Placement = { ...CENTRED },
 ): Placement {
+    // Sources are of many shapes. Read them once, because V8 boxes numbers read from mixed shapes.
+    const source = spot
+    source.x = from.x
+    source.y = from.y
     const dx = source.x - listener.x
     const dy = source.y - listener.y
     const direct = hypot(dx, dy) / UNIT

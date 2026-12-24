@@ -74,7 +74,7 @@ export function createTerrainWatch(terrain: Terrain, feet: number) {
     const cues: TerrainCue[] = []
     // The result is one shared list, valid until the next call.
     return (players: Player[], now: number) => {
-        cues.length = 0
+        if (cues.length) cues.length = 0
         for (let i = 0; i < players.length; i++) {
             const player = players[i]
             const last = seen.get(player.id)

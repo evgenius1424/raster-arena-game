@@ -223,9 +223,10 @@ function project(d: Ragdoll) {
     }
 }
 function shift(points: RagdollPoint[], x: number, y: number) {
-    for (const p of points) {
-        p.x += x
-        p.y += y
+    if (!x && !y) return
+    for (let i = 0; i < points.length; i++) {
+        points[i].x += x
+        points[i].y += y
     }
 }
 function collide(g: SolidTiles, p: RagdollPoint) {

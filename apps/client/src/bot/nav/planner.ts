@@ -47,7 +47,9 @@ export function shortestPaths(
         }
         if (u < 0) break
         done[u] = 1
-        for (const edgeId of graph.out[u]) {
+        const out = graph.out[u]
+        for (let i = 0; i < out.length; i++) {
+            const edgeId = out[i]
             const edge = graph.edges[edgeId]
             const trap = graph.trap?.[edge.to] && !graph.trap[source] ? TRAP_COST : 0
             const lava = graph.nodes[edge.to].lava ? LAVA_COST : 0

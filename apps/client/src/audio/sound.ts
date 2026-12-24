@@ -273,9 +273,9 @@ function frame(players: SoundPlayer[], projectiles: SoundProjectile[], tickMs: n
     state.lastFrame = now
     state.players = players
 
-    for (const player of players) trackPlayer(player, dt, tickMs, now)
+    for (let i = 0; i < players.length; i++) trackPlayer(players[i]!, dt, tickMs, now)
     dropUnseen(tracks, now)
-    for (const proj of projectiles) trackProjectile(proj, now)
+    for (let i = 0; i < projectiles.length; i++) trackProjectile(projectiles[i]!, now)
     dropUnseen(bounces, now)
 
     for (let i = state.shafts.length - 1; i >= 0; i--) {
@@ -412,7 +412,7 @@ function shaftOf(player: SoundPlayer) {
 }
 
 function byId<T extends { id: number }>(list: T[], id: number) {
-    for (const entry of list) if (entry.id === id) return entry
+    for (let i = 0; i < list.length; i++) if (list[i]!.id === id) return list[i]!
     return null
 }
 

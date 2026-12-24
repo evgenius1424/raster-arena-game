@@ -17,7 +17,8 @@ export class Perception {
 
     record(players: Player[], self: Player) {
         this.tick++
-        for (const player of players) {
+        for (let i = 0; i < players.length; i++) {
+            const player = players[i]
             if (player === self) continue
             const track = this.trackOf(player)
             const sighting = track.history[this.tick % HISTORY]
@@ -43,19 +44,21 @@ export class Perception {
     observe(delay: number) {
         const { seen, tracks } = this
         const lag = Math.max(0, Math.min(HISTORY - 1, delay | 0))
-        seen.length = 0
-        for (const track of tracks) {
-            const sighting = track.history[(this.tick - lag + HISTORY * 4) % HISTORY]
-            if (sighting.tick === this.tick - lag) seen.push(sighting)
+        let count = 0
+        for (let i = 0; i < tracks.length; i++) {
+            const sighting = tracks[i].history[(this.tick - lag + HISTORY * 4) % HISTORY]
+            if (sighting.tick === this.tick - lag) seen[count++] = sighting
         }
+        seen.length = count
         return seen
     }
 
     private trackOf(player: Player) {
-        for (const track of this.tracks) if (track.id === player.id) return track
+        const { tracks } = this
+        for (let i = 0; i < tracks.length; i++) if (tracks[i].id === player.id) return tracks[i]
         const history = Array.from({ length: HISTORY }, () => emptySighting(player))
         const track = { id: player.id, history, last: -1 }
-        this.tracks.push(track)
+        tracks.push(track)
         return track
     }
 }

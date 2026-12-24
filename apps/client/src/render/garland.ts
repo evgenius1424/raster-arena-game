@@ -1,3 +1,4 @@
+import { hypot } from '../core/math'
 import { Container, Sprite, type ColorSource } from 'pixi.js'
 import { garland } from './app'
 import { now } from './clock'
@@ -36,7 +37,7 @@ export function mountGarland(bulbs: Bulb[]) {
 export function blastGarland(x: number, y: number, radius: number) {
     if (!quality.fx.props) return
     for (const light of lights) {
-        const distance = Math.hypot(light.x - x, light.y - y)
+        const distance = hypot(light.x - x, light.y - y)
         if (distance > radius * 1.6) continue
         light.out = now()
         light.back = DARK_MS + (distance / radius) * RELIGHT_MS

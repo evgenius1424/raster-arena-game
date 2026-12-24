@@ -388,8 +388,9 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
         const now = ctx.currentTime
         releaseEnded(voices, now)
         releaseEnded(fading, now)
-        for (const voice of voices) refresh(voice, now)
-        for (const voice of loops) {
+        for (let i = 0; i < voices.length; i++) refresh(voices[i]!, now)
+        for (let i = 0; i < loops.length; i++) {
+            const voice = loops[i]!
             refresh(voice, now)
             if (theme.sound[voice.id].tuned === undefined) continue
             const rate = tuning(voice.id, now)
@@ -400,7 +401,9 @@ export function createEngine(initialTheme: ThemePack, options: EngineOptions = {
     }
 
     function findLoop(id: SoundId, owner: number) {
-        for (const voice of state.loops) if (voice.id === id && voice.owner === owner) return voice
+        const { loops } = state
+        for (let i = 0; i < loops.length; i++)
+            if (loops[i]!.id === id && loops[i]!.owner === owner) return loops[i]!
         return null
     }
 
