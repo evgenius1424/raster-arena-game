@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import viteReact from '@vitejs/plugin-react'
 import tsconfigPaths from 'vite-tsconfig-paths'
+import { guidePlugin } from './src/guide/plugin'
 import { loaderPlugin } from './src/loader/plugin'
 
 export default defineConfig({
@@ -9,6 +10,7 @@ export default defineConfig({
         rollupOptions: {
             input: {
                 main: 'index.html',
+                guide: 'guide.html',
                 lab: 'lab.html',
             },
             output: {
@@ -20,6 +22,11 @@ export default defineConfig({
             },
         },
     },
-    plugins: [tsconfigPaths({ projects: ['./tsconfig.json'] }), viteReact(), loaderPlugin()],
+    plugins: [
+        tsconfigPaths({ projects: ['./tsconfig.json'] }),
+        viteReact(),
+        loaderPlugin(),
+        guidePlugin(),
+    ],
     publicDir: 'public',
 })
