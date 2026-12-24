@@ -15,6 +15,7 @@ export { Match } from '../src/game/match'
 export { WeaponId } from '../src/core/weaponId'
 export { registerBakedGraph } from '../src/bot/nav/graph'
 export { LEVELS } from '../src/bot/levels'
+export { openReplay } from '../src/game/replay'
 
 export type Arena = ReturnType<typeof createArena>
 

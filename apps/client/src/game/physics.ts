@@ -137,6 +137,10 @@ export const Physics = {
         return runtime.alpha
     },
 
+    setAlpha(alpha: number) {
+        runtime.alpha = alpha
+    },
+
     createRollout: (maxTicks = 160) => new Rollout(maxTicks),
 
     rolloutFromPlayer(rollout: Rollout, player: Player, ticks: number) {

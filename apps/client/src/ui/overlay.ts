@@ -226,7 +226,7 @@ function closeMenu() {
     refresh()
 }
 
-function resumeMatch() {
+export function resumeMatch() {
     resetInput()
     if (actions().isDemo()) ui.feed?.replaceChildren()
     actions().play()

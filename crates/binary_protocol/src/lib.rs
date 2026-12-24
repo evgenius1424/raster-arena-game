@@ -18,5 +18,6 @@ pub use encode::{
 };
 pub use turns::{decode_inputs, decode_turns, encode_inputs, encode_turns};
 pub use types::{
-    ClientMsg, Command, DecodeError, InputPacket, MatchCmd, PlayerInput, Turn, TurnPacket,
+    aim_from_steps, aim_to_steps, ClientMsg, Command, DecodeError, InputPacket, MatchCmd,
+    PlayerInput, Turn, TurnPacket,
 };

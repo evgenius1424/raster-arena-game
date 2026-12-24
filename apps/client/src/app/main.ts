@@ -28,7 +28,8 @@ import {
     type TerrainWatch,
 } from '../game/terrain'
 import { applyMovementInput, clearInputFrame } from '../game/input'
-import { mountOverlay, showMenu } from '../ui/overlay'
+import { mountOverlay, resumeMatch, showMenu } from '../ui/overlay'
+import { toast } from '../ui/menu/store'
 import { isTouch } from '../ui/device'
 import { QUICK_MATCH, mapAfter } from '../ui/menu/catalog'
 import { hideLoader } from '../loader'
@@ -39,8 +40,9 @@ import { mountDevPanel } from '../ui/devPanel'
 import { devSections } from './devTweaks'
 import { readHumanInput } from './humanInput'
 import { createNetStats } from './netStats'
-import { clipPlayers, clipUrl, createReplay, matchNames, readClip, type Clip } from './replay'
-import { mountClipCard } from '../ui/clipCard'
+import { forgetFragLink, hasFragLink, openFragLink } from './fragLink'
+import { createRecap } from './recap'
+import { createReplayScreen } from './replayScreen'
 import { createRoomControl } from './roomControl'
 import { createSimEvents } from './simEvents'
 import { slowMotionTime, watchFinalFrag } from './slowMotion'
@@ -68,7 +70,6 @@ declare global {
     interface Window {
         __ra?: DevHandles
         __recorder?: Recorder
-        __clips?: (Clip & { url: Promise<string> })[]
     }
 }
 
@@ -118,14 +119,6 @@ const autopilot = {
 Render.initSprites(localPlayer)
 Render.renderMap()
 
-const sharedClip = await readClip()
-const clipIds = sharedClip ? clipPlayers(sharedClip) : []
-if (sharedClip) localPlayer.id = sharedClip.attacker
-const replay = createReplay({
-    sim,
-    players: () => BotManager.getAllPlayers(),
-    onRestore: afterRestore,
-})
 const matchParams = readMatchParams()
 let localMode = matchParams.mode
 
@@ -135,10 +128,18 @@ Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
 BotManager.setLevel(botLevel)
 Match.register(localPlayer, { name: playerName(), local: true })
+sim.favour(localPlayer)
 Match.setOutfit(playerOutfit())
-if (sharedClip) for (const id of clipIds.slice(1)) BotManager.spawnBot({ player: playerWithId(id) })
-else for (let i = readBotCount(); i > 0; i--) BotManager.spawnBot()
+for (let i = readBotCount(); i > 0; i--) BotManager.spawnBot()
 afterReset()
+const replayScreen = createReplayScreen({ localPlayer, onLeave: returnToMatch })
+const recap = createRecap({
+    screen: replayScreen,
+    isOnline: () => network.isActive(),
+    highlights: () => (network.isActive() ? network.getHighlights() : sim.highlights()),
+    mapName: room.currentMap,
+    play: resumeMatch,
+})
 setupPointerLock()
 mountDevPanel(
     devSections({
@@ -185,17 +186,13 @@ onThemeChange(() => {
 })
 Render.onDensityChange(() => void warmAhead())
 listenForMatchSounds()
-if (sharedClip) startClip(sharedClip)
-else if (!readRoomParams()) startDemo()
+if (!readRoomParams()) startDemo()
 mountOverlay()
 if (room.info()?.created) showMenu()
+const openedFrag = demo.active && hasFragLink() ? openFragLink() : null
+if (openedFrag) recap.watchLink(openedFrag)
 if (import.meta.env.DEV) {
     window.__ra = { localPlayer, Physics, Sound, network, Match }
-    Object.assign(window, {
-        __cast: () => BotManager.getAllPlayers(),
-        __sim: sim,
-        __replay: replay,
-    })
     void import('../render/camera').then((m) => (window.__ra!.getView = m.getView))
 }
 
@@ -203,9 +200,10 @@ requestAnimationFrame((timestamp) => {
     // Behind the loader, build all that the start of a match shows and plays.
     Render.setHudVisible(true)
     gameLoop(timestamp)
-    Render.setHudVisible(!demo.active && !sharedClip)
+    Render.setHudVisible(!demo.active)
     Sound.prepare()
     requestAnimationFrame(hideLoader)
+    if (hasFragLink() && !openedFrag) sayFragLinkFailed()
     void warmAhead()
 })
 
@@ -226,6 +224,7 @@ function setBotLevel(level: string) {
 async function loadMap(name: string) {
     loadingMap = name
     stopWarming()
+    recap.close()
     const [text] = await Promise.all([loadMapText(name), preloadNavGraph(name)])
     if (text) await Promise.race([Render.prepareScene({ text }), delay(LONGEST_WAIT_MS)])
     if (name !== loadingMap) return false
@@ -302,9 +301,24 @@ function startDemo() {
     Render.setCameraFollow(isTouch)
 }
 
+function sayFragLinkFailed() {
+    forgetFragLink()
+    toast('This frag link is damaged or too old to play')
+}
+
+function returnToMatch() {
+    simEvents.forgetItems()
+    if (!network.isActive()) {
+        sim.sync()
+        simEvents.read(sim.rows)
+    }
+    Render.setHudVisible(!demo.active)
+}
+
 function endDemo() {
     if (!demo.active) return
     demo.active = false
+    recap.close()
     setAutopilotEnabled(false)
     Render.setHudVisible(true)
     Render.setCameraFollow(false)
@@ -391,7 +405,6 @@ function terrainGrid(): TerrainGrid & SoundGrid {
 
 function listenForMatchSounds() {
     Match.onKill((event) => {
-        if (event.attackerId) replay.noteKill(event.attackerId, event.victimId)
         if (event.attackerLocal) Sound.kill()
         if (event.attacker) Render.cheer(event.attackerLocal ? 1 : FAR_CHEER)
     })
@@ -450,13 +463,7 @@ function gameLoop(timestamp: number) {
         return
     }
 
-    if (replay.mode !== 'off') {
-        replay.frame(timestamp, stepReplayTick)
-        Match.dress(BotManager.getAllPlayers())
-        Render.renderGame(player, BotManager.getBots())
-        playFrameSounds(BotManager.getAllPlayers())
-        return
-    }
+    if (replayScreen.active) return replayScreen.frame(timestamp)
 
     if (Match.paused) {
         Physics.consumeTicks(slowMotionTime(timestamp))
@@ -492,52 +499,7 @@ function stepLocalTick(player: Player) {
     simEvents.read(sim.rows)
     Match.advance(Physics.getTickMs())
     afterReset()
-    const clip = replay.recorded()
-    if (clip) (window.__clips ??= []).push({ ...clip, url: clipUrl(clip) })
     recorder?.capture(players, (p) => p !== localPlayer)
-}
-
-function stepReplayTick() {
-    if (replay.mode === 'play') {
-        if (sim.ticksLeft() === 0) return
-        sim.step()
-        simEvents.read(sim.rows)
-        Match.advance(Physics.getTickMs())
-        return
-    }
-    if (!autopilot.enabled) readHumanInput(localPlayer)
-    stepLocalTick(localPlayer)
-}
-
-function playerWithId(id: number) {
-    const player = new Player()
-    player.id = id
-    return player
-}
-
-function startClip(clip: Clip) {
-    Render.setHudVisible(false)
-    Render.setCameraFollow(isTouch)
-    document.body.classList.add('watching')
-    replay.play(clip)
-    const names = matchNames(clip)
-    const card = mountClipCard(names, () => replay.stepIn())
-    replay.onMode((mode) => {
-        card.show(mode)
-        if (mode === 'hand over') {
-            Render.setHudVisible(true)
-            document.body.classList.remove('watching')
-            autopilot.enabled = new URLSearchParams(location.search).get('autopilot') === '1'
-            afterRestore()
-            BotManager.reset()
-            autopilot.controller.reset()
-        }
-    })
-}
-
-function afterRestore() {
-    Match.advance(0)
-    simEvents.forgetItems()
 }
 
 function stepNetworkFrame(timestamp: number, player: Player) {
@@ -557,6 +519,7 @@ function stepNetworkFrame(timestamp: number, player: Player) {
     lastFrameAt = timestamp
 
     netStats.update(timestamp)
+    if (replayScreen.active) return replayScreen.frame(timestamp)
     Match.dress(players)
     Render.renderGame(player, getRemoteBotWrappers(network.getRemotePlayers()))
     playFrameSounds(players)
@@ -623,6 +586,7 @@ function applyOnlineTick(replica: Replica) {
         onlineResets = replica.resets()
         simEvents.forgetItems()
     }
+    if (replayScreen.active) return void replica.rows.write_events()
     simEvents.read(replica.rows)
 }
 

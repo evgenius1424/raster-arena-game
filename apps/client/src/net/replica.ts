@@ -1,6 +1,7 @@
 import { applyMovementInput, frameKeyMask } from '../game/input'
 import { Physics } from '../game/physics'
 import { Player } from '../game/player'
+import { readHighlights } from '../game/replay'
 import { getWasmModuleSync, wasmMemory } from '../wasm/client'
 import type { EncodedMessage } from './protocol'
 
@@ -58,6 +59,7 @@ export function createReplica({
             return wasmMemory().u8.subarray(start, start + length) as EncodedMessage
         },
         resets: () => engine.resets(),
+        highlights: () => readHighlights(engine),
         matchVersion: () => engine.match_version(),
         matchJson: () => engine.match_json(),
         tick: () => engine.tick(),
