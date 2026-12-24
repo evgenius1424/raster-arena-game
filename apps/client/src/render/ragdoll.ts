@@ -133,31 +133,12 @@ export function advanceRagdoll(d: Ragdoll, ms: number) {
 function step(d: Ragdoll) {
     const points = d.points
     const contact = d.steps > 9 && touchesGround(d)
-    const damping = contact ? 0.82 : 1
-    for (const p of points) {
-        const x = p.x,
-            y = p.y
-        p.x += clamp((x - p.px) * damping * (solid(d.grid, x, y + p.r + 0.1) ? 0.54 : 0.978), -4, 4)
-        p.y += clamp((y - p.py) * damping * 0.99 + 1550 * dt * dt, -4, 6)
-        p.px = x
-        p.py = y
-        p.oldAngle = p.angle
-    }
+    move(d, contact ? 0.82 : 1)
     for (let pass = 0; pass < 5; pass++) {
-        for (let i = 10; i > 0; i--) {
-            const p = points[i],
-                a = points[p.parent]
-            const x = p.x - a.x,
-                y = p.y - a.y
-            const k = 0.5 * (1 - p.length / (hypot(x, y) || 1))
-            a.x += x * k
-            a.y += y * k
-            p.x -= x * k
-            p.y -= y * k
-        }
+        pull(points)
         if (contact) settle(d)
         project(d)
-        for (const p of points) collide(d.grid, p)
+        for (let i = 0; i < points.length; i++) collide(d.grid, points[i])
     }
     project(d)
     const h = points[0]
@@ -190,6 +171,37 @@ function step(d: Ragdoll) {
     }
 }
 
+function move({ points, grid }: Ragdoll, damping: number) {
+    const { tileW: w, tileH: h } = grid
+    for (let i = 0; i < points.length; i++) {
+        const p = points[i]
+        const x = p.x
+        const y = p.y
+        const rests = grid.solid(Math.floor(x / w), Math.floor((y + p.r + 0.1) / h))
+        const dx = (x - p.px) * damping * (rests ? 0.54 : 0.978)
+        const dy = (y - p.py) * damping * 0.99 + 1550 * dt * dt
+        p.x = x + Math.max(-4, Math.min(dx, 4))
+        p.y = y + Math.max(-4, Math.min(dy, 6))
+        p.px = x
+        p.py = y
+        p.oldAngle = p.angle
+    }
+}
+
+function pull(points: RagdollPoint[]) {
+    for (let i = 10; i > 0; i--) {
+        const p = points[i]
+        const a = points[p.parent]
+        const x = p.x - a.x
+        const y = p.y - a.y
+        const k = 0.5 * (1 - p.length / (Math.sqrt(x * x + y * y) || 1))
+        a.x += x * k
+        a.y += y * k
+        p.x -= x * k
+        p.y -= y * k
+    }
+}
+
 function project(d: Ragdoll) {
     const pts = d.points
     for (let i = 1; i < pts.length; i++) {
@@ -216,25 +228,22 @@ function shift(points: RagdollPoint[], x: number, y: number) {
         p.y += y
     }
 }
-function solid(g: SolidTiles, x: number, y: number) {
-    return g.solid(Math.floor(x / g.tileW), Math.floor(y / g.tileH))
-}
 function collide(g: SolidTiles, p: RagdollPoint) {
     const { tileW: w, tileH: h } = g
-    const x = p.x,
-        y = p.y,
-        r = p.r
-    if (solid(g, x, y)) {
-        const l = Math.floor(x / w) * w,
-            t = Math.floor(y / h) * h
-        if (p.px <= l) p.x = l - r
-        else if (p.px >= l + w) p.x = l + w + r
-        else p.y = p.py < t + h / 2 ? t - r : t + h + r
+    const { x, y, r } = p
+    const col = Math.floor(x / w)
+    const row = Math.floor(y / h)
+    if (g.solid(col, row)) {
+        const left = col * w
+        const top = row * h
+        if (p.px <= left) p.x = left - r
+        else if (p.px >= left + w) p.x = left + w + r
+        else p.y = p.py < top + h / 2 ? top - r : top + h + r
     } else {
-        if (solid(g, x - r, y)) p.x = Math.floor(x / w) * w + r
-        else if (solid(g, x + r, y)) p.x = (Math.floor(x / w) + 1) * w - r - 0.001
-        if (solid(g, x, y - r)) p.y = Math.floor(y / h) * h + r
-        else if (solid(g, x, y + r)) p.y = (Math.floor(y / h) + 1) * h - r - 0.001
+        if (g.solid(Math.floor((x - r) / w), row)) p.x = col * w + r
+        else if (g.solid(Math.floor((x + r) / w), row)) p.x = (col + 1) * w - r - 0.001
+        if (g.solid(col, Math.floor((y - r) / h))) p.y = row * h + r
+        else if (g.solid(col, Math.floor((y + r) / h))) p.y = (row + 1) * h - r - 0.001
     }
     return x !== p.x || y !== p.y
 }
@@ -248,12 +257,16 @@ function falling(d: Ragdoll) {
 }
 
 function touchesGround(d: Ragdoll) {
-    for (const p of d.points) if (solid(d.grid, p.x, p.y + p.r + 0.2)) return true
+    const { tileW: w, tileH: h } = d.grid
+    for (const p of d.points)
+        if (d.grid.solid(Math.floor(p.x / w), Math.floor((p.y + p.r + 0.2) / h))) return true
     return false
 }
 
 function stuck(d: Ragdoll) {
-    for (const p of d.points) if (solid(d.grid, p.x, p.y)) return true
+    const { tileW: w, tileH: h } = d.grid
+    for (const p of d.points)
+        if (d.grid.solid(Math.floor(p.x / w), Math.floor(p.y / h))) return true
     return false
 }
 

@@ -1,11 +1,13 @@
 import * as PIXI from 'pixi.js'
 import { WeaponId } from '../core/weaponId'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { entities, renderer, theme, world } from './app'
+import { renderer, theme, world } from './app'
 import { now } from './clock'
 import { particleCount } from './fx'
 import { canvasTexture } from './textures'
 import type { Player } from '../game/player'
+import type { Point } from '../themes/types'
+import type { Rig } from './rig'
 
 export type Hud = ReturnType<typeof createHUD>
 
@@ -151,8 +153,8 @@ export function layoutHUD(hud: Hud, width: number, height: number) {
     hud.container.children.forEach((c) => setTextResolution(c, res))
 }
 
-export function updateHUD(player: Player, hud: Hud) {
-    if (hud.container.visible) revealPlayers(hud)
+export function updateHUD(player: Player, hud: Hud, rigs: Rig[]) {
+    if (hud.container.visible) revealPlayers(hud, rigs)
     const hp = Math.max(0, player.health)
     const armor = Math.max(0, player.armor)
     const weapon = player.currentWeapon
@@ -342,24 +344,23 @@ function setTextResolution(node: PIXI.Container, res: number) {
     for (const child of node.children ?? []) setTextResolution(child, res)
 }
 
-function revealPlayers(hud: Hud) {
+function revealPlayers(hud: Hud, rigs: Rig[]) {
     const time = now()
     const k = 1 - Math.exp(-Math.min(50, time - hud.fadedAt) / REVEAL_MS)
     hud.fadedAt = time
-    reveal(hud.left, hud, k)
-    reveal(hud.right, hud, k)
+    reveal(hud.left, hud, rigs, k)
+    reveal(hud.right, hud, rigs, k)
 }
 
-function reveal(panel: Panel, hud: Hud, k: number) {
+function reveal(panel: Panel, hud: Hud, rigs: Rig[], k: number) {
     let target = 1
-    const rigs = entities.children
     for (let i = 0; i < rigs.length; i++)
-        if (rigs[i].visible && isBehind(rigs[i], panel, hud)) target = REVEAL_ALPHA
+        if (!rigs[i].last?.dead && isBehind(rigs[i].pose, panel, hud)) target = REVEAL_ALPHA
     const step = (target - panel.alpha) * k
     panel.alpha = Math.abs(target - panel.alpha) < 0.002 ? target : panel.alpha + step
 }
 
-function isBehind(rig: PIXI.Container, panel: Panel, hud: Hud) {
+function isBehind(rig: Point, panel: Panel, hud: Hud) {
     const scale = world.scale.x
     const x = world.x + rig.x * scale
     const y = world.y + rig.y * scale

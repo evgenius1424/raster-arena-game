@@ -60,17 +60,20 @@ void main() {
     finalColor = texture(uTexture, vUV) * vColor;
 }`
 
-let shared: ReturnType<typeof createShared> | undefined
+const shared = createShared()
+const shaders = new WeakMap<TextureSource, Shader>()
 
 export class Quads extends RenderContainer {
     private source: TextureSource | null = null
     private used = 0
+    private spans = 0
+    private readonly spanSources: TextureSource[] = []
+    private readonly spanStarts: number[] = []
     private readonly capacity: number
     private readonly floats: Float32Array
     private readonly colors: Uint32Array
     private readonly buffer: Buffer
     private readonly geometry: Geometry
-    private readonly shader: Shader
     private readonly call: Parameters<WebGLRenderer['encoder']['draw']>[0]
 
     constructor(capacity: number) {
@@ -82,11 +85,7 @@ export class Quads extends RenderContainer {
             data: this.floats,
             usage: BufferUsage.VERTEX | BufferUsage.COPY_DST,
         })
-        const { indices, state, transform } = (shared ??= createShared())
-        this.shader = Shader.from({
-            gl: { vertex, fragment, name: 'quads' },
-            resources: { uTexture: Texture.EMPTY.source, transform },
-        })
+        const { indices, state } = shared
         const buffer = this.buffer
         const stride = WORDS * 4
         this.geometry = new Geometry({
@@ -97,16 +96,25 @@ export class Quads extends RenderContainer {
             },
             indexBuffer: indices,
         })
-        this.call = { geometry: this.geometry, shader: this.shader, state, size: 0 }
+        this.call = { geometry: this.geometry, shader: shaderFor(Texture.EMPTY.source), state, size: 0, start: 0 }
     }
 
     setSource(source: TextureSource) {
         this.source = source
-        this.shader.resources.uTexture = source
     }
 
     clear() {
         this.used = 0
+        this.spans = 0
+        if (this.source) this.use(this.source)
+    }
+
+    // The quads that follow read from `source`. Each change costs one draw call.
+    use(source: TextureSource) {
+        if (this.spans && this.spanSources[this.spans - 1] === source) return
+        this.spanSources[this.spans] = source
+        this.spanStarts[this.spans] = this.used
+        this.spans++
     }
 
     quad(frame: Frame, color: number, glows: boolean) {
@@ -168,19 +176,26 @@ export class Quads extends RenderContainer {
     }
 
     override render(renderer: Renderer) {
-        if (!this.used || !this.source) return
+        if (!this.used) return
         const { encoder, globalUniforms } = renderer as WebGLRenderer
-        this.shader.groups[100] = globalUniforms.bindGroup
-        shared!.transform.uniforms.uTransformMatrix = this.groupTransform
-        this.call.size = this.used * 6
-        encoder.draw(this.call)
+        const { call, spanSources, spanStarts, spans } = this
+        shared.transform.uniforms.uTransformMatrix = this.groupTransform
+        for (let i = 0; i < spans; i++) {
+            const start = spanStarts[i]
+            const count = (i + 1 < spans ? spanStarts[i + 1] : this.used) - start
+            if (!count) continue
+            call.shader = shaderFor(spanSources[i])
+            call.shader.groups[100] = globalUniforms.bindGroup
+            call.start = start * 6
+            call.size = count * 6
+            encoder.draw(call)
+        }
     }
 
     override destroy(options?: DestroyOptions) {
         super.destroy(options)
         this.geometry.destroy()
         this.buffer.destroy()
-        this.shader.destroy()
     }
 
     private write(frame: Frame, color: number, glows: boolean) {
@@ -207,6 +222,17 @@ export class Quads extends RenderContainer {
         f[at + 18] = bottom
         c[at + 19] = packed
     }
+}
+
+function shaderFor(source: TextureSource) {
+    let shader = shaders.get(source)
+    if (shader) return shader
+    shader = Shader.from({
+        gl: { vertex, fragment, name: 'quads' },
+        resources: { uTexture: source, transform: shared.transform },
+    })
+    shaders.set(source, shader)
+    return shader
 }
 
 function createShared() {

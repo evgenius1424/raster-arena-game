@@ -2,7 +2,8 @@ import * as PIXI from 'pixi.js'
 import { LOOK_COUNT, MULTIPLAYER_SKINS, SkinId } from '../core/outfits'
 import { getView } from '../render/camera'
 import { setClock } from '../render/clock'
-import { createRig, destroyRig, updateRig } from '../render/rig'
+import { Quads } from '../render/quads'
+import { createRig, drawRig, updateRig } from '../render/rig'
 import { labTime } from './time'
 import type { Player } from '../game/player'
 
@@ -72,7 +73,7 @@ function draw(renderer: PIXI.Renderer, look: number, skin: string, pose: Pose, w
     const rig = createRig(skin, look)
     const stage = new PIXI.Container()
     stage.scale.set(ZOOM)
-    stage.addChild(rig.root)
+    const layer = stage.addChild(new Quads(24))
     const player = {
         velocityX: pose.vx ?? 0,
         velocityY: pose.vy ?? 0,
@@ -90,13 +91,16 @@ function draw(renderer: PIXI.Renderer, look: number, skin: string, pose: Pose, w
         time += FRAME_MS
         updateRig(rig, player, { x: 100 + i * player.velocityX, y: CELL.y, aimAngle: 0 })
     }
-    rig.root.position.set(CELL.x, CELL.y)
+    rig.pose.x = CELL.x
+    rig.pose.y = CELL.y
+    drawRig(rig, layer)
+    layer.upload()
     renderer.render(stage)
     const canvas = document.createElement('canvas')
     canvas.width = CELL.w * ZOOM
     canvas.height = CELL.h * ZOOM
     canvas.getContext('2d')!.drawImage(renderer.canvas as HTMLCanvasElement, 0, 0)
-    destroyRig(rig)
+    layer.destroy()
     return canvas
 }
 

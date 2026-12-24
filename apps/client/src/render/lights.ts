@@ -109,9 +109,9 @@ export function drawLights() {
 }
 
 function lightRig(pool: LightPool, rig: Rig) {
-    const { head, root, rim, body } = rig
-    const x = (eye.x = root.x + body.scale.x * head.x),
-        y = (eye.y = root.y + head.y)
+    const { head, pose, rim } = rig
+    const x = (eye.x = pose.x + pose.side * head.x),
+        y = (eye.y = pose.y + head.y)
     let best = 0.07
     let color = 0
     for (let i = 0; i < pool.cap; i++) {
@@ -122,13 +122,14 @@ function lightRig(pool: LightPool, rig: Rig) {
         const a = s.power * (1 - (dx * dx + dy * dy) / (s.style.radius * s.style.radius))
         if (a <= best || !visible(pool.grid, s, eye)) continue
         best = a
-        const side = (dx < 0 ? -1 : 1) * body.scale.x
+        const side = (dx < 0 ? -1 : 1) * pose.side
         rim.rotation = (side * Math.PI) / 2
-        rim.position.set(head.x + side * 5, head.y - 3)
+        rim.x = head.x + side * 5
+        rim.y = head.y - 3
         color = s.color
     }
     if (best > 0.07) {
-        rim.tint = color
+        rim.color = color
         rim.alpha = Math.min(0.55, (best - 0.07) * 1.6)
     }
 }

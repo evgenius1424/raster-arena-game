@@ -4,7 +4,9 @@ import { createHUD, updateHUD } from './hud'
 import {
     cleanupBotSprite,
     initPlayerSprites,
+    drawSprites,
     refreshRigs,
+    shownRigs,
     updateSprites,
     type Remote,
 } from './sprites'
@@ -103,13 +105,14 @@ function renderGame(player: Player, bots: Remote[] = []) {
     updateSprites(player, bots)
     const players = performance.now()
     renderEffects(player, bots)
+    drawSprites()
     const effects = performance.now()
     updateCamera(cameraSubject(player, bots))
     drawScenery()
     if (hud.container.visible) updateNameTags(bots)
     else nameTags.visible = false
     const camera = performance.now()
-    updateHUD(player, hud)
+    updateHUD(player, hud, shownRigs)
     drawWipe()
     const prepared = performance.now()
     renderer.render(stage)

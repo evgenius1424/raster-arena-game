@@ -25,7 +25,7 @@ export function drawShadow(rig: Rig) {
     const simple = mode === 'simple'
     if (simple && !last?.grounded) return
     const { hipY, thigh, shin } = theme.sizes
-    const { x, y } = rig.root
+    const { x, y } = rig.pose
     const feet = y + hipY + thigh + shin
     const run = rig.surface === undefined ? findSurface(grid, x, feet) : rig.surface
     if (!run) return
