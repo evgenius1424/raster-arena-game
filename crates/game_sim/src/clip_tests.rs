@@ -1,6 +1,6 @@
 use binary_protocol::PlayerInput;
 use match_rules::{Mode, Recipe};
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
 use crate::{Clip, GameMap, Highlights, Playback, PlayerId, Sim, SimConfig};
@@ -54,15 +54,17 @@ fn a_damaged_link_is_refused_or_still_shows_its_frag() {
     let mut rng = ChaCha8Rng::seed_from_u64(3);
     for _ in 0..3_000 {
         let mut damaged = bytes.clone();
-        for _ in 0..rng.gen_range(1..4) {
-            let at = rng.gen_range(1..damaged.len() as u32) as usize;
-            damaged[at] = rng.gen();
+        for _ in 0..rng.random_range(1..4) {
+            let at = rng.random_range(1..damaged.len() as u32) as usize;
+            damaged[at] = rng.random();
         }
-        damaged.truncate(rng.gen_range(1..=damaged.len() as u32 * 2) as usize);
+        damaged.truncate(rng.random_range(1..=damaged.len() as u32 * 2) as usize);
         let _ = Clip::read(&damaged, &sim);
     }
     for _ in 0..3_000 {
-        let mut noise: Vec<u8> = (0..rng.gen_range(1..900)).map(|_| rng.gen()).collect();
+        let mut noise: Vec<u8> = (0..rng.random_range(1..900))
+            .map(|_| rng.random())
+            .collect();
         noise[0] = bytes[0];
         assert!(Clip::read(&noise, &sim).is_none());
     }
@@ -97,19 +99,19 @@ fn watch(players: u64, seed: u64, mut each: impl FnMut(&Sim)) -> (Sim, Highlight
 
 fn fidget(input: &mut PlayerInput, rng: &mut ChaCha8Rng) {
     input.weapon_switch = None;
-    if rng.gen_bool(0.06) {
-        input.key_left = rng.gen();
+    if rng.random_bool(0.06) {
+        input.key_left = rng.random();
         input.key_right = !input.key_left;
     }
-    if rng.gen_bool(0.05) {
-        input.key_up = rng.gen();
-        input.mouse_down = rng.gen_bool(0.8);
+    if rng.random_bool(0.05) {
+        input.key_up = rng.random();
+        input.mouse_down = rng.random_bool(0.8);
     }
-    if rng.gen_bool(0.01) {
-        input.weapon_switch = Some(rng.gen_range(2..9));
+    if rng.random_bool(0.01) {
+        input.weapon_switch = Some(rng.random_range(2..9));
     }
-    if rng.gen_bool(0.6) {
-        input.aim_angle += rng.gen_range(-0.08..0.08);
+    if rng.random_bool(0.6) {
+        input.aim_angle += rng.random_range(-0.08..0.08);
     }
     input.facing_left = input.key_left;
 }

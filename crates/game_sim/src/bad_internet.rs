@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use binary_protocol::{encode_hello, encode_join_room, PlayerInput};
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
 use crate::map::GameMap;
@@ -53,14 +53,14 @@ impl Link {
     }
 
     fn send(&mut self, now: u32, bytes: Vec<u8>, rng: &mut ChaCha8Rng) {
-        if now >= self.dead_until && rng.gen_bool(self.loss / self.burst as f64) {
+        if now >= self.dead_until && rng.random_bool(self.loss / self.burst as f64) {
             self.dead_until = now + self.burst;
         }
         if now < self.dead_until {
             return;
         }
         self.sent += 1;
-        let arrival = now + self.delay + rng.gen_range(0..=self.jitter);
+        let arrival = now + self.delay + rng.random_range(0..=self.jitter);
         self.in_flight.insert((arrival, self.sent), bytes);
     }
 
@@ -168,17 +168,17 @@ impl Client {
         self.input = self.input.held();
         if !pressing {
             self.input = self.input.released();
-        } else if rng.gen_bool(0.1) {
+        } else if rng.random_bool(0.1) {
             self.input = PlayerInput {
-                key_up: rng.gen(),
-                key_down: rng.gen_bool(0.1),
-                key_left: rng.gen(),
-                key_right: rng.gen(),
-                mouse_down: rng.gen(),
-                facing_left: rng.gen(),
-                weapon_switch: rng.gen_bool(0.3).then(|| rng.gen_range(0..5)),
+                key_up: rng.random(),
+                key_down: rng.random_bool(0.1),
+                key_left: rng.random(),
+                key_right: rng.random(),
+                mouse_down: rng.random(),
+                facing_left: rng.random(),
+                weapon_switch: rng.random_bool(0.3).then(|| rng.random_range(0..5)),
                 weapon_scroll: 0,
-                aim_angle: rng.gen_range(-3.0..3.0),
+                aim_angle: rng.random_range(-3.0..3.0),
             };
         }
         if self.replica.step(self.input) {

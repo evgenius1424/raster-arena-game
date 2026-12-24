@@ -54,7 +54,7 @@ function paintCourse(
     rng: Rng,
 ) {
     rect(ctx, MORTAR, from, y, end - from, h)
-    for (let x = from; x < end; ) {
+    for (let x = from; x < end;) {
         const width = end - x < 25 ? end - x : 14 + Math.floor(rng() * 7)
         const tones = isBlue(x, y) ? BLUE : RED
         const tone = shade(tones[Math.floor(rng() * tones.length)]!, rng() * 0.12 - 0.07)
@@ -129,7 +129,7 @@ function paintCaps(ctx: Ctx, map: MapGrid, rng: Rng) {
         const y = row * h
         const width = (to - from + 1) * w
         rect(ctx, '#241712', x, y, width, 5.2)
-        for (let at = x; at < x + width; ) {
+        for (let at = x; at < x + width;) {
             const next = Math.min(x + width, at + 20 + rng() * 16)
             const long = x + width - next < 9 ? x + width - at : next - at
             const tone = shade('#c98f50', rng() * 0.16 - 0.1)

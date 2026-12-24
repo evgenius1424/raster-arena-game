@@ -19,8 +19,7 @@ export type HostCommand =
     | { type: 'stop' }
 
 export type HostReply =
-    | { type: 'ready'; tickMillis: number }
-    | { type: 'frames'; frames: ArrayBuffer }
+    { type: 'ready'; tickMillis: number } | { type: 'frames'; frames: ArrayBuffer }
 
 let host: WasmHost | null = null
 let tickMillis = 20

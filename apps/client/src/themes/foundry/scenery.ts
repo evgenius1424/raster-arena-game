@@ -166,7 +166,7 @@ function skyline(
         sheds,
     ]
     let last = -1
-    for (let x = -20; x < w + 20; ) {
+    for (let x = -20; x < w + 20;) {
         let pick = Math.floor(rng() * buildings.length)
         if (pick === last) pick = (pick + 1) % buildings.length
         last = pick

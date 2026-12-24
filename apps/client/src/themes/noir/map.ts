@@ -99,7 +99,7 @@ function skyline(c: Ctx, w: number, h: number, seed: number, first: number, end:
         const rng = createRandom(seed ^ (0x750 + i)),
             windows = createRandom(seed ^ (0x760 + i))
         const pitch = 6 + i * 2
-        for (let x = -15; x < w; ) {
+        for (let x = -15; x < w;) {
             const width = (4 + Math.floor(rng() * 5)) * pitch
             const y = Math.round(h * (0.11 + i * 0.15 + rng() * 0.29))
             city.push({ x, y, width, color })

@@ -1,6 +1,6 @@
 {
     "installCommand": "npm ci",
-    "buildCommand": "cd apps/client && npx vite build",
+    "buildCommand": "npm run build -w @game/client",
     "outputDirectory": "apps/client/dist",
     "cleanUrls": true,
     "headers": [

@@ -271,7 +271,7 @@ function crag(ctx: Ctx, u: number, rise: number, rng: Rng) {
         [0, ['#577a9f', '#6083a7', '#507297']],
         [1, ['#476990', '#4f7298', '#416187', '#587ba0']],
     ] as const)
-        for (let x = -half; x < half; ) {
+        for (let x = -half; x < half;) {
             const width = (7 + rng() * 9) * u
             const edge = Math.abs(x + width / 2) / half
             const top = (depth * (10 + rng() * rise * 0.42) + edge ** 3 * rise * 0.5) * (depth || 1)

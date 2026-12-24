@@ -67,7 +67,7 @@ function paintPlanks(ctx: Ctx, bowl: Bowl, rng: Rng) {
     for (let deep = DEEP; deep > 0; deep -= PLANK) {
         const top = onCourt(bowl, 0, deep).y
         const foot = onCourt(bowl, 0, deep - PLANK).y
-        for (let feet = -FEET - rng() * 12; feet < FEET; ) {
+        for (let feet = -FEET - rng() * 12; feet < FEET;) {
             const next = feet + 7 + rng() * 9
             const from = onCourt(bowl, feet, deep).x
             const to = onCourt(bowl, next, deep).x

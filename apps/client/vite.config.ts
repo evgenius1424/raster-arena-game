@@ -5,21 +5,24 @@ import { loaderPlugin } from './src/loader/plugin'
 import { scriptPolicyPlugin } from './src/security/plugin'
 
 const PIXI_WITHOUT_WEBGL =
-    /\/renderers\/(gpu|canvas)\/(pipeline\/|renderTarget\/(?=Gpu|Canvas))?\w+\.mjs$|\/(Gpu|Canvas)(Batch|Graphics|Mesh)Adapt[eo]r\.mjs$/
+    /\/renderers\/(gpu|canvas)\/(pipeline\/|renderTarget\/(?=Canvas))?\w+\.mjs$|\/(Gpu|Canvas)(Batch|Graphics|Mesh)Adapt[eo]r\.mjs$/
 
 export default defineConfig({
     build: {
         cssCodeSplit: false,
-        rollupOptions: {
+        rolldownOptions: {
             input: {
                 main: 'index.html',
                 guide: 'guide.html',
                 lab: 'lab.html',
             },
             output: {
-                manualChunks(id) {
-                    if (!id.includes('/pixi.js/')) return
-                    return PIXI_WITHOUT_WEBGL.test(id) ? 'pixi-fallback' : 'pixi'
+                codeSplitting: {
+                    includeDependenciesRecursively: false,
+                    groups: [
+                        { name: 'pixi-fallback', test: PIXI_WITHOUT_WEBGL, priority: 1 },
+                        { name: 'pixi', test: /\/pixi\.js\// },
+                    ],
                 },
             },
         },
