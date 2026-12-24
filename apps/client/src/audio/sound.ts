@@ -3,6 +3,7 @@ import type { SoundId } from '../themes/types'
 import { hypot } from '../core/math'
 import { createEngine, type PlayOptions } from './engine'
 import type { Point, SoundGrid } from './spatial'
+import { localStore } from '../core/storage'
 
 interface Pool extends Point {
     width: number
@@ -448,13 +449,13 @@ function isGrounded(player: SoundPlayer) {
 
 function setVolume(value: number) {
     state.volume = Math.max(0, Math.min(1, Math.round(value * 10) / 10))
-    localStorage.setItem(VOLUME_KEY, String(state.volume))
+    localStore.setItem(VOLUME_KEY, String(state.volume))
     engine.setVolume(state.volume)
     return state.volume
 }
 
 function readVolume() {
-    const v = Number.parseFloat(localStorage.getItem(VOLUME_KEY) ?? '')
+    const v = Number.parseFloat(localStore.getItem(VOLUME_KEY) ?? '')
     return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : DEFAULT_VOLUME
 }
 

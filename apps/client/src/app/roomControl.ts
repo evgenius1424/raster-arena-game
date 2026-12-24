@@ -20,6 +20,7 @@ import { chooseTransport, lastProbe, probeServer, transportPreference } from '..
 import { copyText } from '../ui/clipboard'
 import { refreshMenu, showMenu } from '../ui/overlay'
 import { syncUrl } from './url'
+import { sessionStore } from '../core/storage'
 
 const BOT_FILL_CHECK_MS = 1000
 const CREATED_KEY = 'ra-created'
@@ -76,7 +77,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
     async function connect() {
         const room = readRoomParams()
         if (!room) return
-        const created = sessionStorage.getItem(CREATED_KEY) === room.code
+        const created = sessionStore.getItem(CREATED_KEY) === room.code
         active.room = {
             ...room,
             created,
@@ -181,7 +182,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
             mapName: map ?? currentMap(),
         }
         await copyText(inviteLink(room.code, room.via))
-        sessionStorage.setItem(CREATED_KEY, room.code)
+        sessionStore.setItem(CREATED_KEY, room.code)
         location.search = roomSearch(room)
     }
 

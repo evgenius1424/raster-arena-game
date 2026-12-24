@@ -1,4 +1,5 @@
 import { getServerUrl } from './serverUrl'
+import { localStore } from '../core/storage'
 
 export const SERVER_MAX_PING_MS = 150
 export const TRANSPORTS = ['auto', 'server', 'p2p'] as const
@@ -42,12 +43,12 @@ export function lastProbe() {
 }
 
 export function transportPreference() {
-    const saved = localStorage.getItem(PREF_KEY)
+    const saved = localStore.getItem(PREF_KEY)
     return TRANSPORTS.find((transport) => transport === saved) ?? 'auto'
 }
 
 export function saveTransportPreference(value: TransportPreference) {
-    localStorage.setItem(PREF_KEY, value)
+    localStore.setItem(PREF_KEY, value)
 }
 
 async function runProbe(baseUrl: string) {

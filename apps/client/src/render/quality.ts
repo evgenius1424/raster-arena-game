@@ -1,3 +1,5 @@
+import { localStore } from '../core/storage'
+
 export interface FxFlags {
     ragdoll: boolean
     props: boolean
@@ -64,14 +66,14 @@ const search = globalThis.location?.search ?? ''
 const overrides = parseFx(new URLSearchParams(search).get('fx'))
 
 export const quality = resolveQuality(
-    readProfile(search, globalThis.localStorage?.getItem(STORAGE_KEY)),
+    readProfile(search, localStore.getItem(STORAGE_KEY)),
     overrides,
 )
 
 export function setQuality(profile: string) {
     if (!isProfile(profile)) return
     apply(profile)
-    globalThis.localStorage?.setItem(STORAGE_KEY, profile)
+    localStore.setItem(STORAGE_KEY, profile)
 }
 
 // A bench run ignores the saved choice, so the URL alone says what was measured.

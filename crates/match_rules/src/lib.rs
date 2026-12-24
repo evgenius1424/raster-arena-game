@@ -103,6 +103,13 @@ impl Match {
         game
     }
 
+    pub fn is_sound(&self) -> bool {
+        let teams = self.team_scores.len();
+        self.entries
+            .iter()
+            .all(|entry| (entry.team as usize) < teams)
+    }
+
     pub fn recipe(&self) -> Recipe {
         self.recipe
     }

@@ -74,11 +74,18 @@ impl SimState {
 
     pub fn from_bytes(bytes: &[u8]) -> Option<Self> {
         let state: Self = postcard::from_bytes(bytes).ok()?;
-        (state.players.len() == state.inputs.len()).then_some(state)
+        let sound = state.players.len() == state.inputs.len()
+            && state.players.iter().all(PlayerState::is_sound)
+            && state.game.is_sound();
+        sound.then_some(state)
     }
 
     pub fn tick(&self) -> u64 {
         self.tick
+    }
+
+    pub fn fits(&self, sim: &Sim) -> bool {
+        self.items.len() == sim.state.items.len()
     }
 }
 
@@ -753,6 +760,15 @@ mod tests {
                 .all(|s| s.spawn_protection == SPAWN_PROTECTION));
         }
         assert_eq!(sim.resets(), 20);
+    }
+
+    #[test]
+    fn a_broken_state_is_refused() {
+        let mut sim = sim(1);
+        sim.join(PlayerId(1), "a").ok().unwrap();
+        assert!(SimState::from_bytes(&sim.state.to_bytes()).is_some());
+        sim.state.players[0].speed_jump = 7;
+        assert!(SimState::from_bytes(&sim.state.to_bytes()).is_none());
     }
 
     #[test]

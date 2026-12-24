@@ -47,7 +47,7 @@ impl InputStream {
     }
 
     pub fn receive(&mut self, first_seq: u32, inputs: &[PlayerInput]) {
-        for (seq, input) in (first_seq..).zip(inputs) {
+        for (seq, input) in (first_seq..=u32::MAX).zip(inputs) {
             if seq > self.consumed {
                 self.pending.entry(seq).or_insert(*input);
             }
@@ -306,6 +306,15 @@ mod tests {
         assert!(!played[1].mouse_down && !played[2].mouse_down);
         assert_eq!(played[3], aim(39));
         assert_eq!(stream.consumed(), 39);
+    }
+
+    #[test]
+    fn inputs_may_carry_the_last_possible_number() {
+        let mut stream = InputStream::default();
+        stream.receive(u32::MAX, &[aim(1), aim(2)]);
+        stream.next_input();
+        assert_eq!(stream.next_input(), aim(1));
+        assert_eq!(stream.consumed(), u32::MAX);
     }
 
     #[test]
