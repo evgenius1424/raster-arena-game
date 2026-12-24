@@ -52,7 +52,9 @@ export function createBotPeers({ openLink, level }: BotPeerOptions) {
         })
         peers.push(peer)
         try {
-            await client.connect({ username: peerName(peer), ...(await openLink()) })
+            const options = await openLink()
+            if (!peers.includes(peer)) options.link?.control.close()
+            else await client.connect({ username: peerName(peer), ...options })
         } catch {
             remove(peer)
         }

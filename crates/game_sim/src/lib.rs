@@ -12,6 +12,8 @@ pub mod sim;
 #[cfg(test)]
 mod bad_internet;
 #[cfg(test)]
+mod soak;
+#[cfg(test)]
 mod turns_model;
 
 pub use binary_protocol::PlayerInput;

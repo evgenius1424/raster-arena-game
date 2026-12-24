@@ -138,7 +138,7 @@ export function roomStatus(room: RoomInfo) {
         case 'failed':
             return `Could not connect${room.error ? `: ${room.error}` : ''}`
         case 'closed':
-            return room.role === 'guest' ? 'The host left the match' : 'The match has ended'
+            return 'The match has ended'
     }
 }
 

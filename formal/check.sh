@@ -10,6 +10,8 @@ main() {
     holds Match.cfg -dump dot "$tmp/match"
     holds Turns.cfg -dump dot "$tmp/turns"
     holds Inputs.cfg -dump dot "$tmp/inputs"
+    holds Rooms.cfg
+    holds Friends.cfg
 
     fails Match.cfg 'Bugs = {}' 'Bugs = {"countdown"}' WarmupStartsClean
     fails Match.cfg 'Bugs = {}' 'Bugs = {"blame"}' GoneShootersCostNothing
@@ -17,10 +19,12 @@ main() {
     fails Turns.cfg 'Packet = 5' 'Packet = 3' 'Temporal properties'
     fails Inputs.cfg 'Bugs = {}' 'Bugs = {"stall"}' EveryChoiceIsPlayedOnceInOrder
     fails Inputs.cfg 'Bugs = {}' 'Bugs = {"merge"}' EveryChoiceIsPlayedOnceInOrder
+    fails Rooms.cfg 'Bugs = {}' 'Bugs = {"retry"}' NobodyIsTurnedAway
+    fails Friends.cfg 'Bugs = {}' 'Bugs = {"strand"}' 'Temporal properties'
 
     echo "Comparing the code with the models"
     MATCH_GRAPH="$tmp/match.dot" TURNS_GRAPH="$tmp/turns.dot" INPUTS_GRAPH="$tmp/inputs.dot" \
-        cargo test -q -p match_rules -p game_sim model
+        cargo test -q -p match_rules -p game_sim
 }
 
 holds() {

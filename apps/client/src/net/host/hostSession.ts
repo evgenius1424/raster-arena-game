@@ -5,7 +5,7 @@ import type { Channel, Link } from '../rtc'
 import type { Signaling } from '../p2p/signaling'
 
 const HOST_PEER = 1
-const PEER_TIMEOUT_MS = 5000
+const PEER_TIMEOUT_MS = 15000
 
 interface HostSessionOptions {
     mapName: string
@@ -14,6 +14,7 @@ interface HostSessionOptions {
     signaling: Signaling
     maxPlayers?: number
     onPeersChange?(): void
+    onMoved?(): void
 }
 
 type HostChannel = Pick<Channel, 'readyState' | 'bufferedAmount' | 'send'>
@@ -36,9 +37,11 @@ export async function startHostSession({
     signaling,
     maxPlayers = 8,
     onPeersChange = () => {},
+    onMoved,
 }: HostSessionOptions) {
     void loadIceServers()
     const peers = new Map<number, HostPeer>()
+    const connections = new Set<RTCPeerConnection>()
     let nextPeer = HOST_PEER + 1
 
     const sim = await startHostSim({
@@ -65,6 +68,7 @@ export async function startHostSession({
         if (!entry) return
         peers.delete(peer)
         sim.disconnect(peer)
+        if (entry.pc) connections.delete(entry.pc)
         entry.pc?.close()
         onPeersChange()
     }
@@ -79,10 +83,14 @@ export async function startHostSession({
     signaling.serve(async (offerSdp) => {
         const peer = nextPeer++
         const pc = new RTCPeerConnection(await loadRtcConfig())
+        connections.add(pc)
         const entry: HostPeer = { pc, control: null, game: null, lastSeen: performance.now() }
 
         pc.addEventListener('connectionstatechange', () => {
-            if (pc.connectionState === 'failed' || pc.connectionState === 'closed') dropPeer(peer)
+            if (pc.connectionState !== 'failed') return
+            connections.delete(pc)
+            pc.close()
+            dropPeer(peer)
         })
         pc.addEventListener('datachannel', ({ channel }) => {
             if (channel.label !== 'control' && channel.label !== 'game') return
@@ -107,7 +115,7 @@ export async function startHostSession({
         await pc.setLocalDescription(await pc.createAnswer())
         await waitForIceGatheringComplete(pc)
         return pc.localDescription?.sdp
-    })
+    }, onMoved)
 
     return {
         localLink,
@@ -133,7 +141,8 @@ export async function startHostSession({
         stop() {
             clearInterval(watchdog)
             for (const peer of [...peers.keys()]) dropPeer(peer)
-            signaling.close()
+            for (const pc of connections) pc.close()
+            signaling.stopServing()
             sim.stop()
         },
     }

@@ -83,19 +83,18 @@ impl InputStream {
         let Some((newest, latest)) = self.pending.pop_last() else {
             return;
         };
-        let choices: Vec<PlayerInput> = std::mem::take(&mut self.pending)
-            .into_values()
-            .filter(|input| input.chooses())
-            .map(|input| PlayerInput {
-                weapon_switch: input.weapon_switch,
-                weapon_scroll: input.weapon_scroll,
+        let waiting = std::mem::take(&mut self.pending).into_values();
+        self.pending.insert(newest, latest);
+        self.consumed = newest - 1;
+        for choice in waiting.rev().filter(|input| input.chooses()) {
+            let input = PlayerInput {
+                weapon_switch: choice.weapon_switch,
+                weapon_scroll: choice.weapon_scroll,
                 ..latest.released()
-            })
-            .collect();
-        self.consumed = newest - choices.len() as u32 - 1;
-        self.pending = (self.consumed + 1..)
-            .zip(choices.into_iter().chain([latest]))
-            .collect();
+            };
+            self.pending.insert(self.consumed, input);
+            self.consumed -= 1;
+        }
         self.live = true;
         self.misses = 0;
         self.watch_spare();

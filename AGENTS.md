@@ -6,25 +6,26 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 
 ## Map
 
-| Path                     | Owns                                                     |
-| ------------------------ | -------------------------------------------------------- |
-| `crates/physics_core`    | Movement, projectiles, hitscan, every gameplay constant  |
-| `crates/match_rules`     | Modes, phases, scoring                                   |
-| `crates/game_sim`        | The authoritative simulation and the browser host        |
-| `crates/binary_protocol` | Wire format                                              |
-| `packages/game-wasm`     | `game_sim`, physics and protocol for the browser         |
-| `apps/server`            | Rust server: WebRTC rooms around `game_sim`              |
-| `apps/client/src/app`    | Game loop, input and room control                        |
-| `apps/client/src/game`   | Match state, input, prediction, link to `game_sim`       |
-| `apps/client/src/net`    | Online play                                              |
-| `apps/client/src/bot`    | Bots                                                     |
-| `apps/client/src/render` | Pixi rendering                                           |
-| `apps/client/src/audio`  | Sound engine                                             |
-| `apps/client/src/themes` | Art, sound and names per theme                           |
-| `apps/client/src/ui`     | Menu, match HUD, dev panel                               |
-| `apps/client/src/guide`  | The `/guide` page and `llms.txt`, built from game data   |
-| `api/turn.ts`            | Vercel function for TURN credentials                     |
-| `formal/Match.tla`       | TLA+ model of the match phases, run by `formal/check.sh` |
+| Path                     | Owns                                                    |
+| ------------------------ | ------------------------------------------------------- |
+| `crates/physics_core`    | Movement, projectiles, hitscan, every gameplay constant |
+| `crates/match_rules`     | Modes, phases, scoring                                  |
+| `crates/game_sim`        | The authoritative simulation and the browser host       |
+| `crates/binary_protocol` | Wire format                                             |
+| `packages/game-wasm`     | `game_sim`, physics and protocol for the browser        |
+| `apps/server`            | Rust server: WebRTC rooms around `game_sim`             |
+| `apps/client/src/app`    | Game loop, input and room control                       |
+| `apps/client/src/game`   | Match state, input, prediction, link to `game_sim`      |
+| `apps/client/src/net`    | Online play                                             |
+| `apps/client/src/bot`    | Bots                                                    |
+| `apps/client/src/render` | Pixi rendering                                          |
+| `apps/client/src/audio`  | Sound engine                                            |
+| `apps/client/src/themes` | Art, sound and names per theme                          |
+| `apps/client/src/ui`     | Menu, match HUD, dev panel                              |
+| `apps/client/src/guide`  | The `/guide` page and `llms.txt`, built from game data  |
+| `api/turn.ts`            | Vercel function for TURN credentials                    |
+| `formal/*.tla`           | TLA+ models: match, turns, inputs, rooms, friends       |
+| `crates/state_graph`     | Compares the code's states with a model's               |
 
 ## Commands
 
@@ -33,6 +34,7 @@ npm run play                                 # client on :8080, no server needed
 npm run lan                                  # client and server for the local network
 cargo run -p raster-arena-server             # server on :3001, from the repo root
 npm run check                                # lint, types and every test; run before a PR
+npm run prove                                # model checks; after changing what formal/ models
 npm run build:wasm                           # after any change in crates/ or packages/
 npm run bots:bake -w @game/client            # after a map or movement change
 npm run bots:ladder -w @game/client          # how the bot levels score against each other
@@ -49,6 +51,7 @@ scripts/update-vps.sh                        # deploy the server from main
 - `packages/game-wasm/pkg` is generated but committed, because Vercel builds without Rust. Rebuild and commit it with the Rust change.
 - Every rule lives in `crates/game_sim`. Offline play, browser hosts and the server all run that `Sim`. TypeScript mirrors its state and never decides damage, pickups or spawns.
 - Baked nav graphs replay exact movement. If `movement_matches_the_paths_baked_into_the_nav_graphs` fails, movement changed: rebake, then update its digest.
+- `npm run prove` compares the match, turn and input code with its TLA+ model, state by state. Change both together.
 - Bots never write player state. They fill an `InputFrame`, like a human.
 - Art and sound never change the simulation. Visual randomness comes from `render/random.ts`, not `core/random.ts`.
 - Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.
