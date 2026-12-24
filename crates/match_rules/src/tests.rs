@@ -442,3 +442,11 @@ fn arena_always_has_a_round_limit() {
     assert_eq!(Recipe::parse("arena", 300, 0).frag_limit, 5);
     assert_eq!(Recipe::parse("ffa", 300, 0).frag_limit, 0);
 }
+
+#[test]
+fn a_player_in_an_unknown_team_is_not_sound() {
+    let mut game = ffa(600, 3);
+    assert!(game.is_sound());
+    game.entries[0].team = 3;
+    assert!(!game.is_sound());
+}

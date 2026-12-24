@@ -10,8 +10,6 @@ export interface BakeJob {
     layered: boolean
 }
 
-export type BakeReply = { art: MapArt; error?: undefined } | { error: string }
-
 interface PendingBake {
     key: string
     job: BakeJob

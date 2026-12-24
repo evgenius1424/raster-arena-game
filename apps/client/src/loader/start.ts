@@ -4,7 +4,7 @@ declare const LOADER_NAMES: Record<'themes' | 'maps', Record<string, string>>
     const { themes, maps } = LOADER_NAMES
     const params = new URLSearchParams(location.search)
     const loader = document.getElementById('loader')!
-    const theme = params.get('theme') ?? localStorage.getItem('ra-theme')
+    const theme = params.get('theme') ?? savedTheme()
     if (theme && Object.hasOwn(themes, theme)) loader.dataset.theme = theme
     if (params.has('host') || params.has('join')) loader.dataset.onlyTitle = ''
     const map = params.get('mapfile') ?? 'crucible'
@@ -17,4 +17,12 @@ declare const LOADER_NAMES: Record<'themes' | 'maps', Record<string, string>>
         el.textContent = names[el.dataset.name!]
     loader.dataset.ready = ''
     if (params.has('bench')) loader.remove()
+
+    function savedTheme() {
+        try {
+            return localStorage.getItem('ra-theme')
+        } catch {
+            return null
+        }
+    }
 }

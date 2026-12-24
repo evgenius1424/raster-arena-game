@@ -4,9 +4,9 @@ export type Moment = { title: string; detail: string }
 export type MomentKill = Pick<KillEvent, 'victimId' | 'attackerId' | 'victim' | 'attackerHealth'>
 
 export const CHAIN_MS = 3000
-export const RUN_WORTH_ENDING = 3
-export const DEATHS_FOR_PAYBACK = 2
-export const CLOSE_CALL_HEALTH = 15
+const RUN_WORTH_ENDING = 3
+const DEATHS_FOR_PAYBACK = 2
+const CLOSE_CALL_HEALTH = 15
 
 const CHAIN_NAMES = ['Double frag', 'Triple frag', 'Quad frag']
 const RUN_MILESTONES = new Set([5, 10, 15, 20])

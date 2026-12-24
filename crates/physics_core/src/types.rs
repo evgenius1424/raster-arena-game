@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::constants::{DEFAULT_AMMO, WEAPON_COUNT};
+use crate::constants::{DEFAULT_AMMO, SPEED_JUMP_X, WEAPON_COUNT};
 use crate::movement::Contacts;
 use crate::tilemap::TileMap;
 
@@ -94,6 +94,10 @@ impl PlayerState {
             team: 0,
             one_shot: false,
         }
+    }
+
+    pub fn is_sound(&self) -> bool {
+        (0..SPEED_JUMP_X.len() as i32).contains(&self.speed_jump)
     }
 
     pub fn move_to<M: TileMap + ?Sized>(&mut self, x: f32, y: f32, map: &M) {

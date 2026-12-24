@@ -19,7 +19,6 @@ export const S = {
     strawHi: '#f7e0a3',
     strawDark: '#a47c42',
     skin: '#efc09c',
-    skinShade: '#c98f72',
     hair: '#262338',
     cloth: '#2b2d49',
     bamboo: '#93a55a',

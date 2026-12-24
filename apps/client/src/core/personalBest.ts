@@ -1,3 +1,5 @@
+import { localStore } from './storage'
+
 export interface MatchFacts {
     mode: string
     shots: number
@@ -12,11 +14,11 @@ interface Best {
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 
-export const SHOTS_TO_JUDGE_AIM = 30
+const SHOTS_TO_JUDGE_AIM = 30
 
 const KEY = 'ra-bests'
 
-export function noteMatch(facts: MatchFacts, store: Store = localStorage) {
+export function noteMatch(facts: MatchFacts, store: Store = localStore) {
     const bests = read(store)
     const before = bests[facts.mode] ?? {}
     const accuracy =

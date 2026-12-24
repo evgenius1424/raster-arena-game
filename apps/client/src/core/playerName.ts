@@ -1,3 +1,5 @@
+import { localStore } from './storage'
+
 export const MAX_NAME_LENGTH = 24
 
 const NAME_KEY = 'ra-name'
@@ -22,7 +24,7 @@ export function savePlayerName(name: string) {
     const cleaned = cleanName(name)
     if (!cleaned) return playerName()
     current = cleaned
-    localStorage.setItem(NAME_KEY, cleaned)
+    localStore.setItem(NAME_KEY, cleaned)
     return current
 }
 
@@ -34,10 +36,10 @@ export function cleanName(name: string) {
 function readName() {
     const fromUrl = cleanName(new URLSearchParams(location.search).get('name') ?? '')
     if (fromUrl) return fromUrl
-    const saved = cleanName(localStorage.getItem(NAME_KEY) ?? '')
+    const saved = cleanName(localStore.getItem(NAME_KEY) ?? '')
     if (saved && !OLD_GENERATED_NAME.test(saved)) return saved
     const generated = `${pick(FIRST_WORDS)} ${pick(SECOND_WORDS)}`
-    localStorage.setItem(NAME_KEY, generated)
+    localStore.setItem(NAME_KEY, generated)
     return generated
 }
 

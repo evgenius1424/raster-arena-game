@@ -17,15 +17,6 @@ export function hasAmmo(player: Player, weaponId: number) {
     return player.weapons[weaponId] && player.ammo[weaponId] !== 0
 }
 
-export function cycleWeapon(player: Player, direction: number) {
-    const total = player.weapons.length
-    for (let step = 1; step < total; step++) {
-        const next = (player.currentWeapon + direction * step + total * step) % total
-        if (hasAmmo(player, next)) return next
-    }
-    return -1
-}
-
 function strongestWeapon(player: Player) {
     let best = -1
     for (let id = 0; id < player.weapons.length; id++) {

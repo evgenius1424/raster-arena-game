@@ -8,7 +8,7 @@ const RAY_STEP = 4
 const WALL_SPILL = 5
 const MUZZLE_BACKOFF = 16
 
-export interface LightFace extends Point {
+interface LightFace extends Point {
     nx: number
     ny: number
     length: number

@@ -30,7 +30,7 @@ const THEMES: Record<string, ThemePack> = {
 }
 
 export function getTheme(id: string | null | undefined): ThemePack {
-    return THEMES[id ?? DEFAULT_THEME] ?? (THEMES[DEFAULT_THEME] as ThemePack)
+    return THEMES[id && Object.hasOwn(THEMES, id) ? id : DEFAULT_THEME]!
 }
 
 export function themeAfter(id: string, direction = 1): string {

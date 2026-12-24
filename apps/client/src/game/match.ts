@@ -12,9 +12,9 @@ export interface Limits {
     fragLimit: number
 }
 
-export type Winner = { player?: number; team?: number; draw?: boolean }
+type Winner = { player?: number; team?: number; draw?: boolean }
 
-export interface Rules {
+interface Rules {
     loadout: 'default' | 'rail' | 'full'
     instakill: boolean
     pickups: boolean
@@ -22,7 +22,7 @@ export interface Rules {
     rounds: boolean
 }
 
-export interface MatchPlayer extends Contestant {
+interface MatchPlayer extends Contestant {
     name: string
     frags: number
     deaths: number
@@ -51,7 +51,7 @@ export interface MatchSnapshot {
 
 export type MatchState = ReturnType<typeof viewOf>
 
-export type Standing = ReturnType<typeof rank>[number]
+type Standing = ReturnType<typeof rank>[number]
 
 export interface KillEvent extends KillDetails {
     victimId: number

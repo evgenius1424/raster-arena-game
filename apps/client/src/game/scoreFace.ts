@@ -17,7 +17,7 @@ export interface MatchView {
     drain: boolean
 }
 
-export const URGENT_MS = 10_000
+const URGENT_MS = 10_000
 const LABEL_LENGTH = 9
 
 export function scoreFace(match: MatchView, standings: Standing[]): ScoreFace {

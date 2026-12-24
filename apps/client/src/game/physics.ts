@@ -162,10 +162,6 @@ export const Physics = {
         return runRollout(rollout, state, ticks)
     },
 
-    hasMap() {
-        return !!runtime.map
-    },
-
     // Fills out with rows of x, y, whether the shot ended there, and its velocity.
     forecast(kind: number, shot: FlyingShot, ticks: number, out: Float32Array) {
         const { x, y, velocityX, velocityY, age } = shot
@@ -255,7 +251,6 @@ function readConstants() {
 
         // Weapon ranges
         SHAFT_RANGE: module.get_shaft_range(),
-        SHOTGUN_PELLETS: module.get_shotgun_pellets(),
         GAUNTLET_RANGE: module.get_gauntlet_range(),
         GRENADE_LOFT: module.get_grenade_loft(),
 

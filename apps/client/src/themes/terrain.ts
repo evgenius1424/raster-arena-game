@@ -9,7 +9,7 @@ export interface Pool extends Point {
     height: number
 }
 
-export interface Portal extends Point {
+interface Portal extends Point {
     pair: number
 }
 

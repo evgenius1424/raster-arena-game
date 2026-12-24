@@ -169,9 +169,8 @@ fn parse_map(map_text: &str, map_name: &str) -> GameMap {
 
     for (row_idx, line) in rows_vec.iter().enumerate() {
         let row = row_idx as i32;
-        for (col_idx, byte) in line.as_bytes().iter().copied().enumerate() {
+        for (col_idx, ch) in line.chars().enumerate() {
             let col = col_idx as i32;
-            let ch = byte as char;
             if ch == 'R' {
                 spawns.push((row, col));
             }
@@ -253,6 +252,14 @@ mod tests {
                 assert!(!map.is_solid(col, row + 1), "out of reach at {row},{col}");
             }
         }
+    }
+
+    #[test]
+    fn letters_outside_ascii_fill_one_open_tile_each() {
+        let map = parse_map("0000\n0語R0\n0000\n", "test");
+        assert_eq!((map.rows, map.cols), (3, 4));
+        assert_eq!(map.spawns, vec![(1, 2)]);
+        assert!(!map.is_solid(1, 1) && map.is_solid(3, 2));
     }
 
     #[test]

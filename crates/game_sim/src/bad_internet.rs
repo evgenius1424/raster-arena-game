@@ -242,3 +242,14 @@ fn lost_packets_do_not_lose_key_presses() {
         assert_eq!(client.played, client.pressed);
     }
 }
+
+#[test]
+fn a_keyframe_from_another_map_is_ignored() {
+    let mut party = Party::new(1, 0, 0, 0.0, 1);
+    party.host.step();
+    let keyframe = party.host.sim().state().to_bytes();
+    let bare = GameMap::parse("R", "bare");
+    let mut replica = Replica::new(bare, 50, PlayerId(1));
+    replica.receive(&binary_protocol::encode_keyframe(&keyframe));
+    assert!(!replica.is_synced());
+}

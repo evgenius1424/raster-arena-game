@@ -1,4 +1,5 @@
 import { getTheme, listThemes } from './index'
+import { localStore } from '../core/storage'
 
 const STORAGE_KEY = 'ra-theme'
 const listeners = new Set<() => void>()
@@ -19,7 +20,7 @@ export function savedThemeId() {
 
 export function saveTheme(id: string) {
     savedId = id
-    localStorage.setItem(STORAGE_KEY, id)
+    localStore.setItem(STORAGE_KEY, id)
     const url = new URL(location.href)
     if (!url.searchParams.has('theme')) return
     url.searchParams.set('theme', id)
@@ -34,6 +35,6 @@ export function onThemeChange(fn: () => void) {
 function readThemeId() {
     const params = new URLSearchParams(location.search)
     if (params.has('theme') || params.has('bench')) return params.get('theme')
-    const saved = localStorage.getItem(STORAGE_KEY)
+    const saved = localStore.getItem(STORAGE_KEY)
     return listThemes().some((theme) => theme.id === saved) ? saved : null
 }

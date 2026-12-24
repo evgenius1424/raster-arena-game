@@ -1,17 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PickupSwitch, chooseAutoSwitch, createWeaponTracker, cycleWeapon } from './weaponChoice'
+import { PickupSwitch, chooseAutoSwitch, createWeaponTracker } from './weaponChoice'
 import { createInputFrame } from './input'
 import type { Player } from './player'
 
 const DEFAULT_AMMO = [-1, 100, 0, 0, 0, 0, 0, 0, 0]
-
-test('cycling skips weapons without ammo in both directions', () => {
-    const player = makePlayer()
-    give(player, 4, 5)
-    assert.equal(cycleWeapon(player, 1), 4)
-    assert.equal(cycleWeapon(player, -1), 0)
-})
 
 test('picking up a stronger weapon switches to it', () => {
     const { player, tracker, input } = setup()

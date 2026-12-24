@@ -1,3 +1,5 @@
+import { localStore } from '../core/storage'
+
 type Toggle = {
     kind: 'toggle'
     label: string
@@ -34,7 +36,7 @@ const panel = {
     root: null as HTMLElement | null,
     sections: [] as DevSection[],
     rows: [] as Row[],
-    selected: Number(localStorage.getItem(SELECTED_KEY)) || 0,
+    selected: Number(localStore.getItem(SELECTED_KEY)) || 0,
     layout: '',
     timer: 0,
 }
@@ -94,7 +96,7 @@ function select(index: number) {
     const count = panel.rows.length
     if (!count) return
     panel.selected = (index + count) % count
-    localStorage.setItem(SELECTED_KEY, String(panel.selected))
+    localStore.setItem(SELECTED_KEY, String(panel.selected))
     panel.rows.forEach((row, i) => row.node.classList.toggle('ra-dev-sel', i === panel.selected))
     panel.rows[panel.selected].node.scrollIntoView({ block: 'nearest' })
 }

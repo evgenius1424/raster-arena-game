@@ -32,7 +32,7 @@ const HEAP_MARKS: Record<number, HeapMark> = {
 }
 const CHURN_MAPS = ['spire', 'crucible']
 
-export type HeapMark = 'afterFirstMapChange' | 'afterBothMaps' | 'after20MoreMapChanges'
+type HeapMark = 'afterFirstMapChange' | 'afterBothMaps' | 'after20MoreMapChanges'
 
 export interface Scenario {
     label: string
