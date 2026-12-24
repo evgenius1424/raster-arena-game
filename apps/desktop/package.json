@@ -1,13 +1,14 @@
 {
     "name": "@game/desktop",
     "productName": "Raster Arena",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "private": true,
     "type": "module",
     "main": "src/main.ts",
     "scripts": {
         "start": "electron .",
         "app": "node scripts/build.ts",
+        "release": "node scripts/build.ts release",
         "test": "node --test 'src/**/*.test.ts'",
         "typecheck": "tsc -p ."
     },

@@ -12,7 +12,12 @@ const desktop = path.join(import.meta.dirname, '..')
 const root = path.join(desktop, '../..')
 const out = path.join(desktop, 'dist')
 const game = path.join(out, 'game')
-const arch = process.argv[2] === 'x64' ? 'x64' : 'arm64'
+const release = process.argv[2] === 'release'
+const arch = release ? 'universal' : 'arm64'
+const identity = developerId()
+if (release && !(identity && NOTARY_PROFILE)) {
+    throw new Error('A release needs a Developer ID Application certificate and NOTARY_PROFILE.')
+}
 
 run('npm', ['run', 'build', '-w', '@game/client'])
 fs.rmSync(out, { recursive: true, force: true })
@@ -21,7 +26,6 @@ fs.cpSync(path.join(root, 'apps/client/dist'), game, {
     filter: (file) => !NOT_IN_THE_GAME.has(path.basename(file)),
 })
 
-const identity = developerId()
 const [folder] = await packager({
     dir: desktop,
     out,
@@ -56,9 +60,14 @@ function makeDiskImage() {
     fs.mkdirSync(contents)
     run('ditto', [app, path.join(contents, `${NAME}.app`)])
     fs.symlinkSync('/Applications', path.join(contents, 'Applications'))
-    const image = path.join(out, `Raster-Arena-${arch}.dmg`)
+    const image = path.join(out, 'Raster-Arena.dmg')
     run('hdiutil', ['create', '-volname', NAME, '-srcfolder', contents, '-format', 'ULFO', image])
     fs.rmSync(contents, { recursive: true })
+    if (!identity) return
+    run('codesign', ['--sign', identity, '--timestamp', image])
+    if (!NOTARY_PROFILE) return
+    run('xcrun', ['notarytool', 'submit', image, '--keychain-profile', NOTARY_PROFILE, '--wait'])
+    run('xcrun', ['stapler', 'staple', image])
 }
 
 function developerId() {

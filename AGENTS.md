@@ -34,6 +34,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 npm run play                                 # client on :8080, no server needed
 npm run lan                                  # client and server for the local network
 npm run app -w @game/desktop                 # Mac app and disk image, on a Mac
+npm run release -w @game/desktop             # signed disk image for every Mac; needs NOTARY_PROFILE
 cargo run -p raster-arena-server             # server on :3001, from the repo root
 npm run check                                # lint, types and every test; run before a PR
 npm run prove                                # model checks; after changing what formal/ models
