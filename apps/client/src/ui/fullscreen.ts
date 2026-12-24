@@ -1,12 +1,20 @@
 type KeyboardLock = { lock(keys?: string[]): Promise<void>; unlock(): void }
+type Desktop = { isFullscreen(): boolean; toggleFullscreen(): void }
+
+declare global {
+    interface Window {
+        desktop?: Desktop
+    }
+}
 
 export const FULLSCREEN_KEY = 'f'
 
 export function isFullscreen() {
-    return !!document.fullscreenElement
+    return window.desktop?.isFullscreen() ?? !!document.fullscreenElement
 }
 
 export async function toggleFullscreen() {
+    if (window.desktop) return window.desktop.toggleFullscreen()
     if (isFullscreen()) {
         keyboard()?.unlock()
         await document.exitFullscreen().catch(() => {})
@@ -19,6 +27,7 @@ export async function toggleFullscreen() {
 }
 
 export function watchFullscreen(onChange: () => void) {
+    window.addEventListener('desktopfullscreen', onChange)
     document.addEventListener('fullscreenchange', () => {
         if (!isFullscreen()) keyboard()?.unlock()
         onChange()

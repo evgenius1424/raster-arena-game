@@ -130,7 +130,7 @@ export function roomStatus(room: RoomInfo) {
         case 'connecting':
             return room.role === 'host' ? 'Starting your match' : 'Joining the match'
         case 'hosting':
-            return 'You are hosting. Keep this tab open.'
+            return 'You are hosting. Keep the game open.'
         case 'joined':
             return ['Connected', room.route, room.pingMs === null ? null : `${room.pingMs} ms`]
                 .filter(Boolean)

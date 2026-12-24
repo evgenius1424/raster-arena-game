@@ -17,7 +17,7 @@
         "test": "turbo run test",
         "lint": "oxlint && prettier --check .",
         "format": "turbo run format",
-        "check": "npm run lint && npm run typecheck -w @game/client && npm test -w @game/client && cargo fmt --all --check && cargo test --workspace",
+        "check": "npm run lint && npm run typecheck --workspaces --if-present && npm test --workspaces --if-present && cargo fmt --all --check && cargo test --workspace",
         "prove": "formal/check.sh",
         "build:wasm": "scripts/build-wasm.sh"
     },
