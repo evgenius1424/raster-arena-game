@@ -184,8 +184,7 @@ export const Match = {
     setSender(fn: (bytes: Uint8Array<ArrayBuffer>) => void) {
         state.send = fn
     },
-    setMode(mode: string) {
-        const { timeLimitS, fragLimit } = state.limits
+    setMode(mode: string, { timeLimitS, fragLimit } = state.limits) {
         if (state.remote) {
             state.send?.(encodeRecipe(normalizeMode(mode), timeLimitS, fragLimit))
             return

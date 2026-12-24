@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cycle, mapAfter, parseInvite, parseQuickStart, scoreMatch } from './catalog'
+import { cycle, mapAfter, onlineMode, parseInvite, parseQuickStart, scoreMatch } from './catalog'
 
 const THEMES = [
     { id: 'foundry', name: 'Neon Foundry' },
@@ -67,4 +67,9 @@ test('cycle wraps both ways', () => {
     assert.equal(cycle(['a', 'b', 'c'], 'c', 1), 'a')
     assert.equal(cycle(['a', 'b', 'c'], 'a', -1), 'c')
     assert.equal(mapAfter(mapAfter('crucible', -1)), 'crucible')
+})
+
+test('quick match can be typed, and friends get free-for-all instead', () => {
+    assert.deepEqual(parse('quick match spire'), { mode: 'quick', map: 'spire' })
+    assert.deepEqual(['quick', 'practice', 'duel'].map(onlineMode), ['ffa', 'ffa', 'duel'])
 })

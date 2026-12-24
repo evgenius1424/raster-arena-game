@@ -71,16 +71,17 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Matches
 
-| Term            | Means                                                            | Where                                                | _Not_              |
-| --------------- | ---------------------------------------------------------------- | ---------------------------------------------------- | ------------------ |
-| **Match**       | One contest: phases, scores, teams, winner                       | `crates/match_rules/src/lib.rs`, `src/game/match.ts` | game, session      |
-| **Mode**        | `practice`, `ffa`, `duel`, `team`, `rail`, `arena`               | `crates/match_rules/src/recipe.rs`                   | game type, `lance` |
-| **Recipe**      | A mode plus its limits and phase lengths                         | `crates/match_rules/src/recipe.rs`                   | config, settings   |
-| **Rules**       | What a mode allows: loadout, instakill, pickups, rounds          | `crates/match_rules/src/recipe.rs`                   |                    |
-| **Loadout**     | The weapons a player spawns with                                 | `crates/match_rules/src/recipe.rs`                   | kit                |
-| **Phase**       | `warmup`, `countdown`, `live`, `overtime`, `ended`               | `crates/match_rules/src/lib.rs`                      | state              |
-| **Round**       | One life each in `arena`. Frags carry over, rounds win the match | `crates/match_rules/src/lib.rs`                      |                    |
-| **Quick start** | What a player types in the menu, such as `duel spire 3 bots`     | `src/ui/menu/catalog.ts`                             | recipe             |
+| Term            | Means                                                                    | Where                                                | _Not_              |
+| --------------- | ------------------------------------------------------------------------ | ---------------------------------------------------- | ------------------ |
+| **Match**       | One contest: phases, scores, teams, winner                               | `crates/match_rules/src/lib.rs`, `src/game/match.ts` | game, session      |
+| **Mode**        | `practice`, `ffa`, `duel`, `team`, `rail`, `arena`                       | `crates/match_rules/src/recipe.rs`                   | game type, `lance` |
+| **Quick Match** | What Play starts when alone: free-for-all to 10 frags, 5 minutes at most | `QUICK_MATCH` in `src/ui/menu/catalog.ts`            | short match        |
+| **Recipe**      | A mode plus its limits and phase lengths                                 | `crates/match_rules/src/recipe.rs`                   | config, settings   |
+| **Rules**       | What a mode allows: loadout, instakill, pickups, rounds                  | `crates/match_rules/src/recipe.rs`                   |                    |
+| **Loadout**     | The weapons a player spawns with                                         | `crates/match_rules/src/recipe.rs`                   | kit                |
+| **Phase**       | `warmup`, `countdown`, `live`, `overtime`, `ended`                       | `crates/match_rules/src/lib.rs`                      | state              |
+| **Round**       | One life each in `arena`. Frags carry over, rounds win the match         | `crates/match_rules/src/lib.rs`                      |                    |
+| **Quick start** | What a player types in the menu, such as `duel spire 3 bots`             | `src/ui/menu/catalog.ts`                             | recipe             |
 
 ## Online
 

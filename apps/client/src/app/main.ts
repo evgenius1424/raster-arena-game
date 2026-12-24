@@ -30,7 +30,7 @@ import {
 import { applyMovementInput, clearInputFrame } from '../game/input'
 import { mountOverlay, showMenu } from '../ui/overlay'
 import { isTouch } from '../ui/device'
-import { mapAfter } from '../ui/menu/catalog'
+import { QUICK_MATCH, mapAfter } from '../ui/menu/catalog'
 import { hideLoader } from '../loader'
 import { themeAfter } from '../themes'
 import { activeTheme, onThemeChange, saveTheme, setActiveTheme } from '../themes/active'
@@ -114,7 +114,10 @@ const autopilot = {
 Render.initSprites(localPlayer)
 Render.renderMap()
 
-Match.init(sim, ...readMatchParams())
+const matchParams = readMatchParams()
+let localMode = matchParams.mode
+
+Match.init(sim, matchParams.mode, matchParams.limits)
 watchFinalFrag(() => network.isActive())
 Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
@@ -141,6 +144,7 @@ Match.setActions({
     botLevel: () => botLevel,
     setBotLevel,
     setMode,
+    wantedMode: () => (room.info() ? Match.state.mode : localMode),
     loadMap,
     restartMatch,
     setTheme,
@@ -281,6 +285,7 @@ function endDemo() {
     setAutopilotEnabled(false)
     Render.setHudVisible(true)
     Render.setCameraFollow(false)
+    if (localMode === 'quick') startQuickMatch()
     restartMatch()
     void warmAhead()
 }
@@ -300,14 +305,29 @@ function changeOutfit(changes: Partial<Outfit>) {
 
 function restartMatch() {
     Match.reset()
+    if (localMode === 'quick' && !network.isActive()) Match.setReady(true)
     afterReset()
     Sound.matchStart()
 }
 
 function setMode(mode: string) {
-    Match.setMode(mode)
+    if (network.isActive()) Match.setMode(mode)
+    else setLocalMode(mode)
     afterReset()
     syncUrl({ mode })
+}
+
+function setLocalMode(mode: string) {
+    localMode = mode
+    if (mode === 'quick' && demo.active) Match.setMode('practice')
+    else if (mode === 'quick') startQuickMatch()
+    else Match.setMode(mode)
+}
+
+function startQuickMatch() {
+    if (BotManager.getBots().length === 0) return Match.setMode('practice')
+    Match.setMode(QUICK_MATCH.mode, QUICK_MATCH.limits)
+    Match.setReady(true)
 }
 
 function afterReset() {
