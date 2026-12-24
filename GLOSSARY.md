@@ -80,22 +80,24 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Online
 
-| Term          | Means                                                                                     | Where                                                         | _Not_                |
-| ------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------------------- |
-| **Room**      | The place friends meet, named by a code                                                   | `src/app/roomControl.ts`, `apps/server/src/room.rs`           | lobby                |
-| **Transport** | Where the match runs: `server` or `p2p`                                                   | `src/net/transport.ts`                                        | lobby, connection    |
-| **Server**    | The Rust process that runs rooms                                                          | `apps/server`, `src/net/serverUrl.ts`                         | backend              |
-| **LAN match** | A server room that one computer serves to its own network                                 | `scripts/lan.mts`                                             | local host           |
-| **Host**      | The browser that runs a `p2p` match                                                       | `crates/game_sim/src/host.rs`, `src/net/host`                 | owner                |
-| **Guest**     | A player joined to a host                                                                 | `src/net/p2p/room.ts`                                         | client               |
-| **Member**    | A player in a server room                                                                 | `src/net/p2p/room.ts`                                         |                      |
-| **Owner**     | The first player still in the room. Only they set the recipe                              | `crates/game_sim/src/host.rs`                                 | admin, host          |
-| **Peer**      | One connection, as seen by the host                                                       | `crates/game_sim/src/host.rs`                                 |                      |
-| **Signaling** | Swapping WebRTC offers before a connection exists                                         | `src/net/p2p/signaling.ts`                                    |                      |
-| **Snapshot**  | The world state sent after a tick                                                         | `crates/game_sim/src/snapshot.rs`                             | update, state        |
-| **Playback**  | Drawing remote players slightly in the past, between two snapshots                        | `src/net/playback.ts`                                         | interpolation buffer |
-| **Sim**       | The only copy of the rules. Runs offline, in a host's browser and in the server           | `crates/game_sim/src/sim.rs`, `src/game/sim.ts`               | world, engine        |
-| **Sim event** | Something the sim did in a tick: a shot, hit, explosion or kill. Drives sound and effects | `crates/binary_protocol/src/types.rs`, `src/app/simEvents.ts` | server event         |
+| Term           | Means                                                                                                                                              | Where                                                   | _Not_             |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ----------------- |
+| **Room**       | The place friends meet, named by a code                                                                                                            | `src/app/roomControl.ts`, `apps/server/src/room.rs`     | lobby             |
+| **Transport**  | Where the match runs: `server` or `p2p`                                                                                                            | `src/net/transport.ts`                                  | lobby, connection |
+| **Server**     | The Rust process that runs rooms                                                                                                                   | `apps/server`, `src/net/serverUrl.ts`                   | backend           |
+| **LAN match**  | A server room that one computer serves to its own network                                                                                          | `scripts/lan.mts`                                       | local host        |
+| **Host**       | The browser that runs a `p2p` match                                                                                                                | `crates/game_sim/src/host.rs`, `src/net/host`           | owner             |
+| **Guest**      | A player joined to a host                                                                                                                          | `src/net/p2p/room.ts`                                   | client            |
+| **Member**     | A player in a server room                                                                                                                          | `src/net/p2p/room.ts`                                   |                   |
+| **Owner**      | The first player still in the room. Only they set the recipe                                                                                       | `crates/game_sim/src/host.rs`                           | admin, host       |
+| **Peer**       | One connection, as seen by the host                                                                                                                | `crates/game_sim/src/host.rs`                           |                   |
+| **Signaling**  | Swapping WebRTC offers before a connection exists                                                                                                  | `src/net/p2p/signaling.ts`                              |                   |
+| **Turn**       | Everyone's inputs and the joins, leaves and votes of one tick. It is all the host sends, and each turn is sent again until the browser confirms it | `crates/binary_protocol/src/turns.rs`                   | snapshot, update  |
+| **Keyframe**   | The whole match, sent when a browser joins, falls too far behind or drifts                                                                         | `crates/game_sim/src/host.rs`                           | snapshot          |
+| **Replica**    | The match as one browser runs it: confirmed up to the last turn it has, and predicted from there to now                                            | `crates/game_sim/src/replica.rs`, `src/net/replica.ts`  | playback          |
+| **Correction** | Sliding a player to the right place after a wrong prediction, instead of jumping                                                                   | `src/game/player.ts`                                    | interpolation     |
+| **Sim**        | The only copy of the rules. Runs in every browser and in the server                                                                                | `crates/game_sim/src/sim.rs`, `src/game/sim.ts`         | world, engine     |
+| **Sim event**  | Something the sim did in a tick: a shot, hit, explosion or kill. Drives sound and effects                                                          | `crates/game_sim/src/events.rs`, `src/app/simEvents.ts` | server event      |
 
 ## Bots
 
