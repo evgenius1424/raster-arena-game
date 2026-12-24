@@ -22,4 +22,4 @@ pub use game::WeaponId;
 pub use host::{Host, Outgoing};
 pub use map::GameMap;
 pub use replica::Replica;
-pub use sim::{JoinError, PlayerId, Sim, SimConfig};
+pub use sim::{JoinError, PlayerId, Sim, SimConfig, SimState};

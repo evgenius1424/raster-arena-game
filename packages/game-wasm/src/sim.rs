@@ -2,6 +2,7 @@ use binary_protocol::MatchCmd;
 use game_sim::{GameMap, PlayerId, PlayerInput, Sim, SimConfig, WeaponId};
 use wasm_bindgen::prelude::*;
 
+use crate::clip::{Playback, Tape};
 use crate::mirror::Mirror;
 use crate::{WasmPlayerState, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP};
 
@@ -11,6 +12,8 @@ const MAX_PLAYERS: usize = 16;
 pub struct WasmSim {
     sim: Sim,
     mirror: Mirror,
+    tape: Tape,
+    playback: Option<Playback>,
 }
 
 #[wasm_bindgen]
@@ -25,6 +28,8 @@ impl WasmSim {
         Self {
             sim: Sim::new(GameMap::parse(map_text, map_name), config),
             mirror: Mirror::default(),
+            tape: Tape::default(),
+            playback: None,
         }
     }
 
@@ -67,11 +72,50 @@ impl WasmSim {
             weapon_switch,
             weapon_scroll,
         );
-        self.sim.drive(player_id(id), input);
+        self.sim.drive(player_id(id), input.as_sent());
     }
 
     pub fn step(&mut self) {
+        if let Some(playback) = &mut self.playback {
+            if playback.drive(&mut self.sim) {
+                self.sim.advance();
+            }
+            return;
+        }
+        self.tape.record(&self.sim);
         self.sim.advance();
+    }
+
+    pub fn cut(&self, ticks: usize) -> Vec<u8> {
+        self.tape.cut(ticks)
+    }
+
+    pub fn play(&mut self, clip: &[u8]) -> bool {
+        self.playback = Playback::open(clip);
+        self.rewind()
+    }
+
+    pub fn rewind(&mut self) -> bool {
+        self.playback
+            .as_mut()
+            .is_some_and(|playback| playback.rewind(&mut self.sim))
+    }
+
+    pub fn clip_ticks(&self, clip: &[u8]) -> usize {
+        Playback::open(clip).map_or(0, |playback| playback.ticks_left())
+    }
+
+    pub fn stop(&mut self) {
+        self.playback = None;
+        self.tape = Tape::default();
+    }
+
+    pub fn ticks_left(&self) -> usize {
+        self.playback.as_ref().map_or(0, Playback::ticks_left)
+    }
+
+    pub fn checksum(&self) -> u32 {
+        self.sim.checksum()
     }
 
     pub fn write_events(&mut self) -> usize {

@@ -37,6 +37,15 @@ export function createSim({ seed = Math.random() } = {}) {
             sync()
         },
         sync,
+        cut: (ticks: number) => engine.cut(ticks).slice(),
+        clipTicks: (clip: Uint8Array) => engine.clip_ticks(clip),
+        play(clip: Uint8Array) {
+            engine.play(clip)
+            sync()
+        },
+        stopReplay: () => engine.stop(),
+        ticksLeft: () => engine.ticks_left(),
+        checksum: () => engine.checksum(),
         takeReset() {
             const changed = engine.resets() !== resets
             resets = engine.resets()

@@ -520,6 +520,33 @@ export class WasmSim {
         wasm.__wbg_wasmsim_free(ptr, 0);
     }
     /**
+     * @returns {number}
+     */
+    checksum() {
+        const ret = wasm.wasmsim_checksum(this.__wbg_ptr);
+        return ret >>> 0;
+    }
+    /**
+     * @param {Uint8Array} clip
+     * @returns {number}
+     */
+    clip_ticks(clip) {
+        const ptr0 = passArray8ToWasm0(clip, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wasmsim_clip_ticks(this.__wbg_ptr, ptr0, len0);
+        return ret >>> 0;
+    }
+    /**
+     * @param {number} ticks
+     * @returns {Uint8Array}
+     */
+    cut(ticks) {
+        const ret = wasm.wasmsim_cut(this.__wbg_ptr, ticks);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
      * @param {number} id
      * @param {number} keys
      * @param {boolean} fire
@@ -629,6 +656,16 @@ export class WasmSim {
         wasm.wasmsim_place(this.__wbg_ptr, id, x, y);
     }
     /**
+     * @param {Uint8Array} clip
+     * @returns {boolean}
+     */
+    play(clip) {
+        const ptr0 = passArray8ToWasm0(clip, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.wasmsim_play(this.__wbg_ptr, ptr0, len0);
+        return ret !== 0;
+    }
+    /**
      * @returns {number}
      */
     projectiles_ptr() {
@@ -665,6 +702,13 @@ export class WasmSim {
         wasm.wasmsim_restart(this.__wbg_ptr);
     }
     /**
+     * @returns {boolean}
+     */
+    rewind() {
+        const ret = wasm.wasmsim_rewind(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
      * @param {number} id
      * @param {number | null} [look]
      * @param {number | null} [color]
@@ -691,6 +735,16 @@ export class WasmSim {
     }
     step() {
         wasm.wasmsim_step(this.__wbg_ptr);
+    }
+    stop() {
+        wasm.wasmsim_stop(this.__wbg_ptr);
+    }
+    /**
+     * @returns {number}
+     */
+    ticks_left() {
+        const ret = wasm.wasmsim_ticks_left(this.__wbg_ptr);
+        return ret >>> 0;
     }
     /**
      * @returns {number}

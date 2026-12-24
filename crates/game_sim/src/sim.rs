@@ -111,6 +111,10 @@ impl Sim {
         }
     }
 
+    pub fn inputs(&self) -> &[PlayerInput] {
+        &self.state.inputs
+    }
+
     pub fn state(&self) -> &SimState {
         &self.state
     }

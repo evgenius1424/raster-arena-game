@@ -1,3 +1,4 @@
+mod clip;
 mod host;
 mod mirror;
 mod replica;

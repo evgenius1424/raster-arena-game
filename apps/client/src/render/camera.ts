@@ -50,6 +50,7 @@ const drawn: RenderPosition = { x: 0.5, y: 0.5, aimAngle: 0.5 }
 const tremor = { amount: 0.5, last: 0.5 }
 tremor.amount = 0
 const listeners = new Set<(density: number) => void>()
+let shot: { x: number; y: number; zoom: number } | null = null
 let shakeEnabled = readShake()
 let largeMap = false
 
@@ -115,6 +116,11 @@ export function recalcCamera() {
     positionHud()
 }
 
+export function setShot(next: typeof shot) {
+    shot = next
+    if (!shot) worldRef?.scale.set(view.scale)
+}
+
 export function isShakeEnabled() {
     return shakeEnabled
 }
@@ -137,6 +143,7 @@ export function updateCamera(player: Player) {
     tremor.last = now
     tremor.amount = tremor.amount < 0.05 ? 0 : tremor.amount * Math.pow(SHAKE_DECAY, dt)
     const a = tremor.amount
+    if (shot) return frameShot(shot, a)
     worldRef.position.set(
         view.offsetX + (visualRandom() - 0.5) * 2 * a,
         view.offsetY + (visualRandom() - 0.5) * 2 * a,
@@ -153,6 +160,18 @@ export function getRenderPosition(player: Player): RenderPosition {
     drawn.y = prevY + (player.y - prevY) * alpha + (player.visualCorrectionY ?? 0)
     drawn.aimAngle = lerpAngle(prevAim, player.aimAngle, alpha)
     return drawn
+}
+
+function frameShot({ x, y, zoom }: Point & { zoom: number }, tremble: number) {
+    const [mapW, mapH] = mapSize()
+    const scale = view.scale * zoom
+    worldRef!.scale.set(scale)
+    worldRef!.position.set(
+        pan(innerWidth / 2 - x * scale, innerWidth - mapW * scale) +
+            (visualRandom() - 0.5) * 2 * tremble,
+        pan(innerHeight / 2 - y * scale, innerHeight - mapH * scale) +
+            (visualRandom() - 0.5) * 2 * tremble,
+    )
 }
 
 function followPlayer(player: Player, now: number) {
