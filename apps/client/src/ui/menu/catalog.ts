@@ -10,7 +10,16 @@ export type QuickStart = {
     online?: boolean
 }
 
+export const QUICK_MATCH = { mode: 'ffa', limits: { timeLimitS: 300, fragLimit: 10 } }
+
 export const MODES = [
+    {
+        id: 'quick',
+        name: 'Quick Match',
+        blurb: 'You against the bots',
+        length: 'First to 10 frags',
+        words: ['short', 'fast'],
+    },
     {
         id: 'practice',
         name: 'Practice',
@@ -101,6 +110,7 @@ export const THEME_NOTES: Record<string, string> = {
     coral: 'A drowned city, armed by the deep',
 }
 
+export const SOLO_MODES = ['quick', 'practice']
 const ONLINE_WORDS = ['friends', 'friend', 'online', 'invite', 'host', 'multiplayer']
 const FILLER = [
     'play',
@@ -133,7 +143,7 @@ export function mapName(id: string) {
 }
 
 export function onlineMode(id: string) {
-    return id === 'practice' ? 'ffa' : id
+    return SOLO_MODES.includes(id) ? 'ffa' : id
 }
 
 export function mapAfter(id: string, direction = 1): string {

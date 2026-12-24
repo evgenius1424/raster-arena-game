@@ -53,13 +53,19 @@ export type MatchState = (typeof Match)['state']
 
 export type Standing = ReturnType<(typeof Match)['standings']>[number]
 
-export interface KillEvent {
+export interface KillEvent extends KillDetails {
+    victimId: number
+    attackerId: number | null
     victim: string
     attacker: string | null
     weapon: number | null
     localInvolved: boolean
     attackerLocal: boolean
     victimLocal: boolean
+}
+
+interface KillDetails {
+    attackerHealth: number
 }
 
 interface RosterEntry {
@@ -139,9 +145,14 @@ export const Match = {
         state.sim.leave(player)
         refresh()
     },
-    announceKill(victimId: number, attackerId: number, weapon: number | null) {
+    announceKill(
+        victimId: number,
+        attackerId: number,
+        weapon: number | null,
+        details: KillDetails,
+    ) {
         const suicide = !attackerId || attackerId === victimId
-        emitKill(victimId, suicide ? null : attackerId, suicide ? null : weapon)
+        emitKill(victimId, suicide ? null : attackerId, suicide ? null : weapon, details)
     },
     advance(ms: number) {
         if (state.remote) return
@@ -172,8 +183,7 @@ export const Match = {
     setSender(fn: (bytes: Uint8Array<ArrayBuffer>) => void) {
         state.send = fn
     },
-    setMode(mode: string) {
-        const { timeLimitS, fragLimit } = state.limits
+    setMode(mode: string, { timeLimitS, fragLimit } = state.limits) {
         if (state.remote) {
             state.send?.(encodeRecipe(normalizeMode(mode), timeLimitS, fragLimit))
             return
@@ -297,8 +307,16 @@ function setSnapshot(snapshot: MatchSnapshot) {
     state.outfits = assignOutfits(snapshot.players)
 }
 
-function emitKill(victimId: number, attackerId: number | null, weapon: number | null) {
+function emitKill(
+    victimId: number,
+    attackerId: number | null,
+    weapon: number | null,
+    details: KillDetails,
+) {
     const event: KillEvent = {
+        ...details,
+        victimId,
+        attackerId,
         victim: Match.nameOf(victimId),
         attacker: attackerId === null ? null : Match.nameOf(attackerId),
         weapon,

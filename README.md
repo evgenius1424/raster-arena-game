@@ -11,7 +11,7 @@ No install, no account, no download screen. The page opens on a live match, and 
 - **Nine weapons.** Rockets, rails, grenades, plasma and a melee punch, on small maps where every item is worth a fight.
 - **Real movement.** Double jumps, speed jumps and knockback reward practice.
 - **Play friends with one link.** Up to 8 players over WebRTC. Your browser hosts the match, or a server does.
-- **Six modes.** Free-for-all, duel, team deathmatch, one-hit rail, round-based arena and endless practice.
+- **Six modes.** Play starts a quick match to 10 frags. There is also free-for-all, duel, team deathmatch, one-hit rail, round-based arena and endless practice.
 - **Bots that press keys.** They run, jump and aim through the same controls you use, with no wall hacks and no free turns. Five levels, from Potato to Nightmare.
 - **Themes that change everything.** Press `T` to turn soldiers and rockets into wizards and fireballs, mid-fight.
 - **Keyboard first.** `Ctrl`/`Cmd` + `K` opens a command menu. Type `duel spire 3 bots` and press Enter.

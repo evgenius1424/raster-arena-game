@@ -23,29 +23,33 @@ Paths starting with `src/` are inside `apps/client/`.
 
 ## Players and combat
 
-| Term           | Means                                                        | Where                                                              | _Not_            |
-| -------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ | ---------------- |
-| **Player**     | Anyone in a match, human or bot                              | `src/game/player.ts`, `crates/physics_core/src/types.rs`           | character, model |
-| **Bot**        | A computer player that only presses keys, like a human       | `src/bot/bot.ts`                                                   |                  |
-| **Autopilot**  | A bot brain driving the local player                         | `src/app/main.ts`                                                  | autobot          |
-| **Name**       | What others call a player. They can change it mid-match      | `src/core/playerName.ts`, `Sim::rename`                            | nickname         |
-| **Name tag**   | The name drawn above a player                                | `src/render/nameTags.ts`                                           | label            |
-| **Skin**       | A player's colours. In team modes, the team's                | `src/core/outfits.ts`                                              | model            |
-| **Look**       | The figure a player wears, 0 to 3. It never changes physics  | `src/themes/*/looks.ts`                                            | class, model     |
-| **Outfit**     | A look and a colour. What a player leaves open is automatic  | `src/core/outfits.ts`, `Outfit` in `crates/match_rules/src/lib.rs` | loadout          |
-| **Input**      | Raw keyboard and mouse state                                 | `src/core/input.ts`                                                |                  |
-| **InputFrame** | What a human or bot asks for in one tick                     | `src/game/input.ts`                                                | command          |
-| **Facing**     | Left or right: the run key, else the glide. Hits never turn  | `next_facing` in `crates/game_sim/src/sim.rs`, `src/game/input.ts` |                  |
-| **Pitch**      | Aim up or down, relative to where the player faces           | `src/game/input.ts`                                                |                  |
-| **Aim angle**  | World-space firing direction, from pitch and facing          | `src/game/player.ts`                                               |                  |
-| **Projectile** | A flying shot: rocket, grenade, plasma or bfg                | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.ts` | bullet, missile  |
-| **Hitscan**    | A shot that lands instantly                                  | `crates/physics_core/src/weapon.rs`                                |                  |
-| **Beam**       | The `shaft` shot, redrawn each frame from the weapon's tip   | `src/render/effects.ts`                                            | ray              |
-| **Splash**     | Area damage around an explosion                              | `crates/physics_core/src/explosion.rs`                             |                  |
-| **Contacts**   | Which surfaces a player touches: floor, ceiling, low ceiling | `crates/physics_core/src/movement.rs`                              | collision flags  |
-| **Knockback**  | Velocity added by a hit or explosion                         | `crates/physics_core/src/explosion.rs`                             | push             |
-| **Kill**       | The event: a victim, an attacker and a weapon                | `src/game/match.ts`                                                |                  |
-| **Frag**       | The score unit. A suicide or team kill costs one             | `crates/match_rules/src/lib.rs`                                    | point            |
+| Term              | Means                                                        | Where                                                              | _Not_              |
+| ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------------ | ------------------ |
+| **Player**        | Anyone in a match, human or bot                              | `src/game/player.ts`, `crates/physics_core/src/types.rs`           | character, model   |
+| **Bot**           | A computer player that only presses keys, like a human       | `src/bot/bot.ts`                                                   |                    |
+| **Autopilot**     | A bot brain driving the local player                         | `src/app/main.ts`                                                  | autobot            |
+| **Name**          | What others call a player. They can change it mid-match      | `src/core/playerName.ts`, `Sim::rename`                            | nickname           |
+| **Name tag**      | The name drawn above a player                                | `src/render/nameTags.ts`                                           | label              |
+| **Skin**          | A player's colours. In team modes, the team's                | `src/core/outfits.ts`                                              | model              |
+| **Look**          | The figure a player wears, 0 to 3. It never changes physics  | `src/themes/*/looks.ts`                                            | class, model       |
+| **Outfit**        | A look and a colour. What a player leaves open is automatic  | `src/core/outfits.ts`, `Outfit` in `crates/match_rules/src/lib.rs` | loadout            |
+| **Input**         | Raw keyboard and mouse state                                 | `src/core/input.ts`                                                |                    |
+| **InputFrame**    | What a human or bot asks for in one tick                     | `src/game/input.ts`                                                | command            |
+| **Facing**        | Left or right: the run key, else the glide. Hits never turn  | `next_facing` in `crates/game_sim/src/sim.rs`, `src/game/input.ts` |                    |
+| **Pitch**         | Aim up or down, relative to where the player faces           | `src/game/input.ts`                                                |                    |
+| **Aim angle**     | World-space firing direction, from pitch and facing          | `src/game/player.ts`                                               |                    |
+| **Projectile**    | A flying shot: rocket, grenade, plasma or bfg                | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.ts` | bullet, missile    |
+| **Hitscan**       | A shot that lands instantly                                  | `crates/physics_core/src/weapon.rs`                                |                    |
+| **Beam**          | The `shaft` shot, redrawn each frame from the weapon's tip   | `src/render/effects.ts`                                            | ray                |
+| **Splash**        | Area damage around an explosion                              | `crates/physics_core/src/explosion.rs`                             |                    |
+| **Contacts**      | Which surfaces a player touches: floor, ceiling, low ceiling | `crates/physics_core/src/movement.rs`                              | collision flags    |
+| **Knockback**     | Velocity added by a hit or explosion                         | `crates/physics_core/src/explosion.rs`                             | push               |
+| **Kill**          | The event: a victim, an attacker and a weapon                | `src/game/match.ts`                                                |                    |
+| **Frag**          | The score unit. A suicide or team kill costs one             | `crates/match_rules/src/lib.rs`                                    | point              |
+| **Run**           | Frags in one life. It ends when the player dies              | `src/game/moments.ts`                                              | streak, spree      |
+| **Moment**        | A frag worth naming, such as a double frag. Most are not     | `src/game/moments.ts`                                              | medal, achievement |
+| **Rival**         | Whoever just fragged you. Red name tag for a moment          | `src/render/nameTags.ts`                                           | killer, nemesis    |
+| **Personal best** | Best aim and run per mode. Mentioned only when beaten        | `src/core/personalBest.ts`                                         | record             |
 
 ## Weapons
 
@@ -67,16 +71,17 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 
 ## Matches
 
-| Term            | Means                                                            | Where                                                | _Not_              |
-| --------------- | ---------------------------------------------------------------- | ---------------------------------------------------- | ------------------ |
-| **Match**       | One contest: phases, scores, teams, winner                       | `crates/match_rules/src/lib.rs`, `src/game/match.ts` | game, session      |
-| **Mode**        | `practice`, `ffa`, `duel`, `team`, `rail`, `arena`               | `crates/match_rules/src/recipe.rs`                   | game type, `lance` |
-| **Recipe**      | A mode plus its limits and phase lengths                         | `crates/match_rules/src/recipe.rs`                   | config, settings   |
-| **Rules**       | What a mode allows: loadout, instakill, pickups, rounds          | `crates/match_rules/src/recipe.rs`                   |                    |
-| **Loadout**     | The weapons a player spawns with                                 | `crates/match_rules/src/recipe.rs`                   | kit                |
-| **Phase**       | `warmup`, `countdown`, `live`, `overtime`, `ended`               | `crates/match_rules/src/lib.rs`                      | state              |
-| **Round**       | One life each in `arena`. Frags carry over, rounds win the match | `crates/match_rules/src/lib.rs`                      |                    |
-| **Quick start** | What a player types in the menu, such as `duel spire 3 bots`     | `src/ui/menu/catalog.ts`                             | recipe             |
+| Term            | Means                                                                    | Where                                                | _Not_              |
+| --------------- | ------------------------------------------------------------------------ | ---------------------------------------------------- | ------------------ |
+| **Match**       | One contest: phases, scores, teams, winner                               | `crates/match_rules/src/lib.rs`, `src/game/match.ts` | game, session      |
+| **Mode**        | `practice`, `ffa`, `duel`, `team`, `rail`, `arena`                       | `crates/match_rules/src/recipe.rs`                   | game type, `lance` |
+| **Quick Match** | What Play starts when alone: free-for-all to 10 frags, 5 minutes at most | `QUICK_MATCH` in `src/ui/menu/catalog.ts`            | short match        |
+| **Recipe**      | A mode plus its limits and phase lengths                                 | `crates/match_rules/src/recipe.rs`                   | config, settings   |
+| **Rules**       | What a mode allows: loadout, instakill, pickups, rounds                  | `crates/match_rules/src/recipe.rs`                   |                    |
+| **Loadout**     | The weapons a player spawns with                                         | `crates/match_rules/src/recipe.rs`                   | kit                |
+| **Phase**       | `warmup`, `countdown`, `live`, `overtime`, `ended`                       | `crates/match_rules/src/lib.rs`                      | state              |
+| **Round**       | One life each in `arena`. Frags carry over, rounds win the match         | `crates/match_rules/src/lib.rs`                      |                    |
+| **Quick start** | What a player types in the menu, such as `duel spire 3 bots`             | `src/ui/menu/catalog.ts`                             | recipe             |
 
 ## Online
 

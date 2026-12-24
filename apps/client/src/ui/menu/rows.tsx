@@ -13,6 +13,7 @@ import {
     saveTransportPreference,
     transportPreference,
 } from '../../net/transport'
+import { isShakeEnabled, setShakeEnabled } from '../../render/camera'
 import { listThemes, themeAfter } from '../../themes'
 import { activeTheme, savedThemeId } from '../../themes/active'
 import { copyText } from '../clipboard'
@@ -22,6 +23,7 @@ import {
     LOOK_NAMES,
     MAPS,
     MODES,
+    SOLO_MODES,
     THEME_NOTES,
     cycle,
     mapAfter,
@@ -93,7 +95,7 @@ export function currentRow(page: Page, a: MenuActions) {
     if (page === 'look') return `look:${a.playerOutfit().look ?? 'auto'}`
     if (page === 'theme') return `theme:${activeTheme.id}`
     if (page === 'map') return `map:${a.currentMap()}`
-    if (page === 'mode') return `mode:${Match.state.mode}`
+    if (page === 'mode') return `mode:${a.wantedMode()}`
     if (page === 'level') return `level:${a.botLevel()}`
     if (page === 'settings') return 'volume'
     return a.room()?.created ? 'invite' : 'play'
@@ -101,7 +103,7 @@ export function currentRow(page: Page, a: MenuActions) {
 
 function matchLine(a: MenuActions) {
     const map = mapName(a.currentMap())
-    const mode = modeOf(Match.state.mode).name
+    const mode = modeOf(a.wantedMode()).name
     if (a.room()) return `${mode} on ${map}`
     return `${mode} on ${map} ${botPhrase(a.botCount(), a.botLevel())}`
 }
@@ -120,7 +122,7 @@ export function stepMap(a: MenuActions, direction: number) {
 
 export function inviteFriends(a: MenuActions) {
     toast('Creating the match and copying your link')
-    void a.hostGame({ mode: onlineMode(Match.state.mode), map: a.currentMap() })
+    void a.hostGame({ mode: onlineMode(a.wantedMode()), map: a.currentMap() })
 }
 
 export function roomStatus(room: RoomInfo) {
@@ -171,13 +173,13 @@ function rootSections(ctx: RowContext): Section[] {
         arena.push({
             id: 'mode',
             label: 'Mode',
-            value: modeOf(Match.state.mode).name,
+            value: modeOf(a.wantedMode()).name,
             icon: <Icon name="mode" />,
             keywords: ['rules', 'game'],
             opens: true,
             step: (direction) => {
                 const ids = modesFor(a).map((mode) => mode.id)
-                changeMode(a, cycle(ids, Match.state.mode, direction))
+                changeMode(a, cycle(ids, a.wantedMode(), direction))
             },
             run: () => go('mode'),
         })
@@ -229,7 +231,7 @@ function localRows({ actions: a, play }: RowContext): Row[] {
         {
             id: 'invite',
             label: 'Invite friends',
-            hint: `${modeOf(onlineMode(Match.state.mode)).name} online, link copied for you`,
+            hint: `${modeOf(onlineMode(a.wantedMode())).name} online, link copied for you`,
             icon: <Icon name="friends" />,
             keywords: ['online', 'multiplayer', 'host', 'create', 'link', 'share', 'play', 'with'],
             run: () => inviteFriends(a),
@@ -463,7 +465,7 @@ function modeRows({ actions: a, play }: RowContext): Row[] {
         value: mode.length,
         icon: <Icon name="mode" />,
         keywords: ['mode', ...mode.words],
-        current: mode.id === Match.state.mode,
+        current: mode.id === a.wantedMode(),
         action: 'play',
         run: () => void applyQuickStart(a, { mode: mode.id }).then(play),
     }))
@@ -520,6 +522,11 @@ function settingRows(ctx: RowContext): Row[] {
     }
     const toggleNames = () => {
         Settings.setShowNames(!Settings.showNames)
+        Sound.play('uiTick')
+        refresh()
+    }
+    const toggleShake = () => {
+        setShakeEnabled(!isShakeEnabled())
         Sound.play('uiTick')
         refresh()
     }
@@ -583,6 +590,16 @@ function settingRows(ctx: RowContext): Row[] {
             run: () => stepPickup(1),
         },
         {
+            id: 'shake',
+            label: 'Screen shake',
+            value: isShakeEnabled() ? 'On' : 'Off',
+            action: 'toggle',
+            icon: <Icon name="screen" />,
+            keywords: ['motion', 'calm', 'reduce', 'camera', 'accessibility'],
+            step: toggleShake,
+            run: toggleShake,
+        },
+        {
             id: 'connection',
             label: 'Online matches run on',
             value: transportLabel(),
@@ -596,7 +613,7 @@ function settingRows(ctx: RowContext): Row[] {
 
 function quickStartRow(quickStart: QuickStart, { actions: a, play, close }: RowContext): Row {
     const mode =
-        quickStart.mode ?? (quickStart.online ? onlineMode(Match.state.mode) : Match.state.mode)
+        quickStart.mode ?? (quickStart.online ? onlineMode(a.wantedMode()) : a.wantedMode())
     const map = quickStart.map ?? a.currentMap()
     const bots = quickStart.bots ?? (mode === 'duel' ? 1 : a.botCount())
     const theme = listThemes().find((t) => t.id === quickStart.theme)
@@ -628,7 +645,7 @@ function quickStartRow(quickStart: QuickStart, { actions: a, play, close }: RowC
 async function applyQuickStart(a: MenuActions, quickStart: QuickStart) {
     if (quickStart.theme) applyTheme(a, quickStart.theme)
     if (quickStart.map && quickStart.map !== a.currentMap()) await a.loadMap(quickStart.map)
-    if (quickStart.mode && quickStart.mode !== Match.state.mode) changeMode(a, quickStart.mode)
+    if (quickStart.mode && quickStart.mode !== a.wantedMode()) changeMode(a, quickStart.mode)
     if (quickStart.level) a.setBotLevel(quickStart.level)
     if (quickStart.bots !== undefined) a.setBots(quickStart.bots)
     if (!a.room()) a.restartMatch()
@@ -678,7 +695,7 @@ function canChangeMode(a: MenuActions) {
 }
 
 function modesFor(a: MenuActions) {
-    return a.room() ? MODES.filter((mode) => mode.id !== 'practice') : MODES
+    return a.room() ? MODES.filter((mode) => !SOLO_MODES.includes(mode.id)) : MODES
 }
 
 function transportLabel() {

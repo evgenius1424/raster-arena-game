@@ -236,5 +236,7 @@ function lerpAngle(a: number, b: number, t: number) {
 function readShake() {
     const param = new URLSearchParams(location.search).get('shake')
     if (param !== null) return param !== '0'
-    return localStorage.getItem(SHAKE_KEY) !== '0'
+    const saved = localStorage.getItem(SHAKE_KEY)
+    if (saved !== null) return saved !== '0'
+    return !matchMedia('(prefers-reduced-motion: reduce)').matches
 }

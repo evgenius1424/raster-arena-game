@@ -14,13 +14,12 @@ export function syncUrl(values: Record<string, string | null>) {
     history.replaceState(null, '', `?${params}`)
 }
 
-export function readMatchParams(): [mode: string, limits: Limits] {
+export function readMatchParams(): { mode: string; limits: Limits } {
     const params = new URLSearchParams(location.search)
     const number = (key: string) => Math.max(0, Math.floor(Number(params.get(key)) || 0))
-    return [
-        params.get('mode') ?? 'practice',
-        { timeLimitS: number('time'), fragLimit: number('frags') },
-    ]
+    const limits = { timeLimitS: number('time'), fragLimit: number('frags') }
+    const limited = limits.timeLimitS > 0 || limits.fragLimit > 0
+    return { mode: params.get('mode') ?? (limited ? 'ffa' : 'quick'), limits }
 }
 
 export function readBotLevel() {

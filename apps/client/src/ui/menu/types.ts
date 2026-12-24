@@ -33,6 +33,7 @@ export type MenuActions = {
     botLevel(): string
     setBotLevel(level: string): void
     setMode(mode: string): void
+    wantedMode(): string
     loadMap(name: string): Promise<boolean>
     restartMatch(): void
     setTheme(id: string): void
