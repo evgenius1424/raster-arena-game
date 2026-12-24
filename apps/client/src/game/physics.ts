@@ -15,11 +15,8 @@ export interface RayHit extends Point {
     distance: number
 }
 
-export interface Hittable extends Point {
+export interface RolloutStart extends Point {
     crouch?: boolean
-}
-
-export interface RolloutStart extends Hittable {
     velocityX?: number
     velocityY?: number
     doublejumpCountdown?: number
@@ -210,8 +207,8 @@ export const Physics = {
         return rayHit
     },
 
-    hitscanReach(from: Point, to: Point, target: Hittable) {
-        return module.hitscan_reach(from.x, from.y, to.x, to.y, target.x, target.y, !!target.crouch)
+    hitscanReach(from: Point, to: Point, x: number, y: number, crouch: boolean) {
+        return module.hitscan_reach(from.x, from.y, to.x, to.y, x, y, crouch)
     },
 
     // The result is one shared object, valid until the next call.

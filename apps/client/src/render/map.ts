@@ -21,7 +21,7 @@ import { addToScenery, mountScenery, type PlaceInScene } from './scenery'
 import { drawScoreboard, mountScoreboard } from './scoreboard'
 import { drawStands, mountStands } from './stands'
 import { drawTerrain, mountTerrain } from './terrain'
-import { prepareLight, setLightGrid } from './lights'
+import { setLightGrid } from './lights'
 import { setShadowGrid } from './shadows'
 import { onRigContact, prepareWeapons, setRigGrid, weaponSprite } from './rig'
 
@@ -70,7 +70,6 @@ export function renderMap() {
     setRigGrid(grid)
     backdrop.visible = !theme.solidBackdrop
     if (theme.bakeCombatArt) {
-        prepareLight(renderer)
         prepareInventory()
         prepareEffects()
         prepareWeapons(renderer, density)

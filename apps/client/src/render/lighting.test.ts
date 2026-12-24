@@ -109,7 +109,7 @@ test('one-tile walls block opposite faces, floors and characters', () => {
     assert.ok(pool.faces.some((f) => f.nx === -1 && f.alpha))
     assert.ok(pool.faces.some((f) => f.ny === -1 && f.alpha))
     assert.ok(pool.faces.every((f) => f.x <= 64 || !f.alpha))
-    assert.equal(visible(map, 52, 24, 105, 14), false)
+    assert.equal(visible(map, { x: 52, y: 24 }, { x: 105, y: 14 }), false)
 })
 
 test('one-tile platforms block light in both vertical directions', () => {
@@ -121,7 +121,7 @@ test('one-tile platforms block light in both vertical directions', () => {
         assert.ok(pool.faces.some((f) => f.ny === -1 && f.alpha))
         assert.ok(pool.faces.some((f) => f.ny === 1 && f.alpha))
         assert.ok(pool.faces.every((f) => Math.abs(f.y - y) <= 8 || !f.alpha))
-        assert.equal(visible(map, 72, y, 72, 80 - y), false)
+        assert.equal(visible(map, { x: 72, y }, { x: 72, y: 80 - y }), false)
     }
 })
 

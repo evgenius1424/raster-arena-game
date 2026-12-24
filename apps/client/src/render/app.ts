@@ -1,6 +1,7 @@
 import * as PIXI from 'pixi.js'
 import { Assets } from 'pixi.js'
 import { activeTheme } from '../themes/active'
+import { Quads } from './quads'
 
 export { activeTheme as theme }
 const app = await initApp()
@@ -10,24 +11,23 @@ export const backdrop = new PIXI.Container()
 export const world = new PIXI.Container()
 stage.addChild(backdrop, world)
 
-export const weather = new PIXI.Container()
+export const weather = new Quads(1024)
 export const shadows = new PIXI.Container()
 export const scenery = new PIXI.Container()
 export const tiles = new PIXI.Container()
 export const garland = new PIXI.Container()
 export const ragdolls = new PIXI.Container()
 export const items = new PIXI.Container()
-export const fxSmoke = new PIXI.Container()
-export const fxLight = new PIXI.Container()
-export const projectiles = new PIXI.Container()
+export const fxSmoke = new Quads(2048)
+export const fxLight = new Quads(4096)
+export const trails = new Quads(512)
+export const projectiles = new Quads(256)
 export const entities = new PIXI.Container()
 export const terrain = new PIXI.Container()
 export const liquid = new PIXI.Container()
-export const fxGlow = new PIXI.Container()
-export const beams = new PIXI.Graphics()
-export const aimLine = new PIXI.Graphics()
+export const fxGlow = new Quads(2048)
+export const beams = new Quads(1024)
 
-beams.blendMode = 'add'
 world.addChild(
     scenery,
     tiles,
@@ -39,12 +39,12 @@ world.addChild(
     ragdolls,
     items,
     fxSmoke,
+    trails,
     projectiles,
     entities,
     liquid,
     fxGlow,
     beams,
-    aimLine,
 )
 
 async function initApp() {

@@ -13,6 +13,8 @@ export interface LightFace extends Point {
     ny: number
     length: number
     depth: number
+    turn: number
+    front: Point
     sum: number
     r: number
     g: number
@@ -31,12 +33,9 @@ export interface LightSlot extends Point {
     importance: number
 }
 
-export interface LightPool<
-    Slot extends LightSlot = LightSlot,
-    Face extends LightFace = LightFace,
-> extends Point {
+export interface LightPool<Slot extends LightSlot = LightSlot> extends Point {
     grid: SolidGrid
-    faces: Face[]
+    faces: LightFace[]
     slots: Slot[]
     cap: number
     time: number
@@ -140,8 +139,7 @@ export function illuminate(pool: LightPool, time: number) {
             if (!(d2 < radius * radius) || dx * f.nx + dy * f.ny < 0) continue
             const k = 1 - d2 / (radius * radius)
             const a = s.power * k * k
-            if (a < 0.004 || !visible(pool.grid, s.x, s.y, f.x + f.nx * 0.1, f.y + f.ny * 0.1))
-                continue
+            if (a < 0.004 || !visible(pool.grid, s, f.front)) continue
             f.sum += a
             f.r += a * (s.color >> 16)
             f.g += a * ((s.color >> 8) & 255)
@@ -191,8 +189,10 @@ export function muzzleBackoff(grid: SolidGrid, x: number, y: number, angle: numb
     return back
 }
 
-export function visible(grid: SolidGrid, x: number, y: number, tx: number, ty: number) {
+export function visible(grid: SolidGrid, from: Point, to: Point) {
     const { tileW: w, tileH: h } = grid
+    const { x, y } = from
+    const { x: tx, y: ty } = to
     let c = Math.floor(x / w),
         r = Math.floor(y / h)
     const endC = Math.floor(tx / w),
@@ -235,6 +235,8 @@ function face(
         ny,
         length,
         depth: Math.min(11, depth / 2),
+        turn: Math.atan2(nx, -ny),
+        front: { x: x + nx * 0.1, y: y + ny * 0.1 },
         sum: 0,
         r: 0,
         g: 0,

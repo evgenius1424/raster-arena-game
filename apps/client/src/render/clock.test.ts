@@ -19,8 +19,8 @@ for (const [effect, life] of [
             while (list.length && frame <= hz) {
                 drawTimed(list, (item, first) => {
                     if (first) starts++
-                    if (hz === 60) assert.ok(Math.abs(item.age - frame - 1) < 1e-8)
-                    assert.ok(item.age >= 1 && item.age <= life)
+                    if (hz === 60) assert.ok(Math.abs(item.age! - frame - 1) < 1e-8)
+                    assert.ok(item.age! >= 1 && item.age! <= life)
                 })
                 if (list.length) frame++
             }
@@ -37,7 +37,7 @@ test('a shot fired again before it fades keeps one beam at full age', () => {
     const list: Timed[] = [beam]
     for (let frame = 0; frame < 60; frame++, time += 1000 / 60) {
         if (frame % 4 === 0) beam.started = null
-        drawTimed(list, (item) => assert.ok(item.age <= 4 + 1e-8))
+        drawTimed(list, (item) => assert.ok(item.age! <= 4 + 1e-8))
     }
     assert.equal(list.length, 1)
 })

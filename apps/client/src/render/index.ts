@@ -1,5 +1,5 @@
 import { startLights } from './lights'
-import { aimLine, backdrop, renderer, stage, theme, world } from './app'
+import { backdrop, renderer, stage, theme, world } from './app'
 import { createHUD, updateHUD } from './hud'
 import {
     cleanupBotSprite,
@@ -18,6 +18,7 @@ import {
     addRailShot,
     holdBeam,
     renderEffects as renderFx,
+    setReticleVisible,
 } from './effects'
 import {
     initCamera,
@@ -80,7 +81,7 @@ function initSprites(player: Player) {
 
 function setHudVisible(visible: boolean) {
     hud.container.visible = visible
-    aimLine.visible = visible
+    setReticleVisible(visible)
 }
 
 function applyTheme() {

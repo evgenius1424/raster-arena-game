@@ -6,17 +6,18 @@ import { quality } from './quality'
 import { hitFace, ringDiameter, createMarks, clearMarks, mark } from './combat'
 import { drawWeather, waterSpray } from './weather'
 import { activeLights, flash, drawLights, trackLight } from './lights'
-import * as PIXI from 'pixi.js'
+import { hypot } from '../core/math'
 import { Settings } from '../core/settings'
 import { WeaponId } from '../core/weaponId'
 import { Projectiles, type Projectile } from '../game/projectiles'
 import { Physics, PhysicsConstants } from '../game/physics'
-import { aimLine, beams, projectiles, ragdolls, renderer, theme } from './app'
+import { beams, projectiles, ragdolls, renderer, theme, trails } from './app'
+import { packAtlas, type Atlas } from './atlas'
 import { getRenderPosition, getView, shake } from './camera'
-import { now as clockNow, drawTimed, type Aged, type Timed } from './clock'
+import { now as clockNow, drawTimed, type Timed } from './clock'
 import { visualRandom } from './random'
-import { canvasTexture } from './textures'
-import { FX, burst, emit, rand, updateFx } from './fx'
+import { FRAMES, burst, emit, prepareFx, rand, updateFx } from './fx'
+import { corners, pen } from './quads'
 import type { Point, ProjectileFx, ProjectileKind, SolidGrid } from '../themes/types'
 import type { Player } from '../game/player'
 import type { ContactEvent, RigRoot } from './rig'
@@ -31,6 +32,9 @@ const METALS = new Set<string>(['steel', 'iron', 'hazard', 'furnace', 'pipes', '
 const PELLET_SPARK_BUDGET = 5
 const BEAM_LIFE = 10
 const BEAM_FADE = 4
+const SHAFT_WIDTH = 2.4
+const RETICLE_SPAN = 0.5
+const MARK_MS = 5500
 
 export interface RailShot {
     startX: number
@@ -74,16 +78,24 @@ interface Muzzle extends Point {
     t: number
 }
 
+type ProjectileAtlas = Atlas<ProjectileKind> & { sizes: Record<ProjectileKind, Size> }
+
+interface Size {
+    width: number
+    height: number
+}
+
 const rails: RailBeam[] = [],
     shafts: HeldBeam[] = [],
     melee: MeleeSpark[] = []
 const state = { focus: null as Player | null, players: [] as Player[], pellets: 0 }
-const pools = { body: [] as PIXI.Sprite[], glow: [] as PIXI.Sprite[] }
-const projectileTextures = new Map<string, PIXI.Texture>()
-const reticle = { glow: null as PIXI.Sprite | null, bloom: 0, cooldown: 0, last: 0 }
-const strips: Strip[] = [],
-    art = {} as Record<ProjectileKind, PIXI.Texture>
+const projectileAtlases = new Map<string, ProjectileAtlas>()
+const reticle = { shown: true, bloom: 0.5, cooldown: 0.5, last: 0.5 }
+const strips = Array.from({ length: 96 }, createStrip)
+let art: ProjectileAtlas
 const muzzles = new Map<number, Muzzle>()
+const spot = { x: 0.5, y: 0.5 }
+const shaftLine = { x1: 0.5, y1: 0.5, x2: 0.5, y2: 0.5 }
 
 const SMOKE_SPACING = 8
 const energyLight = { radius: 46, attack: 0, decay: 110, power: 0.32 }
@@ -114,56 +126,25 @@ const tones: Record<string, number> = {
     mosaic: 0x6fb0aa,
 }
 const marks = createMarks()
-const markLayer = new PIXI.Container()
 let grid: SolidGrid | null = null
 export function setEffectGrid(map: SolidGrid) {
     grid = map
-    beams.blendMode = theme.fx.rail.edge == null ? 'add' : 'normal'
     clearMarks(marks)
-    if (!markLayer.parent) {
-        projectiles.parent!.addChildAt(markLayer, projectiles.parent!.getChildIndex(projectiles))
-        const stain = markTexture()
-        for (const slot of marks.slots) {
-            slot.sprite = new PIXI.Sprite(stain)
-            slot.sprite.visible = false
-            markLayer.addChild(slot.sprite)
-        }
-    }
-    markLayer.visible = false
     releaseMissing(strips)
-    const density = getView().density
-    for (const kind of Object.keys(profiles) as ProjectileKind[]) {
-        const key = `${theme.id}:${kind}:${density}`
-        if (!projectileTextures.has(key))
-            projectileTextures.set(key, canvasTexture(theme.projectile(kind, density).canvas))
-        art[kind] = projectileTextures.get(key)!
-    }
-    if (!strips.length)
-        for (let i = 0; i < 96; i++) {
-            const sprite = new PIXI.Sprite(FX.strip)
-            sprite.anchor.set(1, 0.5)
-            sprite.visible = false
-            sprite.blendMode = 'add'
-            projectiles.addChild(sprite)
-            strips.push({
-                sprite,
-                id: null,
-                time: 0,
-                length: 0,
-                x: 0,
-                y: 0,
-                width: 0,
-                angle: 0,
-                moved: 0,
-                live: false,
-            })
-        }
+    const { density } = getView()
+    const key = `${theme.id}:${density}`
+    if (!projectileAtlases.has(key)) projectileAtlases.set(key, packProjectiles(density))
+    art = projectileAtlases.get(key)!
+    projectiles.setSource(art.source)
 }
 
 export function prepareEffects() {
-    for (const texture of Object.values(art)) renderer.texture.bind(texture)
-    for (const texture of Object.values(FX)) if (texture) renderer.texture.bind(texture)
-    renderer.texture.bind(marks.slots[0].sprite!.texture)
+    renderer.texture.bind(art.textures.rocket)
+    prepareFx()
+}
+
+export function setReticleVisible(visible: boolean) {
+    reticle.shown = visible
 }
 
 export function addExplosion(
@@ -305,7 +286,7 @@ export function addRailShot(shot: RailShot) {
     })
     const dx = shot.trace.x - shot.startX
     const dy = shot.trace.y - shot.startY
-    const len = Math.hypot(dx, dy) || 1
+    const len = hypot(dx, dy) || 1
     const steps = Math.min(80, Math.floor(len / 17))
     for (let i = 0; i <= steps; i++) {
         const t = i / Math.max(1, steps)
@@ -514,19 +495,26 @@ export function contactDust(
 }
 
 export function renderEffects(player: Player, bots: Remote[]) {
-    state.players = [player, ...bots.map((bot) => bot.player)]
+    state.players.length = 0
+    state.players.push(player)
+    for (let i = 0; i < bots.length; i++) state.players.push(bots[i].player)
     state.focus = player && !player.dead ? player : null
     state.pellets = 0
+    trails.clear()
+    projectiles.clear()
+    beams.clear()
     drawMarks()
     renderProjectiles()
     drawLights()
     if (theme.weather) drawWeather(activeLights())
-    beams.clear()
     drawTimed(rails, drawRail)
     drawTimed(shafts, drawShaft)
     drawTimed(melee, drawMelee)
     updateFx()
-    renderAimLine(player)
+    renderReticle(player)
+    trails.upload()
+    projectiles.upload()
+    beams.upload()
 }
 
 function kickSnow(event: ContactEvent, x: number, y: number, value: number, direction?: number) {
@@ -611,67 +599,63 @@ function burstPowder(x: number, y: number, color: number) {
 }
 
 function drawMarks() {
-    markLayer.visible = quality.fx.decals
-    if (!markLayer.visible) return
+    if (!quality.fx.decals) return
     const time = clockNow()
-    for (const slot of marks.slots) {
-        const sprite = slot.sprite!
-        const age = time - slot.time
-        if (age >= 5500) slot.active = false
-        sprite.visible = slot.active
+    const color = theme.fx.mark
+    pen.anchorX = pen.anchorY = 0
+    pen.rotation = 0
+    for (let i = 0; i < marks.slots.length; i++) {
+        const slot = marks.slots[i]
         if (!slot.active) continue
-        sprite.position.set(slot.x, slot.y)
-        sprite.width = slot.width
-        sprite.height = slot.height
-        sprite.tint = theme.fx.mark
-        sprite.alpha = 0.6 * Math.min(1, (5500 - age) / 1500)
+        const age = time - slot.time
+        if (age >= MARK_MS) {
+            slot.active = false
+            continue
+        }
+        pen.x = slot.x
+        pen.y = slot.y
+        pen.width = slot.width
+        pen.height = slot.height
+        pen.alpha = 0.6 * Math.min(1, (MARK_MS - age) / 1500)
+        trails.quad(FRAMES.mark, color, false)
     }
 }
 
 function renderProjectiles() {
-    let count = 0
     const alpha = Math.min(1, Math.max(0, Physics.getAlpha()))
     const now = clockNow()
-
-    for (const proj of Projectiles.getAll()) {
+    const { density } = getView()
+    const styles = theme.fx.projectile
+    const list = Projectiles.getAll()
+    for (let i = 0; i < list.length; i++) {
+        const proj = list[i]
         if (!proj.active) continue
-        const style = theme.fx.projectile[proj.type] ?? theme.fx.projectile.rocket
+        const style = styles[proj.type] ?? styles.rocket
         const prevX = Number.isFinite(proj.prevX) ? proj.prevX : proj.x
         const prevY = Number.isFinite(proj.prevY) ? proj.prevY : proj.y
-        const x = prevX + (proj.x - prevX) * alpha
-        const y = prevY + (proj.y - prevY) * alpha
+        const x = (spot.x = prevX + (proj.x - prevX) * alpha)
+        const y = (spot.y = prevY + (proj.y - prevY) * alpha)
+        const grenade = proj.type === 'grenade'
         if (proj.type === 'rocket') nudgeProps(x, y)
-        const angle = Math.atan2(proj.velocityY, proj.velocityX)
 
-        const pulse =
-            proj.type === 'grenade'
-                ? Math.floor(now / 160) % 2
-                    ? 1
-                    : 0.25
-                : 0.85 + Math.sin(now / 60) * 0.15
-        const glow = (pools.glow[count] ??= glowSprite())
-        glow.visible = true
-        glow.x = x
-        glow.y = y
-        glow.tint = style.glow
-        glow.alpha = pulse
-        glow.scale.set((style.glowSize * 2.4) / 128)
+        const blink = Math.floor(now / 160) % 2 ? 1 : 0.25
+        pen.x = x
+        pen.y = y
+        pen.anchorX = pen.anchorY = 0.5
+        pen.width = pen.height = style.glowSize * 2.4
+        pen.rotation = 0
+        pen.alpha = grenade ? blink : 0.85 + Math.sin(now / 60) * 0.15
+        trails.quad(FRAMES.glow, style.glow, true)
 
-        const body = (pools.body[count] ??= bodySprite())
-        body.visible = true
-        count++
-        body.texture = art[proj.type] ?? art.rocket
-        body.scale.set(1 / getView().density)
-        if (style.upright && proj.velocityX < 0) body.scale.y *= -1
-        body.x = x
-        body.y = y
-        body.rotation = proj.type === 'grenade' ? proj.age * 0.25 : angle
+        const { width, height } = art.sizes[proj.type]
+        pen.width = width / density
+        pen.height = (style.upright && proj.velocityX < 0 ? -height : height) / density
+        pen.rotation = grenade ? proj.age * 0.25 : Math.atan2(proj.velocityY, proj.velocityX)
+        pen.alpha = 1
+        projectiles.quad(art.frames[proj.type], 0xffffff, false)
 
         if (style.light) trackLight(proj.id, x, y, style.glow, style.light)
-        trail(proj, style, x, y, now)
-    }
-    for (let i = count; i < pools.body.length && pools.body[i].visible; i++) {
-        pools.body[i].visible = pools.glow[i].visible = false
+        trail(proj, style, now)
     }
     releaseMissing(strips)
 }
@@ -687,7 +671,7 @@ function nearestMuzzle(x: number, y: number, radius: number) {
     let bestD = radius
     for (const m of muzzles.values()) {
         if (now - m.t > 250) continue
-        const d = Math.hypot(x - m.x, y - m.y)
+        const d = hypot(x - m.x, y - m.y)
         if (d < bestD) {
             bestD = d
             best = m
@@ -696,18 +680,22 @@ function nearestMuzzle(x: number, y: number, radius: number) {
     return best
 }
 
-function trail(proj: Projectile, style: ProjectileFx, x: number, y: number, now: number) {
-    if (!profiles[proj.type]) return
+function trail(proj: Projectile, style: ProjectileFx, now: number) {
     const slot = acquire(strips, proj.id)
     if (!slot) return
+    const { x, y } = spot
     advance(slot, proj.id, proj.type, x, y, proj.velocityX, proj.velocityY, now)
-    const s = slot.sprite
-    s.visible = slot.length > 1
-    s.position.set(x, y)
-    s.rotation = slot.angle
-    s.scale.set(slot.length / 64, slot.width / 16)
-    s.tint = style.trailColor
-    s.alpha = proj.type === 'grenade' ? 0.55 : 0.93
+    if (slot.length > 1) {
+        pen.x = x
+        pen.y = y
+        pen.anchorX = 1
+        pen.anchorY = 0.5
+        pen.width = slot.length
+        pen.height = slot.width
+        pen.rotation = slot.angle
+        pen.alpha = proj.type === 'grenade' ? 0.55 : 0.93
+        trails.quad(FRAMES.strip, style.trailColor, true)
+    }
     if (style.trail === 'smoke') smoke(slot, x, y, proj.type === 'rocket')
 }
 
@@ -739,7 +727,7 @@ function smoke(slot: Strip, x: number, y: number, rocket: boolean) {
 function shakeFrom(x: number, y: number, radius: number) {
     const p = state.focus
     if (!p) return
-    const d = Math.hypot(p.x - x, p.y - y)
+    const d = hypot(p.x - x, p.y - y)
     const k = Math.max(0, 1 - d / (radius * 8))
     if (k > 0) shake(k * Math.min(1, radius / 38) * 4)
 }
@@ -811,70 +799,89 @@ function impactSparks(
     }
 }
 
-function drawRail(shot: Aged<RailBeam>) {
-    const t = shot.age / shot.life
+function drawRail(shot: RailBeam) {
+    const { glow, edge, core } = theme.fx.rail
+    const t = shot.age! / shot.life
     const alpha = Settings.railProgressiveAlpha ? 1 - t : 1 - t * t
     const k = Math.max(0.25, Settings.railWidth / 8)
-    line(shot, 5 * k, theme.fx.rail.glow, alpha * 0.16)
-    line(
-        shot,
-        2.2 * k,
-        theme.fx.rail.edge ?? theme.fx.rail.glow,
-        alpha * (theme.fx.rail.edge == null ? 0.5 : 0.95),
-    )
-    line(shot, 0.8 * k, theme.fx.rail.core, alpha)
+    const glows = edge == null
+    line(shot, 5 * k, glow, alpha * 0.16, glows)
+    line(shot, 2.2 * k, edge ?? glow, alpha * (glows ? 0.5 : 0.95), glows)
+    line(shot, 0.8 * k, core, alpha, glows)
 }
 
-function drawShaft({ player, age, life }: Aged<HeldBeam>, fired: boolean) {
+function drawShaft({ player, age, life }: HeldBeam, fired: boolean) {
     const tip = muzzles.get(player.id)
     if (!tip || player.dead || player.currentWeapon !== WeaponId.SHAFT) return
-    const end = beamEnd(player, tip)
-    const shot = { x1: tip.x, y1: tip.y, x2: end.x, y2: end.y }
-    const alpha = Math.min(1, (life - age) / BEAM_FADE)
+    const { glow, core } = theme.fx.shaft
+    aimBeam(player, tip)
+    const shot = shaftLine
+    const alpha = Math.min(1, (life - age!) / BEAM_FADE)
+    const glows = theme.fx.rail.edge == null
     const dx = shot.x2 - shot.x1
     const dy = shot.y2 - shot.y1
-    if (fired) impactSparks(end.x, end.y, theme.fx.shaft.glow, 2, 0.8, dx, dy, true)
-    const len = Math.hypot(dx, dy) || 1
+    if (fired) impactSparks(shot.x2, shot.y2, glow, 2, 0.8, dx, dy, true)
+    const len = hypot(dx, dy) || 1
     const nx = -dy / len
     const ny = dx / len
-    line(shot, 9, theme.fx.shaft.glow, alpha * 0.2)
+    line(shot, 9, glow, alpha * 0.2, glows)
     const segments = Math.max(3, Math.floor(len / 14))
-    beams.moveTo(shot.x1, shot.y1)
-    for (let i = 1; i < segments; i++) {
-        const t = i / segments
-        const j = rand(-3, 3)
-        beams.lineTo(shot.x1 + dx * t + nx * j, shot.y1 + dy * t + ny * j)
+    const half = SHAFT_WIDTH / 2
+    pen.alpha = alpha * 0.8
+    let bend = 0
+    for (let i = 1; i <= segments; i++) {
+        const next = i < segments ? rand(-3, 3) : 0
+        const from = (i - 1) / segments
+        const to = i / segments
+        corners[0] = shot.x1 + dx * from + nx * (bend - half)
+        corners[1] = shot.y1 + dy * from + ny * (bend - half)
+        corners[2] = shot.x1 + dx * to + nx * (next - half)
+        corners[3] = shot.y1 + dy * to + ny * (next - half)
+        corners[4] = shot.x1 + dx * to + nx * (next + half)
+        corners[5] = shot.y1 + dy * to + ny * (next + half)
+        corners[6] = shot.x1 + dx * from + nx * (bend + half)
+        corners[7] = shot.y1 + dy * from + ny * (bend + half)
+        beams.shape(FRAMES.white, glow, glows)
+        bend = next
     }
-    beams.lineTo(shot.x2, shot.y2)
-    beams.stroke({ width: 2.4, color: theme.fx.shaft.glow, alpha: alpha * 0.8 })
-    line(shot, 1.2, theme.fx.shaft.core, alpha)
+    line(shot, 1.2, core, alpha, glows)
 }
 
-function beamEnd(shooter: Player, tip: Point) {
-    const { aimAngle } = getRenderPosition(shooter)
-    const end = Physics.rayTrace(tip.x, tip.y, aimAngle, PhysicsConstants.SHAFT_RANGE)
+function aimBeam(shooter: Player, tip: Point) {
+    const end = Physics.rayTrace(
+        tip.x,
+        tip.y,
+        getRenderPosition(shooter).aimAngle,
+        PhysicsConstants.SHAFT_RANGE,
+    )
     let reach = 1
-    for (const target of state.players) {
+    for (let i = 0; i < state.players.length; i++) {
+        const target = state.players[i]
         if (target === shooter || target.dead) continue
         const { x, y } = getRenderPosition(target)
-        const hit = Physics.hitscanReach(tip, end, { x, y, crouch: target.crouch })
-        reach = Math.min(reach, hit)
+        reach = Math.min(reach, Physics.hitscanReach(tip, end, x, y, target.crouch))
     }
-    return { x: tip.x + (end.x - tip.x) * reach, y: tip.y + (end.y - tip.y) * reach }
+    shaftLine.x1 = tip.x
+    shaftLine.y1 = tip.y
+    shaftLine.x2 = tip.x + (end.x - tip.x) * reach
+    shaftLine.y2 = tip.y + (end.y - tip.y) * reach
 }
 
-function drawMelee(hit: Aged<MeleeSpark>, first: boolean) {
-    const c = meleeCenter(hit)
-    const alpha = 1 - hit.age / hit.life
+function drawMelee(hit: MeleeSpark, first: boolean) {
+    const { x, y } = meleeCenter(hit)
+    const color = theme.fx.melee
+    pen.x = x
+    pen.y = y
+    pen.anchorX = 0
+    pen.anchorY = 0.5
+    pen.height = 1.2
+    pen.alpha = 1 - hit.age! / hit.life
     for (let j = 0; j < 6; j++) {
-        const a = visualRandom() * Math.PI * 2
-        const d = rand(2, 6)
-        beams.moveTo(c.x, c.y)
-        beams.lineTo(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d)
-        beams.stroke({ width: 1.2, color: theme.fx.melee, alpha })
+        pen.rotation = visualRandom() * Math.PI * 2
+        pen.width = rand(2, 6)
+        beams.quad(FRAMES.white, color, theme.fx.rail.edge == null)
     }
-    if (first)
-        emit({ x: c.x, y: c.y, size0: 12, size1: 16, color: theme.fx.melee, alpha: 0.7, life: 4 })
+    if (first) emit({ x, y, size0: 12, size1: 16, color, alpha: 0.7, life: 4 })
 }
 
 function meleeCenter(hit: MeleeSpark) {
@@ -884,20 +891,16 @@ function meleeCenter(hit: MeleeSpark) {
     if (tip) return tip
     const { x, y, aimAngle } = getRenderPosition(player)
     const offsetY = player.crouch ? CROUCH_Y_OFFSET : 0
-    return {
-        x: x + Math.cos(aimAngle) * hit.weaponTipOffset,
-        y: y + offsetY + Math.sin(aimAngle) * hit.weaponTipOffset,
-    }
+    spot.x = x + Math.cos(aimAngle) * hit.weaponTipOffset
+    spot.y = y + offsetY + Math.sin(aimAngle) * hit.weaponTipOffset
+    return spot
 }
 
-function renderAimLine(player: Player) {
-    aimLine.clear()
-    const glow = reticle.glow ?? createReticleGlow()
-    glow.visible = false
-    if (!aimLine.visible || !player || player.dead) return
+function renderReticle(player: Player) {
+    if (!reticle.shown || !player || player.dead) return
     if (WEAPONS_WITHOUT_RETICLE.has(player.currentWeapon)) return
     const now = clockNow()
-    const dt = reticle.last ? Math.min(50, now - reticle.last) / 16.67 : 1
+    const dt = Math.min(50, now - reticle.last) / 16.67
     reticle.last = now
     const cooldown = player.fireCooldown ?? 0
     if (cooldown > reticle.cooldown + 1) reticle.bloom = 1
@@ -905,82 +908,103 @@ function renderAimLine(player: Player) {
     reticle.bloom *= Math.pow(0.82, dt)
 
     const { x, y, aimAngle } = getRenderPosition(player)
-    const originY = player.crouch ? y + CROUCH_Y_OFFSET : y
-    const dist = PhysicsConstants.TILE_W * 2.6
     const tip = muzzles.get(player.id)
-    const cx = tip ? tip.aimX + Math.cos(aimAngle) * RETICLE_REACH : x + Math.cos(aimAngle) * dist
-    const cy = tip
-        ? tip.aimY + Math.sin(aimAngle) * RETICLE_REACH
-        : originY + Math.sin(aimAngle) * dist
+    const originX = tip ? tip.aimX : x
+    const originY = tip ? tip.aimY : player.crouch ? y + CROUCH_Y_OFFSET : y
+    const reach = tip ? RETICLE_REACH : PhysicsConstants.TILE_W * 2.6
+    const cx = originX + Math.cos(aimAngle) * reach
+    const cy = originY + Math.sin(aimAngle) * reach
     const color = theme.fx.muzzle[player.currentWeapon]?.color ?? 0xffffff
     const r = RETICLE_RADIUS + reticle.bloom * 2
-    const span = 0.5
+
+    spot.x = pen.x = cx
+    spot.y = pen.y = cy
+    pen.anchorX = pen.anchorY = 0.5
+    pen.width = pen.height = r * 3.5
+    pen.rotation = 0
+    pen.alpha = 0.3 + reticle.bloom * 0.4
+    beams.quad(FRAMES.glow, color, true)
 
     for (let i = 0; i < 4; i++) {
-        const mid = Math.PI / 4 + (i * Math.PI) / 2
-        aimLine
-            .arc(cx, cy, r, mid - span, mid + span)
-            .stroke({ width: 2, color: 0x05070c, alpha: 0.55 })
-        aimLine.arc(cx, cy, r, mid - span, mid + span).stroke({ width: 0.9, color, alpha: 0.95 })
+        const start = Math.PI / 4 + (i * Math.PI) / 2 - RETICLE_SPAN
+        arc(r - 1, r + 1, start, RETICLE_SPAN * 2, 5, 0x05070c, 0.55)
+        arc(r - 0.45, r + 0.45, start, RETICLE_SPAN * 2, 5, color, 0.95)
     }
+    pen.x = cx
+    pen.y = cy
+    pen.width = 1.2
+    pen.height = 0.8
+    pen.alpha = 0.8
+    pen.anchorY = 0.5
+    pen.anchorX = -(r + 1) / pen.width
     for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2
-        const inner = r + 1
-        const outer = r + 2.2
-        aimLine
-            .moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner)
-            .lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer)
-            .stroke({ width: 0.8, color, alpha: 0.8 })
+        pen.rotation = (i * Math.PI) / 2
+        beams.quad(FRAMES.white, color, false)
     }
-    aimLine.circle(cx, cy, 1).fill({ color: 0x05070c, alpha: 0.6 })
-    aimLine.circle(cx, cy, 0.55).fill({ color: 0xffffff })
-
-    glow.visible = true
-    glow.position.set(cx, cy)
-    glow.tint = color
-    glow.alpha = 0.3 + reticle.bloom * 0.4
-    glow.scale.set((r * 3.5) / 128)
+    arc(0, 1, 0, Math.PI * 2, 16, 0x05070c, 0.6)
+    arc(0, 0.55, 0, Math.PI * 2, 12, 0xffffff, 1)
 }
 
-function createReticleGlow() {
-    const glow = new PIXI.Sprite(FX.glow)
-    glow.anchor.set(0.5)
-    glow.blendMode = 'add'
-    aimLine.parent!.addChildAt(glow, aimLine.parent!.getChildIndex(aimLine))
-    reticle.glow = glow
-    return glow
+function arc(
+    inner: number,
+    outer: number,
+    start: number,
+    span: number,
+    steps: number,
+    color: number,
+    alpha: number,
+) {
+    pen.alpha = alpha
+    for (let i = 0; i < steps; i++) {
+        const from = start + (span * i) / steps
+        const to = start + (span * (i + 1)) / steps
+        corners[0] = spot.x + Math.cos(from) * inner
+        corners[1] = spot.y + Math.sin(from) * inner
+        corners[2] = spot.x + Math.cos(from) * outer
+        corners[3] = spot.y + Math.sin(from) * outer
+        corners[4] = spot.x + Math.cos(to) * outer
+        corners[5] = spot.y + Math.sin(to) * outer
+        corners[6] = spot.x + Math.cos(to) * inner
+        corners[7] = spot.y + Math.sin(to) * inner
+        beams.shape(FRAMES.white, color, false)
+    }
 }
 
-function line(s: Segment, width: number, color: number, alpha: number) {
-    beams.moveTo(s.x1, s.y1)
-    beams.lineTo(s.x2, s.y2)
-    beams.stroke({ width, color, alpha })
+function line(s: Segment, width: number, color: number, alpha: number, glows: boolean) {
+    const dx = s.x2 - s.x1
+    const dy = s.y2 - s.y1
+    pen.x = s.x1
+    pen.y = s.y1
+    pen.width = hypot(dx, dy)
+    pen.height = width
+    pen.anchorX = 0
+    pen.anchorY = 0.5
+    pen.rotation = Math.atan2(dy, dx)
+    pen.alpha = alpha
+    beams.quad(FRAMES.white, color, glows)
 }
 
-function bodySprite() {
-    const s = new PIXI.Sprite()
-    s.anchor.set(0.5)
-    projectiles.addChild(s)
-    return s
+function packProjectiles(density: number): ProjectileAtlas {
+    const pictures = {} as Record<ProjectileKind, HTMLCanvasElement | ImageBitmap>
+    let widest = 0
+    for (const kind of Object.keys(profiles) as ProjectileKind[]) {
+        pictures[kind] = theme.projectile(kind, density).canvas
+        widest = Math.max(widest, pictures[kind].width)
+    }
+    return { ...packAtlas(pictures, Math.max(256, widest + 8)), sizes: pictures }
 }
 
-function glowSprite() {
-    const s = new PIXI.Sprite(FX.glow)
-    s.anchor.set(0.5)
-    s.blendMode = 'add'
-    projectiles.addChild(s)
-    return s
-}
-
-function markTexture() {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 64
-    const c = canvas.getContext('2d')!
-    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32)
-    g.addColorStop(0, '#fffffff2')
-    g.addColorStop(0.52, '#ffffffbd')
-    g.addColorStop(1, '#ffffff00')
-    c.fillStyle = g
-    c.fillRect(0, 0, 64, 64)
-    return canvasTexture(canvas)
+function createStrip(): Strip {
+    return {
+        id: null,
+        time: 0,
+        length: 0,
+        x: 0,
+        y: 0,
+        width: 0,
+        angle: 0,
+        moved: 0,
+        gap: 0,
+        live: false,
+    }
 }
