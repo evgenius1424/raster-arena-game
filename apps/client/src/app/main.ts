@@ -149,7 +149,8 @@ mountDevPanel(
     }),
 )
 initNetwork()
-room.connect()
+const joinsRoom = !isTouch && readRoomParams() !== null
+if (joinsRoom) void room.connect()
 Match.setActions({
     setBots,
     botCount: () => BotManager.getBots().length,
@@ -184,7 +185,7 @@ onThemeChange(() => {
 })
 Render.onDensityChange(() => void warmAhead())
 listenForMatchSounds()
-if (!readRoomParams()) startDemo()
+if (!joinsRoom) startDemo()
 mountOverlay()
 if (room.info()?.created) showMenu()
 const openedFrag = demo.active && hasFragLink() ? openFragLink() : null
