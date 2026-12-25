@@ -23,6 +23,7 @@ const HIT_HALF = 14
 const SELF_SPLASH_SAFE = 72
 const GRENADE_PITCHES = Array.from({ length: 33 }, (_, i) => -1.45 + i * 0.075)
 const GRENADE_MAX_TICKS = 90
+const GRENADE_MAX_MISS = 30
 const PROJECTILE_KIND_OF: Record<number, number> = {
     [WeaponId.GRENADE]: 1,
     [WeaponId.ROCKET]: 0,
@@ -111,7 +112,7 @@ export function aimPoint(weaponId: number, origin: Point, target: Sighting, lead
 
 export function grenadePitch(origin: Point, facingLeft: boolean, target: Sighting) {
     let best: number | null = null
-    let bestMiss = Infinity
+    let bestMiss = GRENADE_MAX_MISS
     for (const pitch of GRENADE_PITCHES) {
         const angle = facingLeft ? Math.PI - pitch : pitch
         const miss = simulateGrenadeMiss(origin, angle, target)

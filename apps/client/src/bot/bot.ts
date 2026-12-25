@@ -9,6 +9,8 @@ import {
     type Rollout,
 } from '../game/physics'
 import { Projectiles } from '../game/projectiles'
+import { hasAmmo } from '../game/weaponChoice'
+import { WeaponId } from '../core/weaponId'
 import { aimPitch, clearInputFrame, KeyBit, nextFacing } from '../game/input'
 import { hypot } from '../core/math'
 import { createRandom, type Rng } from '../core/random'
@@ -61,6 +63,9 @@ const HOP_MIN_EDGES = 3
 const JUKE_MAX_COST = 45
 const FIGHT_RANGE = 1.15
 const FIGHT_LINGER = 40
+const THROW_NEAR = 90
+const THROW_RETRY = 15
+const THROW_PATIENCE = 60
 const WANDER_RETURN = 0.04
 const RESPAWN_TICKS: Partial<Record<ItemType, number>> = {
     health100: 900,
@@ -129,6 +134,9 @@ export class Bot {
     private readonly progress = { best: Infinity, since: 0 }
     private pendingWeapon!: number
     private weaponTimer!: number
+    private nextThrow!: number
+    private throwUntil!: number
+    private grenadesHeld = 0
     private triggerTimer!: number
     private holdTimer!: number
     private burst!: number
@@ -188,6 +196,8 @@ export class Bot {
         this.startProgress(Infinity)
         this.pendingWeapon = -1
         this.weaponTimer = 0
+        this.throwUntil = 0
+        this.scheduleThrow()
         this.triggerTimer = 0
         this.holdTimer = 0
         this.burst = 0
@@ -435,8 +445,11 @@ export class Bot {
         const origin = Physics.fireOrigin(player, weapon)
         const aim = aimPoint(weapon, origin, target, this.leadFor(target))
         let targetPitch
+        let hasShot = true
         if (aim.lob) {
-            targetPitch = grenadePitch(origin, facingLeft, target) ?? 0
+            const lob = grenadePitch(origin, facingLeft, target)
+            hasShot = lob !== null
+            targetPitch = lob ?? 0
         } else {
             targetPitch = Math.atan2(aim.y - origin.y, Math.abs(aim.x - origin.x))
         }
@@ -457,6 +470,7 @@ export class Bot {
             PhysicsConstants.getSplashRadius(weapon) > 0 ||
             lineClear(origin, 0, target, 10)
         const open =
+            hasShot &&
             inFront &&
             reachable &&
             shotWindow(
@@ -524,18 +538,50 @@ export class Bot {
             }
             return
         }
-        if (!target) return
+        if (!target || this.throwing()) return
         const distance = hypot(target.x - player.x, target.y - player.y)
+        if (this.considerThrow(target, distance)) return
         const weapon = mostValuableWeapon(player, distance, target)
         if (weapon === player.currentWeapon) return
         const value = weaponValue(player, weapon, distance, target)
         const current = weaponValue(player, player.currentWeapon, distance, target)
         if (value <= current * (1 + this.params.weaponSwitchMargin) && current > 0) return
+        this.switchTo(weapon)
+    }
+
+    switchTo(weapon: number) {
         this.pendingWeapon = weapon
         this.weaponTimer = Math.max(
             1,
             Math.round(this.params.weaponSwitchDelay * (0.6 + this.random() * 0.8)),
         )
+    }
+
+    throwing() {
+        const thrown = this.player.ammo[WeaponId.GRENADE] < this.grenadesHeld
+        if (thrown) this.throwUntil = 0
+        return this.tick < this.throwUntil
+    }
+
+    considerThrow(target: Sighting, distance: number) {
+        const player = this.player
+        if (this.passive || !this.fighting || this.tick < this.nextThrow) return false
+        this.nextThrow = this.tick + THROW_RETRY
+        const { far } = WEAPON_PROFILE[WeaponId.GRENADE]
+        if (distance < THROW_NEAR || distance > far) return false
+        if (!hasAmmo(player, WeaponId.GRENADE)) return false
+        const facingLeft = target.x < player.x
+        if (grenadePitch(player, facingLeft, target) === null) return false
+        this.grenadesHeld = player.ammo[WeaponId.GRENADE]
+        this.throwUntil = this.tick + THROW_PATIENCE
+        this.scheduleThrow()
+        if (player.currentWeapon !== WeaponId.GRENADE) this.switchTo(WeaponId.GRENADE)
+        return true
+    }
+
+    scheduleThrow() {
+        this.nextThrow =
+            this.tick + Math.round(this.params.grenadeInterval * (0.4 + this.random() * 1.2))
     }
 
     considerEvasion() {

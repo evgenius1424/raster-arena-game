@@ -27,6 +27,7 @@ export const DEFAULT_PARAMS = Object.freeze({
 
     weaponSwitchMargin: 0.25,
     weaponSwitchDelay: 6,
+    grenadeInterval: 150,
 
     goalTravel: 1,
     goalRange: 1.6,
