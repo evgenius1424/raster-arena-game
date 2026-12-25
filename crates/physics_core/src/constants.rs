@@ -36,7 +36,6 @@ pub const CROUCH_SPEED_PENALTY: f32 = 1.0;
 pub const JUMP_SPEED: f32 = 2.9;
 pub const DOUBLE_JUMP_SPEED: f32 = 3.0;
 pub const JUMP_DELAY: i32 = 14;
-pub const LANDING_GRACE: i32 = 4;
 pub const HEAD_BUMP_DELAY: i32 = 3;
 pub const DOUBLE_JUMP_WINDOW: RangeInclusive<i32> = 5..=10;
 pub const JUMP_PAD_SPEED: f32 = 5.0;
