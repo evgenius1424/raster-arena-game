@@ -1,5 +1,7 @@
-function connect({ fullscreen, saved }) {
-    const send = (message) => webkit.messageHandlers.desktop.postMessage(message)
+;((desktop) => {
+    const { saved } = desktop
+    let { fullscreen } = desktop
+    const send = (message) => window.webkit.messageHandlers.desktop.postMessage(message)
     const { setItem, removeItem } = Storage.prototype
     let locked = null
 
@@ -41,4 +43,4 @@ function connect({ fullscreen, saved }) {
         locked = element
         queueMicrotask(() => document.dispatchEvent(new Event('pointerlockchange')))
     }
-}
+})(window.desktopState)

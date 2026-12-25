@@ -15,6 +15,9 @@ final class GameView: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
         let setup = WKWebViewConfiguration()
         setup.setURLSchemeHandler(GameBundle(), forURLScheme: Address.bundleScheme)
         if #available(macOS 14.0, *) { setup.preferences.inactiveSchedulingPolicy = .none }
+        #if !STORE
+            FrameRate.unlock(setup.preferences)
+        #endif
         web = PlainWebView(frame: .zero, configuration: setup)
         super.init()
         web.navigationDelegate = self
@@ -129,7 +132,7 @@ final class GameView: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
     private func bridge() -> String {
         let state: [String: Any] = ["fullscreen": fullscreen, "saved": Preferences.saved]
         let json = try! JSONSerialization.data(withJSONObject: state)
-        return "(\(Self.bridgeSource))(\(String(decoding: json, as: UTF8.self)))"
+        return "window.desktopState = \(String(decoding: json, as: UTF8.self));\n\(Self.bridgeSource)"
     }
 
     private func tell(_ what: String, _ on: Bool) {
@@ -141,8 +144,7 @@ final class GameView: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMess
     }
 
     private static let bridgeSource = try! String(
-        contentsOf: Bundle.main.url(forResource: "bridge", withExtension: "js")!, encoding: .utf8
-    ).trimmingCharacters(in: .whitespacesAndNewlines)
+        contentsOf: Bundle.main.url(forResource: "bridge", withExtension: "js")!, encoding: .utf8)
 }
 
 private final class PlainWebView: WKWebView {

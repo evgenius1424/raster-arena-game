@@ -1,3 +1,4 @@
+import { siteOrigin } from '../../core/site'
 import type { Transport } from '../transport'
 import { createLocalSignaling, type Signaling } from './signaling'
 
@@ -36,7 +37,7 @@ export function newRoomCode() {
     return [...bytes].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('')
 }
 
-export function inviteLink(code: string, via: Transport = 'p2p', origin = location.origin) {
+export function inviteLink(code: string, via: Transport = 'p2p', origin = siteOrigin()) {
     return via === 'server' ? `${origin}/?join=${code}&via=server` : `${origin}/?join=${code}`
 }
 
