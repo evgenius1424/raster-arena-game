@@ -63,8 +63,15 @@ export function takeBake(job: BakeJob) {
     return art
 }
 
+// Art that leaves the screen waits here, so that going back needs no new bake.
+export function returnBake(job: BakeJob, art: MapArt) {
+    const key = keyOf(job)
+    releaseArt(finished.get(key))
+    finished.set(key, art)
+}
+
 export function releaseArt(value: unknown) {
-    if (value === null || typeof value !== 'object') return
+    if (!value || typeof value !== 'object') return
     if (typeof ImageBitmap !== 'undefined' && value instanceof ImageBitmap) value.close()
     else if (Array.isArray(value)) value.forEach(releaseArt)
     else if (Object.getPrototypeOf(value) === Object.prototype)

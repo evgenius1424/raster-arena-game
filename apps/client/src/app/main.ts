@@ -30,12 +30,20 @@ import {
 } from '../game/terrain'
 import { applyMovementInput, clearInputFrame } from '../game/input'
 import { mountOverlay, resumeMatch, showMenu } from '../ui/overlay'
+import { warmThumbs } from '../ui/menu/rows'
 import { toast } from '../ui/menu/store'
+import type { Arena } from '../ui/menu/types'
 import { isTouch } from '../ui/device'
 import { QUICK_MATCH, mapAfter } from '../ui/menu/catalog'
 import { hideLoader } from '../loader'
 import { themeAfter } from '../themes'
-import { activeTheme, onThemeChange, saveTheme, setActiveTheme } from '../themes/active'
+import {
+    activeTheme,
+    onThemeChange,
+    savedThemeId,
+    saveTheme,
+    setActiveTheme,
+} from '../themes/active'
 import { createRecorder, type Recorder } from '../game/recorder'
 import { mountDevPanel } from '../ui/devPanel'
 import { devSections } from './devTweaks'
@@ -77,6 +85,7 @@ let watchTerrain: TerrainWatch
 let wantedTheme = activeTheme.id
 let loadingMap: string | null = null
 let warming = 0
+let expected: Arena[] = []
 
 initFxTextures()
 await Promise.all([
@@ -160,6 +169,7 @@ Match.setActions({
     setMode,
     wantedMode: () => (room.info() ? Match.state.mode : localMode),
     loadMap,
+    expect,
     restartMatch,
     setTheme,
     saveTheme: () => saveTheme(wantedTheme),
@@ -221,12 +231,13 @@ function setBotLevel(level: string) {
     syncUrl({ level })
 }
 
-async function loadMap(name: string) {
+async function loadMap(name: string, themeId = wantedTheme) {
     loadingMap = name
+    wantedTheme = themeId
     stopWarming()
     recap.close()
     const [text] = await Promise.all([loadMapText(name), preloadNavGraph(name)])
-    if (text) await Promise.race([Render.prepareScene({ text }), delay(LONGEST_WAIT_MS)])
+    if (text) await Promise.race([Render.prepareScene({ text, themeId }), delay(LONGEST_WAIT_MS)])
     if (name !== loadingMap) return false
     loadingMap = null
     if (text) {
@@ -234,7 +245,8 @@ async function loadMap(name: string) {
             Map.loadFromText(text)
             Physics.setMap(text)
             readTerrain()
-            Render.renderMap()
+            if (themeId === activeTheme.id) Render.renderMap()
+            else setActiveTheme(themeId)
             sim.loadMap()
             restartMatch()
             syncUrl({ mapfile: name })
@@ -261,14 +273,39 @@ async function warmAhead() {
     const round = ++warming
     const map = await nextMap()
     if (round !== warming) return
+    const hinted = await expectedScenes()
+    if (round !== warming) return
     const [nextTheme, ...laterThemes] = nextThemes()
-    const scenes = [nextTheme, map, ...laterThemes].filter((scene) => scene !== null)
+    const scenes = [...hinted, nextTheme, map, ...laterThemes].filter((scene) => scene !== null)
     Render.keepScenes(scenes)
+    for (const scene of hinted) {
+        if (round !== warming) return
+        await Render.prepareScene(scene)
+    }
     await delay(WARM_DELAY_MS)
     for (const scene of scenes) {
         if (round !== warming) return
         await Render.warmScene(scene)
     }
+    const previewing = activeTheme.id !== savedThemeId()
+    if (round === warming && !isTouch && !previewing) warmThumbs()
+}
+
+function expect(arenas: Arena[]) {
+    if (JSON.stringify(arenas) === JSON.stringify(expected)) return
+    expected = arenas
+    void warmAhead()
+}
+
+async function expectedScenes() {
+    const scenes: Scene[] = []
+    for (const { theme = wantedTheme, map = room.currentMap() } of expected) {
+        if (theme === activeTheme.id && map === room.currentMap()) continue
+        void preloadNavGraph(map)
+        const text = await loadMapText(map)
+        if (text) scenes.push({ themeId: theme, text })
+    }
+    return scenes
 }
 
 function stopWarming() {
@@ -572,6 +609,7 @@ function initNetwork() {
                     Physics.setMap(Map.getText())
                     readTerrain()
                     Render.renderMap()
+                    void warmAhead()
                 }
             }
         },

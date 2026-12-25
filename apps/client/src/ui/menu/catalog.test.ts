@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cycle, mapAfter, onlineMode, parseInvite, parseQuickStart, scoreMatch } from './catalog'
+import {
+    cycle,
+    mapAfter,
+    matchRows,
+    onlineMode,
+    parseInvite,
+    parseQuickStart,
+    scoreMatch,
+} from './catalog'
 
 const THEMES = [
     { id: 'foundry', name: 'Neon Foundry' },
@@ -61,6 +69,15 @@ test('search ranks names over keywords and needs every word', () => {
     assert.ok(scoreMatch('spi', 'Spire', ['map']) > scoreMatch('map', 'Spire', ['map']))
     assert.ok(scoreMatch('map', 'Spire', ['map']) > 0)
     assert.equal(scoreMatch('spire duel', 'Spire', ['map']), 0)
+})
+
+test('search puts the best match first and keeps the order of equal ones', () => {
+    const labels = ['Map', 'Mode', 'Bots', 'Rail Map', 'Mute']
+    const rows = labels.map((label) => ({ label, keywords: label === 'Bots' ? ['many'] : [] }))
+    const found = (query: string) => matchRows(query, rows).map(({ label }) => label)
+    assert.deepEqual(found('m'), ['Map', 'Mode', 'Mute', 'Rail Map', 'Bots'])
+    assert.deepEqual(found('ma'), ['Map', 'Rail Map', 'Bots'])
+    assert.deepEqual(found('zzz'), [])
 })
 
 test('cycle wraps both ways', () => {

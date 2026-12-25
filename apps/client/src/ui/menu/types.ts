@@ -19,6 +19,8 @@ export type RoomInfo = {
     pingMs: number | null
 }
 
+export type Arena = { theme?: string; map?: string }
+
 export type MenuActions = {
     setBots(count: number): void
     botCount(): number
@@ -26,7 +28,8 @@ export type MenuActions = {
     setBotLevel(level: string): void
     setMode(mode: string): void
     wantedMode(): string
-    loadMap(name: string): Promise<boolean>
+    loadMap(name: string, theme?: string): Promise<boolean>
+    expect(arenas: Arena[]): void
     restartMatch(): void
     setTheme(id: string): void
     saveTheme(): void
@@ -59,6 +62,7 @@ export type Row = {
     current?: boolean
     opens?: boolean
     action?: string
+    leadsTo?: Arena[]
     step?(direction: number): void
     run(): void
 }

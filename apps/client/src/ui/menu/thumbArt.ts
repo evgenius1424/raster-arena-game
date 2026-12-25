@@ -3,6 +3,7 @@ import { getTheme, type MapGrid, type TileTeam } from '../../themes'
 import { tileFromChar } from '../../game/map'
 import { findTerrain } from '../../game/terrain'
 import { paintTerrain } from '../../themes/terrain'
+import type { Art, Point } from '../../themes/types'
 import bornagainMap from '/maps/bornagain.txt?raw'
 import calderaMap from '/maps/caldera.txt?raw'
 import crucibleMap from '/maps/crucible.txt?raw'
@@ -21,8 +22,9 @@ const SOURCES: Record<string, string> = {
 const TEAMS: Record<string, TileTeam> = { 0: 'neutral', 1: 'red', 2: 'blue' }
 const TILE = { w: 32, h: 16 }
 const MAP_WIDTH = 256
-export const SCENE = { w: 288, h: 216, tiles: 5, col: 6, row: 9, density: 2 }
+const SCENE = { w: 288, h: 216, tiles: 5, col: 6, row: 9, density: 2 }
 const HERO_WEAPON = 4
+const FIGURE = { density: 6, scale: 0.72, x: 150, y: 164, sway: 0.22 }
 
 export function drawMapThumb(mapId: string, themeId: string) {
     const map = bake(mapId, themeId, 1)
@@ -47,6 +49,18 @@ export function drawThemeThumb(themeId: string) {
     return canvas
 }
 
+export function drawLookThumb(look: string, skin: string, themeId: string) {
+    const canvas = blankCanvas(SCENE.w, SCENE.h)
+    const g = canvas.getContext('2d')!
+    const glow = g.createLinearGradient(0, 0, 0, SCENE.h)
+    glow.addColorStop(0, '#5b6675')
+    glow.addColorStop(1, '#2a303b')
+    g.fillStyle = glow
+    g.fillRect(0, 0, SCENE.w, SCENE.h)
+    drawFigure(g, themeId, Number(look), skin)
+    return canvas
+}
+
 function drawHero(g: CanvasRenderingContext2D, themeId: string) {
     const theme = getTheme(themeId)
     const art = theme.weapon(HERO_WEAPON, 4).canvas
@@ -63,6 +77,49 @@ function drawHero(g: CanvasRenderingContext2D, themeId: string) {
     g.rotate(-0.16)
     g.scale(scale, scale)
     g.drawImage(art, -art.width / 2, -art.height / 2)
+}
+
+function drawFigure(g: CanvasRenderingContext2D, themeId: string, look: number, skin: string) {
+    const theme = getTheme(themeId)
+    const { sizes } = theme
+    const art = theme.character(theme.skinColor(skin), look, 0, FIGURE.density)
+    const head = { x: 0, y: -sizes.torso - sizes.neck }
+    const shoulder = { x: 1, y: 1 - sizes.torso }
+    const limb = (upper: Art, lower: Art, x: number, y: number, length: number, bend: number) => {
+        place(g, upper, { x, y }, bend)
+        const elbow = { x: x - Math.sin(bend) * length, y: y + Math.cos(bend) * length }
+        place(g, lower, elbow, bend / 3)
+    }
+    g.imageSmoothingQuality = 'high'
+    g.translate(FIGURE.x, FIGURE.y)
+    g.scale(FIGURE.scale * FIGURE.density, FIGURE.scale * FIGURE.density)
+    limb(art.thigh, art.shin, -2, 0, sizes.thigh, 0.12)
+    if (art.gear?.at) place(g, art.gear, art.gear.at, FIGURE.sway)
+    else if (art.gear) place(g, art.gear, { x: -4, y: -3 }, FIGURE.sway / 2)
+    place(g, art.torso, { x: 0, y: 0 }, 0)
+    limb(art.thigh, art.shin, 2, 0, sizes.thigh, -0.1)
+    if (art.hair?.at && art.hairTip?.at) {
+        const root = { x: head.x + art.hair.at.x, y: head.y + art.hair.at.y }
+        const { y: length } = art.hairTip.at
+        const end = {
+            x: root.x - Math.sin(FIGURE.sway) * length,
+            y: root.y + Math.cos(FIGURE.sway) * length,
+        }
+        place(g, art.hairTip, end, FIGURE.sway * 2)
+        place(g, art.hair, root, FIGURE.sway)
+    }
+    place(g, art.head, head, 0)
+    limb(art.upperArm, art.foreArm, shoulder.x, shoulder.y, sizes.upperArm, -0.15)
+}
+
+function place(g: CanvasRenderingContext2D, art: Art, at: Point, angle: number) {
+    g.save()
+    g.translate(at.x, at.y)
+    g.rotate(angle)
+    const width = art.canvas.width / art.density
+    const height = art.canvas.height / art.density
+    g.drawImage(art.canvas, -art.pivot.x, -art.pivot.y, width, height)
+    g.restore()
 }
 
 function bake(mapId: string, themeId: string, density: number) {

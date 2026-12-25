@@ -32,7 +32,7 @@
     cursor: default;
 }
 
-.menu-root :is(button, [cmdk-item]) {
+.menu-root :is(button, .pal-item) {
     cursor: pointer;
 }
 

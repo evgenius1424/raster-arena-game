@@ -1,6 +1,6 @@
 import { getTheme } from '../themes'
 import { bakeMapArt, createGrid } from '../themes/bake'
-import { drawMapThumb, drawThemeThumb } from '../ui/menu/thumbArt'
+import { drawLookThumb, drawMapThumb, drawThemeThumb } from '../ui/menu/thumbArt'
 import type { BakeJob } from './bakeAhead'
 
 interface ThumbJob {
@@ -9,6 +9,7 @@ interface ThumbJob {
 }
 
 type ThumbRequest =
+    | { kind: 'look'; args: Parameters<typeof drawLookThumb> }
     | { kind: 'map'; args: Parameters<typeof drawMapThumb> }
     | { kind: 'theme'; args: Parameters<typeof drawThemeThumb> }
 
@@ -31,13 +32,17 @@ function sendArena({ themeId, text, tileW, tileH, seed, density, layered }: Bake
 }
 
 async function sendThumb({ key, thumb }: ThumbJob) {
-    const canvas =
-        thumb.kind === 'map' ? drawMapThumb(...thumb.args) : drawThemeThumb(...thumb.args)
+    const canvas = drawThumb(thumb)
     const blob = await (canvas as unknown as OffscreenCanvas).convertToBlob({
         type: 'image/webp',
         quality: 0.9,
     })
     self.postMessage({ key, blob })
+}
+
+function drawThumb(thumb: ThumbRequest) {
+    if (thumb.kind === 'look') return drawLookThumb(...thumb.args)
+    return thumb.kind === 'map' ? drawMapThumb(...thumb.args) : drawThemeThumb(...thumb.args)
 }
 
 function toBitmaps(value: unknown, bitmaps: Map<OffscreenCanvas, ImageBitmap>): unknown {
