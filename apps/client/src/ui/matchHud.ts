@@ -359,10 +359,14 @@ function showDeath({ attacker, attackerId, attackerHealth }: KillEvent) {
     if (attackerId === null) return showEvent({ title: 'That one was you', kind: 'death' })
     showEvent({
         title: `${attacker} got you`,
-        detail: attackerHealth > 0 ? `${attackerHealth} health left` : 'You got each other',
+        detail: attackerHealth > 0 ? healthLeft(attackerHealth) : 'You got each other',
         kind: 'death',
     })
     markRival(attackerId, EVENT_MS)
+}
+
+function healthLeft(health: number) {
+    return matchState().rules.instakill ? undefined : `${health} health left`
 }
 
 function showLead(title: string) {
