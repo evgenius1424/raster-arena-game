@@ -17,6 +17,7 @@ import { isShakeEnabled, setShakeEnabled } from '../../render/camera'
 import { listThemes, themeAfter } from '../../themes'
 import { activeTheme, savedThemeId } from '../../themes/active'
 import { copyText } from '../clipboard'
+import { canDownloadApp, downloadApp } from '../desktopApp'
 import { isFullscreen, toggleFullscreen } from '../fullscreen'
 import {
     COLOR_NAMES,
@@ -212,6 +213,7 @@ function rootSections(ctx: RowContext): Section[] {
                     opens: true,
                     run: () => go('controls'),
                 },
+                ...(canDownloadApp ? [downloadRow()] : []),
                 ...(room ? [leaveRow(room, a)] : []),
             ],
         },
@@ -274,6 +276,21 @@ function leaveRow(room: RoomInfo, a: MenuActions): Row {
         icon: <Icon name="leave" />,
         keywords: ['leave', 'end', 'quit', 'exit', 'disconnect'],
         run: () => a.leaveGame(),
+    }
+}
+
+function downloadRow(): Row {
+    return {
+        id: 'download',
+        label: 'Download for Mac',
+        hint: 'The game in its own window',
+        icon: <Icon name="download" />,
+        keywords: ['app', 'desktop', 'install', 'macos', 'dmg'],
+        action: 'download',
+        run: () => {
+            downloadApp()
+            toast('Downloading Raster Arena for Mac')
+        },
     }
 }
 
