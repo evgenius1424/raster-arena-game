@@ -10,7 +10,7 @@ use crate::map::{GameMap, MapItem};
 use crate::packer::{Odds, Packer, Reader, Sizes, Writer};
 use crate::sim::SimState;
 
-pub const CODE_VERSION: u8 = 2;
+pub const CODE_VERSION: u8 = 1;
 
 const MAX_BYTES: u64 = 4096;
 const MAX_TICKS: u64 = 400;
@@ -304,7 +304,6 @@ fn is_sound_player(player: &PlayerState, map: &GameMap) -> bool {
             player.fire_cooldown,
             player.boost_timer,
             player.speed_jump_dir,
-            player.ground_ticks,
             player.health,
         ]
         .iter()

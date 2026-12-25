@@ -1,9 +1,9 @@
 use crate::constants::{
     AIR_DRAG, BODY_HALF_W, CROUCH_BODY_HALF_W, CROUCH_SPEED_PENALTY, DOUBLE_JUMP_SPEED,
     DOUBLE_JUMP_WINDOW, FALL_GAIN, FEET_REACH, GRAVITY, GROUND_DRAG, HEAD_BUMP_DELAY, JUMP_DELAY,
-    JUMP_PAD_SPEED, JUMP_SPEED, LANDING_GRACE, PLAYER_HALF_H, PLAYER_MAX_VELOCITY_X,
-    PLAYER_VELOCITY_CLAMP, RISE_DRAG, RUN_ACCELERATION, SPEED_JUMP_X, SPEED_JUMP_Y, STOP_SPEED,
-    TILE_H, TILE_W, TURN_ACCELERATION, WALL_REACH, WALL_REST_LEFT, WALL_REST_RIGHT,
+    JUMP_PAD_SPEED, JUMP_SPEED, PLAYER_HALF_H, PLAYER_MAX_VELOCITY_X, PLAYER_VELOCITY_CLAMP,
+    RISE_DRAG, RUN_ACCELERATION, SPEED_JUMP_X, SPEED_JUMP_Y, STOP_SPEED, TILE_H, TILE_W,
+    TURN_ACCELERATION, WALL_REACH, WALL_REST_LEFT, WALL_REST_RIGHT,
 };
 use crate::tilemap::{Tile, TileMap};
 use crate::types::{trunc_i32, PlayerInput, PlayerState};
@@ -164,21 +164,18 @@ fn hits_wall<M: TileMap + ?Sized>(player: &PlayerState, from_x: f32, body_y: f32
 }
 
 fn jump(player: &mut PlayerState) {
-    let turned = (player.key_left && player.speed_jump_dir != -1)
+    let changed_course = player.key_up != player.last_key_up
+        || (player.key_left && player.speed_jump_dir != -1)
         || (player.key_right && player.speed_jump_dir != 1);
-    if turned {
+    if changed_course {
         player.speed_jump = 0;
     }
-    player.ground_ticks = if player.is_on_ground() {
-        (player.ground_ticks + 1).min(LANDING_GRACE + 1)
-    } else {
-        0
-    };
+    player.last_key_up = player.key_up;
 
     let can_jump = player.is_on_ground() && !player.contacts.ceiling && !player.last_was_jump;
     player.last_was_jump = player.key_up && can_jump;
     if !player.last_was_jump {
-        if player.ground_ticks > LANDING_GRACE && !player.key_down {
+        if player.is_on_ground() && !player.key_down {
             player.speed_jump = 0;
         }
     } else if DOUBLE_JUMP_WINDOW.contains(&player.doublejump_countdown) {
@@ -331,37 +328,6 @@ mod tests {
     }
 
     #[test]
-    fn a_jump_soon_after_landing_keeps_the_speed() {
-        let hall = format!(
-            "{}\n{}{}",
-            "0".repeat(200),
-            format!("0{}0\n", " ".repeat(198)).repeat(18),
-            "0".repeat(200)
-        );
-        let map = FlatTileMap::from_text(&hall);
-        let top_level = |ticks_late: i32| {
-            let mut player = PlayerState::new(1);
-            player.move_to(64.0, 19.0 * TILE_H - PLAYER_HALF_H, &map);
-            let mut landed = 0;
-            let mut best = 0;
-            for _ in 0..500 {
-                landed = if player.is_on_ground() { landed + 1 } else { 0 };
-                let input = PlayerInput {
-                    key_up: landed > ticks_late,
-                    key_right: true,
-                    ..PlayerInput::default()
-                };
-                step_player(&mut player, input, &map);
-                best = best.max(player.speed_jump);
-            }
-            best
-        };
-        assert_eq!(top_level(0), 6);
-        assert_eq!(top_level(LANDING_GRACE - 1), 6);
-        assert_eq!(top_level(LANDING_GRACE), 1);
-    }
-
-    #[test]
     fn movement_matches_the_paths_baked_into_the_nav_graphs() {
         let map = crucible();
         let mut player = PlayerState::new(1);
@@ -386,7 +352,7 @@ mod tests {
             }
         }
         assert_eq!(
-            digest, 9_217_633_264_544_700_288,
+            digest, 4_086_530_286_704_647_378,
             "rebake with npm run bots:bake if this is intended"
         );
     }
