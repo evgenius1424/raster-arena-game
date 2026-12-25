@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { HOME, findLink, gameAddress, webAddress } from './address.ts'
+import { HOME, gameAddress, webAddress } from './address.ts'
 
 test('app links and invite links open the same match', () => {
     const match = `${HOME}/?join=abc234&via=server`
@@ -31,12 +31,4 @@ test('only secure web pages are handed to the browser', () => {
     for (const link of ['http://example.com/', 'file:///etc/passwd', 'smb://host/share']) {
         assert.equal(webAddress(link), null)
     }
-})
-
-test('finds the link among launch arguments', () => {
-    assert.equal(
-        findLink(['app', '--flag', 'raster-arena://?join=abc234']),
-        'raster-arena://?join=abc234',
-    )
-    assert.equal(findLink(['app', '--flag']), null)
 })

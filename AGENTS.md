@@ -24,6 +24,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 | `apps/client/src/ui`     | Menu, match HUD, dev panel                              |
 | `apps/client/src/guide`  | The `/guide` page and `llms.txt`, built from game data  |
 | `apps/desktop`           | Mac app: the live website in its own window             |
+| `apps/desktop/src`       | Electron shell, for the Mac App Store build only        |
 | `api/turn.ts`            | Vercel function for TURN credentials                    |
 | `formal/*.tla`           | TLA+ models: match, turns, inputs, rooms, friends       |
 | `crates/state_graph`     | Compares the code's states with a model's               |
@@ -45,6 +46,7 @@ npm run glows:bake -w @game/client           # after a theme's opening screen ch
 npm run guide:shoot -w @game/client coral    # after a theme is added or redrawn
 npm run bench -w @game/client                # rendering cost
 npm run gc -w @game/client                   # garbage per frame, pauses and late frames in a match
+npm run store -w @game/desktop               # sandboxed Mac App Store build; STORE_PROFILE makes the upload
 scripts/update-vps.sh                        # deploy the server from main
 ```
 
@@ -63,6 +65,7 @@ scripts/update-vps.sh                        # deploy the server from main
 - The bake worker's build has no theme sounds. A theme's `bakeMap` must not read `sound` or `room`.
 - Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.
 - No comments that restate code. Public functions and constants first, helpers last.
-- The desktop app opens the live website, so a merge updates it too. Its bundle is only for offline play.
+- The desktop app opens the live website, so a merge updates it too. Its bundle is only for offline play. The store build always plays from its bundle, because Apple allows no downloaded code, so it can be older than the website.
 - The desktop app runs in WebKit, Safari's engine, so check rendering and input changes there too.
+- A rules or wire change raises `PROTOCOL_VERSION`. Store players on the old version then host their own matches until they update.
 - Design notes and plans live in [GitHub issues](https://github.com/evgenius1424/raster-arena-game/issues?q=label%3Adocumentation), not in the repo.

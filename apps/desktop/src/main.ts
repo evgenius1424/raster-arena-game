@@ -1,38 +1,36 @@
 import { app, BrowserWindow, ipcMain, Menu, session, shell } from 'electron'
 import path from 'node:path'
-import { findLink, gameAddress, HOME, SCHEME, webAddress } from './address.ts'
-import { createBundle } from './bundle.ts'
+import { gameAddress, HOME, webAddress } from './address.ts'
+import { serveBundle } from './bundle.ts'
 import { readPreferences, savePreferences } from './preferences.ts'
 
-const ONLINE_WAIT_MS = 6000
+const PRIVACY = `${HOME}/privacy`
+const CREDITS =
+    'Crowd voices: Speech Commands by Pete Warden, Google (CC BY 4.0). Trumpet, accordion and harp: tonejs-instruments by Nicholaus P. Brosowsky (CC BY 3.0). All edited.'
 const ALLOWED = new Set(['pointerLock', 'fullscreen', 'keyboardLock', 'clipboard-sanitized-write'])
 
 const here = import.meta.dirname
-const bundle = createBundle(
-    app.isPackaged
-        ? path.join(process.resourcesPath, 'game')
-        : path.join(here, '../../client/dist'),
-)
+const game = app.isPackaged
+    ? path.join(process.resourcesPath, 'game')
+    : path.join(here, '../../client/dist')
 
 let win: BrowserWindow | null = null
-let firstLink = findLink(process.argv)
-let cancelVisit = () => {}
+let firstLink: string | null = null
 
-if (app.requestSingleInstanceLock()) start()
-else app.quit()
+start()
 
 function start() {
     app.on('open-url', (event, link) => {
         event.preventDefault()
         openLink(link)
     })
-    app.on('second-instance', (_event, args) => openLink(findLink(args)))
     app.on('window-all-closed', () => app.quit())
     app.on('web-contents-created', (_event, contents) => {
         contents.on('will-attach-webview', (event) => event.preventDefault())
     })
     void app.whenReady().then(() => {
-        if (app.isPackaged) app.setAsDefaultProtocolClient(SCHEME)
+        app.setAboutPanelOptions({ credits: CREDITS })
+        serveBundle(game)
         Menu.setApplicationMenu(createMenu())
         limitPermissions()
         win = createWindow()
@@ -40,12 +38,12 @@ function start() {
     })
 }
 
-function openLink(link: string | null) {
+function openLink(link: string) {
     if (!win) {
-        firstLink = link ?? firstLink
+        firstLink = link
         return
     }
-    const address = link && gameAddress(link)
+    const address = gameAddress(link)
     if (address) visit(win, address)
     if (win.isMinimized()) win.restore()
     win.focus()
@@ -94,29 +92,9 @@ function createWindow() {
 }
 
 function visit(window: BrowserWindow, address: string) {
-    cancelVisit()
-    const page = window.webContents
-    const timer = setTimeout(fallBack, ONLINE_WAIT_MS)
-    cancelVisit = () => {
-        clearTimeout(timer)
-        page.off('did-navigate', arrived)
-    }
-    page.on('did-navigate', arrived)
-    bundle.drop()
-    page.loadURL(address).catch((error) => {
-        if (error.code !== 'ERR_ABORTED') fallBack()
+    window.webContents.loadURL(address).catch((error) => {
+        if (error.code !== 'ERR_ABORTED') console.error(error)
     })
-
-    function arrived(_event: unknown, _url: string, status: number) {
-        if (status >= 400) fallBack()
-        else cancelVisit()
-    }
-
-    function fallBack() {
-        cancelVisit()
-        bundle.use()
-        page.loadURL(address).catch((error) => console.error(error))
-    }
 }
 
 function openInBrowser(link: string) {
@@ -139,12 +117,19 @@ function isAllowed(permission: string, address: string) {
 
 function createMenu() {
     return Menu.buildFromTemplate([
-        ...(process.platform === 'darwin' ? [{ role: 'appMenu' } as const] : []),
+        { role: 'appMenu' },
         { role: 'editMenu' },
         {
             label: 'View',
             submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }],
         },
         { role: 'windowMenu' },
+        {
+            role: 'help',
+            submenu: [
+                { label: 'How to Play', click: () => openInBrowser(`${HOME}/guide`) },
+                { label: 'Privacy Policy', click: () => openInBrowser(PRIVACY) },
+            ],
+        },
     ])
 }

@@ -41,6 +41,7 @@ export const wasm_decode_server_message: (a: number, b: number) => any;
 export const wasm_encode_hello: (a: number, b: number, c: number, d: number) => [number, number];
 export const wasm_encode_join_room: (a: number, b: number, c: number, d: number) => [number, number];
 export const wasm_encode_ping: (a: bigint) => [number, number];
+export const wasm_protocol_version: () => number;
 export const wasmforecast_new: (a: number) => number;
 export const wasmforecast_ptr: (a: number) => number;
 export const wasmforecast_run: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;

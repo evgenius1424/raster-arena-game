@@ -1303,6 +1303,14 @@ export function wasm_encode_ping(client_time_ms) {
     wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     return v1;
 }
+
+/**
+ * @returns {number}
+ */
+export function wasm_protocol_version() {
+    const ret = wasm.wasm_protocol_version();
+    return ret;
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,

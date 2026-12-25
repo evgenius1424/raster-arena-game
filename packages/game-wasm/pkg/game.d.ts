@@ -210,6 +210,8 @@ export function wasm_encode_join_room(room_id: string, map: string): Uint8Array;
 
 export function wasm_encode_ping(client_time_ms: bigint): Uint8Array;
 
+export function wasm_protocol_version(): number;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -254,6 +256,7 @@ export interface InitOutput {
     readonly wasm_encode_hello: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasm_encode_join_room: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasm_encode_ping: (a: bigint) => [number, number];
+    readonly wasm_protocol_version: () => number;
     readonly wasmforecast_new: (a: number) => number;
     readonly wasmforecast_ptr: (a: number) => number;
     readonly wasmforecast_run: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;

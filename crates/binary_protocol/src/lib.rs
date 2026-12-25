@@ -6,6 +6,7 @@ pub mod decode;
 pub mod encode;
 pub mod turns;
 pub mod types;
+pub mod version;
 
 #[cfg(feature = "wasm")]
 pub mod wasm;
@@ -21,3 +22,4 @@ pub use types::{
     aim_from_steps, aim_to_steps, ClientMsg, Command, DecodeError, InputPacket, MatchCmd,
     PlayerInput, Turn, TurnPacket,
 };
+pub use version::version_mismatch;

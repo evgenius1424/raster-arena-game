@@ -3,23 +3,15 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { HOME } from './address.ts'
 
-export function createBundle(folder: string) {
-    return {
-        use() {
-            if (!protocol.isProtocolHandled('https')) protocol.handle('https', respond)
-        },
-        drop() {
-            if (protocol.isProtocolHandled('https')) protocol.unhandle('https')
-        },
-    }
-
-    function respond(request: Request) {
+export function serveBundle(folder: string) {
+    protocol.handle('https', (request) => {
         const { origin, pathname } = new URL(request.url)
-        if (origin !== HOME) return net.fetch(request, { bypassCustomProtocolHandlers: true })
+        if (origin !== HOME || pathname.startsWith('/api/'))
+            return net.fetch(request, { bypassCustomProtocolHandlers: true })
         const file = bundledFile(folder, pathname)
         if (!file) return new Response(null, { status: 404 })
         return net.fetch(pathToFileURL(file).href).catch(() => new Response(null, { status: 404 }))
-    }
+    })
 }
 
 function bundledFile(folder: string, pathname: string) {

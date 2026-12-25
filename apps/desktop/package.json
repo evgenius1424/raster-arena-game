@@ -9,6 +9,7 @@
         "start": "electron .",
         "app": "node scripts/build.ts",
         "release": "node scripts/build.ts release",
+        "store": "node scripts/store.ts",
         "test": "node --test 'src/**/*.test.ts'",
         "typecheck": "tsc -p ."
     },

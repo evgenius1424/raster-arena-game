@@ -16,6 +16,7 @@ use physics_core::{player_hitbox, segment_aabb_t};
 
 pub use binary_protocol::wasm::{
     wasm_decode_server_message, wasm_encode_hello, wasm_encode_join_room, wasm_encode_ping,
+    wasm_protocol_version,
 };
 
 const PLAYER_ROW_LEN: usize = 21 + 2 * constants::WEAPON_COUNT;
