@@ -13,10 +13,6 @@ export function webAddress(link: string) {
     return url?.protocol === 'https:' ? url.href : null
 }
 
-export function findLink(args: string[]) {
-    return args.find((arg) => arg.startsWith(`${SCHEME}:`)) ?? null
-}
-
 function parse(link: string) {
     return URL.canParse(link) ? new URL(link) : null
 }

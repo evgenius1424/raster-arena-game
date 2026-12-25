@@ -24,6 +24,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 | `apps/client/src/ui`     | Menu, match HUD, dev panel                              |
 | `apps/client/src/guide`  | The `/guide` page and `llms.txt`, built from game data  |
 | `apps/desktop`           | Mac app: the live website in its own window             |
+| `apps/desktop/src`       | Electron shell, for the Mac App Store build only        |
 | `api/turn.ts`            | Vercel function for TURN credentials                    |
 | `formal/*.tla`           | TLA+ models: match, turns, inputs, rooms, friends       |
 | `crates/state_graph`     | Compares the code's states with a model's               |
