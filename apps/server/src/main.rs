@@ -34,8 +34,8 @@ mod room;
 mod room_manager;
 
 use binary_protocol::{
-    decode_client_message, encode_join_rejected, encode_pong, encode_welcome, ClientMsg,
-    PROTOCOL_VERSION,
+    decode_client_message, encode_join_rejected, encode_pong, encode_welcome, version_mismatch,
+    ClientMsg, PROTOCOL_VERSION,
 };
 use game_sim::GameMap;
 
@@ -50,7 +50,6 @@ use crate::room_manager::RoomManager;
 const SETUP_FAILED: &str = "rtc setup failed";
 const GATHER_TIMEOUT: Duration = Duration::from_secs(5);
 const INVALID_OFFER: &str = "invalid offer sdp";
-const OLD_PAGE: &str = "reload the page to update the game";
 
 struct AppState {
     room_manager: Arc<RoomManager>,
@@ -186,6 +185,7 @@ async fn health_handler(State(state): State<Arc<AppState>>) -> axum::response::R
     let body = serde_json::json!({
         "ok": true,
         "players": state.room_manager.current_players().await,
+        "protocol": PROTOCOL_VERSION,
         "maxPlayers": state.max_players_per_room,
     });
     (
@@ -660,8 +660,8 @@ async fn join_room(
     room_ref: &str,
     map_name: &str,
 ) -> Result<Arc<RoomHandle>, String> {
-    if version != PROTOCOL_VERSION {
-        return Err(OLD_PAGE.to_string());
+    if let Some(reason) = version_mismatch(version) {
+        return Err(reason.to_string());
     }
     let map = load_map(&state.map_dir, map_name).ok_or("the server does not have this map")?;
     let config = RoomConfig {

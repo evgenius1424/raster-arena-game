@@ -5,6 +5,9 @@ import { createBundle } from './bundle.ts'
 import { readPreferences, savePreferences } from './preferences.ts'
 
 const ONLINE_WAIT_MS = 6000
+const PRIVACY = `${HOME}/privacy`
+const CREDITS =
+    'Crowd voices: Speech Commands by Pete Warden, Google (CC BY 4.0). Trumpet, accordion and harp: tonejs-instruments by Nicholaus P. Brosowsky (CC BY 3.0). All edited.'
 const ALLOWED = new Set(['pointerLock', 'fullscreen', 'keyboardLock', 'clipboard-sanitized-write'])
 
 const here = import.meta.dirname
@@ -18,7 +21,7 @@ let win: BrowserWindow | null = null
 let firstLink = findLink(process.argv)
 let cancelVisit = () => {}
 
-if (app.requestSingleInstanceLock()) start()
+if (process.mas || app.requestSingleInstanceLock()) start()
 else app.quit()
 
 function start() {
@@ -32,7 +35,8 @@ function start() {
         contents.on('will-attach-webview', (event) => event.preventDefault())
     })
     void app.whenReady().then(() => {
-        if (app.isPackaged) app.setAsDefaultProtocolClient(SCHEME)
+        app.setAboutPanelOptions({ credits: CREDITS })
+        if (app.isPackaged && !process.mas) app.setAsDefaultProtocolClient(SCHEME)
         Menu.setApplicationMenu(createMenu())
         limitPermissions()
         win = createWindow()
@@ -96,6 +100,7 @@ function createWindow() {
 function visit(window: BrowserWindow, address: string) {
     cancelVisit()
     const page = window.webContents
+    if (process.mas) return openBundle()
     const timer = setTimeout(fallBack, ONLINE_WAIT_MS)
     cancelVisit = () => {
         clearTimeout(timer)
@@ -114,6 +119,10 @@ function visit(window: BrowserWindow, address: string) {
 
     function fallBack() {
         cancelVisit()
+        openBundle()
+    }
+
+    function openBundle() {
         bundle.use()
         page.loadURL(address).catch((error) => console.error(error))
     }
@@ -146,5 +155,12 @@ function createMenu() {
             submenu: [{ role: 'reload' }, { role: 'togglefullscreen' }],
         },
         { role: 'windowMenu' },
+        {
+            role: 'help',
+            submenu: [
+                { label: 'How to Play', click: () => openInBrowser(`${HOME}/guide`) },
+                { label: 'Privacy Policy', click: () => openInBrowser(PRIVACY) },
+            ],
+        },
     ])
 }

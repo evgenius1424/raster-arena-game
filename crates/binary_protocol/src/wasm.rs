@@ -3,7 +3,9 @@
 use js_sys::{Object, Reflect};
 use wasm_bindgen::prelude::*;
 
-use crate::constants::{MSG_JOIN_REJECTED, MSG_PONG, MSG_ROOM_STATE, MSG_WELCOME};
+use crate::constants::{
+    MSG_JOIN_REJECTED, MSG_PONG, MSG_ROOM_STATE, MSG_WELCOME, PROTOCOL_VERSION,
+};
 use crate::encode::{encode_hello, encode_join_room, encode_ping};
 
 #[wasm_bindgen]
@@ -14,6 +16,11 @@ pub fn wasm_encode_hello(username: &str, look: Option<u8>, color: Option<u8>) ->
 #[wasm_bindgen]
 pub fn wasm_encode_join_room(room_id: &str, map: &str) -> Vec<u8> {
     encode_join_room(room_id, map)
+}
+
+#[wasm_bindgen]
+pub fn wasm_protocol_version() -> u8 {
+    PROTOCOL_VERSION
 }
 
 #[wasm_bindgen]

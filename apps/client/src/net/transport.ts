@@ -1,5 +1,7 @@
 import { getServerUrl } from './serverUrl'
 import { localStore } from '../core/storage'
+import { initWasm } from '../wasm/client'
+import { protocolVersion } from './protocol'
 
 export const SERVER_MAX_PING_MS = 150
 export const TRANSPORTS = ['auto', 'server', 'p2p'] as const
@@ -14,7 +16,7 @@ export interface Probe {
     maxPlayers: number
 }
 
-type Health = Partial<Pick<Probe, 'players' | 'maxPlayers'>>
+type Health = Partial<Pick<Probe, 'players' | 'maxPlayers'> & { protocol: number }>
 
 const PROBE_TIMEOUT_MS = 1500
 const PROBE_SAMPLES = 3
@@ -61,16 +63,23 @@ async function runProbe(baseUrl: string) {
         health = body
         samples.push(performance.now() - started)
     }
-    const result: Probe = health
-        ? {
-              reachable: true,
-              pingMs: Math.round(Math.min(...samples)),
-              players: health.players ?? 0,
-              maxPlayers: health.maxPlayers ?? 8,
-          }
-        : { reachable: false, pingMs: null, players: 0, maxPlayers: 0 }
+    const result: Probe =
+        health && (await speaksOurProtocol(health))
+            ? {
+                  reachable: true,
+                  pingMs: Math.round(Math.min(...samples)),
+                  players: health.players ?? 0,
+                  maxPlayers: health.maxPlayers ?? 8,
+              }
+            : { reachable: false, pingMs: null, players: 0, maxPlayers: 0 }
     settledProbe = result
     return result
+}
+
+async function speaksOurProtocol({ protocol }: Health) {
+    if (protocol === undefined) return true
+    await initWasm()
+    return protocol === protocolVersion()
 }
 
 async function fetchHealth(baseUrl: string): Promise<Health | null> {

@@ -15,7 +15,8 @@ export function createBundle(folder: string) {
 
     function respond(request: Request) {
         const { origin, pathname } = new URL(request.url)
-        if (origin !== HOME) return net.fetch(request, { bypassCustomProtocolHandlers: true })
+        if (origin !== HOME || pathname.startsWith('/api/'))
+            return net.fetch(request, { bypassCustomProtocolHandlers: true })
         const file = bundledFile(folder, pathname)
         if (!file) return new Response(null, { status: 404 })
         return net.fetch(pathToFileURL(file).href).catch(() => new Response(null, { status: 404 }))

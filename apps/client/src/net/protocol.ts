@@ -43,6 +43,10 @@ const MSG_MATCH_CMD = 0x05
 const CMD_READY = 0x01
 const CMD_RECIPE = 0x02
 
+export function protocolVersion() {
+    return getWasmModuleSync().wasm_protocol_version()
+}
+
 export function encodeHello(username: string, { look, color }: Outfit) {
     return getWasmModuleSync().wasm_encode_hello(username, look, color) as EncodedMessage
 }

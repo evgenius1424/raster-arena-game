@@ -3,8 +3,8 @@ use std::mem::discriminant;
 
 use binary_protocol::{
     decode_client_message, encode_join_rejected, encode_keyframe, encode_pong, encode_room_state,
-    encode_turns, encode_welcome, ClientMsg, Command, InputPacket, MatchCmd, Turn,
-    PROTOCOL_VERSION,
+    encode_turns, encode_welcome, version_mismatch, ClientMsg, Command, InputPacket, MatchCmd,
+    Turn,
 };
 use bytes::Bytes;
 
@@ -123,10 +123,9 @@ impl Host {
                 }
             }
             ClientMsg::JoinRoom { version, .. } => {
-                let joined = if version == PROTOCOL_VERSION {
-                    self.join(id).map_err(JoinError::reason)
-                } else {
-                    Err("reload the page to update the game")
+                let joined = match version_mismatch(version) {
+                    Some(reason) => Err(reason),
+                    None => self.join(id).map_err(JoinError::reason),
                 };
                 if let Err(reason) = joined {
                     self.push(id, true, encode_join_rejected(reason));
