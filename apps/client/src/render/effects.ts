@@ -437,6 +437,7 @@ export function playerDeath(x: number, y: number, color: number, powder?: number
 }
 
 export function playerSpawn(x: number, y: number, color: number) {
+    emit({ x, y, size0: 120, size1: 132, color, alpha: 0.5, life: 24, rotation: 0 })
     emit({ x, y: y - 20, size0: 14, size1: 8, color, alpha: 0.9, life: 18, stretch: 0 })
     emit({ x, y: y + 22, tex: 'ring', size0: 8, size1: 56, color, alpha: 0.8, life: 18 })
     burst(16, (i) => ({

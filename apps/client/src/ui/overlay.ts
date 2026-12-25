@@ -12,6 +12,7 @@ import { Shell } from './menu/Shell'
 import { stepTheme } from './menu/rows'
 import { menu, refresh, toast } from './menu/store'
 import type { MenuActions } from './menu/types'
+import { isKey, isTyping } from './keys'
 import { FULLSCREEN_KEY, toggleFullscreen, watchFullscreen } from './fullscreen'
 import { themedStyle } from './themedStyle'
 import './menu/title.css'
@@ -86,7 +87,7 @@ export function mountOverlay() {
     window.addEventListener(
         'keydown',
         (e) => {
-            if (e.key.toLowerCase() !== MENU_KEY || !(e.metaKey || e.ctrlKey)) return
+            if (!isKey(e, MENU_KEY) || !(e.metaKey || e.ctrlKey)) return
             e.preventDefault()
             e.stopImmediatePropagation()
             if (e.repeat) return
@@ -97,12 +98,12 @@ export function mountOverlay() {
     )
     document.addEventListener('keydown', (e) => {
         if (isTyping(e)) return
-        if (e.key.toLowerCase() === FULLSCREEN_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
+        if (isKey(e, FULLSCREEN_KEY) && !e.repeat && !e.metaKey && !e.ctrlKey) {
             void toggleFullscreen()
-        } else if (e.key.toLowerCase() === THEME_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
+        } else if (isKey(e, THEME_KEY) && !e.repeat && !e.metaKey && !e.ctrlKey) {
             stepTheme(actions(), 1)
             if (!actions().isDemo()) toast(getTheme(actions().wantedTheme()).name)
-        } else if (e.key.toLowerCase() === NAMES_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
+        } else if (isKey(e, NAMES_KEY) && !e.repeat && !e.metaKey && !e.ctrlKey) {
             if (!actions().isDemo()) holdNames()
         } else if (e.key === 'Tab') {
             e.preventDefault()
@@ -117,7 +118,7 @@ export function mountOverlay() {
     })
     document.addEventListener('keyup', (e) => {
         if (e.key === 'Tab') showBoard(false)
-        if (e.key.toLowerCase() === NAMES_KEY) releaseNames()
+        if (isKey(e, NAMES_KEY)) releaseNames()
     })
     window.addEventListener('blur', stopPeeking)
 }
@@ -247,11 +248,6 @@ function actions(): MenuActions {
 function weaponColor(weapon: number | null) {
     if (weapon === null) return undefined
     return hex(theme.fx.muzzle[weapon]?.color ?? theme.ui.text)
-}
-
-function isTyping(e: KeyboardEvent) {
-    const tag = (e.target as HTMLElement | null)?.tagName
-    return tag === 'INPUT' || tag === 'TEXTAREA'
 }
 
 function el(tag: string, className = '') {

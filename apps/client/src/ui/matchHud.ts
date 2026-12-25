@@ -4,6 +4,7 @@ import { Match, type KillEvent } from '../game/match'
 import { createMoments } from '../game/moments'
 import { markRival } from '../render/nameTags'
 import { activeTheme as theme } from '../themes/active'
+import { isKey, isTyping } from './keys'
 import { modeOf } from './menu/catalog'
 import { themedStyle } from './themedStyle'
 
@@ -89,7 +90,7 @@ export function mountMatchHud(root: HTMLElement) {
         render()
     })
     document.addEventListener('keydown', (e) => {
-        if (e.key.toLowerCase() !== READY_KEY || e.repeat || isTyping(e)) return
+        if (!isKey(e, READY_KEY) || e.repeat || isTyping(e)) return
         const phase = matchState().phase
         if (phase !== 'warmup' && phase !== 'ended') return
         const me = standings().find((s) => s.local)
@@ -359,10 +360,14 @@ function showDeath({ attacker, attackerId, attackerHealth }: KillEvent) {
     if (attackerId === null) return showEvent({ title: 'That one was you', kind: 'death' })
     showEvent({
         title: `${attacker} got you`,
-        detail: attackerHealth > 0 ? `${attackerHealth} health left` : 'You got each other',
+        detail: attackerHealth > 0 ? healthLeft(attackerHealth) : 'You got each other',
         kind: 'death',
     })
     markRival(attackerId, EVENT_MS)
+}
+
+function healthLeft(health: number) {
+    return matchState().rules.instakill ? undefined : `${health} health left`
 }
 
 function showLead(title: string) {
@@ -418,11 +423,6 @@ function ordinal(n: number) {
 
 function escape(text: string) {
     return text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
-}
-
-function isTyping(e: KeyboardEvent) {
-    const target = e.target as HTMLElement | null
-    return !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
 }
 
 function el(tag: string, className: string) {
