@@ -1,6 +1,9 @@
-import { Command } from 'cmdk'
 import {
+    memo,
+    useCallback,
+    useDeferredValue,
     useEffect,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -13,16 +16,26 @@ import { Match } from '../../game/match'
 import { probeServer } from '../../net/transport'
 import { savedThemeId } from '../../themes/active'
 import { TEAM_COLORS } from '../matchHud'
-import { modeOf, scoreMatch } from './catalog'
-import { currentRow, pageSections, roomStatus, searchRows, type RowContext } from './rows'
-import { useMenu } from './store'
-import { warmThemeThumbs } from './thumbs'
-import type { MenuActions, Page, RoomInfo, Row } from './types'
+import { matchRows, modeOf } from './catalog'
+import {
+    currentRow,
+    pageSections,
+    roomStatus,
+    searchableRows,
+    typedRow,
+    type RowContext,
+} from './rows'
+import { menu, refresh, useOpenMenu } from './store'
+import { BLANK_THUMB } from './thumbs'
+import type { MenuActions, Page, RoomInfo, Row, Section } from './types'
 
 type Props = { actions: MenuActions; close(): void; play(): void }
 type Player = { id: number; name: string; local: boolean; team: number; ready: boolean }
 
-const PREVIEW_DELAY_MS = 160
+const PREVIEW_DELAY_MS = 80
+const FIRST_ROWS = 12
+const NO_SECTIONS: Section[] = []
+const NO_ARENAS: [] = []
 const TITLES: Record<Page, string> = {
     root: '',
     look: 'Character',
@@ -60,60 +73,110 @@ const CONTROLS: [string, string][] = [
     ['Esc', 'Menu'],
 ]
 
-export function Palette({ actions, close, play }: Props) {
-    useMenu()
+// Stays built while closed, so that Esc only has to show it.
+export const Palette = memo(function Palette({ actions, close, play }: Props) {
+    const { open, version } = useOpenMenu()
     const [page, setPage] = useState<Page>('root')
     const [query, setQuery] = useState('')
-    const [selected, setSelected] = useState(() => currentRow('root', actions))
+    const [picked, setPicked] = useState<string | null>(null)
     const input = useRef<HTMLInputElement>(null)
-    const target = useRef(selected)
     const list = useRef<HTMLDivElement>(null)
+    const pointed = useRef(false)
     const renamedFrom = useRef<Page>('settings')
     const room = actions.room()
 
-    const go = (next: Page, focus = currentRow(next, actions)) => {
-        if (next === 'name') renamedFrom.current = page
-        setPage(next)
-        setQuery(next === 'name' ? actions.playerName() : '')
-        target.current = focus
-        setSelected(focus)
-        input.current?.focus()
+    const pick = useCallback((id: string | null) => {
+        pointed.current = false
+        setPicked(id)
+    }, [])
+    const go = useCallback(
+        (next: Page, focus: string | null = null) => {
+            setPage(next)
+            setQuery(next === 'name' ? actions.playerName() : '')
+            pick(focus)
+        },
+        [actions, pick],
+    )
+    const point = (e: PointerEvent) => {
+        // Rows that scroll under a resting pointer must not take the selection from the keyboard.
+        if (!e.movementX && !e.movementY) return
+        const id = (e.target as Element).closest<HTMLElement>('.pal-item')?.dataset.row
+        if (!id || id === row?.id) return
+        pointed.current = true
+        setPicked(id)
     }
-    const ctx: RowContext = { actions, go, close, play }
+    const ctx = useMemo<RowContext>(
+        () => ({
+            version,
+            actions,
+            close,
+            play,
+            go: (next) => {
+                if (next === 'name') renamedFrom.current = page
+                go(next)
+            },
+        }),
+        [version, page, actions, close, play, go],
+    )
     const searching = page === 'root' && query.trim() !== ''
-    const sections = searching
-        ? [{ id: 'results', heading: undefined, rows: searchRows(query, ctx) }]
-        : page === 'controls' || page === 'name'
-          ? []
-          : pageSections(page, ctx)
-    const rows = sections.flatMap((section) => section.rows)
-    const row = rows.find((r) => r.id === selected)
+    const sections = useMemo(() => {
+        if (page === 'controls' || page === 'name') return NO_SECTIONS
+        return searching ? [{ id: 'results', rows: searchableRows(ctx) }] : pageSections(page, ctx)
+    }, [ctx, page, searching])
+    const typed = useMemo(() => (searching ? typedRow(query, ctx) : null), [ctx, searching, query])
+    const shown = useMemo(() => {
+        if (typed) return [{ id: 'results', rows: [typed] }]
+        if (!query) return sections
+        return sections
+            .map((section) => ({ ...section, rows: matchRows(query, section.rows) }))
+            .filter(({ rows }) => rows.length > 0)
+    }, [sections, typed, query])
+    // The rows below the fold follow a moment later, so a key press never waits for them.
+    const view = `${page}:${query}`
+    const complete = useDeferredValue(view) === view
+    const rows = shown.flatMap((section) => section.rows)
+    const wanted = picked ?? (query ? null : currentRow(page, actions))
+    const row = rows.find((r) => r.id === wanted) ?? rows[0]
+    const rowId = row?.id
 
     const back = () => {
         if (page === 'theme') actions.setTheme(savedThemeId())
         if (page !== 'root') go(page === 'name' ? renamedFrom.current : 'root', page)
-        else if (query) setQuery('')
+        else if (query) search('')
         else close()
+    }
+    const search = (text: string) => {
+        setQuery(text)
+        pick(null)
     }
     const saveName = () => {
         actions.renamePlayer(query)
         go(renamedFrom.current, 'name')
+        refresh()
     }
+    const move = (index: number) => pick(rows.at(index % rows.length)?.id ?? null)
     const onKeyDown = (e: KeyboardEvent) => {
         if (e.nativeEvent.isComposing) return
         const direction = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+        const index = row ? rows.indexOf(row) : 0
         if (e.key === 'Escape' || (e.key === 'Backspace' && !query && page !== 'root')) {
             e.preventDefault()
             if (!e.repeat) back()
-        } else if (e.key === 'Enter' && e.repeat) {
+        } else if (e.key === 'Enter') {
             e.preventDefault()
-        } else if (page === 'name' && e.key === 'Enter') {
+            if (e.repeat) return
+            if (page === 'name') saveName()
+            else row?.run()
+        } else if (e.key === 'ArrowDown' || (e.key === 'Tab' && !e.shiftKey)) {
             e.preventDefault()
-            saveName()
-        } else if (e.key === 'Tab') {
+            move(e.metaKey ? -1 : index + 1)
+        } else if (e.key === 'ArrowUp' || e.key === 'Tab') {
             e.preventDefault()
-            const next = e.shiftKey ? 'ArrowUp' : 'ArrowDown'
-            input.current?.dispatchEvent(new window.KeyboardEvent('keydown', arrow(next)))
+            move(e.metaKey ? 0 : index - 1)
+        } else if (e.key === 'Home' || e.key === 'End') {
+            if (page === 'name') return
+            e.preventDefault()
+            move(e.key === 'Home' ? 0 : -1)
         } else if (direction && row?.step) {
             e.preventDefault()
             row.step(direction)
@@ -126,29 +189,40 @@ export function Palette({ actions, close, play }: Props) {
         }
     }
 
+    useLayoutEffect(() => {
+        if (!open) return
+        const field = input.current
+        field?.focus({ preventScroll: true })
+        return () => field?.blur()
+    }, [open])
     useEffect(() => {
-        void probeServer()
-        warmThemeThumbs()
-        input.current?.focus({ preventScroll: true })
-        return () => actions.setTheme(savedThemeId())
-    }, [actions])
-    useEffect(() => {
-        list.current?.scrollTo({ top: 0 })
+        if (!open) return
+        void probeServer().then(refresh)
+        return () => {
+            actions.setTheme(savedThemeId())
+            go('root')
+        }
+    }, [open, actions, go])
+    useLayoutEffect(() => {
+        if (list.current) list.current.scrollTop = 0
     }, [query, page])
+    useLayoutEffect(() => {
+        if (open && !pointed.current && rowId) reveal(list.current, rowId)
+    }, [open, query, page, rowId, complete])
     useEffect(() => {
-        const frame = requestAnimationFrame(() => setSelected(target.current))
-        return () => cancelAnimationFrame(frame)
-    }, [page])
-    useEffect(() => {
-        if (page !== 'theme' || !selected.startsWith('theme:')) return
-        const id = selected.slice('theme:'.length)
+        if (!open || page !== 'theme' || !rowId) return
+        const id = rowId.slice('theme:'.length)
         const timer = window.setTimeout(() => actions.setTheme(id), PREVIEW_DELAY_MS)
         return () => window.clearTimeout(timer)
-    }, [page, selected, actions])
+    }, [open, page, rowId, actions])
+    useEffect(() => {
+        actions.expect((open && row?.leadsTo) || NO_ARENAS)
+    }, [open, row, actions])
 
     return (
         <div
             className="pal-scrim"
+            inert={!open}
             onMouseDown={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
@@ -156,21 +230,11 @@ export function Palette({ actions, close, play }: Props) {
                 else input.current?.focus()
             }}
         >
-            <Command
+            <div
                 className={`pal pal-page-${page}`}
-                label="Menu"
-                loop
-                vimBindings={false}
-                shouldFilter={page !== 'name'}
-                filter={(id, search, keywords) =>
-                    id === 'quick-start' || id === 'join'
-                        ? 1
-                        : scoreMatch(search, keywords?.[0] ?? id, keywords?.slice(1))
-                }
-                value={selected}
-                onValueChange={setSelected}
+                role="dialog"
+                aria-label="Menu"
                 onKeyDown={onKeyDown}
-                onPointerMoveCapture={ignoreStillPointer}
             >
                 <div className="pal-head">
                     {page !== 'root' && (
@@ -178,15 +242,25 @@ export function Palette({ actions, close, play }: Props) {
                             {TITLES[page]}
                         </button>
                     )}
-                    <Command.Input
+                    <input
                         ref={input}
                         value={query}
-                        onValueChange={setQuery}
+                        onChange={(e) => search(e.target.value)}
                         maxLength={page === 'name' ? MAX_NAME_LENGTH : 200}
                         spellCheck={false}
+                        autoComplete="off"
+                        autoCorrect="off"
                         readOnly={page === 'controls'}
                         placeholder={PLACEHOLDERS[page] ?? ''}
-                        onBlur={() => requestAnimationFrame(() => input.current?.focus())}
+                        role="combobox"
+                        aria-label={TITLES[page] || 'Search the menu'}
+                        aria-expanded={rows.length > 0}
+                        aria-controls="pal-list"
+                        aria-autocomplete="list"
+                        aria-activedescendant={row && `pal-${row.id}`}
+                        onBlur={() =>
+                            requestAnimationFrame(() => menu.open && input.current?.focus())
+                        }
                     />
                 </div>
                 {page === 'root' && room && !searching && <RoomPanel room={room} />}
@@ -194,38 +268,55 @@ export function Palette({ actions, close, play }: Props) {
                 {page === 'name' && (
                     <p className="pal-note">Others see this name above you and in the scores.</p>
                 )}
-                <Command.List ref={list} hidden={page === 'controls' || page === 'name'}>
-                    <Command.Empty>
-                        Nothing called “{query}”. Try a map, a mode or “4 bots”.
-                    </Command.Empty>
-                    {sections.map((section) => (
-                        <Command.Group key={section.id} heading={section.heading}>
-                            {section.rows.map((r) => (
-                                <Item key={r.id} row={r} />
+                <div
+                    ref={list}
+                    id="pal-list"
+                    className="pal-list"
+                    role="listbox"
+                    aria-label={TITLES[page] || 'Menu'}
+                    hidden={page === 'controls' || page === 'name'}
+                    onPointerMove={point}
+                >
+                    {!rows.length && (
+                        <p className="pal-empty">
+                            Nothing called “{query}”. Try a map, a mode or “4 bots”.
+                        </p>
+                    )}
+                    {(complete ? shown : firstRows(shown)).map(({ id, heading, rows }) => (
+                        <div
+                            key={id}
+                            className="pal-group"
+                            role="group"
+                            aria-labelledby={heading && `pal-heading-${id}`}
+                        >
+                            {heading && (
+                                <div id={`pal-heading-${id}`} className="pal-heading">
+                                    {heading}
+                                </div>
+                            )}
+                            {rows.map((r) => (
+                                <Item key={r.id} row={r} selected={r === row} />
                             ))}
-                        </Command.Group>
+                        </div>
                     ))}
-                </Command.List>
+                </div>
                 <Footer page={page} row={row} demo={actions.isDemo()} back={back} />
-            </Command>
+            </div>
         </div>
     )
-}
+})
 
-function Item({ row }: { row: Row }) {
-    const keywords = useMemo(() => [row.label, ...(row.keywords ?? [])], [row.label, row.keywords])
+const Item = memo(function Item({ row, selected }: { row: Row; selected: boolean }) {
     return (
-        <Command.Item
-            value={row.id}
-            keywords={keywords}
-            onSelect={row.run}
-            className={row.thumb ? 'pal-tall' : undefined}
+        <div
+            id={`pal-${row.id}`}
+            className={row.thumb ? 'pal-item pal-tall' : 'pal-item'}
+            role="option"
+            aria-selected={selected}
+            data-row={row.id}
+            onClick={row.run}
         >
-            {row.thumb ? (
-                <img className="pal-thumb" src={row.thumb} alt="" draggable={false} />
-            ) : (
-                <span className="pal-icon">{row.icon}</span>
-            )}
+            {row.thumb ? <Thumb src={row.thumb} /> : <span className="pal-icon">{row.icon}</span>}
             <span className="pal-text">
                 <span className="pal-label">{row.label}</span>
                 {row.hint && <span className="pal-hint">{row.hint}</span>}
@@ -238,7 +329,16 @@ function Item({ row }: { row: Row }) {
             {row.current && <span className="pal-current">Current</span>}
             {row.value !== undefined && <Value row={row} />}
             {row.opens && !row.step && <span className="pal-chevron">›</span>}
-        </Command.Item>
+        </div>
+    )
+})
+
+// Shows the last picture until the next one is painted.
+function Thumb({ src }: { src: string }) {
+    const shown = useRef(src)
+    if (src !== BLANK_THUMB) shown.current = src
+    return (
+        <img className="pal-thumb" src={shown.current} alt="" decoding="sync" draggable={false} />
     )
 }
 
@@ -253,9 +353,7 @@ function Value({ row }: { row: Row }) {
             <button tabIndex={-1} aria-label={`Previous ${row.label}`} onClick={nudge(-1)}>
                 ‹
             </button>
-            <span key={row.value} className="pal-pop">
-                {row.value}
-            </span>
+            <span>{row.value}</span>
             <button tabIndex={-1} aria-label={`Next ${row.label}`} onClick={nudge(1)}>
                 ›
             </button>
@@ -346,11 +444,21 @@ function Key({ children }: { children: ReactNode }) {
     return <kbd>{children}</kbd>
 }
 
-// Rows that scroll under a resting pointer must not take the selection from the keyboard.
-function ignoreStillPointer(e: PointerEvent) {
-    if (!e.movementX && !e.movementY) e.stopPropagation()
+function firstRows(sections: Section[]): Section[] {
+    let left = FIRST_ROWS
+    return sections
+        .map((section) => {
+            const rows = section.rows.slice(0, Math.max(0, left))
+            left -= rows.length
+            return { ...section, rows }
+        })
+        .filter(({ rows }) => rows.length > 0)
 }
 
-function arrow(key: string) {
-    return { key, bubbles: true, cancelable: true }
+function reveal(list: HTMLElement | null, id: string) {
+    const item = list?.querySelector(`[data-row="${id}"]`)
+    if (!item) return
+    const above = item.previousElementSibling
+    if (above?.className === 'pal-heading') above.scrollIntoView({ block: 'nearest' })
+    item.scrollIntoView({ block: 'nearest' })
 }

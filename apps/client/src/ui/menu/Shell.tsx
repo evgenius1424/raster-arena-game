@@ -17,7 +17,7 @@ export function Shell({ actions, open, close, play }: Props) {
             {actions.isDemo() && !isTouch && (
                 <Title actions={actions} hidden={menu.open} play={start} open={open} />
             )}
-            {menu.open && <Palette actions={actions} close={close} play={start} />}
+            {(!isTouch || menu.open) && <Palette actions={actions} close={close} play={start} />}
             {menu.toast && (
                 <div className="menu-toast" key={menu.toast} role="status">
                     {menu.toast}

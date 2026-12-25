@@ -185,6 +185,17 @@ export function parseInvite(query: string) {
     return params.get('via') === 'server' ? `join=${code}&via=server` : `join=${code}`
 }
 
+export function matchRows<T extends { label: string; keywords?: string[] }>(
+    query: string,
+    rows: T[],
+): T[] {
+    return rows
+        .map((row) => ({ row, score: scoreMatch(query, row.label, row.keywords) }))
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score)
+        .map(({ row }) => row)
+}
+
 export function scoreMatch(query: string, label: string, keywords: string[] = []) {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
     if (!words.length) return 1

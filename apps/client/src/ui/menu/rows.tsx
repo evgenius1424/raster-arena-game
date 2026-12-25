@@ -37,10 +37,11 @@ import {
 } from './catalog'
 import { Icon } from './icons'
 import { refresh, toast } from './store'
-import { lookThumb, mapThumb, themeThumb } from './thumbs'
+import { canPaintAhead, lookThumb, mapThumb, themeThumb } from './thumbs'
 import type { MenuActions, Page, RoomInfo, Row, Section } from './types'
 
 export type RowContext = {
+    version: number
     actions: MenuActions
     go(page: Page): void
     close(): void
@@ -64,22 +65,8 @@ export function pageSections(page: Page, ctx: RowContext): Section[] {
     return rootSections(ctx)
 }
 
-export function searchRows(query: string, ctx: RowContext): Row[] {
+export function searchableRows(ctx: RowContext): Row[] {
     const { actions: a } = ctx
-    const invite = parseInvite(query)
-    if (invite) {
-        return [
-            {
-                id: 'join',
-                label: 'Join this match',
-                hint: 'Opens the invite link you pasted',
-                icon: <Icon name="friends" />,
-                run: () => (location.search = invite),
-            },
-        ]
-    }
-    const quickStart = a.room() ? null : parseQuickStart(query, listThemes())
-    if (quickStart) return [quickStartRow(quickStart, ctx)]
     return [
         ...rootSections(ctx).flatMap((section) => section.rows),
         ...lookRows(ctx),
@@ -90,6 +77,28 @@ export function searchRows(query: string, ctx: RowContext): Row[] {
         ...settingRows(ctx).filter((row) => !a.room() || row.id !== 'name'),
         ...(a.room() ? [] : [restartRow(ctx)]),
     ]
+}
+
+export function typedRow(query: string, ctx: RowContext): Row | null {
+    const invite = parseInvite(query)
+    if (invite) {
+        return {
+            id: 'join',
+            label: 'Join this match',
+            hint: 'Opens the invite link you pasted',
+            icon: <Icon name="friends" />,
+            run: () => (location.search = invite),
+        }
+    }
+    const quickStart = ctx.actions.room() ? null : parseQuickStart(query, listThemes())
+    return quickStart && quickStartRow(quickStart, ctx)
+}
+
+export function warmThumbs() {
+    if (!canPaintAhead()) return
+    for (const { id } of listThemes()) themeThumb(id)
+    for (const look of LOOK_NAMES.keys()) lookThumb(look, wornSkin(), activeTheme.id)
+    for (const { id } of MAPS) mapThumb(id, activeTheme.id)
 }
 
 export function currentRow(page: Page, a: MenuActions) {
@@ -166,6 +175,7 @@ function rootSections(ctx: RowContext): Section[] {
             thumb: mapThumb(a.currentMap(), activeTheme.id),
             keywords: ['level', 'arena'],
             opens: true,
+            leadsTo: [{ map: mapAfter(a.wantedMap()) }],
             step: (direction) => stepMap(a, direction),
             run: () => go('map'),
         })
@@ -453,6 +463,12 @@ function themeRows({ actions: a, close }: RowContext): Row[] {
         keywords: ['theme', 'skin'],
         current: theme.id === savedThemeId(),
         action: 'use this theme',
+        leadsTo: [
+            { theme: theme.id },
+            { theme: savedThemeId() },
+            { theme: themeAfter(theme.id, 1) },
+            { theme: themeAfter(theme.id, -1) },
+        ],
         run: () => {
             a.setTheme(theme.id)
             a.saveTheme()
@@ -470,6 +486,7 @@ function mapRows({ actions: a, play }: RowContext): Row[] {
         keywords: ['map', 'level'],
         current: map.id === a.currentMap(),
         action: 'play',
+        leadsTo: [{ map: map.id }],
         run: () => void applyQuickStart(a, { map: map.id }).then(play),
     }))
 }
@@ -647,6 +664,7 @@ function quickStartRow(quickStart: QuickStart, { actions: a, play, close }: RowC
             .join(' · '),
         thumb: mapThumb(map, theme?.id ?? activeTheme.id),
         action: quickStart.online ? 'invite' : 'play',
+        leadsTo: [{ map, theme: theme?.id }],
         run: () => {
             if (quickStart.online) {
                 close()
@@ -660,8 +678,10 @@ function quickStartRow(quickStart: QuickStart, { actions: a, play, close }: RowC
 }
 
 async function applyQuickStart(a: MenuActions, quickStart: QuickStart) {
-    if (quickStart.theme) applyTheme(a, quickStart.theme)
-    if (quickStart.map && quickStart.map !== a.currentMap()) await a.loadMap(quickStart.map)
+    if (quickStart.map && quickStart.map !== a.currentMap()) {
+        await a.loadMap(quickStart.map, quickStart.theme)
+        if (quickStart.theme) a.saveTheme()
+    } else if (quickStart.theme) applyTheme(a, quickStart.theme)
     if (quickStart.mode && quickStart.mode !== a.wantedMode()) changeMode(a, quickStart.mode)
     if (quickStart.level) a.setBotLevel(quickStart.level)
     if (quickStart.bots !== undefined) a.setBots(quickStart.bots)
