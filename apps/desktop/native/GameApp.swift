@@ -31,6 +31,14 @@ final class GameApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func windowDidExitFullScreen(_ notification: Notification) { fullscreenChanged(false) }
 
+    // macOS refuses while another space is still closing, as when the app is reopened at once.
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak window] in
+            guard let window, !window.styleMask.contains(.fullScreen) else { return }
+            window.toggleFullScreen(nil)
+        }
+    }
+
     func windowDidResignKey(_ notification: Notification) { gameView.releaseMouse() }
 
     @objc func reload() { gameView.reload() }
