@@ -7,6 +7,7 @@ const STORE_PROFILE = process.env.STORE_PROFILE
 const SIGNALING = ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY']
 
 const UNUSED_PERMISSIONS = [
+    'NSAudioCaptureUsageDescription',
     'NSBluetoothAlwaysUsageDescription',
     'NSBluetoothPeripheralUsageDescription',
     'NSCameraUsageDescription',
