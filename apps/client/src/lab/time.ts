@@ -1,4 +1,5 @@
 import { setClock } from '../render/clock'
+import { isKey } from '../ui/keys'
 
 type Remote = { speed: number; paused: boolean; steps: number }
 
@@ -62,8 +63,8 @@ export function onLabKey(event: KeyboardEvent) {
     const target = event.target as HTMLElement | null
     const typing = target?.tagName === 'INPUT' && (target as HTMLInputElement).type !== 'range'
     if (typing || event.metaKey || event.ctrlKey || event.altKey) return
-    if (event.key === 'p') change({ paused: !lab.paused })
-    else if (event.key === '.') stepFrame()
+    if (isKey(event, 'p')) change({ paused: !lab.paused })
+    else if (event.code === 'Period') stepFrame()
 }
 
 function stepFrame() {

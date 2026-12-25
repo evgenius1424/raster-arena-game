@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { activeTheme } from '../../themes/active'
 import { mapName } from './catalog'
 import { inviteFriends, stepMap, stepTheme } from './rows'
+import { isKey } from '../keys'
 import { useMenu } from './store'
 import type { MenuActions } from './types'
 
@@ -28,8 +29,8 @@ export function Title({ actions, hidden, play, open }: Props) {
         const onKey = (e: KeyboardEvent) => {
             if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
             if (PLAY_CODES.has(e.code)) play()
-            else if (e.key.toLowerCase() === 'i') inviteFriends(actions)
-            else if (e.key.toLowerCase() === 'm') stepMap(actions, 1)
+            else if (isKey(e, 'i')) inviteFriends(actions)
+            else if (isKey(e, 'm')) stepMap(actions, 1)
         }
         window.addEventListener('keydown', onKey, true)
         return () => window.removeEventListener('keydown', onKey, true)

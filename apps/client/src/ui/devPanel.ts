@@ -1,4 +1,5 @@
 import { localStore } from '../core/storage'
+import { isTyping } from './keys'
 
 type Toggle = {
     kind: 'toggle'
@@ -220,11 +221,6 @@ function format(value: number, step: number) {
 function isOpenKey(e: KeyboardEvent) {
     if (e.metaKey || e.ctrlKey || e.altKey) return false
     return OPEN_CODES.has(e.code) || OPEN_KEYS.has(e.key)
-}
-
-function isTyping(e: KeyboardEvent) {
-    const tag = (e.target as HTMLElement | null)?.tagName
-    return tag === 'INPUT' || tag === 'TEXTAREA'
 }
 
 function swallow(e: KeyboardEvent) {
