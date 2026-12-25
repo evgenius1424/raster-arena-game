@@ -98,6 +98,7 @@ export function createEngine(initialTheme: ThemePack) {
         recent: new Map<string, number>(),
         placement: { ...CENTRED },
         volume: 0.7,
+        muted: false,
     }
 
     worker.onmessage = ({ data }: MessageEvent<Take>) => receive(data)
@@ -114,6 +115,7 @@ export function createEngine(initialTheme: ThemePack) {
             return state.ctx?.state === 'running'
         },
         setVolume,
+        setMuted,
         setListener,
         setGrid,
         play,
@@ -136,9 +138,24 @@ export function createEngine(initialTheme: ThemePack) {
     function unlock() {
         preferPlayback()
         prepare()
+        if (state.muted) return
         const ctx = state.ctx!
         if (ctx.state !== 'running') void ctx.resume()
         primeOutput(ctx)
+    }
+
+    function setMuted(muted: boolean) {
+        if (state.muted === muted) return
+        state.muted = muted
+        if (muted) {
+            stopAll()
+            void state.ctx?.suspend()
+            return
+        }
+        if (document.hidden) return
+        requestAnimationFrame(() => {
+            if (!document.hidden && !state.muted) void state.ctx?.resume()
+        })
     }
 
     function followVisibility() {
@@ -149,7 +166,7 @@ export function createEngine(initialTheme: ThemePack) {
         }
         // The first frame back replays every queued online event, so sound waits until it is done.
         requestAnimationFrame(() => {
-            if (!document.hidden) void state.ctx?.resume()
+            if (!document.hidden && !state.muted) void state.ctx?.resume()
         })
     }
 

@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Sound } from '../../audio/sound'
 import { activeTheme } from '../../themes/active'
 import { inviteLink, readRoomParams, type RoomParams } from '../../net/p2p/room'
 import { copyText } from '../clipboard'
@@ -69,6 +70,10 @@ function Cards({ actions }: { actions: MenuActions }) {
 }
 
 function Trailer({ close }: { close(): void }) {
+    useEffect(() => {
+        Sound.setMuted(true)
+        return () => Sound.setMuted(false)
+    }, [])
     return (
         <div className="trailer" onClick={close}>
             <video

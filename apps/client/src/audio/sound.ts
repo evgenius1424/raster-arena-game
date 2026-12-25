@@ -141,6 +141,7 @@ export const Sound = {
     applyTheme: () => engine.setTheme(activeTheme),
     getVolume: () => state.volume,
     setVolume,
+    setMuted: (muted: boolean) => engine.setMuted(muted),
     play: (id: SoundId, opts?: PlayOptions) => engine.play(id, opts),
     attach,
     setGrid,
