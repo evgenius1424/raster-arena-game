@@ -448,6 +448,7 @@ function react(rig: Rig, player: Player, pos: RenderPosition, grounded: boolean,
     rig.next = last ?? createState()
     if (!last) {
         rig.unseen = state.dead
+        if (!state.dead && state.spawn > 0) playerSpawn(pos.x, pos.y, skinTint(rig))
         return
     }
     const weapon = hitWeapon(player)
