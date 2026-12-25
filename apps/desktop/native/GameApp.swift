@@ -70,7 +70,7 @@ final class GameApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSApp.windowsMenu = windows
         for menu in [
             menu("Raster Arena", [
-                item("About Raster Arena", #selector(NSApplication.orderFrontStandardAboutPanel)),
+                item("About Raster Arena", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
                 .separator(),
                 item("Hide Raster Arena", #selector(NSApplication.hide), "h"),
                 item("Quit Raster Arena", #selector(NSApplication.terminate), "q"),

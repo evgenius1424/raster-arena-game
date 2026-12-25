@@ -30,6 +30,7 @@ final class GameBundle: NSObject, WKURLSchemeHandler {
     }
 
     private func mimeType(of file: URL) -> String {
+        if file.pathExtension == "wasm" { return "application/wasm" }
         let type = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType
         return type ?? "application/octet-stream"
     }
