@@ -1,85 +1,111 @@
-import { packager } from '@electron/packager'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { SCHEME } from '../src/address.ts'
 
 const NAME = 'Raster Arena'
+const MIN_MACOS = '13.0'
 const NOTARY_PROFILE = process.env.NOTARY_PROFILE
 const NOT_IN_THE_GAME = new Set(['lab.html', 'guide.html', 'trailer.mp4', 'trailer.jpg'])
 
-const desktop = path.join(import.meta.dirname, '..')
-const root = path.join(desktop, '../..')
-const out = path.join(desktop, 'dist')
-const game = path.join(out, 'game')
 const release = process.argv[2] === 'release'
-const arch = release ? 'universal' : 'arm64'
 const identity = developerId()
 if (release && !(identity && NOTARY_PROFILE)) {
     throw new Error('A release needs a Developer ID Application certificate and NOTARY_PROFILE.')
 }
 
+const desktop = path.join(import.meta.dirname, '..')
+const root = path.join(desktop, '../..')
+const out = path.join(desktop, 'dist')
+const app = path.join(out, `${NAME}.app`)
+const image = path.join(out, 'Raster-Arena.dmg')
+const contents = path.join(app, 'Contents')
+const resources = path.join(contents, 'Resources')
+const { version } = JSON.parse(fs.readFileSync(path.join(desktop, 'package.json'), 'utf8'))
+
 run('npm', ['run', 'build', '-w', '@game/client'])
 fs.rmSync(out, { recursive: true, force: true })
-fs.cpSync(path.join(root, 'apps/client/dist'), game, {
-    recursive: true,
-    filter: (file) => !NOT_IN_THE_GAME.has(path.basename(file)),
-})
+fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true })
+copyResources()
+compile()
+writeInfo()
+sign(app, '--options', 'runtime')
+makeDiskImage()
+if (release) notarize()
+console.log(image)
+console.log(release ? 'Signed and notarized: it opens on any Mac.' : 'For this Mac only.')
 
-const [folder] = await packager({
-    dir: desktop,
-    out,
-    platform: 'darwin',
-    arch,
-    name: NAME,
-    appBundleId: 'app.vercel.raster-arena',
-    appCategoryType: 'public.app-category.action-games',
-    icon: path.join(desktop, 'icon/icon.icns'),
-    extraResource: game,
-    ignore: (file) => !!file && !/^\/(package\.json|src(\/(?!.*\.test\.ts$).*)?)$/.test(file),
-    protocols: [{ name: NAME, schemes: [SCHEME] }],
-    extendInfo: {
-        LSSupportsGameMode: true,
-        NSLocalNetworkUsageDescription: 'Connects you to friends playing on the same network.',
-    },
-    ...(identity && { osxSign: { identity } }),
-    ...(identity && NOTARY_PROFILE && { osxNotarize: { keychainProfile: NOTARY_PROFILE } }),
-})
-fs.rmSync(game, { recursive: true })
-
-const app = path.join(folder!, `${NAME}.app`)
-if (process.platform === 'darwin') {
-    if (!identity) run('codesign', ['--force', '--deep', '--sign', '-', app])
-    makeDiskImage()
+function copyResources() {
+    fs.cpSync(path.join(root, 'apps/client/dist'), path.join(resources, 'game'), {
+        recursive: true,
+        filter: (file) => !NOT_IN_THE_GAME.has(path.basename(file)),
+    })
+    fs.copyFileSync(path.join(desktop, 'native/bridge.js'), path.join(resources, 'bridge.js'))
+    fs.copyFileSync(path.join(desktop, 'icon/icon.icns'), path.join(resources, 'icon.icns'))
 }
-console.log(app)
-console.log(status())
+
+function compile() {
+    const native = path.join(desktop, 'native')
+    const files = fs.readdirSync(native).filter((file) => file.endsWith('.swift'))
+    const sources = files.map((file) => path.join(native, file))
+    const slices = ['arm64', 'x86_64'].map((arch) => {
+        const slice = path.join(out, arch)
+        const target = `${arch}-apple-macos${MIN_MACOS}`
+        run('xcrun', ['swiftc', '-O', '-wmo', '-target', target, '-o', slice, ...sources])
+        return slice
+    })
+    const binary = path.join(contents, 'MacOS', NAME)
+    run('lipo', ['-create', '-output', binary, ...slices])
+    run('strip', ['-x', binary])
+    slices.forEach((slice) => fs.rmSync(slice))
+}
+
+function writeInfo() {
+    const info = {
+        CFBundleName: NAME,
+        CFBundleExecutable: NAME,
+        CFBundleIdentifier: 'app.vercel.raster-arena',
+        CFBundlePackageType: 'APPL',
+        CFBundleShortVersionString: version,
+        CFBundleVersion: version,
+        CFBundleIconFile: 'icon',
+        CFBundleURLTypes: [{ CFBundleURLName: NAME, CFBundleURLSchemes: [SCHEME] }],
+        LSMinimumSystemVersion: MIN_MACOS,
+        LSApplicationCategoryType: 'public.app-category.action-games',
+        LSSupportsGameMode: true,
+        NSHighResolutionCapable: true,
+        NSPrincipalClass: 'NSApplication',
+        NSLocalNetworkUsageDescription: 'Connects you to friends playing on the same network.',
+    }
+    const file = path.join(contents, 'Info.plist')
+    fs.writeFileSync(file, JSON.stringify(info))
+    run('plutil', ['-convert', 'xml1', file])
+}
 
 function makeDiskImage() {
-    const contents = path.join(out, 'image')
-    fs.mkdirSync(contents)
-    run('ditto', [app, path.join(contents, `${NAME}.app`)])
-    fs.symlinkSync('/Applications', path.join(contents, 'Applications'))
-    const image = path.join(out, 'Raster-Arena.dmg')
-    run('hdiutil', ['create', '-volname', NAME, '-srcfolder', contents, '-format', 'ULFO', image])
-    fs.rmSync(contents, { recursive: true })
-    if (!identity) return
-    run('codesign', ['--sign', identity, '--timestamp', image])
-    if (!NOTARY_PROFILE) return
-    run('xcrun', ['notarytool', 'submit', image, '--keychain-profile', NOTARY_PROFILE, '--wait'])
+    const folder = path.join(out, 'image')
+    fs.mkdirSync(folder)
+    run('ditto', [app, path.join(folder, `${NAME}.app`)])
+    fs.symlinkSync('/Applications', path.join(folder, 'Applications'))
+    run('hdiutil', ['create', '-volname', NAME, '-srcfolder', folder, '-format', 'ULFO', image])
+    fs.rmSync(folder, { recursive: true })
+    if (identity) sign(image)
+}
+
+function notarize() {
+    run('xcrun', ['notarytool', 'submit', image, '--keychain-profile', NOTARY_PROFILE!, '--wait'])
     run('xcrun', ['stapler', 'staple', image])
+}
+
+function sign(file: string, ...options: string[]) {
+    const timestamp = identity ? ['--timestamp'] : []
+    run('codesign', ['--force', ...options, ...timestamp, '--sign', identity ?? '-', file])
 }
 
 function developerId() {
     if (process.platform !== 'darwin') return null
     const found = execFileSync('security', ['find-identity', '-v', '-p', 'codesigning'])
     return found.toString().match(/"(Developer ID Application: [^"]+)"/)?.[1] ?? null
-}
-
-function status() {
-    if (!identity) return 'Not signed: it opens on this Mac, but other Macs block it.'
-    if (!NOTARY_PROFILE) return 'Signed but not notarized: other Macs still warn about it.'
-    return 'Signed and notarized: it opens on any Mac.'
 }
 
 function run(command: string, args: string[]) {
