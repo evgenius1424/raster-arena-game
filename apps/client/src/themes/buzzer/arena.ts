@@ -25,6 +25,7 @@ const LOW_RIBBON = [0.402, 0.426] as const
 const TUNNELS = [0.262, 0.738]
 const PANELS = ['#22335e', '#43283c', '#22335e', '#1f3f4c']
 const PANEL_INK = '#7f8fba'
+const VEIL = rgba('#0b1226', 0.33)
 const BANNERS: [string, (ctx: Ctx, x: number, y: number) => void][] = [
     ['#6b2f3c', cupMark],
     ['#2d4a86', crownMark],
@@ -62,7 +63,7 @@ export function paintRafters(ctx: Ctx, map: MapGrid, rng: Rng, depth: number, li
 
 export function paintBowl(ctx: Ctx, map: MapGrid, rng: Rng, depth: number, live?: LiveMap) {
     const bowl = createBowl(map)
-    const { w, h } = bowl
+    const { w, h, edge } = bowl
     const crowd = createCrowd(ctx, 4.5, rng)
     const seats = paintTier(ctx, bowl, crowd, LOWER, rng)
     paintSparkles(ctx, bowl, seats, rng)
@@ -72,6 +73,7 @@ export function paintBowl(ctx: Ctx, map: MapGrid, rng: Rng, depth: number, live?
     paintCourt(ctx, bowl, rng)
     paintCourtside(ctx, map, bowl, rng, depth, live)
     for (const side of [1, -1]) paintBasket(ctx, bowl, side)
+    fill(ctx, VEIL, `${edge(LOWER.foot)}V${h}H0Z`)
     paintFrontRow(ctx, bowl, rng)
     const inView = ({ x, y }: Point) => {
         const across = Math.abs(x / w - 0.5)
