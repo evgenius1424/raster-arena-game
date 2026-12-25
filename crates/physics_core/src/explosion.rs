@@ -32,15 +32,13 @@ pub fn apply_knockback(
     let falloff = explosion_damage_falloff(radius, distance);
     let scaled_knockback = knockback * knockback_scale;
 
-    // Push player away from explosion center.
     if dx > 0.01 {
         player.velocity_x += scaled_knockback;
     } else if dx < -0.01 {
         player.velocity_x -= scaled_knockback;
     }
 
-    // Only kick upward (explosions below launch the player up).
-    if dy > 0.01 {
+    if dy < -0.01 {
         player.velocity_y -= scaled_knockback;
     }
 
@@ -69,6 +67,24 @@ pub fn explosion_damage_falloff(radius: f32, distance: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_blast_below_lifts_a_player() {
+        let lift = |blast_y: f32| {
+            let mut player = PlayerState::new(1);
+            let blast = Explosion {
+                projectile_id: 1,
+                x: 0.0,
+                y: blast_y,
+                kind: ProjectileKind::Rocket,
+                owner_id: 1,
+            };
+            apply_knockback(&mut player, &blast, 1.0);
+            player.velocity_y
+        };
+        assert_eq!(lift(20.0), -WEAPON_KNOCKBACK[4]);
+        assert_eq!(lift(-20.0), 0.0);
+    }
 
     #[test]
     fn splash_is_bounded_and_monotonic_at_every_radius() {
