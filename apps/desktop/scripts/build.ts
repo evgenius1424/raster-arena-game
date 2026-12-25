@@ -7,17 +7,14 @@ const NAME = 'Raster Arena'
 const MIN_MACOS = '13.0'
 const NOTARY_PROFILE = process.env.NOTARY_PROFILE
 const NOT_IN_THE_GAME = new Set(['lab.html', 'guide.html', 'trailer.mp4', 'trailer.jpg'])
-const DMG_WINDOW = { width: 660, height: 428, iconSize: 104, textSize: 13 }
-const DMG_ICONS = {
-    app: { x: 178, y: 205 },
-    applications: { x: 488, y: 205 },
-}
+const VOLUME = `/Volumes/${NAME}`
 
 const release = process.argv[2] === 'release'
 const identity = developerId()
 if (release && !(identity && NOTARY_PROFILE)) {
     throw new Error('A release needs a Developer ID Application certificate and NOTARY_PROFILE.')
 }
+if (fs.existsSync(VOLUME)) throw new Error(`Eject ${VOLUME} first.`)
 
 const desktop = path.join(import.meta.dirname, '..')
 const root = path.join(desktop, '../..')
@@ -89,77 +86,26 @@ function writeInfo() {
 
 function makeDiskImage() {
     const folder = path.join(out, 'image')
-    const background = path.join(folder, '.background')
-    const staging = path.join(out, 'staging.dmg')
-    fs.mkdirSync(background, { recursive: true })
+    const draft = path.join(out, 'draft.dmg')
+    fs.mkdirSync(path.join(folder, '.background'), { recursive: true })
     run('ditto', [app, path.join(folder, `${NAME}.app`)])
     fs.symlinkSync('/Applications', path.join(folder, 'Applications'))
     fs.copyFileSync(
         path.join(desktop, 'dmg/background.tiff'),
-        path.join(background, 'background.tiff'),
+        path.join(folder, '.background/background.tiff'),
     )
-    run('hdiutil', [
-        'create',
-        '-volname',
-        NAME,
-        '-srcfolder',
-        folder,
-        '-fs',
-        'HFS+',
-        '-format',
-        'UDRW',
-        staging,
-    ])
+    const source = ['-volname', NAME, '-srcfolder', folder, '-fs', 'HFS+']
+    run('hdiutil', ['create', ...source, '-format', 'UDRW', draft])
     fs.rmSync(folder, { recursive: true })
-    styleDiskImage(staging)
-    run('hdiutil', ['convert', staging, '-format', 'ULFO', '-o', image])
-    fs.rmSync(staging)
-    if (identity) sign(image)
-}
-
-function styleDiskImage(dmg: string) {
-    const device = attachDiskImage(dmg)
+    run('hdiutil', ['attach', '-noverify', '-noautoopen', draft])
     try {
-        const right = 200 + DMG_WINDOW.width
-        const bottom = 140 + DMG_WINDOW.height
-        const script = [
-            'tell application "Finder"',
-            `    tell disk "${NAME}"`,
-            '        open',
-            '        set current view of container window to icon view',
-            '        set toolbar visible of container window to false',
-            '        set statusbar visible of container window to false',
-            `        set the bounds of container window to {200, 140, ${right}, ${bottom}}`,
-            '        set viewOptions to the icon view options of container window',
-            '        set arrangement of viewOptions to not arranged',
-            `        set icon size of viewOptions to ${DMG_WINDOW.iconSize}`,
-            `        set text size of viewOptions to ${DMG_WINDOW.textSize}`,
-            '        set background picture of viewOptions to file ".background:background.tiff"',
-            `        set position of item "${NAME}.app" of container window to {${DMG_ICONS.app.x}, ${DMG_ICONS.app.y}}`,
-            `        set position of item "Applications" of container window to {${DMG_ICONS.applications.x}, ${DMG_ICONS.applications.y}}`,
-            '        close',
-            '        open',
-            '        update without registering applications',
-            '        delay 1',
-            '        close',
-            '    end tell',
-            'end tell',
-        ].join('\n')
-        run('osascript', ['-e', script])
+        run('osascript', [path.join(desktop, 'dmg/window.applescript'), NAME])
     } finally {
-        run('hdiutil', ['detach', device])
+        run('hdiutil', ['detach', VOLUME])
     }
-}
-
-function attachDiskImage(dmg: string) {
-    const output = execFileSync(
-        'hdiutil',
-        ['attach', '-readwrite', '-noverify', '-noautoopen', dmg],
-        { cwd: root },
-    )
-    const match = output.toString().match(/^(\/dev\/disk\S+)/m)
-    if (!match) throw new Error(`Could not find attached device for ${dmg}.`)
-    return match[1]
+    run('hdiutil', ['convert', draft, '-format', 'ULFO', '-o', image])
+    fs.rmSync(draft)
+    if (identity) sign(image)
 }
 
 function notarize() {
