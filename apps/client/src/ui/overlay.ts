@@ -34,9 +34,9 @@ type KillEvent = {
     weapon: number | null
     localInvolved: boolean
 }
-const THEME_KEY = 't'
-const MENU_KEY = 'k'
-const NAMES_KEY = 'n'
+const THEME_KEY = 'KeyT'
+const MENU_KEY = 'KeyK'
+const NAMES_KEY = 'KeyN'
 const TAP_MS = 250
 const FEED_LIMIT = 5
 const FEED_TTL_MS = 4500
@@ -86,7 +86,7 @@ export function mountOverlay() {
     window.addEventListener(
         'keydown',
         (e) => {
-            if (e.key.toLowerCase() !== MENU_KEY || !(e.metaKey || e.ctrlKey)) return
+            if (e.code !== MENU_KEY || !(e.metaKey || e.ctrlKey)) return
             e.preventDefault()
             e.stopImmediatePropagation()
             if (e.repeat) return
@@ -97,12 +97,12 @@ export function mountOverlay() {
     )
     document.addEventListener('keydown', (e) => {
         if (isTyping(e)) return
-        if (e.key.toLowerCase() === FULLSCREEN_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
+        if (e.code === FULLSCREEN_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
             void toggleFullscreen()
-        } else if (e.key.toLowerCase() === THEME_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
+        } else if (e.code === THEME_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
             stepTheme(actions(), 1)
             if (!actions().isDemo()) toast(getTheme(actions().wantedTheme()).name)
-        } else if (e.key.toLowerCase() === NAMES_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
+        } else if (e.code === NAMES_KEY && !e.repeat && !e.metaKey && !e.ctrlKey) {
             if (!actions().isDemo()) holdNames()
         } else if (e.key === 'Tab') {
             e.preventDefault()
@@ -117,7 +117,7 @@ export function mountOverlay() {
     })
     document.addEventListener('keyup', (e) => {
         if (e.key === 'Tab') showBoard(false)
-        if (e.key.toLowerCase() === NAMES_KEY) releaseNames()
+        if (e.code === NAMES_KEY) releaseNames()
     })
     window.addEventListener('blur', stopPeeking)
 }

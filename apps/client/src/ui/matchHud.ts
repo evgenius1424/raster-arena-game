@@ -45,6 +45,7 @@ const BANNER_MS = 1600
 const EVENT_MS = 2200
 const SAME_EVENT_MS = 200
 const READY_KEY = 'r'
+const READY_CODE = 'KeyR'
 
 type EventKind = 'plain' | 'moment' | 'death'
 type HudEvent = { title: string; detail?: string; kind?: EventKind }
@@ -89,7 +90,7 @@ export function mountMatchHud(root: HTMLElement) {
         render()
     })
     document.addEventListener('keydown', (e) => {
-        if (e.key.toLowerCase() !== READY_KEY || e.repeat || isTyping(e)) return
+        if (e.code !== READY_CODE || e.repeat || isTyping(e)) return
         const phase = matchState().phase
         if (phase !== 'warmup' && phase !== 'ended') return
         const me = standings().find((s) => s.local)

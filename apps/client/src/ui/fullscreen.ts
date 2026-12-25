@@ -7,7 +7,7 @@ declare global {
     }
 }
 
-export const FULLSCREEN_KEY = 'f'
+export const FULLSCREEN_KEY = 'KeyF'
 
 export function isFullscreen() {
     return window.desktop?.isFullscreen() ?? !!document.fullscreenElement
