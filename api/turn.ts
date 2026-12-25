@@ -28,6 +28,10 @@ export async function GET() {
 
 function json(body: unknown) {
     return new Response(JSON.stringify(body), {
-        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store',
+            'Access-Control-Allow-Origin': 'raster-arena-game://raster-arena.vercel.app',
+        },
     })
 }

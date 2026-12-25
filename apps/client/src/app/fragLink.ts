@@ -1,3 +1,4 @@
+import { siteOrigin } from '../core/site'
 import { Map as ArenaMap } from '../game/map'
 import { openReplay, type Replay } from '../game/replay'
 import { activeTheme } from '../themes/active'
@@ -25,7 +26,7 @@ export function openFragLink(): Replay | null {
 
 export function fragLink(replay: Replay, map: string) {
     const place = new URLSearchParams({ theme: activeTheme.id, mapfile: map })
-    const start = `${location.origin}/?${place}#${KEY}=`
+    const start = `${siteOrigin()}/?${place}#${KEY}=`
     const code = replay.code(Math.floor(((MAX_LINK_LENGTH - start.length) * 3) / 4))
     return code ? start + toBase64(code) : null
 }

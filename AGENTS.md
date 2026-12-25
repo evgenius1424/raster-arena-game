@@ -65,5 +65,6 @@ scripts/update-vps.sh                        # deploy the server from main
 - Themes swap live. Read `activeTheme` where you use it and never copy it to a constant.
 - No comments that restate code. Public functions and constants first, helpers last.
 - The desktop app opens the live website, so a merge updates it too. Its bundle is only for offline play. The store build always plays from its bundle, because Apple allows no downloaded code, so it can be older than the website.
+- The desktop app runs in WebKit, Safari's engine, so check rendering and input changes there too.
 - A rules or wire change raises `PROTOCOL_VERSION`. Store players on the old version then host their own matches until they update.
 - Design notes and plans live in [GitHub issues](https://github.com/evgenius1424/raster-arena-game/issues?q=label%3Adocumentation), not in the repo.

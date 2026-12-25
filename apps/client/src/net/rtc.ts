@@ -1,3 +1,4 @@
+import { siteOrigin } from '../core/site'
 const DEFAULT_ICE_SERVERS: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302'] }]
 const ICE_ENDPOINT = '/api/turn'
 const ICE_REFRESH_MS = 4 * 60 * 60 * 1000
@@ -63,7 +64,7 @@ export async function connectionRoute(peerConnection: RTCPeerConnection | null) 
 
 async function fetchIceServers(): Promise<RTCIceServer[]> {
     try {
-        const response = await fetch(ICE_ENDPOINT, { cache: 'no-store' })
+        const response = await fetch(siteOrigin() + ICE_ENDPOINT, { cache: 'no-store' })
         if (!response.ok) return DEFAULT_ICE_SERVERS
         const body = await response.json()
         return Array.isArray(body?.iceServers) && body.iceServers.length > 0
