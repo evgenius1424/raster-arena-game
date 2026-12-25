@@ -145,26 +145,23 @@ export function createEngine(initialTheme: ThemePack) {
     }
 
     function setMuted(muted: boolean) {
-        if (state.muted === muted) return
         state.muted = muted
-        if (muted) {
-            stopAll()
-            void state.ctx?.suspend()
-            return
-        }
-        if (document.hidden) return
-        requestAnimationFrame(() => {
-            if (!document.hidden && !state.muted) void state.ctx?.resume()
-        })
+        if (muted) silence()
+        else resumeNextFrame()
     }
 
     function followVisibility() {
-        if (document.hidden) {
-            stopAll()
-            void state.ctx?.suspend()
-            return
-        }
-        // The first frame back replays every queued online event, so sound waits until it is done.
+        if (document.hidden) silence()
+        else resumeNextFrame()
+    }
+
+    function silence() {
+        stopAll()
+        void state.ctx?.suspend()
+    }
+
+    // The first frame back replays every queued online event, so sound waits until it is done.
+    function resumeNextFrame() {
         requestAnimationFrame(() => {
             if (!document.hidden && !state.muted) void state.ctx?.resume()
         })
