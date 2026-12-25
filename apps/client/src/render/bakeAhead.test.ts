@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { MapArt } from '../themes/bake'
 import type { BakeJob } from './bakeAhead'
 
 const posted: string[] = []
@@ -16,7 +17,7 @@ class FakeWorker {
     terminate() {}
 }
 Object.assign(globalThis, { OffscreenCanvas: class {}, Worker: FakeWorker })
-const { bakeAhead, isBaking, keepBakes, takeBake } = await import('./bakeAhead')
+const { bakeAhead, isBaking, keepBakes, returnBake, takeBake } = await import('./bakeAhead')
 
 test('results that are no longer wanted are freed, even while they bake', async () => {
     const first = bakeAhead(job('foundry'))
@@ -47,6 +48,14 @@ test('a newer request replaces the waiting one, and each result is taken once', 
     assert.equal(takeBake(job('sakura')), 'sakura art')
     assert.equal(takeBake(job('sakura')), undefined)
     assert.equal(takeBake({ ...job('foundry'), density: 3 }), undefined)
+})
+
+test('art that leaves the screen can come back until it is no longer wanted', () => {
+    returnBake(job('coral'), 'coral art' as unknown as MapArt)
+    assert.equal(takeBake(job('coral')), 'coral art')
+    returnBake(job('coral'), 'coral art' as unknown as MapArt)
+    keepBakes([])
+    assert.equal(takeBake(job('coral')), undefined)
 })
 
 test('a failed worker lets every caller bake on its own thread', async () => {

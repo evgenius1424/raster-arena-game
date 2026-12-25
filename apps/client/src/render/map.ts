@@ -13,7 +13,7 @@ import { canvasTexture } from './textures'
 import { gearFor, type Gear } from './gear'
 import { pen } from './quads'
 import { bakeMapArt, createGrid, type MapArt } from '../themes/bake'
-import { bakeAhead, isBaking, keepBakes, releaseArt, takeBake } from './bakeAhead'
+import { bakeAhead, isBaking, keepBakes, returnBake, takeBake, type BakeJob } from './bakeAhead'
 import { mountProps, drawProps } from './props'
 import { mountGarland, drawGarland } from './garland'
 import { mountFlyover, drawFlyover } from './flyover'
@@ -51,7 +51,7 @@ interface ItemSprite extends Point {
 
 const itemSprites: ItemSprite[] = []
 let rendering = false
-let mounted: MapArt | null = null
+let mounted: { job: BakeJob; art: MapArt } | null = null
 let gear: Gear
 
 onDensityChange(() => {
@@ -82,7 +82,8 @@ export function renderMap() {
         renderer.texture.bind(gearFor(density).textures.weapon1)
     }
     onRigContact(contactDust)
-    const ahead = takeBake(bakeJob({ themeId: theme.id }))
+    const job = bakeJob({ themeId: theme.id })
+    const ahead = takeBake(job)
     const art = ahead ?? bakeMapArt(theme, grid, seed, density, isLargeMap())
     const { canvas, live } = art
     mountProps(tiles, grid, live)
@@ -98,8 +99,8 @@ export function renderMap() {
     mountScoreboard(live.scoreboard, live.scenery ? null : grid, density, place)
     mountTerrain(grid, density)
     mountFlyover(tiles, grid, live.flyover, sprite.texture)
-    releaseArt(mounted)
-    mounted = art
+    if (mounted) returnBake(mounted.job, mounted.art)
+    mounted = { job, art }
     console.info(
         `[map] ${ahead ? 'mounted' : 'baked'} ${canvas.width}x${canvas.height} (x${density}) in ${Math.round(performance.now() - started)} ms`,
     )

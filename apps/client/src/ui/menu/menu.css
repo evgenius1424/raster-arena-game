@@ -14,7 +14,14 @@
     inset: 0;
     background: rgba(5, 6, 8, 0.36);
     pointer-events: none;
-    animation: pal-fade 0.16s;
+}
+
+.pal-scrim[inert] {
+    visibility: hidden;
+}
+
+.pal-scrim[inert] .pal {
+    backdrop-filter: none;
 }
 
 .pal {
@@ -31,7 +38,6 @@
         inset 0 0 0 1px rgba(255, 255, 255, 0.1);
     backdrop-filter: blur(30px) saturate(1.4);
     outline: none;
-    animation: pal-in 0.2s var(--out);
 }
 
 .pal-head {
@@ -69,29 +75,29 @@
     font-weight: 600;
 }
 
-.pal [cmdk-list] {
+.pal .pal-list {
     overflow-y: auto;
     padding: 8px;
     scroll-padding: 8px;
     scrollbar-width: none;
 }
 
-.pal [cmdk-list][hidden] {
+.pal .pal-list[hidden] {
     display: none;
 }
 
-.pal [cmdk-group] + [cmdk-group]:not([hidden]) {
+.pal .pal-group + .pal-group {
     margin-top: 6px;
 }
 
-.pal [cmdk-group-heading] {
+.pal .pal-heading {
     padding: 8px 12px 6px;
     font-size: 12px;
     font-weight: 600;
     color: var(--faint);
 }
 
-.pal [cmdk-item] {
+.pal .pal-item {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -100,11 +106,11 @@
     border-radius: 11px;
 }
 
-.pal [cmdk-item][data-selected='true'] {
+.pal .pal-item[aria-selected='true'] {
     background: var(--fill);
 }
 
-.pal [cmdk-item]:active {
+.pal .pal-item:active {
     background: rgba(255, 255, 255, 0.13);
 }
 
@@ -113,7 +119,8 @@
     padding-left: 8px;
 }
 
-.pal [cmdk-empty] {
+.pal .pal-empty {
+    margin: 0;
     padding: 30px 12px;
     text-align: center;
     color: var(--dim);
@@ -135,7 +142,7 @@
     stroke-linejoin: round;
 }
 
-[data-selected='true'] .pal-icon {
+[aria-selected='true'] .pal-icon {
     color: var(--text);
 }
 
@@ -199,7 +206,7 @@
     white-space: nowrap;
 }
 
-[data-selected='true'] .pal-value {
+[aria-selected='true'] .pal-value {
     color: var(--text);
 }
 
@@ -219,7 +226,7 @@
     opacity: 0.3;
 }
 
-[data-selected='true'] .pal-steps button {
+[aria-selected='true'] .pal-steps button {
     opacity: 0.8;
 }
 
@@ -261,7 +268,6 @@
     border-radius: 2px;
     background: var(--text);
     transform-origin: left;
-    transition: transform 0.18s var(--out);
 }
 
 .pal-note {
@@ -418,19 +424,6 @@
 .ra-demo .mh-event,
 .ra-demo .mh-end {
     display: none;
-}
-
-@keyframes pal-in {
-    from {
-        opacity: 0;
-        transform: translateY(-10px) scale(0.985);
-    }
-}
-
-@keyframes pal-fade {
-    from {
-        opacity: 0;
-    }
 }
 
 @keyframes pal-pop {
