@@ -5,8 +5,7 @@ import { addProps, furnishBays, lampPool } from '../props'
 import { sceneryLayer } from '../scenery'
 import type { LiveMap, MapGrid, Point } from '../types'
 import { paintBowl, paintRafters } from './arena'
-import { paintBricks, paintTeams } from './bricks'
-import { paintFrame } from './frame'
+import { fadeBorder, paintBricks, paintTeams } from './bricks'
 import type { Ctx } from './draw'
 import { FURNITURE, HANGING, cageLamp } from './furniture'
 import { paintLedges } from './ledges'
@@ -30,7 +29,7 @@ export function bakeBuzzerMap(map: MapGrid, seed: number, density: number, live?
     furnishBays(ctx, map, createRandom(seed ^ 0xba4), FURNITURE)
     paintContacts(ctx, map)
     paintBricks(ctx, map, createRandom(seed ^ 0xba5))
-    paintFrame(ctx, w, h)
+    fadeBorder(ctx, map)
     paintTeams(ctx, map)
     paintLedges(ctx, map, createRandom(seed ^ 0xba6))
     grain(ctx, 0, 0, w, h, 0.08, density, !!live?.scenery)
