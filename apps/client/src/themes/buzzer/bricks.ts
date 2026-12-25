@@ -5,8 +5,8 @@ import type { MapGrid } from '../types'
 import { line, type Ctx } from './draw'
 import { NICHES } from './niches'
 
-const RED = ['#c0524a', '#c95c4e', '#b54a48', '#cf6752', '#ad4646', '#c2564f']
-const BLUE = ['#628bca', '#6b95d3', '#5982bf', '#759edb', '#547bb5', '#668fcd']
+const RED = ['#a8443f', '#b34d42', '#9d3d41', '#ba5744', '#943a3d', '#ab484a']
+const BLUE = ['#4369a5', '#4c75b1', '#3b609a', '#547fbc', '#395b91', '#476ea8']
 const MORTAR = '#10162a'
 const EDGE = '#050811'
 const CAP = '#efd5a0'
