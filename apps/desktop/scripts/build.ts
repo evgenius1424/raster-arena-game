@@ -7,12 +7,14 @@ const NAME = 'Raster Arena'
 const MIN_MACOS = '13.0'
 const NOTARY_PROFILE = process.env.NOTARY_PROFILE
 const NOT_IN_THE_GAME = new Set(['lab.html', 'guide.html', 'trailer.mp4', 'trailer.jpg'])
+const VOLUME = `/Volumes/${NAME}`
 
 const release = process.argv[2] === 'release'
 const identity = developerId()
 if (release && !(identity && NOTARY_PROFILE)) {
     throw new Error('A release needs a Developer ID Application certificate and NOTARY_PROFILE.')
 }
+if (fs.existsSync(VOLUME)) throw new Error(`Eject ${VOLUME} first.`)
 
 const desktop = path.join(import.meta.dirname, '..')
 const root = path.join(desktop, '../..')
@@ -84,11 +86,25 @@ function writeInfo() {
 
 function makeDiskImage() {
     const folder = path.join(out, 'image')
-    fs.mkdirSync(folder)
+    const draft = path.join(out, 'draft.dmg')
+    fs.mkdirSync(path.join(folder, '.background'), { recursive: true })
     run('ditto', [app, path.join(folder, `${NAME}.app`)])
     fs.symlinkSync('/Applications', path.join(folder, 'Applications'))
-    run('hdiutil', ['create', '-volname', NAME, '-srcfolder', folder, '-format', 'ULFO', image])
+    fs.copyFileSync(
+        path.join(desktop, 'dmg/background.tiff'),
+        path.join(folder, '.background/background.tiff'),
+    )
+    const source = ['-volname', NAME, '-srcfolder', folder, '-fs', 'HFS+']
+    run('hdiutil', ['create', ...source, '-format', 'UDRW', draft])
     fs.rmSync(folder, { recursive: true })
+    run('hdiutil', ['attach', '-noverify', '-noautoopen', draft])
+    try {
+        run('osascript', [path.join(desktop, 'dmg/window.applescript'), NAME])
+    } finally {
+        run('hdiutil', ['detach', VOLUME])
+    }
+    run('hdiutil', ['convert', draft, '-format', 'ULFO', '-o', image])
+    fs.rmSync(draft)
     if (identity) sign(image)
 }
 
