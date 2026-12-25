@@ -4,6 +4,7 @@ import { Match, type KillEvent } from '../game/match'
 import { createMoments } from '../game/moments'
 import { markRival } from '../render/nameTags'
 import { activeTheme as theme } from '../themes/active'
+import { isKey, isTyping } from './keys'
 import { modeOf } from './menu/catalog'
 import { themedStyle } from './themedStyle'
 
@@ -45,7 +46,6 @@ const BANNER_MS = 1600
 const EVENT_MS = 2200
 const SAME_EVENT_MS = 200
 const READY_KEY = 'r'
-const READY_CODE = 'KeyR'
 
 type EventKind = 'plain' | 'moment' | 'death'
 type HudEvent = { title: string; detail?: string; kind?: EventKind }
@@ -90,7 +90,7 @@ export function mountMatchHud(root: HTMLElement) {
         render()
     })
     document.addEventListener('keydown', (e) => {
-        if (e.code !== READY_CODE || e.repeat || isTyping(e)) return
+        if (!isKey(e, READY_KEY) || e.repeat || isTyping(e)) return
         const phase = matchState().phase
         if (phase !== 'warmup' && phase !== 'ended') return
         const me = standings().find((s) => s.local)
@@ -419,11 +419,6 @@ function ordinal(n: number) {
 
 function escape(text: string) {
     return text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
-}
-
-function isTyping(e: KeyboardEvent) {
-    const target = e.target as HTMLElement | null
-    return !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')
 }
 
 function el(tag: string, className: string) {
