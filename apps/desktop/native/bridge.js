@@ -37,6 +37,11 @@
             fullscreen = on
             window.dispatchEvent(new Event('desktopfullscreen'))
         },
+        moved(movementX, movementY) {
+            locked?.dispatchEvent(
+                new MouseEvent('mousemove', { bubbles: true, movementX, movementY }),
+            )
+        },
     }
 
     function lock(element) {
