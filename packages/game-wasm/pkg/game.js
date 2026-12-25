@@ -146,11 +146,21 @@ export class WasmMap {
     }
     /**
      * @param {string} text
+     * @param {string} physics
      */
-    constructor(text) {
-        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.wasmmap_new(ptr0, len0);
+    constructor(text, physics) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(physics, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.wasmmap_new(ptr0, len0, ptr1, len1);
         this.__wbg_ptr = ret;
         WasmMapFinalization.register(this, this.__wbg_ptr, this);
         return this;
@@ -846,10 +856,11 @@ export class WasmSim {
      * @param {string} map_name
      * @param {string} seed
      * @param {number} tick_rate
+     * @param {string} physics
      */
-    constructor(map_text, map_name, seed, tick_rate) {
-        const val4 = +tick_rate;
-        let ptr0, len0, ptr1, len1, ptr2, len2;
+    constructor(map_text, map_name, seed, tick_rate, physics) {
+        const val5 = +tick_rate;
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
         try {
             ptr0 = passStringToWasm0(map_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             len0 = WASM_VECTOR_LEN;
@@ -857,13 +868,16 @@ export class WasmSim {
             len1 = WASM_VECTOR_LEN;
             ptr2 = passStringToWasm0(seed, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             len2 = WASM_VECTOR_LEN;
+            ptr3 = passStringToWasm0(physics, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len3 = WASM_VECTOR_LEN;
         } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
             if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
             if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
             if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
             throw e;
         }
-        const ret = wasm.wasmsim_new(ptr0, len0, ptr1, len1, ptr2, len2, val4);
+        const ret = wasm.wasmsim_new(ptr0, len0, ptr1, len1, ptr2, len2, val5, ptr3, len3);
         this.__wbg_ptr = ret;
         WasmSimFinalization.register(this, this.__wbg_ptr, this);
         return this;
@@ -1139,10 +1153,14 @@ export function get_player_half_h() {
 
 /**
  * @param {number} weapon_id
+ * @param {string} physics
  * @returns {number}
  */
-export function get_projectile_speed(weapon_id) {
-    const ret = wasm.get_projectile_speed(weapon_id);
+export function get_projectile_speed(weapon_id, physics) {
+    const val2 = +weapon_id;
+    const ptr0 = passStringToWasm0(physics, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.get_projectile_speed(val2, ptr0, len0);
     return ret;
 }
 

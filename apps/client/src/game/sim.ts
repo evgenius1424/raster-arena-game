@@ -1,7 +1,7 @@
 import { getWasmModuleSync } from '../wasm/client'
 import { applyMovementInput, frameKeyMask } from './input'
 import { Map as ArenaMap } from './map'
-import { Physics } from './physics'
+import { Physics, physicsName } from './physics'
 import type { Player } from './player'
 import { readHighlights } from './replay'
 import type { Outfit } from '../core/playerOutfit'
@@ -12,7 +12,7 @@ export type Sim = ReturnType<typeof createSim>
 export function createSim({ seed = Math.random() } = {}) {
     const { WasmSim } = getWasmModuleSync()
     const tickRate = Math.round(1000 / Physics.getTickMs())
-    const engine = new WasmSim(ArenaMap.getText(), 'local', String(seed), tickRate)
+    const engine = new WasmSim(ArenaMap.getText(), 'local', String(seed), tickRate, physicsName)
     const players: Player[] = []
     let resets = engine.resets()
 

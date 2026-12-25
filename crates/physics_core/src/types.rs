@@ -55,6 +55,8 @@ pub struct PlayerState {
     pub speed_jump_dir: i32,
     pub team: u8,
     pub one_shot: bool,
+    #[serde(skip)]
+    pub ground_ticks: i32,
 }
 
 impl PlayerState {
@@ -93,6 +95,7 @@ impl PlayerState {
             speed_jump_dir: 0,
             team: 0,
             one_shot: false,
+            ground_ticks: 0,
         }
     }
 

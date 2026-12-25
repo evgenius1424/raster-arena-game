@@ -6,7 +6,8 @@ use crate::constants::{
     GRENADE_WALL_RESTITUTION, HIT_RADIUS_BFG, HIT_RADIUS_GRENADE, HIT_RADIUS_PLASMA,
     HIT_RADIUS_ROCKET, ROCKET_LIFETIME_TICKS, TILE_H, TILE_W,
 };
-use crate::tilemap::TileMap;
+use crate::nfk;
+use crate::tilemap::{Physics, TileMap};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
@@ -104,8 +105,13 @@ pub fn step_projectile(
     proj.prev_y = proj.y;
     proj.age += 1;
 
+    let nfk = map.physics() == Physics::Nfk;
     if proj.kind == ProjectileKind::Grenade {
-        step_grenade(proj, map);
+        if nfk {
+            nfk::step_grenade(proj, map);
+        } else {
+            step_grenade(proj, map);
+        }
     } else {
         let new_x = proj.x + proj.velocity_x;
         let new_y = proj.y + proj.velocity_y;
@@ -117,7 +123,8 @@ pub fn step_projectile(
     }
 
     // Grenade fuse timer
-    if proj.kind == ProjectileKind::Grenade && proj.age > GRENADE_FUSE {
+    let fuse = if nfk { nfk::GRENADE_FUSE } else { GRENADE_FUSE };
+    if proj.kind == ProjectileKind::Grenade && proj.age > fuse {
         return Some(explode(proj));
     }
     if proj.kind == ProjectileKind::Rocket && proj.age > ROCKET_LIFETIME_TICKS {

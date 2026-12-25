@@ -1,5 +1,6 @@
 use game_sim::constants::TICK_RATE_HZ;
 use game_sim::{Clip, GameMap, Playback, PlayerId, Sim, SimConfig};
+use physics_core::tilemap::{Physics, TileMap};
 use wasm_bindgen::prelude::*;
 
 use crate::mirror::Mirror;
@@ -24,6 +25,9 @@ impl WasmReplay {
     }
 
     pub fn code(&self, max_bytes: usize) -> Option<Vec<u8>> {
+        if self.playback.sim().map().physics() != Physics::default() {
+            return None;
+        }
         self.playback
             .clip()
             .write_within(self.playback.sim(), max_bytes)

@@ -9,7 +9,7 @@ use wasm_bindgen::prelude::*;
 use physics_core::constants;
 use physics_core::movement::step_player;
 use physics_core::projectile::{calculate_bounds, step_projectile, Projectile, ProjectileKind};
-use physics_core::tilemap::{FlatTileMap, TileMap};
+use physics_core::tilemap::{FlatTileMap, Physics, TileMap};
 use physics_core::types::{PlayerInput, PlayerState};
 use physics_core::weapon;
 use physics_core::{player_hitbox, segment_aabb_t};
@@ -35,9 +35,9 @@ pub struct WasmMap {
 #[wasm_bindgen]
 impl WasmMap {
     #[wasm_bindgen(constructor)]
-    pub fn new(text: &str) -> Self {
+    pub fn new(text: &str, physics: &str) -> Self {
         Self {
-            inner: FlatTileMap::from_text(text),
+            inner: FlatTileMap::from_text(text).with_physics(Physics::parse(physics)),
         }
     }
 }
@@ -417,11 +417,8 @@ pub fn get_splash_radius(weapon_id: u8) -> f32 {
 }
 
 #[wasm_bindgen]
-pub fn get_projectile_speed(weapon_id: u8) -> f32 {
-    constants::PROJECTILE_SPEED
-        .get(weapon_id as usize)
-        .copied()
-        .unwrap_or(0.0)
+pub fn get_projectile_speed(weapon_id: u8, physics: &str) -> f32 {
+    weapon::projectile_speed(weapon_id as i32, Physics::parse(physics))
 }
 
 #[wasm_bindgen]

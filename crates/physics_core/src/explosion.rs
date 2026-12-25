@@ -2,14 +2,20 @@ use crate::constants::{
     DAMAGE, PLASMA_SPLASH_DMG, PLASMA_SPLASH_KNOCKBACK, PLASMA_SPLASH_RADIUS, SPLASH_RADIUS,
     WEAPON_KNOCKBACK,
 };
+use crate::nfk;
 use crate::projectile::{Explosion, ProjectileKind};
+use crate::tilemap::Physics;
 use crate::types::PlayerState;
 
 pub fn apply_knockback(
     player: &mut PlayerState,
     explosion: &Explosion,
     knockback_scale: f32,
+    physics: Physics,
 ) -> Option<f32> {
+    if physics == Physics::Nfk {
+        return apply_nfk_knockback(player, explosion, knockback_scale > 1.0);
+    }
     let (radius, knockback) = match explosion.kind {
         ProjectileKind::Rocket => (SPLASH_RADIUS[4], WEAPON_KNOCKBACK[4]),
         ProjectileKind::Grenade => (SPLASH_RADIUS[3], WEAPON_KNOCKBACK[3]),
@@ -46,6 +52,7 @@ pub fn apply_knockback(
 
     Some(falloff)
 }
+
 pub fn calculate_explosion_damage(falloff: f32, base_damage: f32) -> f32 {
     base_damage * falloff
 }
@@ -64,6 +71,24 @@ pub fn explosion_damage_falloff(radius: f32, distance: f32) -> f32 {
         return 0.0;
     }
     ((radius - distance) / (radius * 2.0 / 3.0)).clamp(0.0, 1.0)
+}
+
+fn apply_nfk_knockback(
+    player: &mut PlayerState,
+    explosion: &Explosion,
+    boosted: bool,
+) -> Option<f32> {
+    let radius = match explosion.kind {
+        ProjectileKind::Plasma => PLASMA_SPLASH_RADIUS,
+        _ => nfk::BLAST_RADIUS,
+    };
+    let distance = crate::trig::hypot(player.x - explosion.x, player.y - explosion.y);
+    if distance >= radius {
+        return None;
+    }
+    let force = nfk::blast_knockback(explosion.kind);
+    nfk::knock_back(player, explosion.x, explosion.y, force, boosted);
+    Some(explosion_damage_falloff(radius, distance))
 }
 
 #[cfg(test)]

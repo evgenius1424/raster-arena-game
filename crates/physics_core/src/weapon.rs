@@ -2,8 +2,9 @@ use crate::constants::{
     BARREL_LENGTH, GRENADE_LOFT, MACHINE_RANGE, MUZZLE_WALL_GAP, PROJECTILE_SPEED, RAIL_RANGE,
     SHAFT_RANGE, SHOTGUN_RANGE, TILE_H, TILE_W, WEAPON_PIVOT_CROUCH, WEAPON_PIVOT_STAND,
 };
+use crate::nfk;
 use crate::projectile::ProjectileKind;
-use crate::tilemap::TileMap;
+use crate::tilemap::{Physics, TileMap};
 
 #[derive(Clone, Copy, Debug)]
 pub struct ProjectileSpawn {
@@ -44,6 +45,7 @@ pub fn compute_projectile_spawn(
     muzzle_x: f32,
     muzzle_y: f32,
     aim_angle: f32,
+    physics: Physics,
 ) -> Option<ProjectileSpawn> {
     let kind = match weapon_id {
         3 => ProjectileKind::Grenade,
@@ -53,12 +55,20 @@ pub fn compute_projectile_spawn(
         _ => return None,
     };
 
-    let speed = *PROJECTILE_SPEED.get(usize::try_from(weapon_id).ok()?)?;
-    let velocity_x = crate::trig::cos(aim_angle) * speed;
-    let mut velocity_y = crate::trig::sin(aim_angle) * speed;
-    if kind == ProjectileKind::Grenade {
-        velocity_y -= GRENADE_LOFT;
-    }
+    let (velocity_x, velocity_y) = if (kind, physics) == (ProjectileKind::Grenade, Physics::Nfk) {
+        nfk::throw_grenade(aim_angle)
+    } else {
+        let speed = projectile_speed(weapon_id, physics);
+        let loft = if kind == ProjectileKind::Grenade {
+            GRENADE_LOFT
+        } else {
+            0.0
+        };
+        (
+            crate::trig::cos(aim_angle) * speed,
+            crate::trig::sin(aim_angle) * speed - loft,
+        )
+    };
 
     Some(ProjectileSpawn {
         kind,
@@ -67,6 +77,17 @@ pub fn compute_projectile_spawn(
         velocity_x,
         velocity_y,
     })
+}
+
+pub fn projectile_speed(weapon_id: i32, physics: Physics) -> f32 {
+    let speeds = match physics {
+        Physics::Arena => PROJECTILE_SPEED,
+        Physics::Nfk => nfk::PROJECTILE_SPEED,
+    };
+    usize::try_from(weapon_id)
+        .ok()
+        .and_then(|i| speeds.get(i).copied())
+        .unwrap_or(0.0)
 }
 
 pub fn hitscan_range(weapon_id: i32) -> Option<f32> {

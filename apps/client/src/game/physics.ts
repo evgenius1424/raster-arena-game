@@ -78,6 +78,8 @@ type Mirror = Pick<
 
 const module = await initWasm()
 
+export const physicsName = readPhysicsName()
+
 // Rust physics_core/src/constants.rs is the source of truth
 export const PhysicsConstants = readConstants()
 
@@ -98,7 +100,7 @@ const runtime = {
 export const Physics = {
     setMap(text: string) {
         runtime.map?.free()
-        runtime.map = new module.WasmMap(text)
+        runtime.map = new module.WasmMap(text, physicsName)
         runtime.playerStates.clear()
     },
 
@@ -248,6 +250,11 @@ export const Physics = {
     },
 }
 
+function readPhysicsName() {
+    if (typeof location === 'undefined') return ''
+    return new URLSearchParams(location.search).get('physics') ?? ''
+}
+
 function readConstants() {
     const weaponCount = module.get_weapon_count()
     return {
@@ -265,7 +272,8 @@ function readConstants() {
         // Weapon stats (indexed by WeaponId)
         getDamage: module.get_damage,
         getFireRate: module.get_fire_rate,
-        getProjectileSpeed: module.get_projectile_speed,
+        getProjectileSpeed: (weaponId: number) =>
+            module.get_projectile_speed(weaponId, physicsName),
         getBarrelLength: module.get_barrel_length,
         WEAPON_PIVOT: {
             stand: { x: module.get_weapon_pivot_x(false), y: module.get_weapon_pivot_y(false) },

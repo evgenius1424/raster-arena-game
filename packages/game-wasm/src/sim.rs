@@ -1,5 +1,6 @@
 use binary_protocol::MatchCmd;
 use game_sim::{GameMap, Highlights, PlayerId, PlayerInput, Sim, SimConfig, WeaponId};
+use physics_core::tilemap::{Physics, TileMap};
 use wasm_bindgen::prelude::*;
 
 use crate::mirror::Mirror;
@@ -18,21 +19,26 @@ pub struct WasmSim {
 #[wasm_bindgen]
 impl WasmSim {
     #[wasm_bindgen(constructor)]
-    pub fn new(map_text: &str, map_name: &str, seed: &str, tick_rate: u32) -> Self {
+    pub fn new(map_text: &str, map_name: &str, seed: &str, tick_rate: u32, physics: &str) -> Self {
         let config = SimConfig {
             room_id: seed.to_string(),
             max_players: MAX_PLAYERS,
             tick_rate: tick_rate.max(1) as u64,
         };
         Self {
-            sim: Sim::new(GameMap::parse(map_text, map_name), config),
+            sim: Sim::new(
+                GameMap::parse(map_text, map_name).with_physics(Physics::parse(physics)),
+                config,
+            ),
             mirror: Mirror::default(),
             highlights: Highlights::default(),
         }
     }
 
     pub fn load_map(&mut self, map_text: &str, map_name: &str) {
-        self.sim.load_map(GameMap::parse(map_text, map_name));
+        let physics = self.sim.map().physics();
+        self.sim
+            .load_map(GameMap::parse(map_text, map_name).with_physics(physics));
     }
 
     pub fn rename(&mut self, id: u32, name: &str) {

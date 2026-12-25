@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::game::WeaponId;
 use physics_core::constants::{BFG_INITIAL_DELAY, PLAYER_HALF_H, TILE_H, TILE_W, WEAPON_RESPAWN};
-use physics_core::tilemap::{FlatTileMap, Tile, TileMap};
+use physics_core::tilemap::{FlatTileMap, Physics, Tile, TileMap};
 use rand::{Rng, RngExt};
 use serde::{Deserialize, Serialize};
 
@@ -115,6 +115,13 @@ impl GameMap {
         parse_map(map_text, map_name)
     }
 
+    pub fn with_physics(self, physics: Physics) -> Self {
+        Self {
+            tiles: self.tiles.with_physics(physics),
+            ..self
+        }
+    }
+
     pub fn pick_spawn<R: Rng + ?Sized>(
         &self,
         others: &[(f32, f32)],
@@ -158,6 +165,10 @@ impl TileMap for GameMap {
 
     fn tile_in_bounds(&self, col: i32, row: i32) -> Tile {
         self.tiles.tile_in_bounds(col, row)
+    }
+
+    fn physics(&self) -> Physics {
+        self.tiles.physics()
     }
 }
 

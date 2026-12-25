@@ -2,6 +2,22 @@ use crate::constants::{TILE_H, TILE_W};
 use crate::types::trunc_i32;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Physics {
+    #[default]
+    Arena,
+    Nfk,
+}
+
+impl Physics {
+    pub fn parse(name: &str) -> Self {
+        match name {
+            "nfk" => Self::Nfk,
+            _ => Self::Arena,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Tile {
     #[default]
@@ -42,6 +58,7 @@ pub trait TileMap {
     fn rows(&self) -> i32;
     fn cols(&self) -> i32;
     fn tile_in_bounds(&self, col: i32, row: i32) -> Tile;
+    fn physics(&self) -> Physics;
 
     #[inline]
     fn tile(&self, col: i32, row: i32) -> Tile {
@@ -73,11 +90,21 @@ pub struct FlatTileMap {
     rows: i32,
     cols: i32,
     tiles: Vec<Tile>,
+    physics: Physics,
 }
 
 impl FlatTileMap {
     pub fn new(rows: i32, cols: i32, tiles: Vec<Tile>) -> Self {
-        Self { rows, cols, tiles }
+        Self {
+            rows,
+            cols,
+            tiles,
+            physics: Physics::default(),
+        }
+    }
+
+    pub fn with_physics(self, physics: Physics) -> Self {
+        Self { physics, ..self }
     }
 
     pub fn from_text(text: &str) -> Self {
@@ -114,5 +141,9 @@ impl TileMap for FlatTileMap {
 
     fn tile_in_bounds(&self, col: i32, row: i32) -> Tile {
         self.tiles[self.idx(col, row)]
+    }
+
+    fn physics(&self) -> Physics {
+        self.physics
     }
 }

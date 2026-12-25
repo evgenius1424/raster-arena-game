@@ -5,8 +5,11 @@ use crate::constants::{
     RISE_DRAG, RUN_ACCELERATION, SPEED_JUMP_X, SPEED_JUMP_Y, STOP_SPEED, TILE_H, TILE_W,
     TURN_ACCELERATION, WALL_REACH, WALL_REST_LEFT, WALL_REST_RIGHT,
 };
-use crate::tilemap::{Tile, TileMap};
+use crate::nfk;
+use crate::tilemap::{Physics, Tile, TileMap};
 use crate::types::{trunc_i32, PlayerInput, PlayerState};
+
+pub(crate) const CROUCH_TOP_SPEED: f32 = PLAYER_MAX_VELOCITY_X - CROUCH_SPEED_PENALTY;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Contacts {
@@ -43,21 +46,16 @@ impl Contacts {
 }
 
 pub fn step_player<M: TileMap + ?Sized>(player: &mut PlayerState, input: PlayerInput, map: &M) {
-    player.key_up = input.key_up;
-    player.key_down = input.key_down;
-    player.key_left = input.key_left;
-    player.key_right = input.key_right;
-    player.prev_x = player.x;
-    player.prev_y = player.y;
-
-    player.tick_timers();
-    if player.dead {
+    if map.physics() == Physics::Nfk {
+        return nfk::step_player(player, input, map);
+    }
+    if !begin_step(player, input) {
         return;
     }
 
     fall(player);
     slow_down(player);
-    travel(player, map);
+    travel(player, speed_jump_bonus(player), map);
     teleport(player, map);
     player.doublejump_countdown = (player.doublejump_countdown - 1).max(0);
     if player.is_on_ground() {
@@ -67,14 +65,31 @@ pub fn step_player<M: TileMap + ?Sized>(player: &mut PlayerState, input: PlayerI
     jump(player);
     bounce(player, map);
     crouch(player);
-    run(player);
+    let top_speed = if player.crouch {
+        CROUCH_TOP_SPEED
+    } else {
+        PLAYER_MAX_VELOCITY_X
+    };
+    run(player, top_speed);
 }
 
 pub fn stands_in<M: TileMap + ?Sized>(player: &PlayerState, tile: Tile, map: &M) -> bool {
     map.tile_at(player.x, player.y + FEET_REACH) == tile
 }
 
-fn fall(player: &mut PlayerState) {
+pub(crate) fn begin_step(player: &mut PlayerState, input: PlayerInput) -> bool {
+    player.key_up = input.key_up;
+    player.key_down = input.key_down;
+    player.key_left = input.key_left;
+    player.key_right = input.key_right;
+    player.prev_x = player.x;
+    player.prev_y = player.y;
+
+    player.tick_timers();
+    !player.dead
+}
+
+pub(crate) fn fall(player: &mut PlayerState) {
     player.velocity_y += GRAVITY;
     if player.velocity_y > -1.0 && player.velocity_y < 0.0 {
         player.velocity_y /= RISE_DRAG;
@@ -83,7 +98,7 @@ fn fall(player: &mut PlayerState) {
     }
 }
 
-fn slow_down(player: &mut PlayerState) {
+pub(crate) fn slow_down(player: &mut PlayerState) {
     if player.velocity_x.abs() <= STOP_SPEED {
         player.velocity_x = 0.0;
     } else if run_direction(player).is_none() {
@@ -95,9 +110,9 @@ fn slow_down(player: &mut PlayerState) {
     }
 }
 
-fn travel<M: TileMap + ?Sized>(player: &mut PlayerState, map: &M) {
+pub(crate) fn travel<M: TileMap + ?Sized>(player: &mut PlayerState, bonus: f32, map: &M) {
     let (from_x, from_y) = (player.x, player.y);
-    let bonus = speed_jump_bonus(player).copysign(player.velocity_x);
+    let bonus = bonus.copysign(player.velocity_x);
     let x = player.x + player.velocity_x + bonus;
     let y = player.y + player.velocity_y;
     shift(player, x, y, map);
@@ -185,7 +200,7 @@ fn jump(player: &mut PlayerState) {
     }
 }
 
-fn teleport<M: TileMap + ?Sized>(player: &mut PlayerState, map: &M) {
+pub(crate) fn teleport<M: TileMap + ?Sized>(player: &mut PlayerState, map: &M) {
     let entered = map.tile_at(player.x, player.y);
     let Some((col, row)) = entered.exit().and_then(|exit| map.find(exit)) else {
         return;
@@ -197,7 +212,7 @@ fn teleport<M: TileMap + ?Sized>(player: &mut PlayerState, map: &M) {
     player.prev_y = y;
 }
 
-fn bounce<M: TileMap + ?Sized>(player: &mut PlayerState, map: &M) {
+pub(crate) fn bounce<M: TileMap + ?Sized>(player: &mut PlayerState, map: &M) {
     if player.is_on_ground() && stands_in(player, Tile::JumpPad, map) {
         player.velocity_y = -JUMP_PAD_SPEED;
         player.speed_jump = 0;
@@ -222,7 +237,7 @@ fn double_jump(player: &mut PlayerState) {
     player.crouch = false;
 }
 
-fn crouch(player: &mut PlayerState) {
+pub(crate) fn crouch(player: &mut PlayerState) {
     let Contacts {
         floor, low_ceiling, ..
     } = player.contacts;
@@ -230,16 +245,11 @@ fn crouch(player: &mut PlayerState) {
     player.crouch = (floor && low_ceiling) || (wants_down && (floor || low_ceiling));
 }
 
-fn run(player: &mut PlayerState) {
+pub(crate) fn run(player: &mut PlayerState, top_speed: f32) {
     let Some(direction) = run_direction(player) else {
         return;
     };
     let direction = direction as f32;
-    let top_speed = if player.crouch {
-        PLAYER_MAX_VELOCITY_X - CROUCH_SPEED_PENALTY
-    } else {
-        PLAYER_MAX_VELOCITY_X
-    };
 
     if player.velocity_x * direction < 0.0 {
         player.velocity_x += direction * TURN_ACCELERATION;

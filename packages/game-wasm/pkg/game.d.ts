@@ -24,7 +24,7 @@ export class WasmHost {
 export class WasmMap {
     free(): void;
     [Symbol.dispose](): void;
-    constructor(text: string);
+    constructor(text: string, physics: string);
 }
 
 export class WasmPlayerState {
@@ -125,7 +125,7 @@ export class WasmSim {
     load_map(map_text: string, map_name: string): void;
     match_json(): string;
     match_version(): number;
-    constructor(map_text: string, map_name: string, seed: string, tick_rate: number);
+    constructor(map_text: string, map_name: string, seed: string, tick_rate: number, physics: string);
     place(id: number, x: number, y: number): void;
     projectiles_ptr(): number;
     read_player(id: number, out: WasmPlayerState): boolean;
@@ -180,7 +180,7 @@ export function get_plasma_splash_radius(): number;
 
 export function get_player_half_h(): number;
 
-export function get_projectile_speed(weapon_id: number): number;
+export function get_projectile_speed(weapon_id: number, physics: string): number;
 
 export function get_shaft_range(): number;
 
@@ -241,7 +241,7 @@ export interface InitOutput {
     readonly get_pickup_radius: () => number;
     readonly get_plasma_splash_radius: () => number;
     readonly get_player_half_h: () => number;
-    readonly get_projectile_speed: (a: number) => number;
+    readonly get_projectile_speed: (a: number, b: number, c: number) => number;
     readonly get_shaft_range: () => number;
     readonly get_splash_radius: (a: number) => number;
     readonly get_tick_millis: () => number;
@@ -267,7 +267,7 @@ export interface InitOutput {
     readonly wasmhost_receive: (a: number, b: number, c: number, d: number) => void;
     readonly wasmhost_set_recipe: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasmhost_step: (a: number) => void;
-    readonly wasmmap_new: (a: number, b: number) => number;
+    readonly wasmmap_new: (a: number, b: number, c: number, d: number) => number;
     readonly wasmplayerstate_import_host_state: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number) => void;
     readonly wasmplayerstate_new: (a: number) => number;
     readonly wasmplayerstate_write_row: (a: number) => number;
@@ -337,7 +337,7 @@ export interface InitOutput {
     readonly wasmsim_load_map: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasmsim_match_json: (a: number) => [number, number];
     readonly wasmsim_match_version: (a: number) => number;
-    readonly wasmsim_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
+    readonly wasmsim_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly wasmsim_place: (a: number, b: number, c: number, d: number) => void;
     readonly wasmsim_projectiles_ptr: (a: number) => number;
     readonly wasmsim_read_player: (a: number, b: number, c: number) => number;
@@ -359,8 +359,8 @@ export interface InitOutput {
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

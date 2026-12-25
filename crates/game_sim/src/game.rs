@@ -11,7 +11,8 @@ use crate::dice::Dice;
 use crate::events::SimEvent;
 use crate::map::GameMap;
 use crate::physics::PlayerState;
-use physics_core::{player_hitbox, segment_aabb_t};
+use physics_core::tilemap::TileMap;
+use physics_core::{nfk, player_hitbox, segment_aabb_t, Physics};
 use smallvec::SmallVec;
 
 pub use physics_core::projectile::{Explosion, Projectile, ProjectileKind};
@@ -148,6 +149,7 @@ pub fn try_fire(
                 x,
                 y,
                 player.aim_angle,
+                map.physics(),
             ) else {
                 return;
             };
@@ -200,6 +202,7 @@ pub enum HitAction {
 
 pub fn apply_hit_actions(
     actions: &[HitAction],
+    physics: Physics,
     players: &mut [PlayerState],
     events: &mut EventVec,
 ) {
@@ -256,7 +259,15 @@ pub fn apply_hit_actions(
                     }
                     apply_damage(attacker_id, target_id, final_damage, players, events);
                     if let Some((sx, sy)) = get_player_pos(attacker_id, players) {
-                        apply_hit_knockback(attacker_id, target_id, weapon_id, sx, sy, players);
+                        apply_hit_knockback(
+                            attacker_id,
+                            target_id,
+                            weapon_id,
+                            sx,
+                            sy,
+                            physics,
+                            players,
+                        );
                     }
                 }
             }
@@ -270,7 +281,15 @@ pub fn apply_hit_actions(
                 if let Some(target_id) = find_melee_target(attacker_id, hit_x, hit_y, players) {
                     apply_damage(attacker_id, target_id, damage, players, events);
                     if let Some((sx, sy)) = get_player_pos(attacker_id, players) {
-                        apply_hit_knockback(attacker_id, target_id, weapon_id, sx, sy, players);
+                        apply_hit_knockback(
+                            attacker_id,
+                            target_id,
+                            weapon_id,
+                            sx,
+                            sy,
+                            physics,
+                            players,
+                        );
                     }
                 }
             }
@@ -299,6 +318,7 @@ pub fn update_projectiles(
 
 pub fn apply_projectile_hits(
     projectiles: &mut Vec<Projectile>,
+    physics: Physics,
     players: &mut [PlayerState],
     events: &mut EventVec,
     explosions: &mut Vec<Explosion>,
@@ -340,6 +360,7 @@ pub fn apply_projectile_hits(
                     WeaponId::Plasma,
                     proj.x,
                     proj.y,
+                    physics,
                     players,
                 );
             }
@@ -352,6 +373,7 @@ pub fn apply_projectile_hits(
 
 pub fn apply_explosions(
     explosions: &[Explosion],
+    physics: Physics,
     players: &mut [PlayerState],
     events: &mut EventVec,
     pending_hits: &mut Vec<(u64, u64, f32)>,
@@ -375,6 +397,7 @@ pub fn apply_explosions(
                 player,
                 explosion,
                 knockback_scale,
+                physics,
             ) {
                 Some(falloff) => {
                     physics_core::explosion::calculate_explosion_damage(falloff, base_damage)
@@ -498,8 +521,20 @@ fn apply_hit_knockback(
     weapon_id: WeaponId,
     source_x: f32,
     source_y: f32,
+    physics: Physics,
     players: &mut [PlayerState],
 ) {
+    if physics == Physics::Nfk {
+        let boosted = is_boosted(players, attacker_id);
+        let force = nfk::HIT_KNOCKBACK[weapon_id as usize];
+        if let Some(target) = players
+            .iter_mut()
+            .find(|player| player.id == target_id && !player.dead)
+        {
+            nfk::knock_back(target, source_x, source_y, force, boosted);
+        }
+        return;
+    }
     let mut strength = WEAPON_KNOCKBACK[weapon_id as usize];
     if strength <= 0.0 {
         return;

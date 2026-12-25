@@ -2,6 +2,7 @@ use binary_protocol::{Command, MatchCmd, PlayerInput};
 pub use match_rules::Outfit;
 use match_rules::{Loadout, Match, Mode, Recipe, DRAIN_HP_PER_S};
 use physics_core::tilemap::Tile;
+use physics_core::tilemap::TileMap;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
@@ -439,6 +440,7 @@ impl Sim {
     fn simulate(&mut self) {
         let dice = self.dice();
         let map = &self.map;
+        let physics = map.physics();
         let SimState {
             tick,
             items,
@@ -482,11 +484,18 @@ impl Sim {
             }
         }
 
-        apply_hit_actions(&self.hit_actions, players, &mut self.events);
+        apply_hit_actions(&self.hit_actions, physics, players, &mut self.events);
         update_projectiles(map, projectiles, &mut self.explosions);
-        apply_projectile_hits(projectiles, players, &mut self.events, &mut self.explosions);
+        apply_projectile_hits(
+            projectiles,
+            physics,
+            players,
+            &mut self.events,
+            &mut self.explosions,
+        );
         apply_explosions(
             &self.explosions,
+            physics,
             players,
             &mut self.events,
             &mut self.pending_hits,
