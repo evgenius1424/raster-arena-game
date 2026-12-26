@@ -1,0 +1,29 @@
+.invite-door {
+    position: fixed;
+    z-index: 101;
+}
+
+.invite-door h2 {
+    margin: 0 0 18px;
+    font-size: 19px;
+    font-weight: 600;
+}
+
+.invite-door p button {
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.invite-door p button:hover {
+    color: var(--text);
+}
+
+.menu-root.invite-door button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+body:has(.invite-door) #loader .title {
+    visibility: hidden;
+}

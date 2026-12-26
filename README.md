@@ -51,4 +51,6 @@ Pick the match with the same words as the menu: `npm run lan team spire 3 rookie
 
 One Rust physics core runs natively on the server and as WebAssembly in the browser, with client-side prediction over WebRTC data channels. [PixiJS](https://pixijs.com) draws it. All the art is generated in code, and so is most of the sound.
 
-Contributing, or pointing an agent at the code? Start with [AGENTS.md](AGENTS.md) and [GLOSSARY.md](GLOSSARY.md). MIT licensed.
+Pointing an agent at the code? Start with [AGENTS.md](AGENTS.md) and [GLOSSARY.md](GLOSSARY.md).
+
+The code is here to read and to run for private play. All other rights are reserved: see [LICENSE](LICENSE).

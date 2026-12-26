@@ -19,6 +19,7 @@ import { activeTheme, savedThemeId } from '../../themes/active'
 import { copyText } from '../clipboard'
 import { canDownloadApp, downloadApp } from '../desktopApp'
 import { isFullscreen, toggleFullscreen } from '../fullscreen'
+import { keepInBrowser } from '../inviteChoice'
 import {
     COLOR_NAMES,
     LOOK_NAMES,
@@ -87,7 +88,10 @@ export function typedRow(query: string, ctx: RowContext): Row | null {
             label: 'Join this match',
             hint: 'Opens the invite link you pasted',
             icon: <Icon name="friends" />,
-            run: () => (location.search = invite),
+            run: () => {
+                keepInBrowser(`?${invite}`)
+                location.search = invite
+            },
         }
     }
     const quickStart = ctx.actions.room() ? null : parseQuickStart(query, listThemes())

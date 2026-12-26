@@ -1,7 +1,48 @@
+Raster Arena License
+
+Copyright (c) 2026 Evgenii Glinskii (evgenius1424). All rights reserved.
+
+This covers the code, art, sound, text and builds of Raster Arena, except the
+parts named under "Other people's work".
+
+You may:
+
+- read the source code;
+- play Raster Arena on its official website and in its official apps;
+- download the source code and run it unchanged, for private play and for play
+  with others on your own network, as long as nobody pays for it.
+
+For anything else you need written permission from the copyright holder first.
+That includes copying the code or art into other work, changing them,
+publishing or hosting the game or a changed version of it, selling it, and
+offering it in an app store.
+
+Rights that the law or the GitHub Terms of Service give you stay as they are.
+Copies received under an earlier license keep the terms of that license.
+
+This license does not give you the right to use the name or icon of Raster
+Arena for another product.
+
+To ask for permission:
+https://github.com/evgenius1424/raster-arena-game/issues
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, AS FAR AS THE
+LAW ALLOWS. THE COPYRIGHT HOLDER IS NOT LIABLE FOR DAMAGE THAT ARISES FROM
+USING IT, AS FAR AS THE LAW ALLOWS.
+
+--------------------------------------------------------------------------------
+
+Other people's work
+
+The sources and licenses of recorded sounds are in
+apps/client/public/sounds/CREDITS.md. Libraries keep their own licenses.
+
+Raster Arena began as a fork of nfk-web. The parts that remain from it are under
+this license:
+
 The MIT License (MIT)
 
 Copyright (c) 2015 Petr
-Copyright (c) 2026 evgenius1424
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

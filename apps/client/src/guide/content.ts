@@ -53,11 +53,11 @@ export const TIPS = [
 export const QUESTIONS = [
     {
         q: 'Is Raster Arena free?',
-        a: 'Yes. It has no ads, no purchases and no account, and the source code is open under the MIT licence.',
+        a: 'Yes. It has no ads, no purchases and no account, and you can read the source code on GitHub.',
     },
     {
         q: 'How do I play with friends?',
-        a: 'Press I on the opening screen and send the link. Up to 8 players fit in a match. Your browser hosts it, or a server does.',
+        a: 'Press I on the opening screen and send the link. Up to 8 players fit in a match. On a Mac, the link asks whether to open the app or play in the browser. Your browser hosts it, or a server does.',
     },
     {
         q: 'Can I play alone?',
