@@ -1,4 +1,4 @@
-import { loadBundle } from './load.ts'
+import { loadArena } from './load.ts'
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import type { Bot } from '../src/bot/bot'
 
@@ -48,14 +48,9 @@ const seedCount = Number(args.seeds ?? 6)
 const ticks = Number(args.ticks ?? 3000)
 const outFile = new URL('../src/bot/tuned.json', import.meta.url)
 
-const lab = await loadBundle<typeof import('./arena')>('arena.ts')
+const lab = await loadArena()
 const maps = MAPS.map((name) => {
     const text = readFileSync(new URL(`../public/maps/${name}.txt`, import.meta.url), 'utf8')
-    lab.registerBakedGraph(
-        JSON.parse(
-            readFileSync(new URL(`../public/maps/${name}.nav.json`, import.meta.url), 'utf8'),
-        ),
-    )
     return { name, text }
 })
 

@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { loadBundle } from './load.ts'
+import { loadArena } from './load.ts'
 
 const MATCH_TICKS = 6000
 const LINK_BYTES = 1430
 
 test('the best frags of a bot match open from their links and play out the same', async () => {
-    const lab = await loadBundle<typeof import('./arena')>('arena.ts')
+    const lab = await loadArena()
     const read = (file: string) =>
         readFileSync(new URL(`../public/maps/${file}`, import.meta.url), 'utf8')
-    lab.registerBakedGraph(JSON.parse(read('crucible.nav.json')))
     const arena = lab.createArena({ mapText: read('crucible.txt'), seed: 5 })
     for (let i = 0; i < 4; i++) arena.addBot({ level: 'veteran' })
     for (let i = 0; i < MATCH_TICKS; i++) arena.step()

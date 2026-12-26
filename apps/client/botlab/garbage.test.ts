@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Session } from 'node:inspector/promises'
 import { test } from 'node:test'
-import { loadBundle } from './load.ts'
+import { loadArena } from './load.ts'
 
 const BOTS = 7
 const TICKS = 3000
@@ -16,10 +16,9 @@ interface ProfileNode {
 }
 
 test(`a tick with ${BOTS} bots allocates less than ${LIMIT / 1024} KB`, async () => {
-    const lab = await loadBundle<typeof import('./arena')>('arena.ts')
+    const lab = await loadArena()
     const read = (file: string) =>
         readFileSync(new URL(`../public/maps/${file}`, import.meta.url), 'utf8')
-    lab.registerBakedGraph(JSON.parse(read('crucible.nav.json')))
     const arena = lab.createArena({ mapText: read('crucible.txt'), seed: 5 })
     arena.sim.setRecipe('ffa', 0, 0)
     arena.sim.sync()

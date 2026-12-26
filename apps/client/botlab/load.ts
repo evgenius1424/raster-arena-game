@@ -2,7 +2,7 @@ import './env.ts'
 import { build, type Plugin } from 'esbuild'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join, resolve } from 'node:path'
-import { mkdirSync, renameSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const stubs = join(here, 'stubs')
@@ -11,6 +11,17 @@ const STUBBED: [pattern: RegExp, file: string][] = [
     [/(^|\/)audio\/sound$/, 'noop.ts'],
     [/^@game\/game-wasm$/, 'wasm.ts'],
 ]
+
+const MAPS = new URL('../public/maps/', import.meta.url)
+
+export async function loadArena() {
+    const lab = await loadBundle<typeof import('./arena')>('arena.ts')
+    for (const file of readdirSync(MAPS)) {
+        if (!file.endsWith('.nav.json')) continue
+        lab.registerBakedGraph(JSON.parse(readFileSync(new URL(file, MAPS), 'utf8')))
+    }
+    return lab
+}
 
 export async function loadBundle<T>(entry: string): Promise<T> {
     const outDir = join(here, '.cache')

@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { loadBundle } from './load.ts'
+import { loadArena } from './load.ts'
 import type { Limits, Phase } from '../src/game/match'
 import type { SimEvent } from '../src/net/protocol'
 
-const lab = await loadBundle<typeof import('./arena')>('arena.ts')
+const lab = await loadArena()
 const mapText = readFileSync(new URL('../public/maps/crucible.txt', import.meta.url), 'utf8')
 const TICK_MS = 20
 
