@@ -82,6 +82,7 @@ const app = path.join(folder!, `${NAME}.app`)
 if (installer) {
     const upload = path.join(out, 'Raster-Arena.pkg')
     run('xattr', ['-cr', app])
+    run('chmod', ['-R', 'a+rX', app])
     run('productbuild', ['--component', app, '/Applications', '--sign', installer, upload])
     console.log(`${upload}\nReady to upload to App Store Connect.`)
 } else {
