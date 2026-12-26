@@ -37,7 +37,7 @@ npm run lan                                  # client and server for the local n
 npm run app -w @game/desktop                 # Mac app and disk image, on a Mac
 npm run release -w @game/desktop             # signed disk image for every Mac; needs NOTARY_PROFILE
 cargo run -p raster-arena-server             # server on :3001, from the repo root
-npm run check                                # lint, types and every test; run before a PR
+npm run check                                # lint, types and every test, side by side; run before a PR; skips Rust when it is the same as on main
 npm run prove                                # model checks; after changing what formal/ models
 npm run build:wasm                           # after any change in crates/ or packages/
 npm run bots:bake -w @game/client            # after a map or movement change

@@ -15,11 +15,17 @@ opt-level = 3
 lto = true
 codegen-units = 1
 
+[profile.dev.package.binary_protocol]
+opt-level = 2
+
 [profile.dev.package.game_sim]
-opt-level = 1
+opt-level = 2
 
 [profile.dev.package.match_rules]
-opt-level = 1
+opt-level = 2
+
+[profile.dev.package.physics_core]
+opt-level = 2
 
 [profile.dev.package.state_graph]
-opt-level = 1
+opt-level = 2
