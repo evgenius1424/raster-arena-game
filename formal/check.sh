@@ -2,14 +2,33 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+CACHE=.cache
+
 main() {
+    local graphs
+    graphs=$CACHE/$(cat ./*.tla ./*.cfg check.sh | shasum -a 256 | cut -c1-16)
+    if [[ -d $graphs ]]; then
+        echo "The models have not changed since they last passed. Delete formal/$CACHE to check them again."
+    else
+        check_models
+        save_graphs "$graphs"
+    fi
+
+    echo "Comparing the code with the models"
+    graphs=$PWD/$graphs
+    MATCH_GRAPH="$graphs/match.dot" TURNS_GRAPH="$graphs/turns.dot" INPUTS_GRAPH="$graphs/inputs.dot" \
+        cargo test -q -p match_rules -p game_sim
+}
+
+check_models() {
     get_tlc
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
+    mkdir "$tmp/graphs"
 
-    holds Match.cfg -dump dot "$tmp/match"
-    holds Turns.cfg -dump dot "$tmp/turns"
-    holds Inputs.cfg -dump dot "$tmp/inputs"
+    holds Match.cfg -dump dot "$tmp/graphs/match"
+    holds Turns.cfg -dump dot "$tmp/graphs/turns"
+    holds Inputs.cfg -dump dot "$tmp/graphs/inputs"
     holds Rooms.cfg
     holds Friends.cfg
 
@@ -21,10 +40,14 @@ main() {
     fails Inputs.cfg 'Bugs = {}' 'Bugs = {"merge"}' EveryChoiceIsPlayedOnceInOrder
     fails Rooms.cfg 'Bugs = {}' 'Bugs = {"retry"}' NobodyIsTurnedAway
     fails Friends.cfg 'Bugs = {}' 'Bugs = {"strand"}' 'Temporal properties'
+}
 
-    echo "Comparing the code with the models"
-    MATCH_GRAPH="$tmp/match.dot" TURNS_GRAPH="$tmp/turns.dot" INPUTS_GRAPH="$tmp/inputs.dot" \
-        cargo test -q -p match_rules -p game_sim
+save_graphs() {
+    rm -rf "$CACHE"
+    mkdir "$CACHE"
+    rm "$tmp"/graphs/*_liveness.dot
+    mv "$tmp/graphs" "$CACHE/partial"
+    mv "$CACHE/partial" "$1"
 }
 
 holds() {
