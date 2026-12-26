@@ -5,4 +5,7 @@ case "$*" in
         exit 1
         ;;
 esac
-PATH=${PATH#"$(cd "$(dirname "$0")" && pwd)":} exec rustup "$@"
+here=$(cd "$(dirname "$0")" && pwd)
+path=":$PATH:"
+while [[ $path == *":$here:"* ]]; do path=${path/":$here:"/:}; done
+PATH=${path:1:${#path}-2} exec rustup "$@"

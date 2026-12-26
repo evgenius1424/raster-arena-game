@@ -23,6 +23,7 @@ export interface Check {
 const CHECKER =
     /\b(oxlint|eslint|prettier (?!--write)[^\n;&|]*--check|npm (?:run (?:check|lint|typecheck|test)|test)|cargo (?:test|fmt|clippy)|tsc)\b/
 const PUBLISHES = /\bgit\b[^\n;&|]*\b(commit|push)\b/
+const PASSED_PARTS = ['oxlint', 'prettier', 'types', 'js tests']
 const OPTIONAL_FOLDER = /\.(github|claude)\b/
 const WRONG_PLACE =
     /(cd|cat|sed|ls|grep|head|wc): .*No such file or directory|did not match any file|TS5057|Missing script/i
@@ -238,7 +239,8 @@ function steps(call: Call) {
 }
 
 function passed(call: Call) {
-    return !call.failed && !/^✗ |Nothing was pushed/m.test(call.output)
+    if (/^✗ |Nothing was pushed/m.test(call.output)) return false
+    return !call.failed || PASSED_PARTS.every((part) => call.output.includes(`✓ ${part}:`))
 }
 
 function isUngated(call: Call, calls: Call[]) {
