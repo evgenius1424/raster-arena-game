@@ -11,6 +11,7 @@ import {
 import { Projectiles } from '../game/projectiles'
 import { aimPitch, clearInputFrame, KeyBit, nextFacing } from '../game/input'
 import { hypot } from '../core/math'
+import { chooseAutoSwitch, createWeaponTracker, hasAmmo, PickupSwitch } from '../game/weaponChoice'
 import { createRandom, type Rng } from '../core/random'
 import { DEFAULT_LEVEL } from './levels'
 import { resolveParams, type BotParams } from './params'
@@ -41,12 +42,14 @@ import {
     WEAPON_PROFILE,
     aimPoint,
     mostValuableWeapon,
-    grenadePitch,
     lineClear,
     predictProjectile,
     shotWindow,
     weaponValue,
 } from './combat'
+import { perchesOf, type Perch } from './perches'
+import { planThrow, type Throw } from './throws'
+import { WeaponId } from '../core/weaponId'
 import type { Point } from '../themes/types'
 
 const EDGE_PENALTY_TICKS = 150
@@ -61,6 +64,23 @@ const HOP_MIN_EDGES = 3
 const JUKE_MAX_COST = 45
 const FIGHT_RANGE = 1.15
 const FIGHT_LINGER = 40
+const FORGET_TICKS = 75
+const TURN_STEP_TICKS = 4
+const USELESS_WEAPON_PATIENCE = 0.3
+const NEUTRAL_DISTANCE = 160
+const PERCH_MAX_TRAVEL = 300
+const PERCH_ARRIVE_TICKS = 450
+const PERCH_CLOSE_ENEMY = 130
+const PERCH_PAIN = 25
+const PERCH_LONGEST = 3
+const PERCH_SLACK = 12
+const ALERT_NOTICE = 0.6
+const FASTEST_NOTICE = 8
+const THROW_MEMORY = 200
+const THROW_RETRY = 20
+const THROW_PATIENCE = 160
+const THROW_AIM_ERROR = 0.03
+const THROW_WATCH_TICKS = 45
 const WANDER_RETURN = 0.04
 const RESPAWN_TICKS: Partial<Record<ItemType, number>> = {
     health100: 900,
@@ -97,6 +117,19 @@ interface Threat {
     ticks: number
 }
 
+interface Hold {
+    perch: Perch
+    settled: boolean
+    until: number
+    latest: number
+    health: number
+}
+
+interface PlannedThrow extends Throw {
+    until: number
+    weaponBefore: number
+}
+
 export class Bot {
     readonly player: Player
     readonly executor: Executor
@@ -121,7 +154,7 @@ export class Bot {
     private readonly noiseSeed: number
     private wasDead!: boolean
     private nextThink!: number
-    private targetId!: number | null
+    targetId!: number | null
     private idleTicks!: number
     private departedGoal!: number
     private revisitAt!: number
@@ -129,6 +162,16 @@ export class Bot {
     private readonly progress = { best: Infinity, since: 0 }
     private pendingWeapon!: number
     private weaponTimer!: number
+    private weaponSince!: number
+    private readonly weaponTracker = createWeaponTracker()
+    private focusUntil!: number
+    private noticedId!: number | null
+    private noticeTimer!: number
+    private unseenTicks!: number
+    private goalUntil!: number
+    private goalFighting!: boolean
+    private goalHadItem!: boolean
+    private nextTurnShot!: number
     private triggerTimer!: number
     private holdTimer!: number
     private burst!: number
@@ -139,6 +182,13 @@ export class Bot {
     private nextJuke!: number
     private fightUntil!: number
     private turnTimer!: number
+    private turnStep = 0
+    hold!: Hold | null
+    planned!: PlannedThrow | null
+    private nextPerch!: number
+    private nextThrow!: number
+    private readonly lastSeen = { x: 0.5, y: 0.5, tick: -Infinity }
+    private readonly holdKeys: MoveKeys = { left: false, right: false, up: false, down: false }
     private itemSeen!: Map<Item, { active: boolean; at: number }>
     private hopCheckedAt?: number
     private lastTargetPitch = NaN
@@ -188,6 +238,21 @@ export class Bot {
         this.startProgress(Infinity)
         this.pendingWeapon = -1
         this.weaponTimer = 0
+        this.weaponSince = -Infinity
+        this.weaponTracker.ready = false
+        this.focusUntil = 0
+        this.noticedId = null
+        this.noticeTimer = 0
+        this.unseenTicks = 0
+        this.goalUntil = 0
+        this.goalFighting = false
+        this.goalHadItem = false
+        this.nextTurnShot = 0
+        this.hold = null
+        this.planned = null
+        this.nextPerch = this.after(this.params.perchInterval * 0.5)
+        this.nextThrow = this.after(this.params.throwInterval * 0.3)
+        this.lastSeen.tick = -Infinity
         this.triggerTimer = 0
         this.holdTimer = 0
         this.burst = 0
@@ -208,7 +273,10 @@ export class Bot {
     }
 
     onDamaged(attacker: Player) {
-        if (attacker && attacker !== this.player) this.targetId = attacker.id
+        if (!attacker || attacker === this.player || this.fighting) return
+        const watching = this.targetId !== null && this.unseenTicks === 0
+        if (watching) return
+        this.focusOn(attacker.id)
     }
 
     clearInputs() {
@@ -253,13 +321,17 @@ export class Bot {
         }
         if (this.tick >= this.nextThink) this.think(graph, target)
 
+        this.updateHold(graph, target)
+        input.lookLeft = false
+        input.lookRight = false
         const keys = this.move(graph, target)
         input.up = keys.up
         input.down = keys.down && !keys.up
         input.left = keys.left
         input.right = keys.right
 
-        this.aimAndFire(target)
+        if (this.planned) this.aimThrow(this.planned)
+        else this.aimAndFire(target)
         this.handleWeapon(target)
         this.trace?.(this, graph, target)
     }
@@ -267,8 +339,8 @@ export class Bot {
     think(graph: NavGraph, target: Sighting | null) {
         const p = this.params
         this.nextThink = this.tick + p.thinkTicks + Math.floor(this.random() * 3)
-        this.reaction = p.reactionTicks + Math.floor(this.random() * (p.reactionJitter + 1))
         this.updateItemMemory()
+        const previousMode = this.mode
         this.mode = chooseMode(this, target)
 
         const source = this.currentNode(graph)
@@ -277,6 +349,10 @@ export class Bot {
         let goal
         if (this.goalOverride) {
             goal = this.goalOverride(graph, this)
+        } else if (this.hold || this.considerHold(graph, paths, source, target)) {
+            goal = this.hold!.perch.node
+        } else if (source !== this.goal && this.mode === previousMode && this.keepsGoal(graph)) {
+            goal = this.goal
         } else {
             const scores = scoreGoals(this, graph, paths, target, this.mode)
             // A completed route has zero distance, so trackProgress cannot detect this stall.
@@ -294,10 +370,32 @@ export class Bot {
 
         if (goal !== this.goal) {
             this.goal = goal
+            this.commitToGoal(graph)
             this.startProgress(Infinity)
         }
         this.trackProgress(paths.dist[goal])
         if (!this.executor.inScript) this.executor.follow(routeTo(graph, paths, goal))
+    }
+
+    commitToGoal(graph: NavGraph) {
+        const { goalCommit } = this.params
+        this.goalFighting = this.fighting
+        this.goalUntil = this.tick + goalCommit * (this.fighting ? 0.5 : 1)
+        this.goalHadItem = this.goalHasItem(graph)
+    }
+
+    keepsGoal(graph: NavGraph) {
+        return (
+            this.goal >= 0 &&
+            this.tick < this.goalUntil &&
+            this.fighting === this.goalFighting &&
+            (!this.goalHadItem || this.goalHasItem(graph))
+        )
+    }
+
+    goalHasItem(graph: NavGraph) {
+        const item = itemsByNode(graph).get(this.goal)
+        return !!item && this.itemValue(item, this.paths.dist[this.goal]) > 0
     }
 
     pathsFrom(graph: NavGraph, source: number) {
@@ -315,6 +413,7 @@ export class Bot {
         }
         if (!exec.inScript) this.considerEvasion()
         if (this.evasion) return this.stepEvasion() ?? exec.keys
+        if (this.hold?.settled) return this.holdStill(this.hold, target)
 
         if (
             this.fighting &&
@@ -400,15 +499,21 @@ export class Bot {
         if (!dir) return
         if (this.turnTimer > 0) {
             this.turnTimer--
-            keys.left = dir < 0
-            keys.right = dir > 0
+            this.turnStep++
+            const stepping = this.turnStep <= TURN_STEP_TICKS
+            keys.left = stepping && dir < 0
+            keys.right = stepping && dir > 0
+            keys.up = false
             return
         }
         const facingLeft = nextFacing(player, keys)
         if (facingLeft === dir < 0) return
         const ready = player.fireCooldown <= this.params.turnShotLead
-        if (!ready || !this.canSee(target)) return
-        this.turnTimer = 3 + this.params.triggerDelay + Math.floor(this.random() * 3)
+        if (!ready || this.tick < this.nextTurnShot || !this.canSee(target)) return
+        const { turnShotHold, turnShotRest } = this.params
+        this.turnStep = 0
+        this.turnTimer = Math.round(turnShotHold * (0.7 + this.random() * 0.6))
+        this.nextTurnShot = this.tick + this.turnTimer + turnShotRest
         keys.left = dir < 0
         keys.right = dir > 0
     }
@@ -423,7 +528,8 @@ export class Bot {
 
         const ahead = target && (facingLeft ? target.x <= player.x + 4 : target.x >= player.x - 4)
         if (!ahead || !this.fighting) {
-            input.pitchDelta = this.motor.step(pitch, 0, 0)
+            const restPitch = this.hold?.settled ? this.hold.perch.pitch : 0
+            input.pitchDelta = this.motor.step(pitch, restPitch, 0)
             this.triggerTimer = 0
             this.holdTimer = 0
             this.lastTargetPitch = NaN
@@ -434,13 +540,8 @@ export class Bot {
         const weapon = player.currentWeapon
         const origin = Physics.fireOrigin(player, weapon)
         const aim = aimPoint(weapon, origin, target, this.leadFor(target))
-        let targetPitch
-        if (aim.lob) {
-            targetPitch = grenadePitch(origin, facingLeft, target) ?? 0
-        } else {
-            targetPitch = Math.atan2(aim.y - origin.y, Math.abs(aim.x - origin.x))
-        }
-        targetPitch += this.stepWander()
+        const targetPitch =
+            Math.atan2(aim.y - origin.y, Math.abs(aim.x - origin.x)) + this.stepWander()
         const targetSpeed = Number.isNaN(this.lastTargetPitch)
             ? 0
             : targetPitch - this.lastTargetPitch
@@ -453,9 +554,7 @@ export class Bot {
         const nextPitch = clamp(pitch + delta, -Math.PI / 2, Math.PI / 2)
         const angle = facingLeft ? Math.PI - nextPitch : nextPitch
         const reachable =
-            aim.lob ||
-            PhysicsConstants.getSplashRadius(weapon) > 0 ||
-            lineClear(origin, 0, target, 10)
+            PhysicsConstants.getSplashRadius(weapon) > 0 || lineClear(origin, 0, target, 10)
         const open =
             inFront &&
             reachable &&
@@ -479,7 +578,8 @@ export class Bot {
         }
         const holding = this.holdTimer > 0 && inFront && CONTINUOUS_WEAPONS.has(weapon)
         const wantsFire = (open && this.triggerTimer > p.triggerDelay) || holding
-        input.fire = !this.passive && wantsFire && !this.resting()
+        const armed = !this.passive && weapon !== WeaponId.GRENADE
+        input.fire = armed && wantsFire && !this.resting()
     }
 
     stepWander() {
@@ -517,25 +617,182 @@ export class Bot {
         const player = this.player
         const input = player.input
         input.weaponSwitch = -1
+        chooseAutoSwitch(this.weaponTracker, player, input, PickupSwitch.BETTER)
+        if (input.weaponSwitch === WeaponId.GRENADE) input.weaponSwitch = -1
+        if (input.weaponSwitch >= 0) {
+            this.pendingWeapon = -1
+            this.weaponTimer = 0
+            this.weaponSince = this.tick
+            return
+        }
         if (this.weaponTimer > 0) {
             if (--this.weaponTimer === 0 && this.pendingWeapon >= 0) {
                 input.weaponSwitch = this.pendingWeapon
                 this.pendingWeapon = -1
+                this.weaponSince = this.tick
             }
             return
         }
-        if (!target) return
-        const distance = hypot(target.x - player.x, target.y - player.y)
+        if (this.planned) {
+            if (player.currentWeapon !== WeaponId.GRENADE) this.switchTo(WeaponId.GRENADE)
+            return
+        }
+        const { weaponCommit, weaponSwitchMargin } = this.params
+        const empty = !hasAmmo(player, player.currentWeapon)
+        const watching = !!this.hold?.settled && !this.fighting
+        const armed = player.currentWeapon !== WeaponId.GRENADE
+        if (!empty && armed && !watching && !(target && this.fighting)) return
+        const distance = watching
+            ? this.hold!.perch.reach
+            : target
+              ? hypot(target.x - player.x, target.y - player.y)
+              : NEUTRAL_DISTANCE
+        const current = weaponValue(player, player.currentWeapon, distance, target)
+        const patience = current > 0 ? weaponCommit : weaponCommit * USELESS_WEAPON_PATIENCE
+        if (!empty && this.tick - this.weaponSince < patience) return
         const weapon = mostValuableWeapon(player, distance, target)
         if (weapon === player.currentWeapon) return
         const value = weaponValue(player, weapon, distance, target)
-        const current = weaponValue(player, player.currentWeapon, distance, target)
-        if (value <= current * (1 + this.params.weaponSwitchMargin) && current > 0) return
+        if (value <= current * (1 + weaponSwitchMargin)) return
+        this.switchTo(weapon)
+    }
+
+    switchTo(weapon: number) {
+        const { weaponSwitchDelay } = this.params
         this.pendingWeapon = weapon
-        this.weaponTimer = Math.max(
-            1,
-            Math.round(this.params.weaponSwitchDelay * (0.6 + this.random() * 0.8)),
-        )
+        this.weaponTimer = Math.max(1, Math.round(weaponSwitchDelay * (0.6 + this.random() * 0.8)))
+    }
+
+    considerHold(graph: NavGraph, paths: Paths, source: number, target: Sighting | null) {
+        if (this.passive || this.fighting || !this.player.isOnGround()) return false
+        if (this.considerThrow(source)) return true
+        const perches = perchesOf(graph)
+        if (this.tick < this.nextPerch || this.mode === Mode.RETREAT) return false
+        this.nextPerch = this.after(this.params.perchInterval * 0.2)
+        let best: Perch | null = null
+        let bestScore = -Infinity
+        for (let i = 0; i < perches.length; i++) {
+            const perch = perches[i]
+            const travel = paths.dist[perch.node]
+            if (!(travel <= PERCH_MAX_TRAVEL)) continue
+            const towards = target && target.x < graph.nodes[perch.node].x === perch.facingLeft
+            const score =
+                perch.value / perches[0].value -
+                travel / PERCH_MAX_TRAVEL +
+                (towards ? 0.5 : 0) +
+                this.random() * 0.6
+            if (score <= bestScore) continue
+            bestScore = score
+            best = perch
+        }
+        if (best) this.startHold(best, PERCH_ARRIVE_TICKS)
+        return !!best
+    }
+
+    considerThrow(source: number) {
+        const { player, lastSeen } = this
+        if (this.tick < this.nextThrow || this.planned) return false
+        if (this.tick - lastSeen.tick > THROW_MEMORY) return false
+        if (!hasAmmo(player, WeaponId.GRENADE)) return false
+        this.nextThrow = this.tick + THROW_RETRY
+        const plan = planThrow(player, lastSeen)
+        if (!plan) return false
+        this.planned = {
+            ...plan,
+            until: this.tick + THROW_PATIENCE,
+            weaponBefore: player.currentWeapon,
+        }
+        this.nextThrow = this.after(this.params.throwInterval)
+        const reach = hypot(lastSeen.x - player.x, lastSeen.y - player.y)
+        if (!this.hold) this.startHold({ ...plan, node: source, reach, value: 0 }, THROW_PATIENCE)
+        return true
+    }
+
+    startHold(perch: Perch, patience: number) {
+        this.hold = {
+            perch,
+            settled: false,
+            until: this.tick + patience,
+            latest: Infinity,
+            health: this.player.health,
+        }
+    }
+
+    updateHold(graph: NavGraph, target: Sighting | null) {
+        const { hold, player } = this
+        if (!hold) return
+        const node = graph.nodes[hold.perch.node]
+        const near = Math.abs(player.x - node.x) < PERCH_SLACK && Math.abs(player.y - node.y) < 8
+        const { perchHold } = this.params
+        if (!hold.settled && near && player.isOnGround()) {
+            hold.settled = true
+            this.executor.follow([])
+            hold.until = this.planned ? this.planned.until : this.after(perchHold)
+            hold.latest = this.tick + perchHold * PERCH_LONGEST
+        }
+        if (this.planned && (this.fighting || this.tick > this.planned.until)) this.dropThrow()
+        const enemyNear =
+            this.fighting &&
+            !!target &&
+            hypot(target.x - player.x, target.y - player.y) < PERCH_CLOSE_ENEMY
+        const hurt = player.health < hold.health - PERCH_PAIN
+        const interrupted = hold.settled ? enemyNear || hurt || !near : this.fighting
+        if (interrupted) return this.endHold()
+        if (hold.settled && this.fighting)
+            hold.until = Math.max(hold.until, this.tick + FIGHT_LINGER)
+        if (this.tick > Math.min(hold.until, hold.latest)) this.endHold()
+        else if (hold.settled && !this.fighting) this.considerThrow(hold.perch.node)
+    }
+
+    endHold() {
+        if (this.planned) this.dropThrow()
+        const sniping = hasAmmo(this.player, WeaponId.RAIL)
+        const pause = !this.hold?.settled ? 0.3 : sniping ? 0.6 : 1
+        this.nextPerch = this.after(this.params.perchInterval * pause)
+        this.hold = null
+        this.goal = -1
+        this.nextThink = this.tick
+    }
+
+    dropThrow() {
+        this.planned = null
+        this.pendingWeapon = -1
+        this.weaponTimer = 0
+        this.weaponSince = -Infinity
+    }
+
+    holdStill(hold: Hold, target: Sighting | null) {
+        const { player, holdKeys } = this
+        let { facingLeft } = hold.perch
+        if (this.planned) facingLeft = this.planned.facingLeft
+        else if (this.fighting && target) facingLeft = target.x < player.x
+        player.input.lookLeft = facingLeft
+        player.input.lookRight = !facingLeft
+        setKeys(holdKeys, KeyBit.DOWN)
+        return holdKeys
+    }
+
+    aimThrow(planned: PlannedThrow) {
+        const { player } = this
+        const { input } = player
+        const pitch = aimPitch(player)
+        input.fire = false
+        input.pitchDelta = this.motor.step(pitch, planned.pitch, 0)
+        const error = Math.abs(pitch + input.pitchDelta - planned.pitch)
+        const ready =
+            player.currentWeapon === WeaponId.GRENADE &&
+            player.crouch &&
+            player.fireCooldown === 0 &&
+            nextFacing(player, input) === planned.facingLeft
+        if (!ready || error > Math.max(THROW_AIM_ERROR, this.params.aimSettle)) return
+        input.fire = true
+        this.planned = null
+        if (this.hold) this.hold.until = Math.max(this.hold.until, this.tick + THROW_WATCH_TICKS)
+        this.switchTo(planned.weaponBefore)
+    }
+
+    after(ticks: number) {
+        return this.tick + Math.round(ticks * (0.6 + this.random() * 0.8))
     }
 
     considerEvasion() {
@@ -620,7 +877,7 @@ export class Bot {
             const dx = this.player.x - proj.x
             const dy = this.player.y - proj.y
             if (dx * proj.velocityX + dy * proj.velocityY <= 0 && proj.type !== 'grenade') continue
-            if (hypot(dx, dy) > 420) continue
+            if (hypot(dx, dy) > 420 || !this.canSee(proj)) continue
             const threat = (threatPool[count] ??= {
                 id: 0,
                 path: new Float32Array(horizon * FORECAST_STRIDE),
@@ -644,28 +901,56 @@ export class Bot {
         let bestScore = -Infinity
         for (let i = 0; i < enemies.length; i++) {
             const enemy = enemies[i]
+            if (enemy.id === this.targetId && this.tick < this.focusUntil) return enemy
             const dist = hypot(enemy.x - player.x, enemy.y - player.y)
             let score = -dist / 100
-            if (enemy.id === this.targetId) score += 1.5
+            if (enemy.id === this.targetId) score += 2.5
             if (this.canSee(enemy)) score += 2
             if (score > bestScore) {
                 bestScore = score
                 best = enemy
             }
         }
-        this.targetId = best!.id
+        if (best!.id !== this.targetId) this.focusOn(best!.id)
         return best
+    }
+
+    focusOn(id: number) {
+        this.targetId = id
+        this.focusUntil = this.tick + this.params.focusTicks
     }
 
     updateFight(target: Sighting | null) {
         if (target) {
             const distance = hypot(target.x - this.player.x, target.y - this.player.y)
             const reach = WEAPON_PROFILE[this.player.currentWeapon].far * FIGHT_RANGE
-            if (distance <= reach && this.canSee(target)) this.fightUntil = this.tick + FIGHT_LINGER
+            const visible = distance <= reach && this.canSee(target)
+            if (this.notices(target, visible)) {
+                this.fightUntil = this.tick + FIGHT_LINGER
+                this.lastSeen.x = target.x
+                this.lastSeen.y = target.y
+                this.lastSeen.tick = this.tick
+            }
         } else {
             this.fightUntil = 0
         }
         this.fighting = this.tick < this.fightUntil
+    }
+
+    notices(target: Sighting, visible: boolean) {
+        this.unseenTicks = visible ? 0 : this.unseenTicks + 1
+        if (target.id !== this.noticedId || this.unseenTicks > FORGET_TICKS) {
+            const { noticeTicks, reactionTicks, reactionJitter } = this.params
+            this.noticedId = target.id
+            const alert = this.hold?.settled ? ALERT_NOTICE : 1
+            const delay = noticeTicks * alert * (0.8 + this.random() * 0.6)
+            this.noticeTimer = Math.max(FASTEST_NOTICE, Math.round(delay))
+            this.reaction = reactionTicks + Math.floor(this.random() * (reactionJitter + 1))
+            this.fightUntil = 0
+        }
+        if (!visible) return false
+        if (this.noticeTimer > 0) this.noticeTimer--
+        return this.noticeTimer === 0
     }
 
     canSee(target: Point) {

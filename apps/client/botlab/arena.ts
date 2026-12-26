@@ -10,7 +10,7 @@ import type { Point } from '../src/themes/types'
 import { getNavGraph, nearestNode } from '../src/bot/nav/graph'
 import { setTunedParams } from '../src/bot/params'
 
-export { Bot, getNavGraph, nearestNode, setTunedParams, PhysicsConstants }
+export { Bot, Projectiles, getNavGraph, nearestNode, setTunedParams, PhysicsConstants }
 export { Match } from '../src/game/match'
 export { WeaponId } from '../src/core/weaponId'
 export { registerBakedGraph } from '../src/bot/nav/graph'

@@ -116,6 +116,10 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | Term          | Means                                                                                                | Where                                             | _Not_             |
 | ------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ----------------- |
 | **Bot level** | How well a bot plays: `potato`, `rookie`, `regular`, `veteran`, `nightmare`. Its name starts with it | `src/bot/levels.ts`                               | difficulty, skill |
+| **Notice**    | The moment a bot reacts to an enemy it can see. Until then it does not fight                         | `notices` in `src/bot/bot.ts`                     | spot              |
+| **Perch**     | A place with a long view and little open behind it, where a bot crouches and aims                    | `src/bot/perches.ts`                              | camp spot         |
+| **Hold**      | Going to a perch and waiting there, until time runs out, it hurts or an enemy is close               | `src/bot/bot.ts`                                  | camping           |
+| **Throw**     | A crouched bot's grenade: off a wall, or far, at where an enemy was last seen                        | `src/bot/throws.ts`                               | lob               |
 | **Nav graph** | Where a player can stand and how to get between those places                                         | `src/bot/nav/graph.ts`                            | waypoints         |
 | **Script**    | The key presses that carry a player along one edge                                                   | `src/bot/nav/climb.ts`                            | macro             |
 | **Bake**      | Computing something slow ahead of time: nav graphs, map textures                                     | `apps/client/botlab/bake.ts`, `src/render/map.ts` |                   |

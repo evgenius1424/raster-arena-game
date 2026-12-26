@@ -8,6 +8,8 @@ export type BotParams = Record<keyof typeof DEFAULT_PARAMS, number>
 export const DEFAULT_PARAMS = Object.freeze({
     reactionTicks: 10,
     reactionJitter: 3,
+    noticeTicks: 12,
+    focusTicks: 75,
     thinkTicks: 6,
 
     aimMaxSpeed: 0.24,
@@ -25,8 +27,9 @@ export const DEFAULT_PARAMS = Object.freeze({
     fireBurst: 0,
     fireRest: 0,
 
-    weaponSwitchMargin: 0.25,
-    weaponSwitchDelay: 6,
+    weaponSwitchMargin: 0.35,
+    weaponSwitchDelay: 12,
+    weaponCommit: 250,
 
     goalTravel: 1,
     goalRange: 1.6,
@@ -36,6 +39,10 @@ export const DEFAULT_PARAMS = Object.freeze({
     goalDanger: 1,
     goalStickiness: 0.35,
     goalNoise: 0.25,
+    goalCommit: 120,
+    perchInterval: 450,
+    perchHold: 300,
+    throwInterval: 900,
     retreatHealth: 45,
     pressureHealth: 80,
 
@@ -44,6 +51,8 @@ export const DEFAULT_PARAMS = Object.freeze({
     jukeInterval: 26,
     jukeJumpChance: 0.35,
     turnShotLead: 3,
+    turnShotHold: 30,
+    turnShotRest: 45,
     hopChance: 0.5,
 })
 
@@ -51,6 +60,7 @@ const LEVEL_PARAMS: Record<string, Partial<BotParams>> = Object.freeze({
     potato: {
         reactionTicks: 24,
         reactionJitter: 10,
+        noticeTicks: 26,
         thinkTicks: 14,
         aimMaxSpeed: 0.08,
         aimWander: 0.24,
@@ -67,6 +77,7 @@ const LEVEL_PARAMS: Record<string, Partial<BotParams>> = Object.freeze({
         fireTolerance: 2.4,
         leadNoise: 0.8,
         weaponSwitchDelay: 25,
+        weaponCommit: 400,
         goalNoise: 1,
         goalItem: 0.7,
         dodgeSkill: 0,
@@ -77,6 +88,7 @@ const LEVEL_PARAMS: Record<string, Partial<BotParams>> = Object.freeze({
     rookie: {
         reactionTicks: 18,
         reactionJitter: 7,
+        noticeTicks: 20,
         thinkTicks: 10,
         aimMaxSpeed: 0.12,
         aimWander: 0.15,
@@ -92,7 +104,8 @@ const LEVEL_PARAMS: Record<string, Partial<BotParams>> = Object.freeze({
         fireRest: 30,
         fireTolerance: 2.4,
         leadNoise: 0.6,
-        weaponSwitchDelay: 16,
+        weaponSwitchDelay: 20,
+        weaponCommit: 350,
         goalNoise: 0.7,
         goalItem: 1,
         dodgeSkill: 0.15,
@@ -103,6 +116,7 @@ const LEVEL_PARAMS: Record<string, Partial<BotParams>> = Object.freeze({
     regular: {
         reactionTicks: 14,
         reactionJitter: 5,
+        noticeTicks: 15,
         thinkTicks: 8,
         aimMaxSpeed: 0.17,
         aimWander: 0.08,
@@ -118,7 +132,8 @@ const LEVEL_PARAMS: Record<string, Partial<BotParams>> = Object.freeze({
         fireRest: 14,
         fireTolerance: 2,
         leadNoise: 0.45,
-        weaponSwitchDelay: 10,
+        weaponSwitchDelay: 16,
+        weaponCommit: 300,
         goalNoise: 0.4,
         dodgeSkill: 0.4,
         jukeInterval: 30,
@@ -129,6 +144,7 @@ const LEVEL_PARAMS: Record<string, Partial<BotParams>> = Object.freeze({
     nightmare: {
         reactionTicks: 6,
         reactionJitter: 2,
+        noticeTicks: 9,
         thinkTicks: 5,
         aimMaxSpeed: 0.45,
         flickNoise: 0.04,
@@ -141,7 +157,8 @@ const LEVEL_PARAMS: Record<string, Partial<BotParams>> = Object.freeze({
         fireHold: 10,
         fireTolerance: 1.1,
         leadNoise: 0.08,
-        weaponSwitchDelay: 2,
+        weaponSwitchDelay: 9,
+        weaponCommit: 150,
         goalNoise: 0.05,
         dodgeSkill: 0.9,
         jukeJumpChance: 0.45,

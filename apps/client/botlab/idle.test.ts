@@ -20,6 +20,7 @@ for (const map of ['crucible', 'spire', 'bornagain', 'facecontrol', 'overlook', 
                     player.isOnGround() &&
                     !bot.fighting &&
                     !bot.evasion &&
+                    !bot.hold &&
                     !bot.executor.edge &&
                     bot.goal === bot.currentNode(lab.getNavGraph())
                 idle[i] = waiting ? idle[i] + 1 : 0

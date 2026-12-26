@@ -216,21 +216,19 @@ export const Physics = {
     },
 
     // The result is one shared object, valid until the next call.
-    fireOrigin(player: Player, weaponId = player.currentWeapon) {
+    fireOrigin(
+        player: Player,
+        weaponId = player.currentWeapon,
+        angle = player.aimAngle,
+        crouch = !!player.crouch,
+    ) {
         const { origin, weaponKernel: kernel } = runtime
         if (!runtime.map) {
             origin.x = player.x
             origin.y = player.y
             return origin
         }
-        kernel.fire_origin(
-            runtime.map,
-            player.x,
-            player.y,
-            !!player.crouch,
-            player.aimAngle,
-            weaponId,
-        )
+        kernel.fire_origin(runtime.map, player.x, player.y, crouch, angle, weaponId)
         origin.x = kernel.origin_x()
         origin.y = kernel.origin_y()
         return origin
