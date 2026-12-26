@@ -1,55 +1,37 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { createServer } from 'vite'
+import { listThemes } from '../src/themes'
+import { inPages, openScene, serveGame } from './scenes'
 
 const OUT = new URL('../src/loader/glows.json', import.meta.url)
-const VIEW = { width: 1280, height: 720 }
-const FRAMES = 5
-const FRAME_GAP_MS = 900
+const VIEW = { viewport: { width: 1280, height: 720 } }
+const SHOTS = 5
+const SHOT_GAP_FRAMES = 54
 
 interface Glow {
     ground: string
     image: string
 }
 
-const { chromium } = createRequire(import.meta.url)('playwright')
-await writeFile(OUT, (await readFile(OUT, 'utf8').catch(() => '')) || '{}')
-const server = await createServer({ server: { port: 0 } })
-await server.listen()
-const base = server.resolvedUrls!.local[0]
-const browser = await chromium.launch()
-
+const themes = listThemes()
 const glows: Record<string, Glow & { name: string }> = {}
-for (const { id, name } of await themes()) glows[id] = { name, ...(await bakeGlow(id)) }
+for (const { id, name } of themes) glows[id] = { name, ground: '', image: '' }
+await writeFile(OUT, (await readFile(OUT, 'utf8').catch(() => '')) || '{}')
+const game = await serveGame()
+await inPages(themes, async ({ id }) => {
+    Object.assign(glows[id], await bakeGlow(id))
+})
+await game.close()
 await writeFile(OUT, `${JSON.stringify(glows, null, 4)}\n`)
 
-await browser.close()
-await server.close()
-
-async function themes(): Promise<{ id: string; name: string }[]> {
-    const page = await browser.newPage()
-    await page.goto(base)
-    const list = await page.evaluate(async () => {
-        const index: string = '/src/themes/index.ts'
-        const { listThemes }: typeof import('../src/themes') = await import(index)
-        return listThemes().map(({ id, name }) => ({ id, name }))
-    })
-    await page.close()
-    return list
-}
-
 async function bakeGlow(theme: string): Promise<Glow> {
-    const page = await browser.newPage({ viewport: VIEW })
-    await page.goto(`${base}?theme=${theme}&mapfile=crucible`)
-    await page.waitForSelector('.title')
-    await page.waitForSelector('#loader', { state: 'detached' })
-    await page.addStyleTag({ content: '.ra-overlay{display:none!important}' })
-    const frames: string[] = []
-    for (let i = 0; i < FRAMES; i++) {
-        await page.waitForTimeout(FRAME_GAP_MS)
-        frames.push((await page.screenshot()).toString('base64'))
+    const choice = { theme, map: 'crucible', scene: 'combat', query: 'hud=0' }
+    const page = await openScene(game, choice, VIEW)
+    const shots: string[] = []
+    for (let i = 0; i < SHOTS; i++) {
+        await page.evaluate((frames: number) => window.__bench!.skip(frames), SHOT_GAP_FRAMES)
+        shots.push((await page.screenshot()).toString('base64'))
     }
-    const glow = await page.evaluate(blurFrames, frames)
+    const glow = await page.evaluate(blurFrames, shots)
     console.log(`${theme}: ${glow.image.length} characters`)
     await page.close()
     return glow

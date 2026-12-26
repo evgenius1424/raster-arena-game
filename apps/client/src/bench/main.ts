@@ -45,6 +45,7 @@ interface PlayControls {
     speed: number
     paused: boolean
     steps: number
+    skip(frames: number): Promise<void>
 }
 
 declare global {
@@ -80,7 +81,10 @@ if (Object.hasOwn(SCENARIOS, scenarioId)) {
 async function start(scenario: Scenario) {
     const probe = createGlProbe(renderer.gl)
     const ctx = await createScene(scenario)
-    if (view) return play(ctx, scenario)
+    if (view) {
+        Render.setHudVisible(params.get('hud') !== '0')
+        return play(ctx, scenario)
+    }
 
     for (let i = 0; i < WARMUP_FRAMES; i++) {
         await nextFrame()
@@ -320,10 +324,24 @@ function managedTextures() {
 }
 
 function play(ctx: BenchScene, scenario: Scenario) {
-    const controls: PlayControls = { speed: 1, paused: false, steps: 0 }
     let last = performance.now()
     let owed = 0
     let frame = 0
+    const next = async () => {
+        await scenario.beforeFrame?.(ctx, frame++)
+        step(ctx)
+    }
+    const controls: PlayControls = {
+        speed: 1,
+        paused: params.get('paused') === '1',
+        steps: 0,
+        async skip(frames) {
+            await withoutDrawing(async () => {
+                for (let i = 1; i < frames; i++) await next()
+            })
+            await next()
+        },
+    }
     window.__bench = controls
     const loop = async (at: number) => {
         owed = controls.paused ? 0 : Math.min(FRAME_MS, owed + (at - last) * controls.speed)
@@ -331,12 +349,21 @@ function play(ctx: BenchScene, scenario: Scenario) {
         if (controls.steps > 0 || owed >= FRAME_MS - FRAME_SLACK_MS) {
             if (controls.steps > 0) controls.steps--
             else owed = 0
-            await scenario.beforeFrame?.(ctx, frame++)
-            step(ctx)
+            await next()
         }
         requestAnimationFrame(loop)
     }
     requestAnimationFrame(loop)
+}
+
+async function withoutDrawing(work: () => Promise<void>) {
+    const { render } = renderer
+    renderer.render = () => {}
+    try {
+        await work()
+    } finally {
+        renderer.render = render
+    }
 }
 
 function finish(result: BenchResult | FailedBench) {

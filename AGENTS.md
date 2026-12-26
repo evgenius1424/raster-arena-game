@@ -45,6 +45,7 @@ npm run bots:ladder -w @game/client          # how the bot levels score against 
 npm run bots:habits -w @game/client          # how often bots switch, turn, crouch and throw
 npm run glows:bake -w @game/client           # after a theme's opening screen changes (loader)
 npm run guide:shoot -w @game/client coral    # after a theme is added or redrawn
+npm run shoot -w @game/client -- --themes all --at 120,300   # pictures of a fight at set frames; use it instead of waiting in a browser
 npm run bench -w @game/client                # rendering cost
 npm run gc -w @game/client                   # garbage per frame, pauses and late frames in a match
 npm run store -w @game/desktop               # sandboxed Mac App Store build; STORE_PROFILE makes the upload
