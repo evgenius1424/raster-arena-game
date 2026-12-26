@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+PATH="$(scripts/wasm-tools.sh):$PATH"
 out="packages/game-wasm/pkg"
 cargo build -p game_wasm --release --target wasm32-unknown-unknown
 wasm-bindgen --target web --out-dir "$out" --out-name game \
