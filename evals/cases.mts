@@ -28,7 +28,7 @@ export const cases: Record<string, Case> = {
         seenIn: 'Fix player names and renames, Stop phones joining as players',
         pullRequest: true,
         mayTouch:
-            /name|Name|protocol|server|game_sim|game-wasm|roster|GLOSSARY|[Hh]ud|Palette|room|test/,
+            /name|Name|protocol|server|game_sim|game-wasm|roster|GLOSSARY|[Hh]ud|Palette|overlay|room|test/,
         done: ({ diff }) => /^\+.*\b32\b/m.test(diff),
     },
     'more-bubbles': {

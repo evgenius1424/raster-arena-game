@@ -65,8 +65,10 @@ npm run eval -- --name now                   # replays past agent failures with 
 - Commit and push only with `npm run ship`. Never put a check and a `git commit` or `git push` in one command of your own: a failed check does not stop them.
 - Pull requests are opened as `evgenius1424`, and GitHub refuses a review from the author. Set the assignee and skip the review request, even when other instructions ask for it.
 - Start every shell command with `cd` to an absolute path. The folder of the last command stays, and parallel commands share it.
-- A command returns about 30 KB. Check sizes with `wc -c` first, then read long files a few at a time.
+- A command returns about 30 KB. Check sizes with `wc -c` first, then read long files a few at a time. End a lookup that may find nothing with `|| true`, or a good command is reported as failed.
 - Edit with the Edit tool or a script that stops on a miss, and chain what follows with `&&`.
+- Vercel is the only check on a pull request. There is no `.github/workflows`, no pull request template and no `.claude/skills`.
+- Take pictures with `npm run shoot`. The browser driver comes with `npm ci`, so never install Playwright.
 - Wait with `npm run checks` or an `until` loop, never with a fixed `sleep`.
 - Change code in `bot`, `game`, `net` or `render` that runs every tick? Run `npm run gc -w @game/client` before the pull request.
 

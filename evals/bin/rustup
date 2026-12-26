@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+case "$*" in
+    *" add "* | *" install "* | *" uninstall "* | *" remove "* | update* | default\ * | override\ * | self\ *)
+        echo "rustup: this machine's toolchain is read-only here" >&2
+        exit 1
+        ;;
+esac
+PATH=${PATH#"$(cd "$(dirname "$0")" && pwd)":} exec rustup "$@"

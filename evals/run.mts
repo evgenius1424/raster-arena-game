@@ -148,6 +148,7 @@ function snapshot() {
             if (existsSync(join(REPO, file))) cpSync(join(REPO, file), join(repo, file))
     }
     rmSync(join(repo, 'evals'), { recursive: true, force: true })
+    for (const file of ['AGENTS.md', 'package.json']) hideEval(join(repo, file))
     git(repo, 'config', 'user.name', 'Claude')
     git(repo, 'config', 'user.email', 'noreply@anthropic.com')
     git(repo, 'add', '-A')
@@ -157,6 +158,14 @@ function snapshot() {
     if (existsSync(join(REPO, 'target')))
         execFileSync('cp', [...COPY, join(REPO, 'target'), join(repo, 'target')])
     return base
+}
+
+function hideEval(file: string) {
+    const lines = readFileSync(file, 'utf8').split('\n')
+    writeFileSync(
+        file,
+        lines.filter((line) => !/npm run eval|`evals`|"eval"/.test(line)).join('\n'),
+    )
 }
 
 function openWorkspace(room: string, work: string, base: string, task: Case) {
@@ -191,7 +200,13 @@ function runClaude(prompt: string, work: string, transcript: string, log: string
         cwd: work,
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...env, PATH: `${join(HERE, 'bin')}:${process.env.PATH}`, EVAL_GH_LOG: log },
+        env: {
+            ...env,
+            PATH: `${join(HERE, 'bin')}:${process.env.PATH}`,
+            EVAL_GH_LOG: log,
+            CARGO_INSTALL_ROOT: join(work, '..', 'cargo'),
+            npm_config_prefix: join(work, '..', 'npm'),
+        },
     })
     let output = ''
     child.stdout.on('data', (data) => (output += data))
