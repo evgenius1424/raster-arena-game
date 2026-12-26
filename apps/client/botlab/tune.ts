@@ -15,7 +15,7 @@ const SPACE: Record<string, [low: number, high: number, kind?: 'int']> = {
     jukeInterval: [12, 50, 'int'],
     jukeJumpChance: [0, 0.8],
     hopChance: [0.2, 1],
-    weaponSwitchMargin: [0.05, 0.6],
+    weaponSwitchMargin: [0.2, 0.8],
 }
 const MAPS = ['crucible', 'spire']
 const POOL_SIZE = 4

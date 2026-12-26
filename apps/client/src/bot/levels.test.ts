@@ -15,6 +15,7 @@ test('each level reacts faster and aims steadier than the one below', () => {
     const params = LEVELS.map(({ id }) => resolveParams(id))
     for (const [i, above] of params.slice(1).entries()) {
         assert.ok(above.reactionTicks < params[i].reactionTicks)
+        assert.ok(above.noticeTicks < params[i].noticeTicks)
         assert.ok(above.aimWander <= params[i].aimWander)
         assert.ok(above.flickNoise < params[i].flickNoise)
     }

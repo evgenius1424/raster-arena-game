@@ -42,6 +42,7 @@ npm run prove                                # model checks; after changing what
 npm run build:wasm                           # after any change in crates/ or packages/
 npm run bots:bake -w @game/client            # after a map or movement change
 npm run bots:ladder -w @game/client          # how the bot levels score against each other
+npm run bots:habits -w @game/client          # how often bots switch, turn, crouch and throw
 npm run glows:bake -w @game/client           # after a theme's opening screen changes (loader)
 npm run guide:shoot -w @game/client coral    # after a theme is added or redrawn
 npm run bench -w @game/client                # rendering cost

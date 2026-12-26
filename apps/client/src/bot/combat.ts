@@ -7,10 +7,6 @@ import type { Player } from '../game/player'
 import type { Sighting } from './perception'
 import type { Projectile } from '../game/projectiles'
 
-export interface AimPoint extends Point {
-    lob: boolean
-}
-
 interface WeaponProfile {
     ideal: number
     near: number
@@ -21,8 +17,6 @@ interface WeaponProfile {
 export const EYE_OFFSET = -10
 const HIT_HALF = 14
 const SELF_SPLASH_SAFE = 72
-const GRENADE_PITCHES = Array.from({ length: 33 }, (_, i) => -1.45 + i * 0.075)
-const GRENADE_MAX_TICKS = 90
 const PROJECTILE_KIND_OF: Record<number, number> = {
     [WeaponId.GRENADE]: 1,
     [WeaponId.ROCKET]: 0,
@@ -54,7 +48,7 @@ export function weaponValue(
     distance: number,
     target: Sighting | null,
 ) {
-    if (!hasAmmo(player, weaponId)) return 0
+    if (weaponId === WeaponId.GRENADE || !hasAmmo(player, weaponId)) return 0
     const profile = WEAPON_PROFILE[weaponId]
     if (distance > profile.far) return 0
     const damage = PhysicsConstants.getDamage(weaponId) * (weaponId === WeaponId.SHOTGUN ? 11 : 1)
@@ -86,16 +80,12 @@ export function mostValuableWeapon(player: Player, distance: number, target: Sig
     return best
 }
 
-const flight = { x: 0.5, y: 0.5 }
-const ahead = { x: 0.5, y: 0.5 }
-const aimed: AimPoint = { x: 0.5, y: 0.5, lob: false }
+const aimed: Point = { x: 0.5, y: 0.5 }
 
 // The result is one shared object, valid until the next call.
-export function aimPoint(weaponId: number, origin: Point, target: Sighting, lead = 1): AimPoint {
+export function aimPoint(weaponId: number, origin: Point, target: Sighting, lead = 1): Point {
     const speed = PhysicsConstants.getProjectileSpeed(weaponId)
-    if (weaponId === WeaponId.GRENADE) return aimAt(target.x, target.y + 16, true)
-    if (!speed)
-        return aimAt(target.x + target.vx * 0.5 * lead, target.y - (target.crouch ? -6 : 4), false)
+    if (!speed) return aimAt(target.x + target.vx * 0.5 * lead, target.y - (target.crouch ? -6 : 4))
 
     let x = target.x
     let y = target.y
@@ -106,21 +96,7 @@ export function aimPoint(weaponId: number, origin: Point, target: Sighting, lead
     }
     const splash = PhysicsConstants.getSplashRadius(weaponId)
     if (splash > 0 && target.grounded) y += 18
-    return aimAt(x, y, false)
-}
-
-export function grenadePitch(origin: Point, facingLeft: boolean, target: Sighting) {
-    let best: number | null = null
-    let bestMiss = Infinity
-    for (const pitch of GRENADE_PITCHES) {
-        const angle = facingLeft ? Math.PI - pitch : pitch
-        const miss = simulateGrenadeMiss(origin, angle, target)
-        if (miss < bestMiss) {
-            bestMiss = miss
-            best = pitch
-        }
-    }
-    return best
+    return aimAt(x, y)
 }
 
 export function lineClear(from: Point, lift: number, to: Point, slack: number) {
@@ -139,7 +115,7 @@ export function shotWindow(
     angle: number,
     pitchError: number,
     distance: number,
-    aim: AimPoint,
+    aim: Point,
     looseness = 1,
 ) {
     if (!hasAmmo(player, weaponId)) return false
@@ -149,7 +125,7 @@ export function shotWindow(
     const tolerance =
         (HIT_HALF + splash * 0.5 + (weaponId === WeaponId.SHOTGUN ? 18 : 0)) * looseness
     if (Math.abs(Math.sin(pitchError)) * distance > tolerance) return false
-    if (splash > 0 && !aim.lob) {
+    if (splash > 0) {
         const origin = Physics.fireOrigin(player, weaponId)
         const trace = Physics.rayTrace(origin.x, origin.y, angle, distance)
         if (trace.hitWall && trace.distance < SELF_SPLASH_SAFE) return false
@@ -163,10 +139,9 @@ export function predictProjectile(projectile: Projectile, ticks: number, out: Fl
     return Physics.forecast(kind, projectile, ticks, out)
 }
 
-function aimAt(x: number, y: number, lob: boolean) {
+function aimAt(x: number, y: number) {
     aimed.x = x
     aimed.y = y
-    aimed.lob = lob
     return aimed
 }
 
@@ -175,29 +150,4 @@ function weaponOfType(type: ProjectileKind) {
     if (type === 'plasma') return WeaponId.PLASMA
     if (type === 'bfg') return WeaponId.BFG
     return WeaponId.ROCKET
-}
-
-function simulateGrenadeMiss(origin: Point, angle: number, target: Sighting) {
-    const speed = PhysicsConstants.getProjectileSpeed(WeaponId.GRENADE)
-    flight.x = origin.x
-    flight.y = origin.y
-    let vx = Math.cos(angle) * speed
-    let vy = Math.sin(angle) * speed - PhysicsConstants.GRENADE_LOFT
-    let best = Infinity
-    for (let t = 1; t <= GRENADE_MAX_TICKS; t++) {
-        vy = Math.min(
-            vy + PhysicsConstants.GRENADE_GRAVITY,
-            PhysicsConstants.GRENADE_MAX_FALL_SPEED,
-        )
-        vx *= 0.997
-        ahead.x = flight.x + vx
-        ahead.y = flight.y + vy
-        if (!lineClear(flight, 0, ahead, 0)) return best + 40
-        flight.x = ahead.x
-        flight.y = ahead.y
-        const miss = hypot(ahead.x - (target.x + target.vx * t), ahead.y - target.y)
-        if (miss < best) best = miss
-        if (ahead.y > target.y + 60) break
-    }
-    return best
 }

@@ -18,6 +18,7 @@
         "bots:duel": "node --import tsx botlab/duel.ts",
         "bots:tune": "node --import tsx botlab/tune.ts",
         "bots:ladder": "node --import tsx botlab/ladder.ts",
+        "bots:habits": "node --import tsx botlab/habits.ts",
         "test": "node --import tsx --test 'src/**/*.test.ts' 'botlab/*.test.ts'",
         "typecheck": "tsc -p .",
         "sound:report": "node --import tsx scripts/sound-report.ts"
