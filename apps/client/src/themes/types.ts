@@ -275,7 +275,6 @@ export const SOUND_IDS = [
     'lavaSizzle',
     'splashIn',
     'splashOut',
-    'ambience',
     'uiTick',
 ] as const
 

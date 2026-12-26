@@ -217,30 +217,6 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
     lavaSizzle: { voices: [hiss(2460, 710, 0.18, 0.36)] },
     splashIn: { voices: [thump(104, 0.11, 0.34), hiss(2800, 640, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1540, 2700, 0.16, 0.34)] },
-    ambience: bed(
-        9.73,
-        rumble(270, 270, 0, 0.094, { tremolo: [0.19, 0.26] }),
-        crack(960, 0, 0.073, { bq: 0.74 }),
-        crack(2040, 0, 0.035, { bq: 1.6, tremolo: [0.41, 0.12] }),
-        {
-            wave: 'noise',
-            freq: 43,
-            bandpass: 1180,
-            bq: 2.7,
-            release: 0,
-            volume: 0.085,
-            vibrato: [0.73, 0.34],
-        },
-        {
-            wave: 'noise',
-            freq: 87,
-            bandpass: 1790,
-            bq: 2,
-            release: 0,
-            volume: 0.053,
-            vibrato: [0.21, 0.46],
-        },
-    ),
     uiTick: { voices: [tone(892, 0.029, 0.21)], vary: 0, limit: 2 },
 }
 

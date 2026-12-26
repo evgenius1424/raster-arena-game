@@ -507,27 +507,6 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
             ...arpeggio([1500, 1800], 0.12, 0.04, 0.07, { delay: 0.15, to: 2200 }),
         ],
     },
-    ambience: {
-        voices: [
-            loopVoice(rumble(300, 300, 0, 0.4), 3),
-            loopVoice(tone(50, 0, 0.14, { tremolo: [0.66, 0.3] }), 3),
-            loopVoice(tone(100, 0, 0.04), 3),
-            loopVoice(
-                {
-                    wave: 'noise',
-                    freq: 44100,
-                    color: 'white',
-                    bandpass: 3000,
-                    bq: 6,
-                    release: 0,
-                    volume: 0.03,
-                    tremolo: [0.33, 0.8],
-                },
-                3,
-            ),
-        ],
-        loop: true,
-    },
     uiTick: {
         voices: [tone(1200, 0.03, 0.2)],
         vary: 0,

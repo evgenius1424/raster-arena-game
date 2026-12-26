@@ -342,12 +342,6 @@ export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
-    ambience: bed(
-        10,
-        rumble(300, 300, 0, 0.13, { tremolo: [0.2, 0.45] }),
-        crack(460, 0, 0.06, { bq: 1.6, tremolo: [0.3, 0.5] }),
-        crack(3400, 0, 0.012, { bq: 9, tremolo: [6, 0.9] }),
-    ),
     uiTick: { voices: [wood(1120, 0.03, 0.3)], vary: 0, limit: 2 },
 }
 

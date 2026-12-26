@@ -268,12 +268,6 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
     lavaSizzle: { voices: [hiss(2460, 710, 0.18, 0.36)] },
     splashIn: { voices: [thump(104, 0.11, 0.34), hiss(2800, 640, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1540, 2700, 0.16, 0.34)] },
-    ambience: bed(
-        9.73,
-        rumble(300, 300, 0, 0.13, { tremolo: [0.21, 0.4] }),
-        crack(420, 0, 0.09, { bq: 1.8, tremolo: [0.31, 0.5] }),
-        crack(690, 0, 0.032, { bq: 3, tremolo: [0.1, 0.6] }),
-    ),
     uiTick: { voices: [bell(A5, 0.03, 0.2)], vary: 0, limit: 2 },
 }
 
