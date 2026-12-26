@@ -32,6 +32,7 @@ import {
 } from './camera'
 import { now } from './clock'
 import { createFpsMeter } from './hud'
+import { moveEye } from './depth'
 import { drawScenery } from './scenery'
 import { cheer } from './stands'
 import { playTerrainCue } from './terrain'
@@ -110,7 +111,9 @@ function renderGame(player: Player, bots: Remote[] = []) {
     renderEffects(player, bots)
     drawSprites()
     const effects = performance.now()
-    updateCamera(cameraSubject(player, bots))
+    const subject = cameraSubject(player, bots)
+    updateCamera(subject)
+    moveEye(subject)
     drawScenery()
     if (hud.container.visible) updateNameTags(bots)
     else nameTags.visible = false

@@ -23,6 +23,7 @@ import { setWeatherGrid } from './weather'
 import { addToScenery, mountScenery, type PlaceInScene } from './scenery'
 import { drawScoreboard, mountScoreboard } from './scoreboard'
 import { drawStands, mountStands } from './stands'
+import { mountDepth, reach } from './depth'
 import { drawTerrain, mountTerrain } from './terrain'
 import { setLightGrid } from './lights'
 import { setShadowGrid } from './shadows'
@@ -84,13 +85,14 @@ export function renderMap() {
     onRigContact(contactDust)
     const job = bakeJob({ themeId: theme.id })
     const ahead = takeBake(job)
-    const art = ahead ?? bakeMapArt(theme, grid, seed, density, isLargeMap())
+    const art = ahead ?? bakeMapArt(theme, grid, seed, density, layered(grid))
     const { canvas, live } = art
     mountProps(tiles, grid, live)
     mountGarland(live.bulbs)
     const sprite = new PIXI.Sprite(canvasTexture(canvas))
     sprite.scale.set(1 / density)
     tiles.addChildAt(sprite, 0)
+    mountDepth(grid, sprite.texture)
     mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)
     const place: PlaceInScene = live.scenery
         ? addToScenery
@@ -144,8 +146,12 @@ function bakeJob({ themeId = theme.id, text = Map.getText() }) {
         tileH: PhysicsConstants.TILE_H,
         seed: mapSeed(grid),
         density: mapDensity(grid),
-        layered: isLargeMap(grid),
+        layered: layered(grid),
     }
+}
+
+function layered(grid: Required<MapGrid>) {
+    return reach > 0 || isLargeMap(grid)
 }
 
 function itemSprite(item: Item, { weapons, items, frames }: Gear): ItemSprite {

@@ -14,6 +14,7 @@ stage.addChild(backdrop, world)
 export const weather = new Quads(1024)
 export const shadows = new Quads(64)
 export const scenery = new PIXI.Container()
+export const depth = new PIXI.Container()
 export const tiles = new PIXI.Container()
 export const garland = new Quads(1024)
 export const ragdolls = new Quads(256)
@@ -30,6 +31,7 @@ export const beams = new Quads(1024)
 
 world.addChild(
     scenery,
+    depth,
     tiles,
     terrain,
     garland,
