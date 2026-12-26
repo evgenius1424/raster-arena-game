@@ -425,7 +425,7 @@ function visiblePlayers() {
 function readTerrain() {
     const grid = terrainGrid()
     const terrain = findTerrain(grid)
-    Sound.setGrid(grid, terrain)
+    Sound.setGrid(grid)
     watchTerrain = createTerrainWatch(terrain, PhysicsConstants.PLAYER_HALF_H - 1)
 }
 

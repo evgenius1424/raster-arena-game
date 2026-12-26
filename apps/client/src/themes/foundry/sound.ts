@@ -18,7 +18,7 @@ import {
 } from '../../audio/kit'
 import type { RoomStyle, SoundId, SoundPreset } from '../types'
 
-export const FOUNDRY_ROOM: RoomStyle = { seconds: 1.3, tone: 0.32, early: 0.55, level: 0.24 }
+export const FOUNDRY_ROOM: RoomStyle = { seconds: 1, tone: 0.32, early: 0.55, level: 0.2 }
 
 export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
     melee: {
@@ -201,13 +201,13 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
     },
     explodeRocket: {
         ...layer('explodeRocket', 'blast', 0.58),
-        voices: blast(55, 0.8),
+        voices: blast(55, 0.45),
         gain: 0.9,
         limit: 4,
     },
     explodeGrenade: {
         ...layer('explodeGrenade', 'debris', 0.6),
-        voices: blast(48, 0.9),
+        voices: blast(48, 0.5),
         gain: 0.9,
         limit: 4,
     },
@@ -352,14 +352,6 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         ],
         echo: [0.15, 0.3],
     },
-    boostHum: {
-        voices: [
-            loopVoice(tone(82, 0, 0.3, { tremolo: [5, 0.3] }), 1.2),
-            loopVoice(buzz(164, 0, 0.1, { lowpass: 400, vibrato: [5, 0.01] }), 1.2),
-        ],
-        loop: true,
-        gain: 0.5,
-    },
     boostFire: {
         voices: [tone(1200, 0.15, 0.22, { to: 300, fm: [2, 2, 0.05] }), buzz(220, 0.12, 0.1)],
         limit: 3,
@@ -454,39 +446,12 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
             boom(100, 0.25, 0.5),
         ],
     },
-    teleportHum: {
-        voices: [
-            loopVoice(tone(110, 0, 0.2, { tremolo: [2, 0.5] }), 1.5),
-            loopVoice(tone(330, 0, 0.05, { vibrato: [4, 0.01] }), 1.5),
-        ],
-        loop: true,
-    },
     jumpPad: {
         voices: [
             boom(90, 0.25, 0.8),
             hiss(1500, 6000, 0.2, 0.32),
             tone(300, 0.2, 0.18, { to: 900 }),
         ],
-    },
-    lavaLoop: {
-        voices: [
-            loopVoice(rumble(400, 400, 0, 0.5), 2),
-            loopVoice(
-                {
-                    wave: 'noise',
-                    freq: 44100,
-                    color: 'white',
-                    bandpass: 700,
-                    bq: 4,
-                    release: 0,
-                    volume: 0.18,
-                    tremolo: [3.3, 0.9],
-                },
-                2,
-            ),
-            loopVoice(tone(140, 0, 0.1, { vibrato: [3.3, 0.3], tremolo: [3.3, 0.8] }), 2),
-        ],
-        loop: true,
     },
     lavaSizzle: {
         voices: [

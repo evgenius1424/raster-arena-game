@@ -17,7 +17,7 @@ import {
 } from '../../audio/kit'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 
-export const WIZARD_ROOM: RoomStyle = { seconds: 2, tone: 0.24, early: 0.5, level: 0.3 }
+export const WIZARD_ROOM: RoomStyle = { seconds: 1.45, tone: 0.24, early: 0.5, level: 0.24 }
 
 export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
     melee: {
@@ -204,13 +204,13 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
     },
     explodeRocket: {
         ...layer('explodeRocket', 'blast', 0.58),
-        voices: [...blast(55, 0.8), crackle(300, 0.6, 0.08, { highpass: 500, delay: 0.05 })],
+        voices: [...blast(55, 0.45), crackle(300, 0.6, 0.08, { highpass: 500, delay: 0.05 })],
         gain: 0.9,
         limit: 4,
     },
     explodeGrenade: {
         ...layer('explodeGrenade', 'debris', 0.6),
-        voices: [...blast(50, 0.85), ...chimes([392, 330, 262], 0.03, 0.3, 0.05), slosh(0.4, 0.3)],
+        voices: [...blast(50, 0.48), ...chimes([392, 330, 262], 0.03, 0.3, 0.05), slosh(0.4, 0.3)],
         gain: 0.9,
         limit: 4,
     },
@@ -352,21 +352,11 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
                 volume: 0.24,
                 tremolo: [40, 0.7],
             },
-            ...[440, 554, 659, 880].map((f) =>
-                tone(f, 0.7, 0.1, { attack: 0.12, hold: 0.15, vibrato: [5, 0.005] }),
-            ),
-            boom(70, 0.4, 0.55),
+            boom(70, 0.26, 0.55),
+            tone(220, 0.16, 0.12, { attack: 0.012, to: 440 }),
+            tone(330, 0.16, 0.08, { attack: 0.012, to: 660 }),
         ],
-        echo: [0.15, 0.3],
-    },
-    boostHum: {
-        voices: [
-            loopVoice(tone(220, 0, 0.12, { tremolo: [4, 0.3] }), 1.5),
-            loopVoice(tone(330, 0, 0.08, { tremolo: [4, 0.3] }), 1.5),
-            loopVoice(hiss(3000, 3000, 0, 0.04, { bandpass: 3000, bq: 4 }), 1.5),
-        ],
-        loop: true,
-        gain: 0.7,
+        vary: 0,
     },
     boostFire: {
         voices: [bell(880, 0.2, 0.14), tone(1760, 0.1, 0.11, { to: 880 })],
@@ -449,39 +439,12 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
             hiss(6000, 600, 0.3, 0.2),
         ],
     },
-    teleportHum: {
-        voices: [
-            loopVoice(tone(196, 0, 0.12, { tremolo: [2, 0.5] }), 2),
-            loopVoice(tone(294, 0, 0.07, { tremolo: [3, 0.5] }), 2),
-        ],
-        loop: true,
-    },
     jumpPad: {
         voices: [
             boom(90, 0.25, 0.7),
             hiss(1000, 5000, 0.25, 0.28),
             bell(1175, 0.3, 0.1, { delay: 0.05 }),
         ],
-    },
-    lavaLoop: {
-        voices: [
-            loopVoice(rumble(350, 350, 0, 0.5), 2),
-            loopVoice(
-                {
-                    wave: 'noise',
-                    freq: 44100,
-                    color: 'white',
-                    bandpass: 600,
-                    bq: 4,
-                    release: 0,
-                    volume: 0.18,
-                    tremolo: [2.5, 0.9],
-                },
-                2,
-            ),
-            loopVoice(crackle(400, 0, 0.04, { highpass: 3000 }), 2),
-        ],
-        loop: true,
     },
     lavaSizzle: {
         voices: [

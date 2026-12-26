@@ -29,7 +29,6 @@ const LOOP_FADE_IN = 0.05
 const LOOP_FADE_OUT = 0.12
 const TAIL_SECONDS = 0.05
 const LATEST_START = 0.15
-const DUCK_HOLD = 0.3
 const PRERENDER_DELAY_MS = 700
 const RECORDINGS_URL = '/sounds/'
 const ROOM_KEY = 'room'
@@ -124,7 +123,6 @@ export function createEngine(initialTheme: ThemePack) {
         stopLoop,
         stopAll,
         update,
-        duck,
         placementOf,
         prerender,
         voiceCount: () => state.voices.length + state.loops.length,
@@ -327,7 +325,6 @@ export function createEngine(initialTheme: ThemePack) {
         voice.endsAt = starts + buffer.duration / rate + TAIL_SECONDS
         state.voices.push(voice)
         voice.source!.start(starts)
-        if (meta.duck) duck(meta.duck * placement.gain)
     }
 
     // Call it every frame to keep the loop going. It follows `at`, so pass an object that moves.
@@ -470,16 +467,6 @@ export function createEngine(initialTheme: ThemePack) {
             voice.wet = wet
             voice.send.gain.setTargetAtTime(wet, now, SMOOTH)
         }
-    }
-
-    function duck(db: number) {
-        const bus = state.buses.get('ambience')
-        if (!bus || !state.ctx || db <= 0.1) return
-        const now = state.ctx.currentTime
-        const base = BUSES.ambience
-        bus.gain.cancelScheduledValues(now)
-        bus.gain.setTargetAtTime(base * Math.pow(10, -db / 20), now, 0.01)
-        bus.gain.setTargetAtTime(base, now + DUCK_HOLD, 0.25)
     }
 
     // The result is one shared object, valid until the next call.

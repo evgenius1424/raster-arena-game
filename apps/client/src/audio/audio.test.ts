@@ -63,6 +63,12 @@ test('walls muffle and the path field finds the way around', () => {
     assert.ok(route && route.distance > Math.hypot(b.x - a.x, b.y - a.y) / 32)
 })
 
+test('only an active beam or a flying projectile can sustain a sound', () => {
+    const allowed = new Set(['shaftLoop', 'rocketFly', 'plasmaFly', 'bfgFly'])
+    for (const table of TABLES)
+        for (const id of SOUND_IDS) if (table[id].loop) assert.ok(allowed.has(id), id)
+})
+
 test('every sound renders finite audio in every theme', () => {
     for (const table of TABLES) {
         for (const id of SOUND_IDS) {
