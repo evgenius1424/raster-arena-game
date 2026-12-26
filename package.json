@@ -15,9 +15,9 @@
         "dev": "turbo run dev",
         "preview": "turbo run preview",
         "test": "turbo run test",
-        "lint": "oxlint && prettier --check .",
+        "lint": "oxlint && prettier --check --cache .",
         "format": "turbo run format",
-        "check": "npm run lint && npm run typecheck --workspaces --if-present && npm test --workspaces --if-present && cargo fmt --all --check && cargo test --workspace",
+        "check": "node scripts/check.mts",
         "prove": "formal/check.sh",
         "build:wasm": "scripts/build-wasm.sh"
     },
