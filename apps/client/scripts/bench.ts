@@ -8,6 +8,7 @@ import type { BenchResult } from '../src/bench/main'
 import type { HeapSize } from '../src/bench/probe'
 
 const SCENARIOS = ['empty', 'moving', 'firing', 'projectiles', 'explosions', 'combat', 'churn']
+const QUICK_SAMPLES = '150'
 const RUN_TIMEOUT_MS = 600000
 const SOFTWARE_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 const STEADY_ARGS = [
@@ -27,7 +28,8 @@ const { values: options } = parseArgs({
         channel: { type: 'string' },
         scenarios: { type: 'string', default: SCENARIOS.join(',') },
         seed: { type: 'string', default: '1' },
-        runs: { type: 'string', default: '2' },
+        runs: { type: 'string' },
+        quick: { type: 'boolean', default: false },
         query: { type: 'string', default: '' },
         width: { type: 'string' },
         height: { type: 'string' },
@@ -53,6 +55,7 @@ interface Report {
     results: Record<string, ScenarioRuns | undefined>
 }
 
+const runsEach = Number(options.runs ?? (options.quick ? 1 : 2))
 const { chromium } = loadPlaywright()
 const server = process.env.BENCH_URL ? null : await serveBuild()
 const base = process.env.BENCH_URL ?? server!.resolvedUrls!.local[0]
@@ -67,7 +70,7 @@ let failed = false
 try {
     for (const scenario of options.scenarios.split(',')) {
         const runs: BenchResult[] = []
-        for (let i = 0; i < Number(options.runs); i++) runs.push(await runScenario(scenario))
+        for (let i = 0; i < runsEach; i++) runs.push(await runScenario(scenario))
         const expected = JSON.stringify(runs[0].counters)
         const matches = runs.every((run) => JSON.stringify(run.counters) === expected)
         if (!matches) {
@@ -111,6 +114,7 @@ async function runScenario(scenario: string): Promise<BenchResult> {
     const query = new URLSearchParams(options.query)
     query.set('bench', scenario)
     query.set('seed', options.seed)
+    if (options.quick) query.set('samples', QUICK_SAMPLES)
     await page.goto(`${base}?${query}`)
     await page.waitForSelector('body[data-bench]', { timeout: RUN_TIMEOUT_MS })
     const result = await page.evaluate(() => window.__benchResult)

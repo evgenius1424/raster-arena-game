@@ -60,6 +60,7 @@ const scenarioId = params.get('bench') ?? ''
 const seedText = params.get('seed') ?? '1'
 const view = params.get('view') === '1'
 const frameLimit = Number(params.get('frames')) || 0
+const sampleCount = Number(params.get('samples')) || 0
 
 let time = 1000
 setClock(() => time)
@@ -204,6 +205,8 @@ function tick(ctx: BenchScene) {
 
 async function measure(ctx: BenchScene, scenario: Scenario, probe: GlProbe) {
     const frames = frameLimit || scenario.frames
+    const stride = sampleEvery(scenario, frames)
+    const measured = Math.ceil(frames / stride)
     const samples = {
         frame: [] as number[],
         interval: [] as number[],
@@ -224,6 +227,11 @@ async function measure(ctx: BenchScene, scenario: Scenario, probe: GlProbe) {
     let mapStartedAt = ctx.mapStartedAt
 
     for (let frame = 0; frame < frames; frame++) {
+        if (frame % stride) {
+            await withoutDrawing(async () => step(ctx))
+            last = 0
+            continue
+        }
         const paused = await scenario.beforeFrame?.(ctx, frame)
         if (paused) last = 0
         const at = await nextFrame()
@@ -267,6 +275,7 @@ async function measure(ctx: BenchScene, scenario: Scenario, probe: GlProbe) {
         seed: seedText,
         environment: environment(),
         frames,
+        measuredFrames: measured,
         simulatedSeconds: round((frames * FRAME_MS) / 1000, 1),
         counters: {
             particlePeak: peaks.particles,
@@ -279,10 +288,10 @@ async function measure(ctx: BenchScene, scenario: Scenario, probe: GlProbe) {
             spriteTotal: totals.sprites,
         },
         perFrame: {
-            drawCalls: round(totals.drawCalls / frames, 1),
-            textureBinds: round(totals.textureBinds / frames, 1),
-            textureUploads: round(totals.textureUploads / frames, 2),
-            allocatedKB: round(allocated / 1024 / frames, 1),
+            drawCalls: round(totals.drawCalls / measured, 1),
+            textureBinds: round(totals.textureBinds / measured, 1),
+            textureUploads: round(totals.textureUploads / measured, 2),
+            allocatedKB: round(allocated / 1024 / measured, 1),
         },
         frameMs: summarize(samples.frame),
         phaseMs: Object.fromEntries(PHASES.map((phase) => [phase, summarize(samples[phase])])),
@@ -299,6 +308,12 @@ async function measure(ctx: BenchScene, scenario: Scenario, probe: GlProbe) {
         },
         gpuTextures: { before: texturesBefore, after: managedTextures() },
     }
+}
+
+// Scenarios that change maps on set frames need every frame.
+function sampleEvery(scenario: Scenario, frames: number) {
+    if (!sampleCount || scenario.beforeFrame) return 1
+    return Math.max(1, Math.floor(frames / sampleCount))
 }
 
 function environment() {
