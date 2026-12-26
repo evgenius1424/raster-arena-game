@@ -52,7 +52,7 @@ npm run store -w @game/desktop               # sandboxed Mac App Store build; ST
 scripts/update-vps.sh                        # deploy the server from main
 ```
 
-`build:wasm` needs the `wasm32-unknown-unknown` target, `wasm-bindgen-cli` at the version in `Cargo.lock`, and `wasm-opt` from binaryen.
+`build:wasm` downloads ready-made copies of its tools (`scripts/wasm-tools.sh`): `wasm-bindgen` at the version in `Cargo.lock`, and `wasm-opt`. Never compile them with `cargo install`.
 
 ## Rules
 
