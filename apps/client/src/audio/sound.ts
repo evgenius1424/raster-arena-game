@@ -89,6 +89,8 @@ const RAIL_HUM_DELAY = 1.05
 const BOOST_WARN_SECONDS = 3
 const BOUNCE_SPEED = 60
 const GIB_DAMAGE = 60
+const CHAIN_SECONDS = 5
+const CHAIN_STEPS = [0, 2, 4, 7, 9, 12]
 
 interface Track {
     x: number
@@ -130,6 +132,8 @@ const state = {
     shafts: [] as Shaft[],
     players: [] as SoundPlayer[],
     lastFrame: 0,
+    lastKill: -Infinity,
+    chain: 0,
     ambience: new URLSearchParams(location.search).get('ambience') !== '0',
 }
 
@@ -249,7 +253,11 @@ function hit(damage: number) {
 }
 
 function kill() {
-    engine.play('kill')
+    const now = engine.context?.currentTime ?? 0
+    const quick = now - state.lastKill < CHAIN_SECONDS
+    state.chain = quick ? Math.min(state.chain + 1, CHAIN_STEPS.length - 1) : 0
+    state.lastKill = now
+    engine.play('kill', { rate: 2 ** (CHAIN_STEPS[state.chain]! / 12) })
 }
 
 function lead(taken: boolean) {
@@ -286,7 +294,7 @@ function frame(players: SoundPlayer[], projectiles: SoundProjectile[], tickMs: n
     }
 
     if (local) loopTerrain(local)
-    if (state.ambience) engine.loop('ambience')
+    if (state.ambience) engine.playAmbience()
 
     engine.sweep(onLoopStop)
     engine.update()

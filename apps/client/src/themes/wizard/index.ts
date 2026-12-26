@@ -1,3 +1,4 @@
+import { WIZARD_HARMONY } from './harmony'
 import type { ThemePack } from '../types'
 import { bakeWizardMap, wizardBackground } from './map'
 import { WIZARD_SIZES, wizardCharacter, wizardSkinColor } from './character'
@@ -5,7 +6,7 @@ import { WIZARD_LOOK_NAMES } from './looks'
 import { wizardWeapon } from './weapons'
 import { wizardItem } from './items'
 import { wizardProjectile } from './projectiles'
-import { WIZARD_ROOM, WIZARD_SOUND } from './sound'
+import { WIZARD_AMBIENCE, WIZARD_ROOM, WIZARD_SOUND } from './sound'
 import { WIZARD_FX, WIZARD_TERRAIN, WIZARD_UI, WIZARD_WEAPON_NAMES } from './fx'
 
 export const wizard: ThemePack = {
@@ -38,5 +39,7 @@ export const wizard: ThemePack = {
     terrain: WIZARD_TERRAIN,
     ui: WIZARD_UI,
     sound: WIZARD_SOUND,
+    ambience: WIZARD_AMBIENCE,
     room: WIZARD_ROOM,
+    harmony: WIZARD_HARMONY,
 }

@@ -1,4 +1,5 @@
 import type { SoundId, ThemePack } from '../themes/types'
+import { createAmbiencePlayer } from './ambience'
 import { BUSES, SOUND_META, type Bus } from './catalog'
 import { pitchScore, transposition } from './harmony'
 import { CENTRED, PathField, place, type Placement, type Point, type SoundGrid } from './spatial'
@@ -81,6 +82,7 @@ export function createEngine(initialTheme: ThemePack) {
         buses: new Map<Bus, GainNode>(),
         reverb: null as ConvolverNode | null,
         wet: null as GainNode | null,
+        ambience: null as ReturnType<typeof createAmbiencePlayer> | null,
         listener: { x: 0.5, y: 0.5 } as Point,
         grid: null as SoundGrid | null,
         field: null as PathField | null,
@@ -120,6 +122,7 @@ export function createEngine(initialTheme: ThemePack) {
         setGrid,
         play,
         loop,
+        playAmbience,
         sweep,
         stopLoop,
         stopAll,
@@ -199,6 +202,7 @@ export function createEngine(initialTheme: ThemePack) {
         state.masterFilter = masterFilter
         state.reverb = reverb
         state.wet = wet
+        state.ambience = createAmbiencePlayer(ctx, state.buses.get('ambience')!, fetchRecording)
         document.addEventListener('visibilitychange', followVisibility)
         tuneRoom()
         loadRecordings()
@@ -238,13 +242,17 @@ export function createEngine(initialTheme: ThemePack) {
         const decoder = new OfflineAudioContext(1, 1, SAMPLE_RATE)
         for (const path of paths) {
             if (state.settled.has(path)) continue
-            fetch(`${RECORDINGS_URL}${path}`)
-                .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.statusText))))
-                .then((bytes) => decoder.decodeAudioData(bytes))
+            fetchRecording(path, decoder)
                 .then((decoded) => keepRecording(path, decoded))
                 .catch(() => {})
                 .finally(() => state.settled.add(path))
         }
+    }
+
+    async function fetchRecording(path: string, decoder: BaseAudioContext = state.ctx!) {
+        const response = await fetch(`${RECORDINGS_URL}${path}`)
+        if (!response.ok) throw new Error(response.statusText)
+        return decoder.decodeAudioData(await response.arrayBuffer())
     }
 
     function keepRecording(path: string, decoded: AudioBuffer) {
@@ -369,6 +377,13 @@ export function createEngine(initialTheme: ThemePack) {
         state.loops.push(voice)
     }
 
+    function playAmbience() {
+        const { ctx, ambience } = state
+        if (!ambience || ctx?.state !== 'running') return
+        ambience.setStyle(theme.ambience)
+        ambience.play()
+    }
+
     function sweep(onStop?: (id: SoundId, owner: number) => void) {
         for (let i = state.loops.length - 1; i >= 0; i--) {
             const voice = state.loops[i]!
@@ -394,6 +409,7 @@ export function createEngine(initialTheme: ThemePack) {
     }
 
     function stopAll() {
+        state.ambience?.stop()
         while (state.loops.length) stopLoopAt(state.loops.length - 1)
         for (const voice of state.voices) fadeOut(voice, STEAL_FADE)
     }

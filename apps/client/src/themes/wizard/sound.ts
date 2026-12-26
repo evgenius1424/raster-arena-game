@@ -1,3 +1,5 @@
+import { describeAmbience } from '../../audio/ambience'
+import { cues } from '../../audio/cues'
 import { layer } from '../../audio/layers'
 import {
     bell,
@@ -10,17 +12,25 @@ import {
     grunt,
     hiss,
     loopVoice,
-    metal,
     rumble,
     thump,
     tone,
 } from '../../audio/kit'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 
+export const WIZARD_AMBIENCE = describeAmbience(
+    'wizard',
+    32,
+    [8, 17],
+    ['owl-0', 'owl-1', 'harp-0', 'harp-1', 'harp-2', 'chimes-0', 'chimes-1', 'tower-bell'],
+)
+
 export const WIZARD_ROOM: RoomStyle = { seconds: 2, tone: 0.24, early: 0.5, level: 0.3 }
 
 export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
+    ...cues({ lead: 'harp', bell: 'chime', accent: 'drum', tick: 'clave' }),
     melee: {
+        ...layer('melee', 'whoosh', 0.36, 0.3),
         voices: [
             hiss(700, 1800, 0.18, 0.42, { bandpass: [600, 1500], bq: 1.2, attack: 0.04 }),
             tone(150, 0.12, 0.15, { to: 110 }),
@@ -33,6 +43,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         voices: [thump(220, 0.08, 0.8), crack(1200, 0.04, 0.5, { bq: 3 }), bell(660, 0.22, 0.14)],
     },
     machine: {
+        ...layer('machine', 'wizard/spark', 0.53, 0.3),
         voices: [
             bell(880, 0.06, 0.14),
             crack(2900, 0.03, 0.32),
@@ -43,6 +54,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 6,
     },
     shotgun: {
+        ...layer('shotgun', 'wizard/shard', 1.66, 0.3),
         voices: [
             crack(4000, 0.08, 0.75, { bq: 0.8 }),
             ...chimes([659, 784, 880, 698], 0.012, 0.3, 0.1),
@@ -56,6 +68,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 2,
     },
     grenade: {
+        ...layer('grenade', 'wizard/flask', 0.5, 0.3),
         voices: [
             thump(300, 0.06, 0.6, { snap: [2.5, 0.006] }),
             crack(1500, 0.03, 0.4),
@@ -65,6 +78,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 3,
     },
     rocket: {
+        ...layer('rocket', 'wizard/fireball', 0.91, 0.3),
         voices: [
             hiss(1200, 2500, 0.4, 0.6, { attack: 0.02, hold: 0.05, bandpass: 1400, bq: 0.7 }),
             rumble(700, 200, 0.45, 0.6),
@@ -74,6 +88,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 3,
     },
     rail: {
+        ...layer('rail', 'wizard/bolt', 0.9, 0.3),
         voices: [
             crack(3000, 0.04, 0.95, { bq: 0.6, drive: 2 }),
             { wave: 'noise', freq: 2500, highpass: 800, release: 0.25, volume: 0.3 },
@@ -92,13 +107,14 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
                 bq: 1.5,
                 attack: 0.2,
                 release: 0.3,
-                volume: 0.1,
+                volume: 0.7,
                 tremolo: [20, 0.7],
             },
         ],
         limit: 1,
     },
     plasma: {
+        ...layer('plasma', 'wizard/orb', 0.26, 0.3),
         voices: [
             tone(620, 0.1, 0.28, { to: 310, fm: [1.5, 1, 0.05] }),
             tone(930, 0.05, 0.07),
@@ -108,6 +124,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 6,
     },
     shaftStart: {
+        ...layer('shaftStart', 'wizard/beam', 0.27, 0.3),
         voices: [
             tone(523, 0.12, 0.18, { attack: 0.03 }),
             tone(784, 0.12, 0.14, { attack: 0.03 }),
@@ -116,6 +133,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 2,
     },
     shaftLoop: {
+        ...layer('shaftLoop', 'wizard/sunbeam', 0.47),
         voices: [
             ...[523, 659, 784].map((f) =>
                 loopVoice(tone(f, 0, 0.11, { vibrato: [5, 0.006] }), 1.5),
@@ -143,6 +161,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         limit: 2,
     },
     bfg: {
+        ...layer('bfg', 'wizard/curse', 1.14, 0.3),
         voices: [
             tone(55, 0.6, 0.9, { to: 80, attack: 0.15, hold: 0.1 }),
             buzz(110, 0.4, 0.18, { lowpass: [300, 1200], q: 4, attack: 0.2, vibrato: [6, 0.05] }),
@@ -296,69 +315,6 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         ],
         limit: 3,
     },
-    respawn: {
-        voices: [
-            ...chimes([1046, 1318, 1568, 2093], 0.05, 0.5, 0.11),
-            tone(260, 0.4, 0.18, { to: 520, attack: 0.1 }),
-            hiss(4000, 8000, 0.3, 0.08, { highpass: 4000, attack: 0.2 }),
-        ],
-        echo: [0.12, 0.25],
-        limit: 2,
-    },
-    pickupHealth5: {
-        voices: [bubble(500, 0), bell(1568, 0.1, 0.13, { delay: 0.03 })],
-    },
-    pickupHealth25: {
-        voices: [bubble(450, 0), bubble(600, 0.05), ...chimes([1318, 1760], 0.05, 0.14, 0.12)],
-    },
-    pickupHealth50: {
-        voices: [
-            bubble(400, 0),
-            bubble(550, 0.05),
-            bubble(700, 0.1),
-            ...chimes([1046, 1318, 1568], 0.06, 0.2, 0.12),
-        ],
-    },
-    pickupMega: {
-        voices: [
-            hiss(800, 3000, 0.4, 0.3, { bandpass: 1500, bq: 0.8, attack: 0.05 }),
-            ...chimes([523, 659, 784, 1046, 1318, 1568], 0.05, 0.4, 0.12),
-            boom(80, 0.4, 0.5),
-        ],
-        echo: [0.13, 0.28],
-    },
-    pickupArmor: {
-        voices: [metal(440, 0.25, 0.22), bell(880, 0.35, 0.14, { delay: 0.04 })],
-    },
-    pickupArmorHeavy: {
-        voices: [
-            metal(330, 0.4, 0.26),
-            bell(660, 0.5, 0.14, { delay: 0.05 }),
-            bell(990, 0.5, 0.11, { delay: 0.1 }),
-            boom(80, 0.35, 0.55),
-        ],
-    },
-    pickupWeapon: {
-        voices: [hiss(800, 3000, 0.15, 0.24), bell(587, 0.3, 0.17, { delay: 0.05 })],
-    },
-    pickupBoost: {
-        voices: [
-            {
-                wave: 'noise',
-                freq: 44100,
-                color: 'pink',
-                lowpass: 3000,
-                release: 0.3,
-                volume: 0.24,
-                tremolo: [40, 0.7],
-            },
-            ...[440, 554, 659, 880].map((f) =>
-                tone(f, 0.7, 0.1, { attack: 0.12, hold: 0.15, vibrato: [5, 0.005] }),
-            ),
-            boom(70, 0.4, 0.55),
-        ],
-        echo: [0.15, 0.3],
-    },
     boostHum: {
         voices: [
             loopVoice(tone(220, 0, 0.12, { tremolo: [4, 0.3] }), 1.5),
@@ -368,88 +324,8 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         loop: true,
         gain: 0.7,
     },
-    boostFire: {
-        voices: [bell(880, 0.2, 0.14), tone(1760, 0.1, 0.11, { to: 880 })],
-        limit: 3,
-    },
-    boostWarn: {
-        voices: chimes([1760, 1760, 1760], 0.15, 0.08, 0.18),
-        limit: 1,
-    },
-    boostEnd: {
-        voices: chimes([880, 659, 523, 440], 0.07, 0.3, 0.12),
-        limit: 1,
-    },
-    itemRespawn: {
-        voices: [...chimes([2093, 2637], 0.04, 0.2, 0.09), hiss(4000, 9000, 0.15, 0.05)],
-    },
-    itemRespawnBig: {
-        voices: [
-            hiss(600, 4000, 0.4, 0.2, { attack: 0.1 }),
-            boom(80, 0.4, 0.45),
-            ...chimes([523, 784, 1046], 0.08, 0.6, 0.13),
-        ],
-        echo: [0.13, 0.28],
-    },
-    hit: {
-        voices: [tone(830, 0.055, 0.24), tone(1245, 0.04, 0.08, { delay: 0.012 })],
-        vary: 0.01,
-        limit: 3,
-    },
-    kill: {
-        voices: [bell(1175, 0.3, 0.2), bell(1760, 0.4, 0.2, { delay: 0.07 })],
-        vary: 0,
-        limit: 2,
-    },
-    matchStart: {
-        voices: [
-            bell(440, 0.3, 0.2),
-            bell(440, 0.3, 0.2, { delay: 0.5 }),
-            bell(880, 0.7, 0.24, { delay: 1 }),
-        ],
-        vary: 0,
-    },
-    leadTaken: {
-        voices: chimes([659, 988, 1318], 0.07, 0.4, 0.16),
-        vary: 0,
-    },
-    leadLost: {
-        voices: chimes([988, 784, 622], 0.1, 0.4, 0.15),
-        vary: 0,
-    },
-    matchEnd: {
-        voices: chimes([880, 659, 523, 440], 0.2, 0.7, 0.16),
-        echo: [0.13, 0.28],
-        vary: 0,
-    },
-    countdownTick: {
-        voices: [bell(440, 0.3, 0.18)],
-        vary: 0,
-    },
-    fight: {
-        voices: [bell(880, 0.8, 0.22), bell(1318, 0.6, 0.12)],
-        echo: [0.13, 0.28],
-        vary: 0,
-    },
-    clockWarn: {
-        voices: chimes([659, 659], 0.14, 0.3, 0.14),
-        vary: 0,
-    },
-    readyUp: {
-        voices: chimes([523, 784], 0.06, 0.3, 0.12),
-        vary: 0,
-    },
-    teleportIn: {
-        voices: [hiss(400, 6000, 0.35, 0.26), ...chimes([784, 1046, 1568], 0.08, 0.3, 0.1)],
-    },
-    teleportOut: {
-        voices: [
-            ...chimes([1568, 1046, 784], 0.05, 0.3, 0.1),
-            boom(100, 0.25, 0.45),
-            hiss(6000, 600, 0.3, 0.2),
-        ],
-    },
     teleportHum: {
+        ...layer('teleportHum', 'portal', 0.3),
         voices: [
             loopVoice(tone(196, 0, 0.12, { tremolo: [2, 0.5] }), 2),
             loopVoice(tone(294, 0, 0.07, { tremolo: [3, 0.5] }), 2),
@@ -464,6 +340,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     lavaLoop: {
+        ...layer('lavaLoop', 'lava', 1),
         voices: [
             loopVoice(rumble(350, 350, 0, 0.5), 2),
             loopVoice(
@@ -499,31 +376,6 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
     },
     splashOut: {
         voices: [hiss(4000, 1500, 0.2, 0.3, { tremolo: [25, 0.5] }), bubble(1500, 0.15)],
-    },
-    ambience: {
-        voices: [
-            loopVoice(
-                {
-                    wave: 'noise',
-                    freq: 44100,
-                    color: 'pink',
-                    bandpass: 500,
-                    bq: 1.5,
-                    release: 0,
-                    volume: 0.28,
-                    tremolo: [0.25, 0.6],
-                },
-                4,
-            ),
-            loopVoice(crackle(300, 0, 0.02, { highpass: 3000 }), 4),
-            loopVoice(tone(65, 0, 0.06), 4),
-        ],
-        loop: true,
-    },
-    uiTick: {
-        voices: [bell(1760, 0.05, 0.12)],
-        vary: 0,
-        limit: 2,
     },
 }
 

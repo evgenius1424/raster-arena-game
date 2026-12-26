@@ -5,7 +5,7 @@ import { WEDDING_HARMONY } from './harmony'
 import { weddingItem } from './items'
 import { bakeWeddingMap, weddingBackground } from './map'
 import { weddingProjectile } from './projectiles'
-import { WEDDING_ROOM, WEDDING_SOUND } from './sound'
+import { WEDDING_AMBIENCE, WEDDING_ROOM, WEDDING_SOUND } from './sound'
 import { weddingWeapon } from './weapons'
 
 export const wedding: ThemePack = {
@@ -38,6 +38,7 @@ export const wedding: ThemePack = {
     terrain: WEDDING_TERRAIN,
     ui: WEDDING_UI,
     sound: WEDDING_SOUND,
+    ambience: WEDDING_AMBIENCE,
     room: WEDDING_ROOM,
     harmony: WEDDING_HARMONY,
 }

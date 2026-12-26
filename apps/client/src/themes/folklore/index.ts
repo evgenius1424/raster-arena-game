@@ -1,10 +1,11 @@
+import { FOLKLORE_HARMONY } from './harmony'
 import type { ThemePack } from '../types'
 import { FOLKLORE_SIZES, folkloreCharacter, folkloreSkinColor } from './character'
 import { FOLKLORE_FX, FOLKLORE_TERRAIN, FOLKLORE_UI, FOLKLORE_WEAPON_NAMES } from './fx'
 import { folkloreItem } from './items'
 import { bakeFolkloreMap, folkloreBackground } from './map'
 import { folkloreProjectile } from './projectiles'
-import { FOLKLORE_ROOM, FOLKLORE_SOUND } from './sound'
+import { FOLKLORE_AMBIENCE, FOLKLORE_ROOM, FOLKLORE_SOUND } from './sound'
 import { folkloreWeapon } from './weapons'
 
 export const folklore: ThemePack = {
@@ -37,5 +38,7 @@ export const folklore: ThemePack = {
     terrain: FOLKLORE_TERRAIN,
     ui: FOLKLORE_UI,
     sound: FOLKLORE_SOUND,
+    ambience: FOLKLORE_AMBIENCE,
     room: FOLKLORE_ROOM,
+    harmony: FOLKLORE_HARMONY,
 }

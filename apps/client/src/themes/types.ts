@@ -177,6 +177,7 @@ export interface SoundPreset {
     loop?: boolean
     samples?: string[]
     sampleGain?: number
+    dry?: number
     score?: ScoreNote[]
     tuned?: number
 }
@@ -196,6 +197,13 @@ export interface Harmony {
     barSeconds: number
     chords: number[][]
     instruments: Record<string, [midi: number, path: string][]>
+}
+
+export interface Ambience {
+    bed: string
+    seconds: number
+    every: [number, number]
+    calls: string[]
 }
 
 export interface RoomStyle {
@@ -275,7 +283,6 @@ export const SOUND_IDS = [
     'lavaSizzle',
     'splashIn',
     'splashOut',
-    'ambience',
     'uiTick',
 ] as const
 
@@ -321,6 +328,7 @@ export interface ThemePack {
     terrain: TerrainStyle
     ui: UiTokens
     sound: Record<SoundId, SoundPreset>
+    ambience: Ambience
     room: RoomStyle
     harmony?: Harmony
     weather?: WeatherStyle

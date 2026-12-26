@@ -1,3 +1,5 @@
+import { describeAmbience } from '../../audio/ambience'
+import { cues } from '../../audio/cues'
 import { layer } from '../../audio/layers'
 import {
     arpeggio,
@@ -5,7 +7,6 @@ import {
     blast,
     boom,
     buzz,
-    chimes,
     crack,
     crackle,
     grunt,
@@ -18,10 +19,19 @@ import {
 } from '../../audio/kit'
 import type { RoomStyle, SoundId, SoundPreset } from '../types'
 
+export const FOUNDRY_AMBIENCE = describeAmbience(
+    'foundry',
+    32,
+    [9, 18],
+    ['anvil-0', 'anvil-1', 'steam', 'train', 'sparks', 'keys-0', 'keys-1'],
+)
+
 export const FOUNDRY_ROOM: RoomStyle = { seconds: 1.3, tone: 0.32, early: 0.55, level: 0.24 }
 
 export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
+    ...cues({ lead: 'keys', bell: 'keys', accent: 'anvil', tick: 'press' }),
     melee: {
+        ...layer('melee', 'whoosh', 0.36, 0.3),
         voices: [
             hiss(900, 2600, 0.16, 0.45, { bandpass: [800, 2200], bq: 1.5, attack: 0.03 }),
             buzz(90, 0.14, 0.14, { to: 70, lowpass: 400 }),
@@ -89,6 +99,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         limit: 3,
     },
     rail: {
+        ...layer('rail', 'foundry/lance', 1.3, 0.3),
         voices: [
             tone(750, 0.04, 0.11, { to: 1500 }),
             crack(4500, 0.02, 0.9, { delay: 0.02 }),
@@ -104,6 +115,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         limit: 1,
     },
     plasma: {
+        ...layer('plasma', 'foundry/ion', 0.51, 0.3),
         voices: [
             tone(760, 0.1, 0.32, { to: 240, fm: [2, 1.5, 0.03] }),
             crack(5000, 0.015, 0.28),
@@ -113,6 +125,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         limit: 6,
     },
     shaftStart: {
+        ...layer('shaftStart', 'foundry/arc', 0.62, 0.3),
         voices: [crack(3000, 0.03, 0.5), buzz(110, 0.1, 0.25, { attack: 0.01 })],
         limit: 2,
     },
@@ -141,6 +154,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         limit: 2,
     },
     bfg: {
+        ...layer('bfg', 'foundry/nova', 1.95, 0.3),
         voices: [
             tone(60, 0.5, 0.9, { to: 90, attack: 0.12, hold: 0.05 }),
             buzz(200, 0.3, 0.18, { to: 900, lowpass: [600, 3000], attack: 0.15 }),
@@ -293,65 +307,6 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         ],
         limit: 3,
     },
-    respawn: {
-        voices: [
-            tone(200, 0.4, 0.28, { to: 1600, attack: 0.05, fm: [2, 0.5] }),
-            hiss(1000, 8000, 0.2, 0.16, { attack: 0.2 }),
-            bell(1568, 0.5, 0.14, { delay: 0.3 }),
-        ],
-        echo: [0.1, 0.22],
-        limit: 2,
-    },
-    pickupHealth5: {
-        voices: [tone(1320, 0.08, 0.22), tone(1760, 0.1, 0.18, { delay: 0.05 })],
-    },
-    pickupHealth25: {
-        voices: arpeggio([784, 1046], 0.06, 0.14, 0.28),
-    },
-    pickupHealth50: {
-        voices: arpeggio([659, 880, 1175], 0.06, 0.18, 0.28),
-    },
-    pickupMega: {
-        voices: [
-            ...arpeggio([523, 659, 784, 1046, 1318], 0.055, 0.35, 0.22),
-            thump(110, 0.3, 0.5),
-            hiss(4000, 9000, 0.4, 0.08, { attack: 0.1 }),
-        ],
-        echo: [0.11, 0.25],
-    },
-    pickupArmor: {
-        voices: [metal(330, 0.25, 0.28), tone(220, 0.2, 0.22, { to: 440 }), crack(2500, 0.02, 0.3)],
-    },
-    pickupArmorHeavy: {
-        voices: [
-            metal(220, 0.4, 0.32),
-            metal(330, 0.35, 0.22, { delay: 0.08 }),
-            boom(90, 0.35, 0.6),
-            tone(165, 0.35, 0.22, { to: 330, attack: 0.02 }),
-        ],
-    },
-    pickupWeapon: {
-        voices: [
-            crack(2800, 0.02, 0.5),
-            metal(600, 0.12, 0.22),
-            crack(2000, 0.02, 0.45, { delay: 0.1 }),
-            thump(150, 0.05, 0.3, { delay: 0.1 }),
-        ],
-    },
-    pickupBoost: {
-        voices: [
-            buzz(110, 0.5, 0.22, {
-                to: 880,
-                lowpass: [400, 5000],
-                attack: 0.1,
-                hold: 0.2,
-                glide: 0.4,
-            }),
-            tone(55, 0.6, 0.5, { hold: 0.3 }),
-            ...chimes([880, 1318, 1760], 0.08, 0.6, 0.14),
-        ],
-        echo: [0.15, 0.3],
-    },
     boostHum: {
         voices: [
             loopVoice(tone(82, 0, 0.3, { tremolo: [5, 0.3] }), 1.2),
@@ -360,101 +315,8 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         loop: true,
         gain: 0.5,
     },
-    boostFire: {
-        voices: [tone(1200, 0.15, 0.22, { to: 300, fm: [2, 2, 0.05] }), buzz(220, 0.12, 0.1)],
-        limit: 3,
-    },
-    boostWarn: {
-        voices: arpeggio([880, 880, 880], 0.15, 0.07, 0.28),
-        limit: 1,
-    },
-    boostEnd: {
-        voices: [
-            tone(660, 0.5, 0.28, { to: 110 }),
-            buzz(440, 0.4, 0.08, { to: 110, lowpass: [3000, 200] }),
-        ],
-        limit: 1,
-    },
-    itemRespawn: {
-        voices: [
-            tone(600, 0.2, 0.18, { to: 1200, attack: 0.03 }),
-            hiss(2000, 6000, 0.1, 0.08, { attack: 0.05 }),
-        ],
-    },
-    itemRespawnBig: {
-        voices: [
-            boom(80, 0.4, 0.5),
-            tone(300, 0.5, 0.22, { to: 1200, attack: 0.08, fm: [2, 0.4] }),
-            bell(1046, 0.8, 0.18, { delay: 0.25 }),
-        ],
-        echo: [0.12, 0.25],
-    },
-    hit: {
-        voices: [tone(780, 0.055, 0.25), tone(1170, 0.04, 0.09, { delay: 0.012 })],
-        vary: 0.01,
-        limit: 3,
-    },
-    kill: {
-        voices: [bell(988, 0.25, 0.22), bell(1480, 0.35, 0.22, { delay: 0.06 })],
-        vary: 0,
-        limit: 2,
-    },
-    matchStart: {
-        voices: [
-            tone(440, 0.1, 0.24, { wave: 'triangle', hold: 0.08 }),
-            tone(440, 0.1, 0.24, { wave: 'triangle', hold: 0.08, delay: 0.5 }),
-            tone(880, 0.3, 0.28, { wave: 'triangle', hold: 0.2, delay: 1 }),
-        ],
-        vary: 0,
-    },
-    leadTaken: {
-        voices: arpeggio([523, 784, 1046], 0.07, 0.25, 0.24, { wave: 'triangle' }),
-        vary: 0,
-    },
-    leadLost: {
-        voices: arpeggio([784, 622, 466], 0.09, 0.3, 0.22, { wave: 'triangle' }),
-        vary: 0,
-    },
-    matchEnd: {
-        voices: arpeggio([880, 660, 440, 330], 0.18, 0.4, 0.24),
-        echo: [0.12, 0.25],
-        vary: 0,
-    },
-    countdownTick: {
-        voices: [tone(440, 0.12, 0.24, { wave: 'triangle', hold: 0.08 })],
-        vary: 0,
-    },
-    fight: {
-        voices: [
-            tone(880, 0.35, 0.26, { wave: 'triangle', hold: 0.2 }),
-            tone(1320, 0.3, 0.14, { wave: 'triangle', hold: 0.15 }),
-        ],
-        echo: [0.1, 0.2],
-        vary: 0,
-    },
-    clockWarn: {
-        voices: arpeggio([660, 660], 0.12, 0.12, 0.2, { wave: 'triangle' }),
-        vary: 0,
-    },
-    readyUp: {
-        voices: arpeggio([523, 784], 0.05, 0.12, 0.18, { wave: 'triangle' }),
-        vary: 0,
-    },
-    teleportIn: {
-        voices: [
-            tone(200, 0.35, 0.28, { to: 2000, fm: [1.5, 1, 0.1] }),
-            hiss(500, 8000, 0.3, 0.26),
-            crack(3000, 0.03, 0.28, { delay: 0.3 }),
-        ],
-    },
-    teleportOut: {
-        voices: [
-            crack(2000, 0.04, 0.45),
-            tone(2000, 0.35, 0.26, { to: 200 }),
-            boom(100, 0.25, 0.5),
-        ],
-    },
     teleportHum: {
+        ...layer('teleportHum', 'portal', 0.3),
         voices: [
             loopVoice(tone(110, 0, 0.2, { tremolo: [2, 0.5] }), 1.5),
             loopVoice(tone(330, 0, 0.05, { vibrato: [4, 0.01] }), 1.5),
@@ -469,6 +331,7 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     lavaLoop: {
+        ...layer('lavaLoop', 'lava', 1),
         voices: [
             loopVoice(rumble(400, 400, 0, 0.5), 2),
             loopVoice(
@@ -506,31 +369,5 @@ export const FOUNDRY_SOUND: Record<SoundId, SoundPreset> = {
             hiss(4000, 1500, 0.2, 0.32, { tremolo: [25, 0.5] }),
             ...arpeggio([1500, 1800], 0.12, 0.04, 0.07, { delay: 0.15, to: 2200 }),
         ],
-    },
-    ambience: {
-        voices: [
-            loopVoice(rumble(300, 300, 0, 0.4), 3),
-            loopVoice(tone(50, 0, 0.14, { tremolo: [0.66, 0.3] }), 3),
-            loopVoice(tone(100, 0, 0.04), 3),
-            loopVoice(
-                {
-                    wave: 'noise',
-                    freq: 44100,
-                    color: 'white',
-                    bandpass: 3000,
-                    bq: 6,
-                    release: 0,
-                    volume: 0.03,
-                    tremolo: [0.33, 0.8],
-                },
-                3,
-            ),
-        ],
-        loop: true,
-    },
-    uiTick: {
-        voices: [tone(1200, 0.03, 0.2)],
-        vary: 0,
-        limit: 2,
     },
 }

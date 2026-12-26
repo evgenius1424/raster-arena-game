@@ -1,3 +1,4 @@
+import { describeAmbience } from '../../audio/ambience'
 import {
     blast,
     boom,
@@ -20,10 +21,18 @@ import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 const LOOP_FADE = 0.02
 const MURMUR = [150, 188]
 
+export const WEDDING_AMBIENCE = describeAmbience(
+    'wedding',
+    28.8,
+    [9, 18],
+    ['clink-0', 'clink-1', 'laugh-0', 'laugh-1', 'applause', 'cork'],
+)
+
 export const WEDDING_ROOM: RoomStyle = { seconds: 0.5, tone: 0.5, early: 0.4, level: 0.1 }
 
 export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     melee: {
+        ...layer('melee', 'whoosh', 0.36, 0.3),
         gain: 1.6,
         voices: [
             hiss(900, 3200, 0.14, 0.5, { attack: 0.03 }),
@@ -276,21 +285,18 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     ),
     teleportIn: score(0.5, ...run('piano', [62, 67, 71, 76, 81], 0.035)),
     teleportOut: score(0.5, ...run('piano', [81, 76, 71, 67, 62], 0.035)),
-    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
+    teleportHum: { ...bed(1.7, rumble(480, 480, 0, 0.32)), ...layer('teleportHum', 'portal', 0.3) },
     jumpPad: {
         gain: 1.4,
         voices: [thump(130, 0.14, 0.46), tone(180, 0.18, 0.24, { to: 560, vibrato: [22, 0.05] })],
     },
-    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.4), crack(1000, 0, 0.12)),
+    lavaLoop: {
+        ...bed(2.4, rumble(700, 700, 0, 0.4), crack(1000, 0, 0.12)),
+        ...layer('lavaLoop', 'lava', 1),
+    },
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
-    ambience: bed(
-        10,
-        rumble(300, 300, 0, 0.12, { tremolo: [0.2, 0.45] }),
-        crack(4300, 0, 0.02, { bq: 14, tremolo: [13, 0.9] }),
-        crack(3700, 0, 0.014, { bq: 14, tremolo: [9, 0.9] }),
-    ),
     uiTick: { ...score(0.34, hit('clave', 0.7)), limit: 2 },
 }
 

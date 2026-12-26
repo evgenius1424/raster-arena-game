@@ -8,6 +8,7 @@ export const ORCHESTRA = {
     cello: notes('cello', 36, 43, 50, 57, 64, 67),
     accordion: notes('accordion', 62, 69, 74),
     piano: notes('piano', 61, 73, 81),
+    chime: notes('chime', 62, 69, 76, 83, 90),
     timpani: [
         [41.5, file('timpani-41')],
         [49.5, file('timpani-49')],

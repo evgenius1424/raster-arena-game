@@ -5,7 +5,7 @@ import { FORTISSIMO_HARMONY } from './harmony'
 import { fortissimoItem } from './items'
 import { bakeFortissimoMap, fortissimoBackground } from './map'
 import { fortissimoProjectile } from './projectiles'
-import { FORTISSIMO_ROOM, FORTISSIMO_SOUND } from './sound'
+import { FORTISSIMO_AMBIENCE, FORTISSIMO_ROOM, FORTISSIMO_SOUND } from './sound'
 import { fortissimoWeapon } from './weapons'
 
 export const fortissimo: ThemePack = {
@@ -38,6 +38,7 @@ export const fortissimo: ThemePack = {
     terrain: FORTISSIMO_TERRAIN,
     ui: FORTISSIMO_UI,
     sound: FORTISSIMO_SOUND,
+    ambience: FORTISSIMO_AMBIENCE,
     room: FORTISSIMO_ROOM,
     harmony: FORTISSIMO_HARMONY,
 }

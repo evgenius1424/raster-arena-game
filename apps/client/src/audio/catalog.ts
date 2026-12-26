@@ -91,7 +91,6 @@ export const SOUND_META: Record<SoundId, SoundMeta> = {
     lavaSizzle: meta('world', 16, 0.6, 3),
     splashIn: meta('world', 16, 0.5, 3),
     splashOut: meta('world', 14, 0.45, 3),
-    ambience: { ...meta('ambience', 1, 0.2, 1), centred: true },
     uiTick: ui(),
 }
 

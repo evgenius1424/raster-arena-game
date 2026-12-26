@@ -98,11 +98,12 @@ export function createStudio() {
         const layer = renderPreset(preset, { variant, far })
         const recording = path && recordings.get(path)
         if (!recording) return layer
+        if (preset.loop) return recording.map((sample) => sample * (preset.sampleGain ?? 1))
         const out = new Float32Array(Math.max(recording.length, layer.length))
         const level = preset.sampleGain ?? 1
         for (let i = 0; i < recording.length; i++) out[i] = recording[i]! * level
         if (far) muffle(out)
-        const dry = 1 - Math.min(0.45, level * 0.55)
+        const dry = preset.dry ?? 1 - Math.min(0.45, level * 0.55)
         for (let i = 0; i < layer.length; i++) out[i]! += layer[i]! * dry
         return out
     }
