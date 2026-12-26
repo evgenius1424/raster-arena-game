@@ -66,9 +66,11 @@ async function runAll() {
     await Promise.all(
         Array.from({ length: Number(options.jobs) }, async () => {
             for (let next = queue.shift(); next; next = queue.shift()) {
-                await runOnce(next.name, next.trial, base).catch((error) =>
-                    console.error(`${next!.name} ${next!.trial}: ${error}`),
-                )
+                await runOnce(next.name, next.trial, base).catch((error) => {
+                    console.error(`${next!.name} ${next!.trial}: ${error}`)
+                    if (/usage limit|hit your .*limit|limit .*resets?/i.test(String(error)))
+                        queue.length = 0
+                })
             }
         }),
     )
@@ -94,7 +96,9 @@ async function runOnce(name: string, trial: number, base: string) {
             log,
         )
         const seconds = Math.round((Date.now() - began) / 1000)
-        const outcome = inspect(work, start, readTranscript(folder).answer, log)
+        const { answer, broken } = readTranscript(folder)
+        if (broken) throw new Error(broken)
+        const outcome = inspect(work, start, answer, log)
         writeFileSync(
             join(folder, 'run.json'),
             JSON.stringify(
@@ -272,11 +276,14 @@ function lint(work: string, files: string[]) {
 function readTranscript(folder: string) {
     const calls: Call[] = []
     const byId = new Map<string, Call>()
-    let answer = ''
+    let [answer, broken] = ['', '']
     for (const line of readFileSync(join(folder, 'transcript.jsonl'), 'utf8').split('\n')) {
         if (!line.startsWith('{')) continue
         const event = JSON.parse(line)
-        if (event.type === 'result') answer = event.result ?? ''
+        if (event.type === 'result') {
+            answer = event.result ?? ''
+            if (event.is_error) broken = answer || event.subtype
+        }
         if (event.type !== 'assistant' && event.type !== 'user') continue
         for (const block of Array.isArray(event.message.content) ? event.message.content : []) {
             if (block.type === 'tool_use') {
@@ -298,7 +305,7 @@ function readTranscript(folder: string) {
                 })
         }
     }
-    return { calls, answer }
+    return { calls, answer, broken }
 }
 
 function textOf(content: unknown): string {

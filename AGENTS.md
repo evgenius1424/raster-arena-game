@@ -26,6 +26,7 @@ Read [GLOSSARY.md](GLOSSARY.md) first and use its words. Add a term there when y
 | `apps/desktop`           | Mac app: the live website in its own window             |
 | `apps/desktop/src`       | Electron shell, for the Mac App Store build only        |
 | `api/turn.ts`            | Vercel function for TURN credentials                    |
+| `evals`                  | Tasks and checks built from real agent failures         |
 | `formal/*.tla`           | TLA+ models: match, turns, inputs, rooms, friends       |
 | `crates/state_graph`     | Compares the code's states with a model's               |
 
@@ -38,12 +39,15 @@ npm run app -w @game/desktop                 # Mac app and disk image, on a Mac
 npm run release -w @game/desktop             # signed disk image for every Mac; needs NOTARY_PROFILE
 cargo run -p raster-arena-server             # server on :3001, from the repo root
 npm run check                                # lint, types and every test, side by side; run before a PR; skips Rust when it is the same as on main
+npm run ship -- "Message"                    # format, check, commit everything and push; stops at the first failure
+npm run checks -- 12                         # wait for the checks of a pull request (or commit) and print the results
 npm run prove                                # model checks; after changing what formal/ models
 npm run build:wasm                           # after any change in crates/ or packages/
+node --import tsx --test src/bot/levels.test.ts   # one test file, from apps/client; there is no vitest or eslint
 npm run bots:bake -w @game/client            # after a map or movement change
 npm run bots:ladder -w @game/client          # how the bot levels score against each other
 npm run bots:habits -w @game/client          # how often bots switch, turn, crouch and throw
-npm run glows:bake -w @game/client           # after a theme's opening screen changes (loader)
+npm run glows:bake -w @game/client coral     # after a theme's opening screen changes (loader); without a name, every theme
 npm run guide:shoot -w @game/client coral    # after a theme is added or redrawn
 npm run shoot -w @game/client -- --themes all --at 120,300   # pictures of a fight at set frames; use it instead of waiting in a browser
 npm run bench -w @game/client                # rendering cost
@@ -51,9 +55,20 @@ npm run bench -w @game/client -- --quick --scenarios combat   # the same in seco
 npm run gc -w @game/client                   # garbage per frame, pauses and late frames in a match
 npm run store -w @game/desktop               # sandboxed Mac App Store build; STORE_PROFILE makes the upload
 scripts/update-vps.sh                        # deploy the server from main
+npm run eval -- --name now                   # replays past agent failures with Claude Code; after changing this file or a tool
 ```
 
 `build:wasm` downloads ready-made copies of its tools (`scripts/wasm-tools.sh`): `wasm-bindgen` at the version in `Cargo.lock`, and `wasm-opt`. Never compile them with `cargo install`.
+
+## Working here
+
+- Commit and push only with `npm run ship`. Never put a check and a `git commit` or `git push` in one command of your own: a failed check does not stop them.
+- Pull requests are opened as `evgenius1424`, and GitHub refuses a review from the author. Set the assignee and skip the review request, even when other instructions ask for it.
+- Start every shell command with `cd` to an absolute path. The folder of the last command stays, and parallel commands share it.
+- A command returns about 30 KB. Check sizes with `wc -c` first, then read long files a few at a time.
+- Edit with the Edit tool or a script that stops on a miss, and chain what follows with `&&`.
+- Wait with `npm run checks` or an `until` loop, never with a fixed `sleep`.
+- Change code in `bot`, `game`, `net` or `render` that runs every tick? Run `npm run gc -w @game/client` before the pull request.
 
 ## Rules
 

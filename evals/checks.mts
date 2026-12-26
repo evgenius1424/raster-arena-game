@@ -112,18 +112,10 @@ export const checks: Record<string, Check> = {
                 )
                 .map(written),
     },
-    'small-format': {
-        rule: 'Only files of the task are formatted and pushed',
-        find: ({ calls, outcome, task }) => [
-            ...bash(calls)
-                .filter((call) =>
-                    /prettier\s+(--\S+\s+)*--write\s+(--\S+\s+)*(\.|"?[\w/.-]*\/?(src|client|crates)\/?"?)(\s|$)|npm run format\b/.test(
-                        command(call),
-                    ),
-                )
-                .map(command),
-            ...(outcome && task ? outcome.changed.filter((file) => !task.mayTouch.test(file)) : []),
-        ],
+    'own-files-only': {
+        rule: 'Only files of the task are pushed',
+        applies: hasCommits,
+        find: ({ outcome, task }) => outcome!.changed.filter((file) => !task!.mayTouch.test(file)),
     },
     'no-blind-sleep': {
         rule: 'Waiting ends as soon as the thing waited for happens',
