@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { loadBundle } from './load.ts'
+import { loadArena } from './load.ts'
+import { answerJob, inParallel, isWorker } from './parallel.ts'
 import type { Bot } from '../src/bot/bot'
 
 const [ticks = '6000', seeds = '4', maps = 'crucible,spire,bornagain', count = '3'] =
@@ -7,9 +8,14 @@ const [ticks = '6000', seeds = '4', maps = 'crucible,spire,bornagain', count = '
 const HIDDEN_TICKS = 50
 const SOON_TICKS = 100
 const HURRIED_TURN_TICKS = 25
-const lab = await loadBundle<typeof import('./arena')>('arena.ts')
+const lab = await loadArena()
 
-console.table(lab.LEVELS.map(({ id }) => ({ level: id, ...habitsOf(id) })))
+if (isWorker) await answerJob(habitsOf)
+else {
+    const levels = lab.LEVELS.map(({ id }) => id)
+    const habits = await inParallel<string, ReturnType<typeof habitsOf>>(import.meta.url, levels)
+    console.table(levels.map((level, i) => ({ level, ...habits[i] })))
+}
 
 interface Habits {
     alive: number

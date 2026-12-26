@@ -1,10 +1,10 @@
-import { loadBundle } from './load.ts'
+import { loadArena } from './load.ts'
 import { readFileSync } from 'node:fs'
 import type { Bot } from '../src/bot/bot'
 
 const [map = 'crucible', ticks = '3000', a = 'veteran', b = 'veteran', seed = '1'] =
     process.argv.slice(2)
-const lab = await loadBundle<typeof import('./arena')>('arena.ts')
+const lab = await loadArena()
 const mapText = readFileSync(new URL(`../public/maps/${map}.txt`, import.meta.url), 'utf8')
 const arena = lab.createArena({ mapText, seed: Number(seed) })
 const botA = arena.addBot({ level: a })

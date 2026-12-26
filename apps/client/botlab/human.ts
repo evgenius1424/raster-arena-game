@@ -1,4 +1,4 @@
-import { loadBundle } from './load.ts'
+import { loadArena } from './load.ts'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { RecordFrame, RecordStream } from '../src/game/recorder'
@@ -29,7 +29,7 @@ const RATE_FEATURES = [
 const DIST_FEATURES = ['pitchSpeed', 'holdTicks', 'speed'] as const
 
 const [humanPath, map = 'crucible', ticks = '6000', level = 'veteran'] = process.argv.slice(2)
-const lab = await loadBundle<typeof import('./arena')>('arena.ts')
+const lab = await loadArena()
 
 type RateFeature = (typeof RATE_FEATURES)[number]
 type DistFeature = (typeof DIST_FEATURES)[number]
@@ -72,11 +72,6 @@ if (!humanFeatures)
 
 async function botStreams(mapName: string, totalTicks: number, level: string) {
     const text = readFileSync(new URL(`../public/maps/${mapName}.txt`, import.meta.url), 'utf8')
-    lab.registerBakedGraph(
-        JSON.parse(
-            readFileSync(new URL(`../public/maps/${mapName}.nav.json`, import.meta.url), 'utf8'),
-        ),
-    )
     const arena = lab.createArena({ mapText: text, seed: 11 })
     arena.addBot({ level: level })
     arena.addBot({ level: level })

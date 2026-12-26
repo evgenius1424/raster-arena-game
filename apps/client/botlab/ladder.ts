@@ -1,23 +1,38 @@
 import { readFileSync } from 'node:fs'
-import { loadBundle } from './load.ts'
+import { loadArena } from './load.ts'
+import { answerJob, inParallel, isWorker } from './parallel.ts'
 
 const [ticks = '6000', seeds = '6', maps = 'crucible,spire,bornagain'] = process.argv.slice(2)
-const lab = await loadBundle<typeof import('./arena')>('arena.ts')
+const lab = await loadArena()
 const levels = lab.LEVELS.map(({ id }) => id)
 const mapTexts = maps
     .split(',')
     .map((map) => readFileSync(new URL(`../public/maps/${map}.txt`, import.meta.url), 'utf8'))
 
-console.table(levels.map((level) => ({ level, ...against(level, 'veteran') })))
-console.table(
-    levels.slice(1).map((level, i) => ({ level, below: levels[i], ...against(level, levels[i]) })),
-)
+if (isWorker) await answerJob(([level, rival]: Pair) => against(level, rival))
+else await climb()
+
+type Pair = [level: string, rival: string]
 
 interface Total {
     frags: number
     deaths: number
     shots: number
     hits: number
+}
+
+async function climb() {
+    const pairs = [
+        ...levels.map((level): Pair => [level, 'veteran']),
+        ...levels.slice(1).map((level, i): Pair => [level, levels[i]]),
+    ]
+    const scores = await inParallel<Pair, ReturnType<typeof against>>(import.meta.url, pairs)
+    console.table(levels.map((level, i) => ({ level, ...scores[i] })))
+    console.table(
+        levels
+            .slice(1)
+            .map((level, i) => ({ level, below: levels[i], ...scores[levels.length + i] })),
+    )
 }
 
 function against(level: string, rival: string) {
