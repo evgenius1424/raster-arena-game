@@ -1,4 +1,3 @@
-import { FOLKLORE_HARMONY } from './harmony'
 import type { ThemePack } from '../types'
 import { FOLKLORE_SIZES, folkloreCharacter, folkloreSkinColor } from './character'
 import { FOLKLORE_FX, FOLKLORE_TERRAIN, FOLKLORE_UI, FOLKLORE_WEAPON_NAMES } from './fx'
@@ -39,5 +38,4 @@ export const folklore: ThemePack = {
     ui: FOLKLORE_UI,
     sound: FOLKLORE_SOUND,
     room: FOLKLORE_ROOM,
-    harmony: FOLKLORE_HARMONY,
 }

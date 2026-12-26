@@ -1,5 +1,3 @@
-import { cues } from '../../audio/cues'
-import { hit, note, run, score } from '../../audio/score'
 import {
     bell,
     blast,
@@ -9,6 +7,7 @@ import {
     grunt,
     hiss,
     loopVoice,
+    metal,
     rumble,
     thump,
     tone,
@@ -17,6 +16,7 @@ import { layer } from '../../audio/layers'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 
 const C5 = 523,
+    D5 = 587,
     E5 = 659,
     G5 = 784,
     A5 = 880,
@@ -25,9 +25,7 @@ const C5 = 523,
 export const CHRISTMAS_ROOM: RoomStyle = { seconds: 0.6, tone: 0.36, early: 0.5, level: 0.12 }
 
 export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
-    ...cues({ lead: 'box', bell: 'chime', accent: 'sleigh', tick: 'wood' }),
     melee: {
-        ...layer('melee', 'whoosh', 0.36, 0.3),
         voices: [
             hiss(700, 2500, 0.1, 0.55, { attack: 0.022 }),
             thump(160, 0.06, 0.34),
@@ -44,7 +42,7 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     machine: {
-        ...layer('machine', 'christmas/nutcracker', 0.36, 0.3),
+        ...layer('machine', 'bolt', 0.5),
         gain: 1.45,
         voices: [
             thump(142, 0.06, 0.5),
@@ -91,7 +89,6 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     rail: {
-        ...layer('rail', 'christmas/icicle', 1.61, 0.3),
         gain: 1.1,
         voices: [
             crack(2100, 0.04, 0.7),
@@ -107,7 +104,6 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
         limit: 1,
     },
     plasma: {
-        ...layer('plasma', 'christmas/snowball', 0.65, 0.3),
         gain: 1.25,
         voices: [
             thump(190, 0.06, 0.5),
@@ -134,7 +130,6 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
     },
     shaftStop: { gain: 1.35, voices: [hiss(2200, 520, 0.1, 0.34), bell(G5, 0.08, 0.12)] },
     bfg: {
-        ...layer('bfg', 'christmas/star', 1.59, 0.3),
         gain: 1.7,
         voices: [
             boom(66, 0.28, 0.66),
@@ -217,36 +212,63 @@ export const CHRISTMAS_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     gib: { gain: 1.7, voices: [...blast(105, 0.14, 0.42), hiss(2000, 700, 0.18, 0.32)] },
+    respawn: jingle([C5, E5, G5], 0.06),
+    pickupHealth5: { ...jingle([1047, 1319], 0.05), gain: 0.62 },
+    pickupHealth25: jingle([E5, A5], 0.055),
+    pickupHealth50: jingle([C5, E5, G5], 0.055),
+    pickupMega: { ...jingle([C5, G5, E5, C6], 0.07), gain: 1.9 },
+    pickupArmor: knit(330, 1.5),
+    pickupArmorHeavy: knit(247, 2.9),
+    pickupWeapon: {
+        voices: [
+            hiss(1200, 2600, 0.08, 0.3),
+            thump(160, 0.06, 0.26, { delay: 0.05 }),
+            bell(E5, 0.1, 0.16, { delay: 0.06 }),
+            bell(G5, 0.12, 0.13, { delay: 0.11 }),
+        ],
+    },
+    pickupBoost: { ...jingle([G5, A5, C6, 1319], 0.06), gain: 2.1 },
     boostHum: {
         ...bed(1.5, rumble(460, 460, 0, 0.2), tone(196, 0, 0.06, { tremolo: [4, 0.4] })),
         gain: 1.4,
     },
-    matchStart: score(
-        0.52,
-        ...run('box', [76, 76, 76], 0.2, { fixed: true }),
-        hit('sleigh', 0.4),
-        hit('sleigh', 0.4, 0.2),
-        hit('sleigh', 0.4, 0.4),
-    ),
-    matchEnd: score(
-        0.47,
-        ...[76, 79, 72, 74, 76].map((pitch, i) =>
-            note('box', pitch, 0.6, { fixed: true, delay: [0, 0.2, 0.4, 0.7, 0.8][i] }),
-        ),
-        hit('sleigh', 0.4),
-        hit('sleigh', 0.4, 0.4),
-        hit('sleigh', 0.4, 0.8),
-        note('chime', 84, 0.4, { delay: 0.8 }),
-    ),
-    teleportHum: { ...bed(1.7, rumble(480, 480, 0, 0.32)), ...layer('teleportHum', 'portal', 0.3) },
-    jumpPad: { gain: 1.4, voices: [thump(148, 0.14, 0.42), tone(247, 0.14, 0.24, { to: E5 })] },
-    lavaLoop: {
-        ...bed(2.4, rumble(700, 700, 0, 0.38), crack(1040, 0, 0.12)),
-        ...layer('lavaLoop', 'lava', 1),
+    boostFire: { voices: [thump(190, 0.08, 0.3), bell(E5, 0.08, 0.15)] },
+    boostWarn: jingle([A5, E5], 0.09),
+    boostEnd: { ...jingle([G5, E5, C5], 0.08), gain: 1.3 },
+    itemRespawn: jingle([C5, G5], 0.06),
+    itemRespawnBig: { ...jingle([C5, E5, G5], 0.07), gain: 1.5 },
+    hit: {
+        voices: [tone(G5, 0.053, 0.27), tone(1175, 0.043, 0.1, { delay: 0.014 })],
+        vary: 0.01,
+        limit: 3,
     },
+    kill: {
+        voices: [
+            bell(C6, 0.2, 0.22),
+            bell(1319, 0.26, 0.2, { delay: 0.07 }),
+            ...shaker(0, 0.1),
+            ...shaker(0.07, 0.1),
+        ],
+        vary: 0,
+        limit: 2,
+    },
+    matchStart: { ...carol([E5, E5, E5], [0, 0.17, 0.34]), gain: 1.3 },
+    countdownTick: { ...jingle([D5], 0), gain: 1.4 },
+    fight: { ...jingle([G5, C6], 0.09), gain: 1.6 },
+    clockWarn: jingle([C6, G5], 0.1),
+    readyUp: jingle([C5, G5], 0.07),
+    leadTaken: { ...jingle([C5, E5, G5, C6], 0.07), gain: 1.1 },
+    leadLost: jingle([G5, E5, D5], 0.09),
+    matchEnd: carol([E5, G5, C5, D5, E5], [0, 0.17, 0.34, 0.595, 0.68]),
+    teleportIn: jingle([392, D5, G5], 0.05),
+    teleportOut: jingle([G5, D5, 392], 0.05),
+    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
+    jumpPad: { gain: 1.4, voices: [thump(148, 0.14, 0.42), tone(247, 0.14, 0.24, { to: E5 })] },
+    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.38), crack(1040, 0, 0.12)),
     lavaSizzle: { voices: [hiss(2460, 710, 0.18, 0.36)] },
     splashIn: { voices: [thump(104, 0.11, 0.34), hiss(2800, 640, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1540, 2700, 0.16, 0.34)] },
+    uiTick: { voices: [bell(A5, 0.03, 0.2)], vary: 0, limit: 2 },
 }
 
 function bed(seconds: number, ...voices: Voice[]): SoundPreset {
@@ -257,10 +279,47 @@ function pain(pitch: number, duration: number, level: number): SoundPreset {
     return { voices: [...grunt(pitch, 640, duration, level), thump(pitch, 0.07, level)], limit: 2 }
 }
 
+function jingle(pitches: number[], gap: number): SoundPreset {
+    return {
+        voices: [...chimes(pitches, gap, 0.15, 0.24), ...shaker(0, 0.07)],
+        vary: 0,
+    }
+}
+
+function carol(pitches: number[], starts: number[]): SoundPreset {
+    return {
+        voices: pitches.flatMap((pitch, i) => [
+            bell(pitch, 0.26, 0.24, { delay: starts[i] }),
+            tone(pitch / 2, 0.16, 0.12, { delay: starts[i] }),
+            ...shaker(starts[i]!, 0.09),
+        ]),
+        vary: 0,
+    }
+}
+
+function shaker(delay: number, volume: number): Voice[] {
+    return [
+        crack(3400, 0.03, volume, { bq: 3, delay }),
+        crack(4300, 0.04, volume * 0.6, { bq: 4, delay: delay + 0.012 }),
+    ]
+}
+
 function sparkle(delay: number, volume: number): Voice[] {
     return [
         crack(2600, 0.05, volume, { bq: 3, delay }),
         crack(3300, 0.06, volume, { bq: 3, delay: delay + 0.055 }),
         crack(2100, 0.07, volume * 0.8, { bq: 3, delay: delay + 0.12 }),
     ]
+}
+
+function knit(pitch: number, gain: number): SoundPreset {
+    return {
+        gain,
+        voices: [
+            crack(620, 0.08, 0.3, { attack: 0.012 }),
+            thump(150, 0.07, 0.28),
+            metal(pitch, 0.08, 0.12, { delay: 0.05 }),
+            bell(pitch * 2, 0.13, 0.16, { delay: 0.06 }),
+        ],
+    }
 }

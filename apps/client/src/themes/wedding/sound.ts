@@ -24,7 +24,6 @@ export const WEDDING_ROOM: RoomStyle = { seconds: 0.5, tone: 0.5, early: 0.4, le
 
 export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     melee: {
-        ...layer('melee', 'whoosh', 0.36, 0.3),
         gain: 1.6,
         voices: [
             hiss(900, 3200, 0.14, 0.5, { attack: 0.03 }),
@@ -277,15 +276,12 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     ),
     teleportIn: score(0.5, ...run('piano', [62, 67, 71, 76, 81], 0.035)),
     teleportOut: score(0.5, ...run('piano', [81, 76, 71, 67, 62], 0.035)),
-    teleportHum: { ...bed(1.7, rumble(480, 480, 0, 0.32)), ...layer('teleportHum', 'portal', 0.3) },
+    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
     jumpPad: {
         gain: 1.4,
         voices: [thump(130, 0.14, 0.46), tone(180, 0.18, 0.24, { to: 560, vibrato: [22, 0.05] })],
     },
-    lavaLoop: {
-        ...bed(2.4, rumble(700, 700, 0, 0.4), crack(1000, 0, 0.12)),
-        ...layer('lavaLoop', 'lava', 1),
-    },
+    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.4), crack(1000, 0, 0.12)),
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },

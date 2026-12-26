@@ -1,4 +1,3 @@
-import { FOUNDRY_HARMONY } from './harmony'
 import type { ThemePack } from '../types'
 import { bakeFoundryMap, foundryBackground } from './map'
 import { FOUNDRY_SIZES, foundryCharacter, foundrySkinColor } from './character'
@@ -38,5 +37,4 @@ export const foundry: ThemePack = {
     ui: FOUNDRY_UI,
     sound: FOUNDRY_SOUND,
     room: FOUNDRY_ROOM,
-    harmony: FOUNDRY_HARMONY,
 }

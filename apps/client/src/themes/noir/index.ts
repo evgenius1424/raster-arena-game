@@ -1,8 +1,7 @@
-import { NOIR_ROOM, NOIR_SOUND } from './sound'
+import { NOIR_SOUND, NOIR_ROOM } from './sound'
 import { noirWeapon } from './weapons'
 import { noirItem } from './items'
 import { noirProjectile } from './projectiles'
-import { NOIR_HARMONY } from './harmony'
 import type { ThemePack } from '../types'
 import { noirCharacter, noirSkinColor, NOIR_SIZES } from './character'
 import { NOIR_FX, NOIR_TERRAIN, NOIR_UI, NOIR_WEAPON_NAMES } from './fx'
@@ -16,7 +15,6 @@ export const noir: ThemePack = {
     boostName: 'HARD-BOILED',
     sound: NOIR_SOUND,
     room: NOIR_ROOM,
-    harmony: NOIR_HARMONY,
     id: 'noir',
     name: 'Rain Noir',
     weather: {

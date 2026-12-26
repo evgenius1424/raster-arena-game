@@ -23,7 +23,6 @@ export const CORAL_ROOM: RoomStyle = { seconds: 1.1, tone: 0.34, early: 0.45, le
 
 export const CORAL_SOUND: Record<SoundId, SoundPreset> = {
     melee: {
-        ...layer('melee', 'whoosh', 0.36, 0.3),
         gain: 1.6,
         voices: [
             hiss(600, 2400, 0.15, 0.55, { attack: 0.03 }),
@@ -257,16 +256,13 @@ export const CORAL_SOUND: Record<SoundId, SoundPreset> = {
     ),
     teleportIn: score(0.75, hit('kelp', 0.6), ...harp([62, 69, 74, 81], 0.035)),
     teleportOut: score(0.75, hit('kelp', 0.6), ...harp([81, 74, 69, 62], 0.035)),
-    teleportHum: { ...bed(1.7, rumble(480, 480, 0, 0.32)), ...layer('teleportHum', 'portal', 0.3) },
+    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
     jumpPad: {
         ...layer('jumpPad', 'coral/lunge', 0.3),
         gain: 1.4,
         voices: [thump(130, 0.14, 0.46), hiss(500, 3000, 0.2, 0.36, { attack: 0.02 })],
     },
-    lavaLoop: {
-        ...bed(2.4, rumble(700, 700, 0, 0.4), crack(900, 0, 0.12, { tremolo: [5, 0.6] })),
-        ...layer('lavaLoop', 'lava', 1),
-    },
+    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.4), crack(900, 0, 0.12, { tremolo: [5, 0.6] })),
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },

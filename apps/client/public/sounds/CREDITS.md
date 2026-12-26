@@ -1,8 +1,7 @@
 # Raster Arena sound layers
 
-The WAVs in this folder are original edits of Kenney's CC0 game effects. They are
-trimmed, pitch-shifted, layered, filtered and faded at 24 kHz. The blast, debris and quake banks also
-hold real fireworks and thunder, listed under Theme weapons and instruments. No runtime
+These 36 mono WAVs are original edits of Kenney's CC0 game effects. They are
+trimmed, pitch-shifted, layered, filtered and faded at 24 kHz. No runtime
 requests to the source repositories are needed.
 
 | Source and pinned mirror                                                                                                   | Source effects                                                 | Banks                                                       |
@@ -31,7 +30,7 @@ brass notes, and the sneaker squeak is a rubbed bass drum played fast.
 
 | Source                                                                                 | Sounds                                                    | Licence                                                       |
 | -------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------- |
-| [Speech Commands](https://arxiv.org/abs/1804.03209) by Pete Warden, Google             | cheer, roar and groan                                     | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)     |
+| [Speech Commands](https://arxiv.org/abs/1804.03209) by Pete Warden, Google             | crowd cheer, roar and groan                               | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)     |
 | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios | organ, airhorn, buzzer                                    | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [Versilian Community Sample Library](https://github.com/sgossner/VCSL)                 | whistle, claps, ball, pop, rustle, shutter, squeak, swish | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 
@@ -44,17 +43,3 @@ different speeds.
 | ------------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------- |
 | [SFX Kit](https://www.npmjs.com/package/sfx-brain-kit) by Wyzowl                                 | everything else | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus P. Brosowsky | harp            | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)     |
-
-## Theme weapons and instruments
-
-Each theme folder holds weapons and single notes as WAVs at 24 kHz.
-They are mixes of these recordings, tuned, filtered and put in one room.
-
-| Source                                                                                                                         | Sounds                                                                                                                  | Licence                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [Versilian Community Sample Library](https://github.com/sgossner/VCSL)                                                         | harps, chimes, bells, vibraphone, saxophone, Dan Tranh, recorder, ocarina, psaltery, strumstick, FM piano, anvil, gongs | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)      |
-| [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios                                         | strings, contrabass, large drum                                                                                         | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)      |
-| [SFX Kit](https://www.npmjs.com/package/sfx-brain-kit) by Wyzowl                                                               | whooshes, booms, clicks, shimmers                                                                                       | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)      |
-| [Freesound](https://freesound.org) recordings below, as five-second clips from [ESC-50](https://github.com/karolpiczak/ESC-50) | fire, thunder, glass, fireworks                                                                                         | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) each |
-
-Freesound recordings: [117615](https://freesound.org/s/117615/) by soundmary, [117616](https://freesound.org/s/117616/) by soundmary, [145774](https://freesound.org/s/145774/) by sagetyrtle, [156993](https://freesound.org/s/156993/) by chrscrwfrd18, [156999](https://freesound.org/s/156999/) by chrscrwfrd18, [189212](https://freesound.org/s/189212/) by Vurca, [203371](https://freesound.org/s/203371/) by C_Rogers, [203373](https://freesound.org/s/203373/) by C_Rogers, [203374](https://freesound.org/s/203374/) by C_Rogers.

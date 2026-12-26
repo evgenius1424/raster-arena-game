@@ -9,34 +9,15 @@ import { FORTISSIMO_HARMONY as HARMONY } from '../themes/fortissimo/harmony'
 import { FORTISSIMO_SOUND } from '../themes/fortissimo/sound'
 import { WEDDING_HARMONY } from '../themes/wedding/harmony'
 import { WEDDING_SOUND } from '../themes/wedding/sound'
-import { CHRISTMAS_HARMONY } from '../themes/christmas/harmony'
-import { CHRISTMAS_SOUND } from '../themes/christmas/sound'
-import { FOLKLORE_HARMONY } from '../themes/folklore/harmony'
-import { FOLKLORE_SOUND } from '../themes/folklore/sound'
-import { FOUNDRY_HARMONY } from '../themes/foundry/harmony'
-import { FOUNDRY_SOUND } from '../themes/foundry/sound'
-import { NOIR_HARMONY } from '../themes/noir/harmony'
-import { NOIR_SOUND } from '../themes/noir/sound'
-import { SAKURA_HARMONY } from '../themes/sakura/harmony'
-import { SAKURA_SOUND } from '../themes/sakura/sound'
-import { WIZARD_HARMONY } from '../themes/wizard/harmony'
-import { WIZARD_SOUND } from '../themes/wizard/sound'
 import { chordAt, harmonySeconds, mixScore, pitchScore, transposition } from './harmony'
 
 const RATE = 24000
-const THEMES = [
+const SCORES = [
     { harmony: HARMONY, sound: FORTISSIMO_SOUND },
     { harmony: WEDDING_HARMONY, sound: WEDDING_SOUND },
     { harmony: BUZZER_HARMONY, sound: BUZZER_SOUND },
     { harmony: CORAL_HARMONY, sound: CORAL_SOUND },
-    { harmony: CHRISTMAS_HARMONY, sound: CHRISTMAS_SOUND },
-    { harmony: FOLKLORE_HARMONY, sound: FOLKLORE_SOUND },
-    { harmony: FOUNDRY_HARMONY, sound: FOUNDRY_SOUND },
-    { harmony: NOIR_HARMONY, sound: NOIR_SOUND },
-    { harmony: SAKURA_HARMONY, sound: SAKURA_SOUND },
-    { harmony: WIZARD_HARMONY, sound: WIZARD_SOUND },
-]
-const SCORES = THEMES.flatMap(({ harmony, sound }) =>
+].flatMap(({ harmony, sound }) =>
     Object.entries(sound).flatMap(([id, { score, loop }]) =>
         score ? [{ id, harmony, score, loop }] : [],
     ),
@@ -73,7 +54,7 @@ test('a tuned loop moves to the nearest chord tone', () => {
 
 test('scores wait for their recordings, then mix without clipping', () => {
     const recordings = new Map(
-        THEMES.flatMap(({ harmony: { instruments } }) =>
+        [HARMONY, WEDDING_HARMONY, BUZZER_HARMONY, CORAL_HARMONY].flatMap(({ instruments }) =>
             Object.values(instruments).flatMap((notes) =>
                 notes.map(([, path]) => [path, readWav(path)] as const),
             ),

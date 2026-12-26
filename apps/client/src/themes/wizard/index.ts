@@ -1,4 +1,3 @@
-import { WIZARD_HARMONY } from './harmony'
 import type { ThemePack } from '../types'
 import { bakeWizardMap, wizardBackground } from './map'
 import { WIZARD_SIZES, wizardCharacter, wizardSkinColor } from './character'
@@ -40,5 +39,4 @@ export const wizard: ThemePack = {
     ui: WIZARD_UI,
     sound: WIZARD_SOUND,
     room: WIZARD_ROOM,
-    harmony: WIZARD_HARMONY,
 }

@@ -1,5 +1,3 @@
-import { cues } from '../../audio/cues'
-import { hit, note, run, score } from '../../audio/score'
 import {
     bell,
     blast,
@@ -20,17 +18,22 @@ const LOOP_FADE = 0.02
 
 const D4 = 294,
     E4 = 330,
+    G4 = 392,
     A4 = 440,
+    B4 = 494,
     D5 = 587,
+    EB5 = 622,
     E5 = 659,
-    A5 = 880
+    G5 = 784,
+    A5 = 880,
+    BB5 = 932,
+    B5 = 988,
+    D6 = 1175
 
 export const SAKURA_ROOM: RoomStyle = { seconds: 0.7, tone: 0.42, early: 0.45, level: 0.12 }
 
 export const SAKURA_SOUND: Record<SoundId, SoundPreset> = {
-    ...cues({ lead: 'koto', bell: 'chime', accent: 'taiko', tick: 'clave' }),
     melee: {
-        ...layer('melee', 'sakura/katana', 0.45, 0.3),
         voices: [
             hiss(900, 4200, 0.11, 0.5, { attack: 0.02 }),
             metal(1480, 0.13, 0.08, { delay: 0.02 }),
@@ -88,7 +91,6 @@ export const SAKURA_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     rail: {
-        ...layer('rail', 'sakura/yumi', 1.57, 0.3),
         gain: 1.15,
         voices: [
             thump(128, 0.15, 0.64),
@@ -104,12 +106,10 @@ export const SAKURA_SOUND: Record<SoundId, SoundPreset> = {
         limit: 1,
     },
     plasma: {
-        ...layer('plasma', 'sakura/shuriken', 0.63, 0.3),
         gain: 1.3,
         voices: [hiss(2600, 900, 0.07, 0.44), metal(1320, 0.07, 0.13), thump(210, 0.05, 0.42)],
     },
     shaftStart: {
-        ...layer('shaftStart', 'sakura/foxfire', 0.35, 0.3),
         voices: [
             hiss(700, 2600, 0.12, 0.42, { attack: 0.01 }),
             bell(A5, 0.12, 0.12),
@@ -128,7 +128,6 @@ export const SAKURA_SOUND: Record<SoundId, SoundPreset> = {
     },
     shaftStop: { gain: 1.35, voices: [hiss(2000, 420, 0.13, 0.36), bell(D5, 0.1, 0.1)] },
     bfg: {
-        ...layer('bfg', 'sakura/dragon', 1.53, 0.3),
         gain: 1.7,
         voices: [
             boom(62, 0.3, 0.7),
@@ -223,37 +222,91 @@ export const SAKURA_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     gib: { gain: 1.7, voices: [...blast(105, 0.14, 0.42), hiss(2000, 700, 0.18, 0.32)] },
+    respawn: { ...koto([D4, A4, D5], 0.06), gain: 1.2 },
+    pickupHealth5: { ...koto([A5, D6], 0.05), gain: 0.72 },
+    pickupHealth25: koto([E5, A5], 0.055),
+    pickupHealth50: koto([D5, E5, A5], 0.055),
+    pickupMega: { ...koto([D5, A4, E5, A5], 0.07), gain: 1.8 },
+    pickupArmor: lacing(330, 1.5),
+    pickupArmorHeavy: lacing(247, 2.7),
+    pickupWeapon: {
+        voices: [
+            hiss(1400, 4200, 0.1, 0.32, { attack: 0.02 }),
+            metal(1400, 0.15, 0.13, { delay: 0.05 }),
+            pluck(A4, 0.16, 0.22, { delay: 0.07 }),
+        ],
+    },
+    pickupBoost: { ...koto([D5, E5, G5, A5, D6], 0.055), gain: 1.9 },
     boostHum: {
         ...bed(1.5, rumble(460, 460, 0, 0.2), tone(220, 0, 0.06, { tremolo: [4, 0.4] })),
         gain: 1.4,
     },
-    matchStart: score(
-        1.01,
-        hit('taiko', 0.7),
-        hit('taiko', 0.55, 0.24),
-        hit('taiko', 0.8, 0.48),
-        note('flute', 69, 0.5, { delay: 0.5 }),
-    ),
-    fight: score(
-        1.32,
-        hit('taiko', 0.9),
-        hit('clave', 0.4),
-        ...[62, 69, 74].map((pitch) => note('koto', pitch, 0.4)),
-        note('chime', 81, 0.3),
-    ),
-    leadLost: score(0.63, ...run('koto', [82, 81, 75, 74], 0.1, { fixed: true })),
-    teleportHum: { ...bed(1.7, rumble(480, 480, 0, 0.32)), ...layer('teleportHum', 'portal', 0.3) },
+    boostFire: { voices: [drum(110, 0.12, 0.34), pluck(A4, 0.1, 0.2)] },
+    boostWarn: koto([A5, E5], 0.09),
+    boostEnd: { ...koto([A5, E5, D5], 0.08), gain: 1.3 },
+    itemRespawn: koto([D5, A5], 0.06),
+    itemRespawnBig: { ...koto([D5, G5, A5], 0.07), gain: 1.4 },
+    hit: {
+        voices: [tone(G5, 0.053, 0.27), tone(1175, 0.043, 0.1, { delay: 0.014 })],
+        vary: 0.01,
+        limit: 3,
+    },
+    kill: {
+        voices: [
+            drum(98, 0.16, 0.3),
+            wood(1050, 0.06, 0.24),
+            pluck(D5, 0.24, 0.24, { delay: 0.03 }),
+            pluck(A5, 0.28, 0.22, { delay: 0.09 }),
+        ],
+        vary: 0,
+        limit: 2,
+    },
+    matchStart: {
+        voices: [
+            drum(82, 0.34, 0.56),
+            drum(82, 0.3, 0.44, { delay: 0.24 }),
+            drum(98, 0.4, 0.6, { delay: 0.48 }),
+            ...flute(A4, 0.42, 0.13, 0.5),
+        ],
+        vary: 0,
+        gain: 0.62,
+    },
+    countdownTick: { voices: [wood(980, 0.07, 0.42), wood(1310, 0.05, 0.2)], vary: 0, gain: 0.9 },
+    fight: {
+        voices: [
+            drum(76, 0.44, 0.66),
+            wood(980, 0.07, 0.34),
+            pluck(D5, 0.36, 0.2, { delay: 0.02 }),
+            pluck(A5, 0.34, 0.16, { delay: 0.05 }),
+        ],
+        vary: 0,
+        gain: 0.62,
+    },
+    clockWarn: { voices: [wood(980, 0.06, 0.4), wood(980, 0.06, 0.4, { delay: 0.13 })], vary: 0 },
+    readyUp: koto([D5, A5], 0.07),
+    leadTaken: { ...koto([D5, G5, A5, D6], 0.07), gain: 1.1 },
+    leadLost: koto([BB5, A5, EB5, D5], 0.09),
+    matchEnd: {
+        voices: [
+            ...plucks([D4, A4, B4, D5, E5, A5, B5], 0.085, 0.4, 0.2),
+            drum(74, 0.5, 0.5, { delay: 0.6 }),
+            ...flute(A5, 0.5, 0.11, 0.6),
+        ],
+        vary: 0,
+        gain: 0.75,
+    },
+    teleportIn: koto([D4, G4, A4, D5], 0.04),
+    teleportOut: koto([D5, A4, G4, D4], 0.04),
+    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
     jumpPad: {
         gain: 1.4,
         voices: [drum(132, 0.16, 0.46), tone(E4 / 2, 0.14, 0.24, { to: E5 })],
     },
-    lavaLoop: {
-        ...bed(2.4, rumble(700, 700, 0, 0.4), crack(900, 0, 0.1)),
-        ...layer('lavaLoop', 'lava', 1),
-    },
+    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.4), crack(900, 0, 0.1)),
     lavaSizzle: { voices: [hiss(2460, 710, 0.18, 0.36)] },
     splashIn: { voices: [thump(104, 0.11, 0.34), hiss(2800, 640, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1540, 2700, 0.16, 0.34)] },
+    uiTick: { voices: [wood(1240, 0.03, 0.3)], vary: 0, limit: 2 },
 }
 
 function pluck(freq: number, release: number, volume: number, extra: Partial<Voice> = {}): Voice {
@@ -267,6 +320,17 @@ function pluck(freq: number, release: number, volume: number, extra: Partial<Voi
         volume,
         ...extra,
     }
+}
+
+function plucks(pitches: number[], gap: number, release: number, volume: number) {
+    return pitches.flatMap((pitch, i) => [
+        pluck(pitch, release, volume, { delay: i * gap }),
+        crack(2600, 0.012, volume * 0.3, { delay: i * gap }),
+    ])
+}
+
+function koto(pitches: number[], gap: number): SoundPreset {
+    return { voices: plucks(pitches, gap, 0.2, 0.27), vary: 0 }
 }
 
 function drum(freq: number, release: number, volume: number, extra: Partial<Voice> = {}): Voice {
@@ -293,10 +357,30 @@ function wood(freq: number, release: number, volume: number, extra: Partial<Voic
     }
 }
 
+function flute(freq: number, seconds: number, volume: number, delay: number): Voice[] {
+    return [
+        tone(freq, seconds, volume, { attack: 0.07, vibrato: [5, 0.012], delay }),
+        tone(freq * 2, seconds * 0.8, volume * 0.25, { attack: 0.08, delay }),
+        crack(freq * 2, seconds * 0.7, volume * 0.5, { bq: 5, attack: 0.05, delay }),
+    ]
+}
+
 function bed(seconds: number, ...voices: Voice[]): SoundPreset {
     return { loop: true, voices: voices.map((v) => loopVoice(v, seconds + LOOP_FADE)) }
 }
 
 function pain(pitch: number, duration: number, level: number): SoundPreset {
     return { voices: [...grunt(pitch, 640, duration, level), thump(pitch, 0.07, level)], limit: 2 }
+}
+
+function lacing(pitch: number, gain: number): SoundPreset {
+    return {
+        gain,
+        voices: [
+            wood(pitch, 0.06, 0.3),
+            wood(pitch * 1.25, 0.05, 0.24, { delay: 0.045 }),
+            metal(pitch * 3, 0.1, 0.09, { delay: 0.06 }),
+            pluck(pitch * 2, 0.16, 0.2, { delay: 0.07 }),
+        ],
+    }
 }

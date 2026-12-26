@@ -1,10 +1,10 @@
-import { cues } from '../../audio/cues'
-import { hit, note, score } from '../../audio/score'
 import { layer } from '../../audio/layers'
 import {
+    arpeggio,
     bell,
     blast,
     boom,
+    chimes,
     crack,
     grunt,
     hiss,
@@ -18,9 +18,7 @@ import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 
 export const NOIR_ROOM: RoomStyle = { seconds: 0.48, tone: 0.44, early: 0.68, level: 0.145 }
 export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
-    ...cues({ lead: 'vibes', bell: 'vibes', accent: 'brush', tick: 'wood' }),
     melee: {
-        ...layer('melee', 'whoosh', 0.36, 0.3),
         voices: [
             hiss(650, 2250, 0.105, 0.56, { attack: 0.025 }),
             thump(145, 0.06, 0.33),
@@ -33,7 +31,7 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
         voices: [thump(103, 0.09, 0.63), crack(850, 0.04, 0.48), metal(483, 0.07, 0.16)],
     },
     machine: {
-        ...layer('machine', 'noir/typewriter', 0.57, 0.3),
+        ...layer('machine', 'bolt', 0.56),
         gain: 1.3,
         voices: [
             thump(128, 0.065, 0.49),
@@ -80,7 +78,6 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     rail: {
-        ...layer('rail', 'noir/longshot', 0.36, 0.3),
         voices: [
             crack(1860, 0.048, 0.8),
             thump(116, 0.17, 0.68),
@@ -94,7 +91,6 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
         limit: 1,
     },
     plasma: {
-        ...layer('plasma', 'noir/flash', 0.88, 0.3),
         voices: [
             crack(2210, 0.019, 0.54),
             bell(966, 0.064, 0.175),
@@ -103,7 +99,6 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     shaftStart: {
-        ...layer('shaftStart', 'noir/wire', 0.64, 0.3),
         voices: [
             crack(1870, 0.04, 0.53),
             tone(182, 0.085, 0.31, { to: 422 }),
@@ -118,7 +113,6 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
     ),
     shaftStop: { voices: [hiss(1980, 460, 0.1, 0.38), tone(358, 0.074, 0.25, { to: 92 })] },
     bfg: {
-        ...layer('bfg', 'noir/blackout', 1.45, 0.3),
         voices: [
             boom(64, 0.27, 0.68),
             thump(83, 0.18, 0.46, { delay: 0.062 }),
@@ -173,43 +167,57 @@ export const NOIR_SOUND: Record<SoundId, SoundPreset> = {
         voices: [...grunt(118, 552, 0.32, 0.49), boom(82, 0.19, 0.4), crack(750, 0.17, 0.29)],
     },
     gib: { voices: [...blast(105, 0.14, 0.42), crack(890, 0.13, 0.3)] },
-    boostHum: bed(1.5, rumble(450, 450, 0, 0.24), tone(147, 0, 0.06, { tremolo: [3, 0.4] })),
-    matchStart: score(
-        0.62,
-        note('bass', 38, 0.7),
-        note('bass', 45, 0.6, { delay: 0.24 }),
-        hit('brush', 0.4, 0.24),
-        note('sax', 65, 0.6, { delay: 0.48 }),
-        ...[69, 76].map((pitch) => note('vibes', pitch, 0.4, { delay: 0.48 })),
-    ),
-    leadTaken: score(
-        0.8,
-        note('sax', 65, 0.5, { seconds: 0.22 }),
-        note('sax', 69, 0.7, { delay: 0.16, seconds: 0.8 }),
-        hit('brush', 0.4),
-    ),
-    leadLost: score(
-        0.74,
-        note('sax', 65, 0.5, { seconds: 0.25 }),
-        note('sax', 60, 0.6, { delay: 0.18, seconds: 0.8 }),
-    ),
-    matchEnd: score(
-        0.7,
-        ...[62, 65, 69, 72].map((pitch, i) =>
-            note('sax', pitch, 0.5, { delay: i * 0.16, seconds: i < 3 ? 0.22 : 1 }),
-        ),
-        note('bass', 38, 0.6, { delay: 0.48 }),
-        ...[69, 76, 81].map((pitch) => note('vibes', pitch, 0.35, { delay: 0.5 })),
-    ),
-    teleportHum: { ...bed(1.7, rumble(480, 480, 0, 0.32)), ...layer('teleportHum', 'portal', 0.3) },
-    jumpPad: { voices: [thump(144, 0.15, 0.43), tone(221, 0.14, 0.24, { to: 587 })] },
-    lavaLoop: {
-        ...bed(2.4, rumble(700, 700, 0, 0.38), crack(1040, 0, 0.12)),
-        ...layer('lavaLoop', 'lava', 1),
+    respawn: notes(294, 440, 587),
+    pickupHealth5: { ...notes(988, 1318), gain: 0.72 },
+    pickupHealth25: notes(659, 880),
+    pickupHealth50: notes(523, 659, 784),
+    pickupMega: { ...notes(392, 523, 659, 1046), gain: 1.24 },
+    pickupArmor: { ...clasp(392), gain: 1.3 },
+    pickupArmorHeavy: { ...clasp(262), gain: 2.7 },
+    pickupWeapon: {
+        voices: [
+            crack(1120, 0.054, 0.36),
+            metal(406, 0.095, 0.23, { delay: 0.048 }),
+            thump(154, 0.064, 0.21),
+        ],
     },
+    pickupBoost: {
+        gain: 2.2,
+        voices: [...chimes([440, 554, 659, 880], 0.054, 0.19, 0.22), metal(328, 0.05, 0.16)],
+    },
+    boostHum: bed(1.5, rumble(450, 450, 0, 0.24), tone(147, 0, 0.06, { tremolo: [3, 0.4] })),
+    boostFire: { voices: [thump(184, 0.082, 0.31), bell(659, 0.076, 0.14)] },
+    boostWarn: notes(880, 659),
+    boostEnd: notes(659, 440, 330),
+    itemRespawn: notes(440, 554),
+    itemRespawnBig: notes(440, 554, 740),
+    hit: {
+        voices: [tone(735, 0.053, 0.26), tone(1102, 0.043, 0.1, { delay: 0.014 })],
+        vary: 0.01,
+        limit: 3,
+    },
+    kill: {
+        voices: [bell(880, 0.21, 0.23), bell(1318, 0.29, 0.22, { delay: 0.062 })],
+        vary: 0,
+        limit: 2,
+    },
+    matchStart: notes(294, 370, 440, 587),
+    leadTaken: notes(440, 659, 880),
+    leadLost: notes(587, 440, 294),
+    matchEnd: notes(784, 659, 523, 392),
+    countdownTick: notes(587),
+    fight: notes(392, 784),
+    clockWarn: notes(988, 740),
+    readyUp: notes(523, 784),
+    teleportIn: notes(330, 494, 659),
+    teleportOut: notes(659, 494, 330),
+    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
+    jumpPad: { voices: [thump(144, 0.15, 0.43), tone(221, 0.14, 0.24, { to: 587 })] },
+    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.38), crack(1040, 0, 0.12)),
     lavaSizzle: { voices: [hiss(2460, 710, 0.18, 0.36)] },
     splashIn: { voices: [thump(104, 0.11, 0.34), hiss(2800, 640, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1540, 2700, 0.16, 0.34)] },
+    uiTick: { voices: [tone(892, 0.029, 0.21)], vary: 0, limit: 2 },
 }
 
 function bed(seconds: number, ...voices: Voice[]): SoundPreset {
@@ -218,4 +226,18 @@ function bed(seconds: number, ...voices: Voice[]): SoundPreset {
 
 function pain(pitch: number, duration: number, level: number): SoundPreset {
     return { voices: [...grunt(pitch, 590, duration, level), thump(pitch, 0.07, level)], limit: 2 }
+}
+
+function notes(...pitch: number[]): SoundPreset {
+    return { voices: arpeggio(pitch, 0.054, 0.13, 0.26), vary: 0 }
+}
+
+function clasp(pitch: number): SoundPreset {
+    return {
+        voices: [
+            metal(pitch, 0.11, 0.24),
+            crack(1040, 0.052, 0.25),
+            bell(pitch * 1.5, 0.14, 0.19, { delay: 0.05 }),
+        ],
+    }
 }

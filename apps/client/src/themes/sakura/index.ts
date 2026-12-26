@@ -1,4 +1,3 @@
-import { SAKURA_HARMONY } from './harmony'
 import type { ThemePack } from '../types'
 import { SAKURA_SIZES, deathPowder, sakuraCharacter, sakuraSkinColor } from './character'
 import { SAKURA_FX, SAKURA_TERRAIN, SAKURA_UI, SAKURA_WEAPON_NAMES } from './fx'
@@ -39,5 +38,4 @@ export const sakura: ThemePack = {
     ui: SAKURA_UI,
     sound: SAKURA_SOUND,
     room: SAKURA_ROOM,
-    harmony: SAKURA_HARMONY,
 }

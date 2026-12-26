@@ -177,7 +177,6 @@ export interface SoundPreset {
     loop?: boolean
     samples?: string[]
     sampleGain?: number
-    dry?: number
     score?: ScoreNote[]
     tuned?: number
 }

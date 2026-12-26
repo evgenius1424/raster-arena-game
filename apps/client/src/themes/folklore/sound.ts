@@ -1,4 +1,3 @@
-import { cues } from '../../audio/cues'
 import {
     bell,
     blast,
@@ -22,18 +21,22 @@ import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 const LOOP_FADE = 0.02
 
 const D4 = 294,
+    F4 = 349,
+    G4 = 392,
     A4 = 440,
+    C5 = 523,
     D5 = 587,
+    E5 = 659,
     F5 = 698,
+    G5 = 784,
     A5 = 880,
+    BB5 = 932,
     D6 = 1175
 
 export const FOLKLORE_ROOM: RoomStyle = { seconds: 0.6, tone: 0.5, early: 0.5, level: 0.12 }
 
 export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
-    ...cues({ lead: 'gusli', bell: 'chime', accent: 'drum', tick: 'wood' }),
     melee: {
-        ...layer('melee', 'whoosh', 0.36, 0.3),
         voices: [
             hiss(700, 2800, 0.13, 0.52, { attack: 0.025 }),
             thump(140, 0.07, 0.36),
@@ -50,7 +53,7 @@ export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     machine: {
-        ...layer('machine', 'folklore/rattle', 0.36, 0.3),
+        ...layer('machine', 'bolt', 0.34),
         gain: 1.45,
         voices: [
             thump(158, 0.05, 0.42),
@@ -96,7 +99,6 @@ export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     rail: {
-        ...layer('rail', 'folklore/needle', 1.04, 0.3),
         gain: 1.15,
         voices: [
             thump(122, 0.15, 0.62),
@@ -112,7 +114,6 @@ export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
         limit: 1,
     },
     plasma: {
-        ...layer('plasma', 'folklore/pluck', 0.44, 0.3),
         gain: 1.3,
         voices: [
             pluck(A4, 0.09, 0.3),
@@ -123,7 +124,6 @@ export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
         vary: 0.03,
     },
     shaftStart: {
-        ...layer('shaftStart', 'folklore/lantern', 0.28, 0.3),
         voices: [
             hiss(600, 2400, 0.13, 0.4, { attack: 0.01 }),
             tone(A5, 0.14, 0.11, { to: D5 }),
@@ -145,7 +145,6 @@ export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
         voices: [hiss(1800, 380, 0.14, 0.36), tone(D5, 0.12, 0.1, { to: 294 })],
     },
     bfg: {
-        ...layer('bfg', 'folklore/firebird', 1.32, 0.3),
         gain: 1.6,
         voices: [
             boom(60, 0.3, 0.7),
@@ -249,22 +248,150 @@ export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     gib: { gain: 1.7, voices: [...blast(105, 0.14, 0.42), hiss(2000, 700, 0.18, 0.32)] },
+    respawn: { ...gusli([D4, F4, A4, D5], 0.05), gain: 1.2 },
+    pickupHealth5: { ...doll([A5, D6], 0.05), gain: 0.72 },
+    pickupHealth25: doll([D5, A5], 0.055),
+    pickupHealth50: doll([D5, F5, A5], 0.055),
+    pickupMega: { ...doll([D5, F5, A5, D6], 0.075), gain: 1.7 },
+    pickupArmor: buckle(294, 1.5),
+    pickupArmorHeavy: buckle(220, 2.6),
+    pickupWeapon: {
+        voices: [
+            wood(620, 0.05, 0.3),
+            metal(1180, 0.14, 0.12, { delay: 0.05 }),
+            pluck(D5, 0.16, 0.22, { delay: 0.07 }),
+        ],
+    },
+    pickupBoost: {
+        gain: 1.6,
+        voices: [
+            ...plucks([D5, F5, G5, A5, D6], 0.05, 0.2, 0.24),
+            hiss(1200, 5200, 0.32, 0.16, { attack: 0.08 }),
+            bell(D6, 0.36, 0.12, { delay: 0.24 }),
+        ],
+        vary: 0,
+    },
     boostHum: {
         ...bed(1.5, rumble(480, 480, 0, 0.2), tone(220, 0, 0.06, { tremolo: [4, 0.4] })),
         gain: 1.4,
     },
-    teleportHum: { ...bed(1.7, rumble(480, 480, 0, 0.32)), ...layer('teleportHum', 'portal', 0.3) },
+    boostFire: { voices: [drum(116, 0.12, 0.34), bell(A5, 0.12, 0.1)] },
+    boostWarn: gusli([A5, F5], 0.09),
+    boostEnd: { ...gusli([A5, F5, D5], 0.08), gain: 1.3 },
+    itemRespawn: doll([D5, A5], 0.06),
+    itemRespawnBig: { ...doll([D5, G5, A5], 0.07), gain: 1.4 },
+    hit: {
+        voices: [tone(G5, 0.053, 0.27), tone(1175, 0.043, 0.1, { delay: 0.014 })],
+        vary: 0.01,
+        limit: 3,
+    },
+    kill: {
+        voices: [
+            drum(98, 0.16, 0.3),
+            ...spoons(0, 0.24),
+            pluck(D5, 0.22, 0.24, { delay: 0.03 }),
+            pluck(A5, 0.28, 0.24, { delay: 0.09 }),
+        ],
+        vary: 0,
+        limit: 2,
+    },
+    matchStart: {
+        voices: [
+            drum(82, 0.3, 0.5),
+            ...spoons(0.24, 0.3),
+            drum(98, 0.34, 0.54, { delay: 0.48 }),
+            ...horn(D4, 0.3, 0.13, 0),
+            ...horn(A4, 0.46, 0.15, 0.48),
+        ],
+        vary: 0,
+        gain: 0.62,
+    },
+    countdownTick: { voices: [wood(900, 0.06, 0.42), wood(1260, 0.05, 0.22)], vary: 0, gain: 0.9 },
+    fight: {
+        voices: [
+            drum(76, 0.4, 0.62),
+            ...tremolo(D5, 0.36, 0.17),
+            ...tremolo(A5, 0.36, 0.13),
+            ...horn(D5, 0.3, 0.1, 0),
+        ],
+        vary: 0,
+        gain: 0.62,
+    },
+    clockWarn: { voices: [...spoons(0, 0.4), ...spoons(0.2, 0.4)], vary: 0 },
+    readyUp: gusli([D5, A5], 0.07),
+    leadTaken: { ...gusli([D5, F5, A5, D6], 0.07), gain: 1.1 },
+    leadLost: gusli([BB5, A5, F5, D5], 0.09),
+    matchEnd: {
+        voices: [
+            ...plucks([D4, A4, D5, F5, E5, C5, D5], 0.1, 0.34, 0.2),
+            ...tremolo(D5, 0.5, 0.15, 0.7),
+            ...tremolo(A5, 0.5, 0.12, 0.7),
+            drum(74, 0.5, 0.46, { delay: 0.7 }),
+        ],
+        vary: 0,
+        gain: 0.75,
+    },
+    teleportIn: gusli([D4, G4, A4, D5], 0.04),
+    teleportOut: gusli([D5, A4, G4, D4], 0.04),
+    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
     jumpPad: {
         gain: 1.4,
         voices: [drum(132, 0.16, 0.44), tone(175, 0.15, 0.24, { to: F5 })],
     },
-    lavaLoop: {
-        ...bed(2.4, rumble(700, 700, 0, 0.4), crack(1000, 0, 0.12)),
-        ...layer('lavaLoop', 'lava', 1),
-    },
+    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.4), crack(1000, 0, 0.12)),
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
+    uiTick: { voices: [wood(1120, 0.03, 0.3)], vary: 0, limit: 2 },
+}
+
+function plucks(pitches: number[], gap: number, release: number, volume: number) {
+    return pitches.flatMap((pitch, i) => [
+        pluck(pitch, release, volume, { delay: i * gap }),
+        pluck(pitch * 2, release * 0.6, volume * 0.28, { delay: i * gap + 0.006 }),
+    ])
+}
+
+function gusli(pitches: number[], gap: number): SoundPreset {
+    return { voices: plucks(pitches, gap, 0.22, 0.26), vary: 0 }
+}
+
+function tremolo(pitch: number, seconds: number, volume: number, delay = 0) {
+    const gap = 0.062
+    return Array.from({ length: Math.floor(seconds / gap) }, (_, i) =>
+        pluck(pitch, 0.09, volume * (i % 2 ? 0.75 : 1), { delay: delay + i * gap }),
+    )
+}
+
+function spoons(delay: number, volume: number): Voice[] {
+    return [
+        wood(1240, 0.04, volume, { delay }),
+        wood(1060, 0.035, volume * 0.7, { delay: delay + 0.065 }),
+        wood(1240, 0.04, volume * 0.9, { delay: delay + 0.11 }),
+    ]
+}
+
+function doll(pitches: number[], gap: number): SoundPreset {
+    return {
+        voices: [
+            wood(540, 0.04, 0.24),
+            ...pitches.map((pitch, i) => bell(pitch, 0.2, 0.17, { delay: 0.02 + i * gap })),
+            ...pitches.map((pitch, i) => wood(pitch, 0.07, 0.18, { delay: 0.02 + i * gap })),
+        ],
+        vary: 0,
+    }
+}
+
+function horn(freq: number, seconds: number, volume: number, delay: number): Voice[] {
+    return [
+        buzz(freq, seconds, volume, {
+            lowpass: freq * 3,
+            attack: 0.04,
+            vibrato: [5.5, 0.012],
+            delay,
+        }),
+        tone(freq, seconds, volume * 0.8, { attack: 0.05, vibrato: [5.5, 0.012], delay }),
+    ]
 }
 
 function bed(seconds: number, ...voices: Voice[]): SoundPreset {
@@ -273,4 +400,16 @@ function bed(seconds: number, ...voices: Voice[]): SoundPreset {
 
 function pain(pitch: number, duration: number, level: number): SoundPreset {
     return { voices: [...grunt(pitch, 600, duration, level), thump(pitch, 0.07, level)], limit: 2 }
+}
+
+function buckle(pitch: number, gain: number): SoundPreset {
+    return {
+        gain,
+        voices: [
+            metal(pitch * 2, 0.09, 0.14),
+            metal(pitch * 2.6, 0.12, 0.12, { delay: 0.05 }),
+            thump(pitch * 0.5, 0.08, 0.3),
+            pluck(pitch * 2, 0.16, 0.18, { delay: 0.07 }),
+        ],
+    }
 }

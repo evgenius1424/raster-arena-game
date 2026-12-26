@@ -1,4 +1,3 @@
-import { CHRISTMAS_HARMONY } from './harmony'
 import type { ThemePack } from '../types'
 import { CHRISTMAS_SIZES, christmasCharacter, christmasSkinColor, deathPowder } from './character'
 import { CHRISTMAS_FX, CHRISTMAS_TERRAIN, CHRISTMAS_UI, CHRISTMAS_WEAPON_NAMES } from './fx'
@@ -38,5 +37,4 @@ export const christmas: ThemePack = {
     ui: CHRISTMAS_UI,
     sound: CHRISTMAS_SOUND,
     room: CHRISTMAS_ROOM,
-    harmony: CHRISTMAS_HARMONY,
 }

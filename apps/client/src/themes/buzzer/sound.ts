@@ -23,7 +23,6 @@ export const BUZZER_ROOM: RoomStyle = { seconds: 0.9, tone: 0.55, early: 0.45, l
 
 export const BUZZER_SOUND: Record<SoundId, SoundPreset> = {
     melee: {
-        ...layer('melee', 'whoosh', 0.36, 0.3),
         gain: 1.6,
         voices: [
             hiss(600, 2400, 0.15, 0.55, { attack: 0.03 }),
@@ -220,13 +219,7 @@ export const BUZZER_SOUND: Record<SoundId, SoundPreset> = {
         limit: 3,
     },
     kill: {
-        ...score(
-            0.83,
-            hit('swish', 0.9),
-            hit('ball', 0.4, 0.16),
-            hit('cheer', 0.62, 0.08),
-            ...run('organ', [72, 76], 0.06, { seconds: 0.3, gain: 0.2 }),
-        ),
+        ...score(0.83, hit('swish', 0.9), hit('ball', 0.4, 0.16), hit('cheer', 0.62, 0.08)),
         limit: 2,
     },
     matchStart: score(
@@ -252,15 +245,12 @@ export const BUZZER_SOUND: Record<SoundId, SoundPreset> = {
     matchEnd: score(0.52, hit('buzzer', 0.55), hit('roar', 0.95, 0.5)),
     teleportIn: score(0.67, ...organ([60, 67, 72, 79, 84], 0.035)),
     teleportOut: score(0.64, ...organ([84, 79, 72, 67, 60], 0.035)),
-    teleportHum: { ...bed(1.7, rumble(480, 480, 0, 0.32)), ...layer('teleportHum', 'portal', 0.3) },
+    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
     jumpPad: {
         gain: 1.4,
         voices: [thump(130, 0.14, 0.46), hiss(500, 3000, 0.2, 0.36, { attack: 0.02 })],
     },
-    lavaLoop: {
-        ...bed(2.4, rumble(700, 700, 0, 0.4), crack(900, 0, 0.12, { tremolo: [5, 0.6] })),
-        ...layer('lavaLoop', 'lava', 1),
-    },
+    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.4), crack(900, 0, 0.12, { tremolo: [5, 0.6] })),
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
