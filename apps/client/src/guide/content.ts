@@ -57,7 +57,7 @@ export const QUESTIONS = [
     },
     {
         q: 'How do I play with friends?',
-        a: 'Press I on the opening screen and send the link. Up to 8 players fit in a match. Your browser hosts it, or a server does.',
+        a: 'Press I on the opening screen and send the link. Up to 8 players fit in a match. On a Mac, the link asks whether to open the app or play in the browser. Your browser hosts it, or a server does.',
     },
     {
         q: 'Can I play alone?',

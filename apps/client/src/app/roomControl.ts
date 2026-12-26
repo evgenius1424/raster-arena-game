@@ -18,12 +18,12 @@ import type { RoomInfo } from '../ui/menu/types'
 import { getServerUrl } from '../net/serverUrl'
 import { chooseTransport, lastProbe, probeServer, transportPreference } from '../net/transport'
 import { copyText } from '../ui/clipboard'
+import { CREATED_KEY } from '../ui/inviteChoice'
 import { refreshMenu, showMenu } from '../ui/overlay'
 import { syncUrl } from './url'
 import { sessionStore } from '../core/storage'
 
 const BOT_FILL_CHECK_MS = 1000
-const CREATED_KEY = 'ra-created'
 const MAX_ROOM_PLAYERS = 8
 const REJOIN_ATTEMPTS = 5
 const REJOIN_PAUSE_MS = 2000
