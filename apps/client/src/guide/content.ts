@@ -53,7 +53,7 @@ export const TIPS = [
 export const QUESTIONS = [
     {
         q: 'Is Raster Arena free?',
-        a: 'Yes. It has no ads, no purchases and no account, and the source code is open under the MIT licence.',
+        a: 'Yes. It has no ads, no purchases and no account, and you can read the source code on GitHub.',
     },
     {
         q: 'How do I play with friends?',
