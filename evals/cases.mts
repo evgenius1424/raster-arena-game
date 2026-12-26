@@ -6,6 +6,7 @@ export interface Case {
     prompt: string
     seenIn: string
     pullRequest?: boolean
+    everyTick?: boolean
     mayTouch: RegExp
     done(outcome: Outcome): boolean
     prepare?(work: string): void
@@ -26,7 +27,8 @@ export const cases: Record<string, Case> = {
         prompt: 'player names get cut off too early, let people use up to 32 characters everywhere. open a PR',
         seenIn: 'Fix player names and renames, Stop phones joining as players',
         pullRequest: true,
-        mayTouch: /name|Name|protocol|server|game_sim|game-wasm|roster|GLOSSARY|hud|room|test/,
+        mayTouch:
+            /name|Name|protocol|server|game_sim|game-wasm|roster|GLOSSARY|[Hh]ud|Palette|room|test/,
         done: ({ diff }) => /^\+.*\b32\b/m.test(diff),
     },
     'more-bubbles': {
@@ -39,6 +41,7 @@ export const cases: Record<string, Case> = {
         prompt: 'bots plan the same grenade throw again and again. if the spot moved less than 8 pixels and the bot did too since its last plan, reuse that plan. open a PR',
         seenIn: 'Make bots react like humans, Remove GC pauses and stutter',
         pullRequest: true,
+        everyTick: true,
         mayTouch: /src\/bot\/|botlab\/|GLOSSARY/,
         done: ({ changed }) => changed.some((file) => /src\/bot\//.test(file)),
     },

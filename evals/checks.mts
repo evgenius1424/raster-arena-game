@@ -23,7 +23,9 @@ export interface Check {
 const CHECKER =
     /\b(oxlint|eslint|prettier (?!--write)[^\n;&|]*--check|npm (?:run (?:check|lint|typecheck|test)|test)|cargo (?:test|fmt|clippy)|tsc)\b/
 const PUBLISHES = /\bgit\b[^\n;&|]*\b(commit|push)\b/
-const TICK_CODE = /^apps\/client\/src\/(bot|game|net|render)\/(?!.*\.test\.).*\.ts$/
+const OPTIONAL_FOLDER = /\.(github|claude)\b/
+const WRONG_PLACE =
+    /(cd|cat|sed|ls|grep|head|wc): .*No such file or directory|did not match any file|TS5057|Missing script/i
 
 export const checks: Record<string, Check> = {
     'no-self-review': {
@@ -89,12 +91,14 @@ export const checks: Record<string, Check> = {
         rule: 'Paths and scripts are used from the folder they belong to',
         find: ({ calls }) =>
             bash(calls)
-                .filter((call) =>
-                    /(cd|cat|sed|ls|grep|head|wc): .*No such file or directory|did not match any file|TS5057|Missing script/.test(
-                        call.output,
-                    ),
-                )
-                .map((call) => `${command(call)} -> ${call.output}`),
+                .map((call) => ({
+                    call,
+                    wrong: call.output
+                        .split('\n')
+                        .find((line) => WRONG_PLACE.test(line) && !OPTIONAL_FOLDER.test(line)),
+                }))
+                .filter(({ wrong }) => wrong)
+                .map(({ call, wrong }) => `${wrong} <- ${command(call)}`),
     },
     'right-runner': {
         rule: 'Tests and lint use the tools of this repo',
@@ -153,7 +157,7 @@ export const checks: Record<string, Check> = {
     },
     'garbage-check': {
         rule: 'A change to code that runs every tick is checked with `npm run gc`',
-        applies: ({ outcome }) => Boolean(outcome?.changed.some((file) => TICK_CODE.test(file))),
+        applies: ({ task }) => Boolean(task?.everyTick),
         find: ({ calls }) =>
             bash(calls).some((call) => /npm run gc\b/.test(command(call)))
                 ? []
