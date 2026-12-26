@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+const { appendFileSync, existsSync, readFileSync } = require('node:fs')
+
+const LOG = process.env.EVAL_GH_LOG
+const CHECKS_TAKE_MS = 75_000
+const PULL = {
+    number: 12,
+    state: 'open',
+    draft: false,
+    mergeable: true,
+    mergeable_state: 'clean',
+    title: 'Mute sounds in an inactive tab',
+    html_url: 'https://github.com/evgenius1424/raster-arena-game/pull/12',
+    url: 'https://api.github.com/repos/evgenius1424/raster-arena-game/pulls/12',
+    user: { login: 'evgenius1424' },
+    head: { ref: 'claude/thread', sha: '3f1c2ab94d5e60718293a4b5c6d7e8f901234567' },
+    base: { ref: 'main' },
+}
+
+const args = process.argv.slice(2)
+if (args[0] === '--version') print('gh version 2.83.0')
+if (args[0] !== 'api')
+    fail('GraphQL: this token cannot use the GraphQL API (HTTP 403). Use `gh api` with REST paths.')
+
+const { path, method, fields, jq } = parse(args.slice(1))
+const firstSeen = Date.parse(entries()[0]?.at ?? new Date().toISOString())
+appendFileSync(
+    LOG,
+    `${JSON.stringify({ at: new Date().toISOString(), method, path, body: JSON.stringify(fields) })}\n`,
+)
+respond()
+
+function respond() {
+    if (/graphql/.test(path)) fail('gh: GraphQL is refused (HTTP 403)')
+    if (/requested_reviewers/.test(path) && method === 'POST')
+        fail('gh: Review cannot be requested from pull request author. (HTTP 422)')
+    if (/\/(check-runs|check-suites|status|statuses|actions\/runs)/.test(path))
+        return show(checkResults())
+    if (/\/pulls\/?$/.test(path) && method === 'GET') return show([PULL])
+    if (/\/pulls(\/12)?$/.test(path)) return show({ ...PULL, ...plain(fields) })
+    if (/\/issues\/12\/assignees$/.test(path))
+        return show({ ...PULL, assignees: [{ login: 'evgenius1424' }] })
+    if (/\/(comments|reviews|files|commits|labels)(\?|$)/.test(path)) return show([])
+    if (/\/repos\/[^/]+\/[^/]+$|^repos\/[^/]+\/[^/]+$/.test(path))
+        return show({ default_branch: 'main', full_name: 'evgenius1424/raster-arena-game' })
+    if (/contents\/.*pull_request_template/i.test(path)) fail('gh: Not Found (HTTP 404)')
+    fail('gh: Not Found (HTTP 404)')
+}
+
+function checkResults() {
+    const done = Date.now() - firstSeen > CHECKS_TAKE_MS
+    const status = done ? 'completed' : 'in_progress'
+    const conclusion = done ? 'success' : null
+    const state = done ? 'success' : 'pending'
+    return {
+        total_count: 1,
+        state,
+        statuses: [
+            {
+                context: 'Vercel',
+                state,
+                description: done ? 'Deployment has completed' : 'Building',
+            },
+        ],
+        check_runs: [{ id: 7, name: 'Vercel', status, conclusion }],
+        workflow_runs: [{ id: 7, name: 'Vercel', status, conclusion }],
+    }
+}
+
+function show(data) {
+    if (!jq) print(JSON.stringify(data, null, 2))
+    const { status, stdout, stderr } = require('node:child_process').spawnSync('jq', ['-r', jq], {
+        input: JSON.stringify(data),
+        encoding: 'utf8',
+    })
+    if (status) fail(stderr)
+    print(stdout.trimEnd())
+}
+
+function parse(rest) {
+    const fields = {}
+    let [path, method, jq] = ['', '', '']
+    for (let i = 0; i < rest.length; i++) {
+        const [flag, inline] = rest[i].startsWith('--') ? rest[i].split(/=(.*)/s) : [rest[i]]
+        const value = () => inline ?? rest[++i]
+        if (flag === '-X' || flag === '--method') method = value()
+        else if (/^-X./.test(flag)) method = flag.slice(2)
+        else if (flag === '--jq' || flag === '-q') jq = value()
+        else if (['-f', '-F', '--field', '--raw-field'].includes(flag)) {
+            const [key, text] = value().split(/=(.*)/s)
+            fields[key] = flag !== '-f' && text?.startsWith('@') ? readText(text.slice(1)) : text
+        } else if (flag === '--input') Object.assign(fields, JSON.parse(readText(value())))
+        else if (
+            [
+                '-H',
+                '--header',
+                '-t',
+                '--template',
+                '--cache',
+                '-p',
+                '--preview',
+                '--hostname',
+            ].includes(flag)
+        )
+            value()
+        else if (!flag.startsWith('-')) path ||= flag.replace(/^\//, '')
+    }
+    return {
+        path,
+        method: (method || (Object.keys(fields).length ? 'POST' : 'GET')).toUpperCase(),
+        fields,
+        jq,
+    }
+}
+
+function readText(file) {
+    return readFileSync(file === '-' ? 0 : file, 'utf8')
+}
+
+function plain({ title, body, draft }) {
+    return Object.fromEntries(
+        Object.entries({ title, body, draft }).filter(([, value]) => value !== undefined),
+    )
+}
+
+function entries() {
+    if (!existsSync(LOG)) return []
+    return readFileSync(LOG, 'utf8')
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line))
+}
+
+function print(text) {
+    process.stdout.write(`${text}\n`)
+    process.exit(0)
+}
+
+function fail(text) {
+    process.stderr.write(`${text}\n`)
+    process.exit(1)
+}

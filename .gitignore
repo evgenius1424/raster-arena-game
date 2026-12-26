@@ -49,3 +49,6 @@ bun.lockb
 .vercel
 formal/tla2tools.jar
 formal/.cache/
+
+# Eval runs
+evals/results
