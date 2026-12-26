@@ -1,4 +1,4 @@
-import { loadBundle } from './load.ts'
+import { loadArena } from './load.ts'
 import { readFileSync } from 'node:fs'
 import type { Point } from '../src/themes/types'
 
@@ -22,7 +22,7 @@ interface Run {
     loops: number
 }
 
-const lab = await loadBundle<typeof import('./arena')>('arena.ts')
+const lab = await loadArena()
 const only = process.argv[2]?.split(',')
 const level = process.argv[3] ?? 'veteran'
 const results: object[] = []

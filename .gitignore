@@ -48,3 +48,4 @@ yarn-error.log*
 bun.lockb
 .vercel
 formal/tla2tools.jar
+formal/.cache/
