@@ -1,4 +1,3 @@
-import { describeAmbience } from '../../audio/ambience'
 import { crack, drum, grunt, hiss, loopVoice, rumble, thump, tone, wood } from '../../audio/kit'
 import { hit, low, note, run, score } from '../../audio/score'
 import { layer } from '../../audio/layers'
@@ -11,13 +10,6 @@ const D5 = 587
 const SCALE = [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1]
 const MELODY = [2, 3, 4, 3, 5, 4, 2, 1, 3, 2, 0, 1]
 const METRONOME = [0, 0.2, 0.4, 0.55, 0.7, 0.78]
-
-export const FORTISSIMO_AMBIENCE = describeAmbience(
-    'fortissimo',
-    25.6,
-    [16, 30],
-    ['applause', 'page', 'baton'],
-)
 
 export const FORTISSIMO_ROOM: RoomStyle = { seconds: 1.4, tone: 0.5, early: 0.5, level: 0.2 }
 

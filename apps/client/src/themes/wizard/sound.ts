@@ -1,4 +1,3 @@
-import { describeAmbience } from '../../audio/ambience'
 import { cues } from '../../audio/cues'
 import { layer } from '../../audio/layers'
 import {
@@ -17,13 +16,6 @@ import {
     tone,
 } from '../../audio/kit'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
-
-export const WIZARD_AMBIENCE = describeAmbience(
-    'wizard',
-    32,
-    [8, 17],
-    ['owl-0', 'owl-1', 'harp-0', 'harp-1', 'harp-2', 'chimes-0', 'chimes-1', 'tower-bell'],
-)
 
 export const WIZARD_ROOM: RoomStyle = { seconds: 2, tone: 0.24, early: 0.5, level: 0.3 }
 
@@ -107,7 +99,7 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
                 bq: 1.5,
                 attack: 0.2,
                 release: 0.3,
-                volume: 0.7,
+                volume: 0.1,
                 tremolo: [20, 0.7],
             },
         ],

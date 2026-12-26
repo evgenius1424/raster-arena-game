@@ -5,7 +5,7 @@ import { CHRISTMAS_FX, CHRISTMAS_TERRAIN, CHRISTMAS_UI, CHRISTMAS_WEAPON_NAMES }
 import { christmasItem } from './items'
 import { bakeChristmasMap, christmasBackground } from './map'
 import { christmasProjectile } from './projectiles'
-import { CHRISTMAS_AMBIENCE, CHRISTMAS_ROOM, CHRISTMAS_SOUND } from './sound'
+import { CHRISTMAS_ROOM, CHRISTMAS_SOUND } from './sound'
 import { christmasWeapon } from './weapons'
 
 export const christmas: ThemePack = {
@@ -37,7 +37,6 @@ export const christmas: ThemePack = {
     terrain: CHRISTMAS_TERRAIN,
     ui: CHRISTMAS_UI,
     sound: CHRISTMAS_SOUND,
-    ambience: CHRISTMAS_AMBIENCE,
     room: CHRISTMAS_ROOM,
     harmony: CHRISTMAS_HARMONY,
 }

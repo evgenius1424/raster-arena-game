@@ -1,4 +1,3 @@
-import { describeAmbience } from '../../audio/ambience'
 import { cues } from '../../audio/cues'
 import { hit, note, run, score } from '../../audio/score'
 import {
@@ -25,13 +24,6 @@ const D4 = 294,
     D5 = 587,
     E5 = 659,
     A5 = 880
-
-export const SAKURA_AMBIENCE = describeAmbience(
-    'sakura',
-    32,
-    [7, 16],
-    ['thrush-0', 'thrush-1', 'koto-0', 'koto-1', 'koto-2', 'flute', 'bamboo', 'temple-bell'],
-)
 
 export const SAKURA_ROOM: RoomStyle = { seconds: 0.7, tone: 0.42, early: 0.45, level: 0.12 }
 

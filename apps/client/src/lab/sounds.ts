@@ -26,7 +26,7 @@ export function soundBoard(theme: ThemePack): HTMLElement[] {
         el.append(title, row)
         return el
     })
-    return [toolbar(theme, ratings), ambienceButton(engine), ...groups]
+    return [toolbar(theme, ratings), ...groups]
 }
 
 export function spatialPad(theme: ThemePack, grid: MapGrid): HTMLElement {
@@ -101,24 +101,6 @@ export function spatialPad(theme: ThemePack, grid: MapGrid): HTMLElement {
     }
     requestAnimationFrame(tick)
     return wrap
-}
-
-function ambienceButton(engine: Engine) {
-    let playing = false
-    const el = button('▶ ambience', () => {
-        engine.unlock()
-        playing = !playing
-        el.textContent = playing ? '■ ambience' : '▶ ambience'
-        if (playing) tick()
-        else engine.stopAll()
-    })
-    const tick = () => {
-        if (!playing) return
-        if (!el.isConnected) return engine.stopAll()
-        engine.playAmbience()
-        requestAnimationFrame(tick)
-    }
-    return el
 }
 
 function card(id: SoundId, theme: ThemePack, engine: Engine, ratings: Record<string, Rating>) {

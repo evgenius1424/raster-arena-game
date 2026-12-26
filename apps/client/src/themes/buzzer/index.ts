@@ -6,7 +6,7 @@ import { buzzerItem } from './items'
 import { buzzerScoreFace } from './jumbotron'
 import { bakeBuzzerMap, buzzerBackground } from './map'
 import { buzzerProjectile } from './projectiles'
-import { BUZZER_AMBIENCE, BUZZER_ROOM, BUZZER_SOUND } from './sound'
+import { BUZZER_ROOM, BUZZER_SOUND } from './sound'
 import { buzzerWeapon } from './weapons'
 
 export const buzzer: ThemePack = {
@@ -40,7 +40,6 @@ export const buzzer: ThemePack = {
     terrain: BUZZER_TERRAIN,
     ui: BUZZER_UI,
     sound: BUZZER_SOUND,
-    ambience: BUZZER_AMBIENCE,
     room: BUZZER_ROOM,
     harmony: BUZZER_HARMONY,
 }

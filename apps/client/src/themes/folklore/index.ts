@@ -5,7 +5,7 @@ import { FOLKLORE_FX, FOLKLORE_TERRAIN, FOLKLORE_UI, FOLKLORE_WEAPON_NAMES } fro
 import { folkloreItem } from './items'
 import { bakeFolkloreMap, folkloreBackground } from './map'
 import { folkloreProjectile } from './projectiles'
-import { FOLKLORE_AMBIENCE, FOLKLORE_ROOM, FOLKLORE_SOUND } from './sound'
+import { FOLKLORE_ROOM, FOLKLORE_SOUND } from './sound'
 import { folkloreWeapon } from './weapons'
 
 export const folklore: ThemePack = {
@@ -38,7 +38,6 @@ export const folklore: ThemePack = {
     terrain: FOLKLORE_TERRAIN,
     ui: FOLKLORE_UI,
     sound: FOLKLORE_SOUND,
-    ambience: FOLKLORE_AMBIENCE,
     room: FOLKLORE_ROOM,
     harmony: FOLKLORE_HARMONY,
 }

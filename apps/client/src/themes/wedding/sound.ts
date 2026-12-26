@@ -1,4 +1,3 @@
-import { describeAmbience } from '../../audio/ambience'
 import {
     blast,
     boom,
@@ -20,13 +19,6 @@ import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 
 const LOOP_FADE = 0.02
 const MURMUR = [150, 188]
-
-export const WEDDING_AMBIENCE = describeAmbience(
-    'wedding',
-    28.8,
-    [9, 18],
-    ['clink-0', 'clink-1', 'laugh-0', 'laugh-1', 'applause', 'cork'],
-)
 
 export const WEDDING_ROOM: RoomStyle = { seconds: 0.5, tone: 0.5, early: 0.4, level: 0.1 }
 

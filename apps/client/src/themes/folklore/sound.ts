@@ -1,4 +1,3 @@
-import { describeAmbience } from '../../audio/ambience'
 import { cues } from '../../audio/cues'
 import {
     bell,
@@ -28,13 +27,6 @@ const D4 = 294,
     F5 = 698,
     A5 = 880,
     D6 = 1175
-
-export const FOLKLORE_AMBIENCE = describeAmbience(
-    'folklore',
-    32,
-    [8, 17],
-    ['gusli-0', 'gusli-1', 'psaltery', 'balalaika', 'church-bells', 'cuckoo', 'troika'],
-)
 
 export const FOLKLORE_ROOM: RoomStyle = { seconds: 0.6, tone: 0.5, early: 0.5, level: 0.12 }
 

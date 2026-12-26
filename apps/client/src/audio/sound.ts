@@ -134,7 +134,6 @@ const state = {
     lastFrame: 0,
     lastKill: -Infinity,
     chain: 0,
-    ambience: new URLSearchParams(location.search).get('ambience') !== '0',
 }
 
 engine.setVolume(state.volume)
@@ -294,7 +293,6 @@ function frame(players: SoundPlayer[], projectiles: SoundProjectile[], tickMs: n
     }
 
     if (local) loopTerrain(local)
-    if (state.ambience) engine.playAmbience()
 
     engine.sweep(onLoopStop)
     engine.update()

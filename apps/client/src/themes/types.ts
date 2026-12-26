@@ -199,13 +199,6 @@ export interface Harmony {
     instruments: Record<string, [midi: number, path: string][]>
 }
 
-export interface Ambience {
-    bed: string
-    seconds: number
-    every: [number, number]
-    calls: string[]
-}
-
 export interface RoomStyle {
     seconds: number
     tone: number
@@ -328,7 +321,6 @@ export interface ThemePack {
     terrain: TerrainStyle
     ui: UiTokens
     sound: Record<SoundId, SoundPreset>
-    ambience: Ambience
     room: RoomStyle
     harmony?: Harmony
     weather?: WeatherStyle

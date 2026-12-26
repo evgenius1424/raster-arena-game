@@ -6,7 +6,7 @@ import { coralItem } from './items'
 import { CORAL_LOOK_NAMES } from './looks'
 import { bakeCoralMap, coralBackground } from './map'
 import { coralProjectile } from './projectiles'
-import { CORAL_AMBIENCE, CORAL_ROOM, CORAL_SOUND } from './sound'
+import { CORAL_ROOM, CORAL_SOUND } from './sound'
 import { coralWeapon } from './weapons'
 
 export const coral: ThemePack = {
@@ -39,7 +39,6 @@ export const coral: ThemePack = {
     terrain: CORAL_TERRAIN,
     ui: CORAL_UI,
     sound: CORAL_SOUND,
-    ambience: CORAL_AMBIENCE,
     room: CORAL_ROOM,
     harmony: CORAL_HARMONY,
 }

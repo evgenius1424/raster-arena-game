@@ -1,4 +1,3 @@
-import { describeAmbience } from '../../audio/ambience'
 import { cues } from '../../audio/cues'
 import { hit, note, score } from '../../audio/score'
 import { layer } from '../../audio/layers'
@@ -16,13 +15,6 @@ import {
     tone,
 } from '../../audio/kit'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
-
-export const NOIR_AMBIENCE = describeAmbience(
-    'noir',
-    32,
-    [9, 19],
-    ['sax-0', 'sax-1', 'sax-2', 'vibes-0', 'thunder-0', 'thunder-1'],
-)
 
 export const NOIR_ROOM: RoomStyle = { seconds: 0.48, tone: 0.44, early: 0.68, level: 0.145 }
 export const NOIR_SOUND: Record<SoundId, SoundPreset> = {

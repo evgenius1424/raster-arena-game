@@ -1,4 +1,3 @@
-import { describeAmbience } from '../../audio/ambience'
 import {
     blast,
     boom,
@@ -19,13 +18,6 @@ import { hit, run, score } from '../../audio/score'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 
 const LOOP_FADE = 0.02
-
-export const BUZZER_AMBIENCE = describeAmbience(
-    'buzzer',
-    28,
-    [6, 14],
-    ['organ-0', 'organ-1', 'organ-2', 'claps', 'cheer', 'dribble', 'squeaks'],
-)
 
 export const BUZZER_ROOM: RoomStyle = { seconds: 0.9, tone: 0.55, early: 0.45, level: 0.13 }
 

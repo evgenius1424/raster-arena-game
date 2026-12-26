@@ -1,4 +1,3 @@
-import { describeAmbience } from '../../audio/ambience'
 import { cues } from '../../audio/cues'
 import { layer } from '../../audio/layers'
 import {
@@ -18,13 +17,6 @@ import {
     tone,
 } from '../../audio/kit'
 import type { RoomStyle, SoundId, SoundPreset } from '../types'
-
-export const FOUNDRY_AMBIENCE = describeAmbience(
-    'foundry',
-    32,
-    [9, 18],
-    ['anvil-0', 'anvil-1', 'steam', 'train', 'sparks', 'keys-0', 'keys-1'],
-)
 
 export const FOUNDRY_ROOM: RoomStyle = { seconds: 1.3, tone: 0.32, early: 0.55, level: 0.24 }
 

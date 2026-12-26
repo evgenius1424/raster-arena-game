@@ -1,4 +1,3 @@
-import { describeAmbience } from '../../audio/ambience'
 import {
     blast,
     boom,
@@ -19,13 +18,6 @@ import { hit, note, score } from '../../audio/score'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
 
 const LOOP_FADE = 0.02
-
-export const CORAL_AMBIENCE = describeAmbience(
-    'coral',
-    32,
-    [8, 17],
-    ['whale-0', 'whale-1', 'dolphin', 'harp-0', 'harp-1', 'bubbles'],
-)
 
 export const CORAL_ROOM: RoomStyle = { seconds: 1.1, tone: 0.34, early: 0.45, level: 0.16 }
 

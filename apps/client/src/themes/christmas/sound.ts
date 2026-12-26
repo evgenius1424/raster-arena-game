@@ -1,4 +1,3 @@
-import { describeAmbience } from '../../audio/ambience'
 import { cues } from '../../audio/cues'
 import { hit, note, run, score } from '../../audio/score'
 import {
@@ -22,13 +21,6 @@ const C5 = 523,
     G5 = 784,
     A5 = 880,
     C6 = 1047
-
-export const CHRISTMAS_AMBIENCE = describeAmbience(
-    'christmas',
-    32,
-    [9, 18],
-    ['jingle-bells', 'deck-the-halls', 'silent-night', 'we-wish-you', 'sleigh', 'church-bells'],
-)
 
 export const CHRISTMAS_ROOM: RoomStyle = { seconds: 0.6, tone: 0.36, early: 0.5, level: 0.12 }
 

@@ -1,4 +1,4 @@
-import { NOIR_AMBIENCE, NOIR_ROOM, NOIR_SOUND } from './sound'
+import { NOIR_ROOM, NOIR_SOUND } from './sound'
 import { noirWeapon } from './weapons'
 import { noirItem } from './items'
 import { noirProjectile } from './projectiles'
@@ -15,7 +15,6 @@ export const noir: ThemePack = {
     weaponName: (id) => NOIR_WEAPON_NAMES[id] ?? 'Unknown',
     boostName: 'HARD-BOILED',
     sound: NOIR_SOUND,
-    ambience: NOIR_AMBIENCE,
     room: NOIR_ROOM,
     harmony: NOIR_HARMONY,
     id: 'noir',

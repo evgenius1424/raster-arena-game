@@ -5,7 +5,7 @@ import { FOUNDRY_SIZES, foundryCharacter, foundrySkinColor } from './character'
 import { foundryWeapon } from './weapons'
 import { foundryItem } from './items'
 import { foundryProjectile } from './projectiles'
-import { FOUNDRY_AMBIENCE, FOUNDRY_ROOM, FOUNDRY_SOUND } from './sound'
+import { FOUNDRY_ROOM, FOUNDRY_SOUND } from './sound'
 import { FOUNDRY_FX, FOUNDRY_TERRAIN, FOUNDRY_UI, FOUNDRY_WEAPON_NAMES } from './fx'
 
 export const foundry: ThemePack = {
@@ -37,7 +37,6 @@ export const foundry: ThemePack = {
     terrain: FOUNDRY_TERRAIN,
     ui: FOUNDRY_UI,
     sound: FOUNDRY_SOUND,
-    ambience: FOUNDRY_AMBIENCE,
     room: FOUNDRY_ROOM,
     harmony: FOUNDRY_HARMONY,
 }

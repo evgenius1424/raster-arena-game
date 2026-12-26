@@ -5,7 +5,7 @@ import { SAKURA_FX, SAKURA_TERRAIN, SAKURA_UI, SAKURA_WEAPON_NAMES } from './fx'
 import { sakuraItem } from './items'
 import { bakeSakuraMap, sakuraBackground } from './map'
 import { sakuraProjectile } from './projectiles'
-import { SAKURA_AMBIENCE, SAKURA_ROOM, SAKURA_SOUND } from './sound'
+import { SAKURA_ROOM, SAKURA_SOUND } from './sound'
 import { sakuraWeapon } from './weapons'
 
 export const sakura: ThemePack = {
@@ -38,7 +38,6 @@ export const sakura: ThemePack = {
     terrain: SAKURA_TERRAIN,
     ui: SAKURA_UI,
     sound: SAKURA_SOUND,
-    ambience: SAKURA_AMBIENCE,
     room: SAKURA_ROOM,
     harmony: SAKURA_HARMONY,
 }
