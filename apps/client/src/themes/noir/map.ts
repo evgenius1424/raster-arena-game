@@ -3,6 +3,7 @@ import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, vGradient } from '../canvas'
 import { openFloors, surfaces, forEachSolid, paintLips, paintContacts } from '../grid'
 import { paintPlatforms } from '../materials'
+import { lightSolids } from '../solidLight'
 import { sceneryLayer } from '../scenery'
 import type { MapGrid, LiveMap } from '../types'
 
@@ -42,6 +43,11 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number, live?: 
     masonry(ctx, map, seed ^ 0x744)
     paintPlatforms(ctx, map, 'noir')
     streetReflection(ctx, map, city, createRandom(seed ^ 0x745))
+    lightSolids(
+        ctx,
+        map,
+        sources.map(({ x, y }) => ({ x, y, color: '#ffedcf', reach: 30, strength: 0.12 })),
+    )
     wetFaces(ctx, map, sources, createRandom(seed ^ 0x746))
     forEachSolid(map, (col, row) => {
         const team = map.team(col, row)
@@ -166,7 +172,12 @@ function masonry(c: Ctx, map: MapGrid, seed: number) {
                     b - a,
                     h / 2 - 1,
                 )
-                rect(c, '#ffffff0d', x + a, y + (j * h) / 2, b - a, 0.65)
+                const top = y + (j * h) / 2
+                rect(c, '#ffffff0d', x + a, top, b - a, 0.65)
+                if (value > 0.94 && !map.solid(col, row - 1)) {
+                    rect(c, '#e3eaf14a', x + a + 1, top + 1, 3.4, 0.55)
+                    rect(c, '#d7e5ef30', x + a + 1, top + 1.5, 0.65, 2.4)
+                }
             }
         }
         if (!map.solid(col, row + 1)) rect(c, '#10131c', x, y + h - 3, w, 3)
