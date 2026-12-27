@@ -56,6 +56,8 @@ export function foundryCharacter(
 type Ctx = CanvasRenderingContext2D
 const { shape, line } = inkPen(C.ink)
 const JOINT = '#19263e'
+const STEEL = '#91abc6'
+const GRAPHITE = '#506581'
 const EDGE = '#eaffff'
 
 function part(
@@ -73,13 +75,13 @@ function part(
     return { canvas, density, pivot: { x, y } }
 }
 
-function enamel(ctx: Ctx, skin: string, r: number) {
+function plate(ctx: Ctx, color: string, r: number) {
     return hGradient(ctx, -r, r, [
-        [0, shade(skin, -0.28)],
-        [0.18, shade(skin, 0.48)],
-        [0.38, skin],
-        [0.76, skin],
-        [1, shade(skin, -0.42)],
+        [0, shade(color, -0.28)],
+        [0.18, shade(color, 0.48)],
+        [0.38, color],
+        [0.76, color],
+        [1, shade(color, -0.42)],
     ])
 }
 
@@ -102,14 +104,14 @@ function shoulder(ctx: Ctx, skin: string) {
     line(ctx, '#85aac4', 'M-1.6 5.2L1.2 5.6', 0.8)
 }
 
-function gauntlet(ctx: Ctx, skin: string) {
+function gauntlet(ctx: Ctx) {
     shape(ctx, JOINT, 'M-2 4H2L2.4 7.6L.7 9H-1.4L-2.4 7Z', 0.7)
-    shape(ctx, enamel(ctx, skin, 2.6), 'M-2.6 -.4L-.8 -1.2L2.3 -.3L1.8 5H-1.8Z', 0.78)
+    shape(ctx, plate(ctx, STEEL, 2.6), 'M-2.6 -.4L-.8 -1.2L2.3 -.3L1.8 5H-1.8Z', 0.78)
     line(ctx, EDGE, 'M-1.9 0L-1.5 3.3', 0.66)
     line(ctx, '#b3cde4', 'M-1.8 5.6H1.7M-1.3 7L-.2 7.6', 0.8)
 }
 
-function thigh(ctx: Ctx, skin: string) {
+function thigh(ctx: Ctx) {
     shape(
         ctx,
         hGradient(ctx, -3.3, 3.3, [
@@ -121,15 +123,15 @@ function thigh(ctx: Ctx, skin: string) {
         'M-3.3 -.7L-.6 -1.7L3.2 -.6L3.3 3L2.2 10.8L-1.8 11.6L-3.2 5Z',
         0.84,
     )
-    shape(ctx, enamel(ctx, skin, 3), 'M-2.3 1L1.8 .2L3.4 1.8L2.7 7L.2 8.6L-1.7 6.6Z', 0.7)
+    shape(ctx, plate(ctx, GRAPHITE, 3), 'M-2.3 1L1.8 .2L3.4 1.8L2.7 7L.2 8.6L-1.7 6.6Z', 0.7)
     line(ctx, EDGE, 'M-1.8 1.6L1.4 .9L2.4 1.9', 0.7)
-    line(ctx, shade(skin, -0.53), 'M-1.4 5L.1 6.1L2.6 4.5', 0.7)
+    line(ctx, JOINT, 'M-1.4 5L.1 6.1L2.6 4.5', 0.7)
     line(ctx, '#82a8c6', 'M-1.6 8.8L.1 9.7L2.1 8.8', 0.8)
 }
 
-function shin(ctx: Ctx, skin: string) {
+function shin(ctx: Ctx) {
     shape(ctx, JOINT, 'M-2.8 0H2.7L2.1 10H-2.2Z', 0.8)
-    shape(ctx, enamel(ctx, skin, 2.7), 'M-2.7 -.9L0 -2.2L3.1 -.9L2.8 2L.6 3.2L-2.1 2Z', 0.78)
+    shape(ctx, plate(ctx, STEEL, 2.7), 'M-2.7 -.9L0 -2.2L3.1 -.9L2.8 2L.6 3.2L-2.1 2Z', 0.78)
     line(ctx, EDGE, 'M-1.9 -.8L.1 -1.5L2.3 -.6', 0.74)
     shape(
         ctx,
@@ -145,8 +147,8 @@ function shin(ctx: Ctx, skin: string) {
     line(ctx, JOINT, 'M-.4 3.1L-.1 6.2', 0.6)
 }
 
-function boot(ctx: Ctx, skin: string) {
+function boot(ctx: Ctx) {
     shape(ctx, JOINT, 'M-2.5 -1.9L2.3 -1.6L3.4 -.2L6.3 .8L6.7 2.6H-2.9Z', 0.84)
     line(ctx, '#a5c5dc', 'M-2 -1.2L1 -.9L3 .5L5 .9', 0.85)
-    line(ctx, skin, 'M-2 1.2H.3', 1)
+    line(ctx, GRAPHITE, 'M-2 1.2H.3', 1)
 }

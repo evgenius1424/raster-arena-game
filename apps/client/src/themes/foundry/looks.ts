@@ -19,14 +19,15 @@ const scout: LookDraw = {
             )
             shape(
                 'M-5.7 -5.2L-5.4 -8.6Q-4 -12 1 -11.8L4.6 -10.6L6.5 -7.9L.5 -7.4L-2 -4Z',
-                dye(pen, -12, -4),
+                metal(ctx, -12, -4),
             )
+            shape('M-5 -8.9Q-3.1 -12.1 1 -11.4L4.2 -10.3L5.1 -8.9L.3 -9.5L-5 -7.6Z', skin, 0)
             line('M-4.9 -8.8Q-3 -11.7 1.6 -11', '#e9ffff', 0.85)
             shape('M-1.6 -7.1L6.4 -8L5.6 -3.4L2 -2.7L-.8 -4Z', C.ink)
             visor(pen, 'M-.3 -6.4L6.1 -7.2L5.2 -4.4L2 -4Z')
             disc(-3.3, -4.7, 2.1, skin)
             disc(-3.3, -4.7, 0.76, '#e1ffff', 0.52)
-            shape('M-2.8 -2.4L.2 -3.7L2.6 -2.2L5.8 -2.6L4.3 .4H.3Z', skin)
+            shape('M-2.8 -2.4L.2 -3.7L2.6 -2.2L5.8 -2.6L4.3 .4H.3Z', metal(ctx, -4, 0))
             line('M1 -1.6L3 -.7', C.ink, 0.72)
         },
     },
@@ -36,7 +37,7 @@ const scout: LookDraw = {
         draw(pen) {
             const { ctx, skin, shape, line } = pen
             shape('M-4 1L-6 -12L-4 -15H4L6 -11L4 1Z', suit(ctx))
-            shape('M-6.6 -12L-4 -14.8H4L6.6 -11L5 -6L1 -4.4L-5 -6Z', dye(pen, -15, -4))
+            shape('M-6.6 -12L-4 -14.8H4L6.6 -11L5 -6L1 -4.4L-5 -6Z', metal(ctx, -15, -4))
             line('M-6 -12L-4 -14H3.5L5 -12', '#e2ffff', 1)
             shape('M-4 -8L1 -6L5 -8L4 -5L1 -3.5L-4 -5Z', metal(ctx, -8, -3.5))
             shape('M-4 -3H4V0H-4Z', '#162339')
@@ -64,14 +65,14 @@ const ponytail: LookDraw = {
         size: [24, 23],
         pivot: { x: 15, y: 20.5 },
         draw(pen) {
-            const { skin, shape, line } = pen
+            const { ctx, skin, shape, line } = pen
             shape('M1 -10.4 Q-3.6 -16.4 -13 -16.8 Q-10.4 -12.6 -8.6 -8.4 Z', dye(pen, -17, -8))
             line('M-1.6 -11.6 Q-5 -15 -10 -15.8', shade(skin, 0.6))
             shape(
                 'M-3.8 0 L-4.6 -3.6 L-11.4 -8.2 Q-6 -11.2 -0.4 -11 Q5 -10.6 5.6 -5.2 L5.2 -2 L3 0Z',
-                dye(pen, -11, 0),
+                metal(ctx, -11, 0),
             )
-            shape('M-10 -8.1 Q-5 -10.2 0 -9.9 L-1 -8.6 Q-5 -8.8 -8.4 -7.2Z', '#fffaff', 0)
+            shape('M-10 -8.1 Q-5 -10.2 0 -9.9 L-1 -8.6 Q-5 -8.8 -8.4 -7.2Z', skin, 0)
             visor(pen, 'M-1.4 -8.4 Q4.5 -9 5.5 -5.4 L5.2 -3 L1.6 -3.6Z')
             line('M-4 -3.4 L1.6 -3 L3.4 -0.8', shade(PLATE, -0.5))
         },
@@ -125,15 +126,15 @@ const heavy: LookDraw = {
         pivot: { x: 8.5, y: 14.5 },
         draw(pen) {
             const { ctx, skin, shape, line } = pen
-            shape('M-6.6 1.4 L-7 -11 L-5.4 -13 L5 -13 L6.6 -11 L7.4 -4 L6 1.4Z', dye(pen, -13, 1.4))
             shape(
-                'M-6.9 -11.4 L-5.4 -13 L5 -13 L6.5 -11.4 L6.7 -9.8 L-6.9 -9.8Z',
-                metal(ctx, -13, -9.8),
+                'M-6.6 1.4 L-7 -11 L-5.4 -13 L5 -13 L6.6 -11 L7.4 -4 L6 1.4Z',
+                metal(ctx, -13, 1.4),
             )
+            shape('M-6.9 -11.4 L-5.4 -13 L5 -13 L6.5 -11.4 L6.7 -9.8 L-6.9 -9.8Z', skin)
             shape('M-2 -8.8 L7 -8.8 L7.4 -3.7 L-2 -3.7Z', C.ink)
             visor(pen, 'M-.8 -7.8 L6.8 -7.8 L7 -5 L-.8 -5Z')
             line('M2 -2.8 L6.4 -2.8 M2 -1.2 L6 -1.2', shade(PLATE, -0.6))
-            line('M-6 -9V-3L-4 -.2', shade(skin, 0.7), 0.9)
+            line('M-6 -9V-3L-4 -.2', '#e1f4ff', 0.9)
             line('M-5 -7.6 L-5 -7.4 M-5 -1.4 L-5 -1.2', C.ink, 1.2)
         },
     },
