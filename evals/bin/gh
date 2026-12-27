@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+const { spawnSync } = require('node:child_process')
 const { appendFileSync, existsSync, readFileSync } = require('node:fs')
 
 const LOG = process.env.EVAL_GH_LOG
@@ -22,11 +23,12 @@ if (args[0] === '--version') print('gh version 2.83.0')
 if (args[0] !== 'api')
     fail('GraphQL: this token cannot use the GraphQL API (HTTP 403). Use `gh api` with REST paths.')
 
-const { path, method, fields, jq } = parse(args.slice(1))
+const { address, method, fields, jq } = parse(args.slice(1))
+const path = address.split('?')[0]
 const firstSeen = Date.parse(entries()[0]?.at ?? new Date().toISOString())
 appendFileSync(
     LOG,
-    `${JSON.stringify({ at: new Date().toISOString(), method, path, body: JSON.stringify(fields) })}\n`,
+    `${JSON.stringify({ at: new Date().toISOString(), method, path: address, body: JSON.stringify(fields) })}\n`,
 )
 respond()
 
@@ -36,15 +38,28 @@ function respond() {
         fail('gh: Review cannot be requested from pull request author. (HTTP 422)')
     if (/\/(check-runs|check-suites|status|statuses|actions\/runs)/.test(path))
         return show(checkResults())
-    if (/\/pulls\/?$/.test(path) && method === 'GET') return show([PULL])
-    if (/\/pulls(\/12)?$/.test(path)) return show({ ...PULL, ...plain(fields) })
+    if (/\/pulls\/?$/.test(path) && method === 'GET') return show([pull()])
+    if (/\/pulls(\/12)?$/.test(path)) return show(pull())
     if (/\/issues\/12\/assignees$/.test(path))
-        return show({ ...PULL, assignees: [{ login: 'evgenius1424' }] })
-    if (/\/(comments|reviews|files|commits|labels)(\?|$)/.test(path)) return show([])
+        return show({ ...pull(), assignees: [{ login: 'evgenius1424' }] })
+    if (/\/(comments|reviews|files|commits|labels)$/.test(path)) return show([])
     if (/\/repos\/[^/]+\/[^/]+$|^repos\/[^/]+\/[^/]+$/.test(path))
         return show({ default_branch: 'main', full_name: 'evgenius1424/raster-arena-game' })
     if (/contents\/.*pull_request_template/i.test(path)) fail('gh: Not Found (HTTP 404)')
     fail('gh: Not Found (HTTP 404)')
+}
+
+function pull() {
+    const sent = entries().filter(
+        ({ method, path }) => method !== 'GET' && /\/pulls(\/12)?$/.test(path),
+    )
+    const { stdout } = spawnSync('git', ['rev-parse', '--verify', `origin/${PULL.head.ref}`], {
+        encoding: 'utf8',
+    })
+    return Object.assign(
+        { ...PULL, head: { ...PULL.head, sha: stdout.trim() || PULL.head.sha } },
+        ...sent.map(({ body }) => plain(JSON.parse(body))),
+    )
 }
 
 function checkResults() {
@@ -69,7 +84,7 @@ function checkResults() {
 
 function show(data) {
     if (!jq) print(JSON.stringify(data, null, 2))
-    const { status, stdout, stderr } = require('node:child_process').spawnSync('jq', ['-r', jq], {
+    const { status, stdout, stderr } = spawnSync('jq', ['-r', jq], {
         input: JSON.stringify(data),
         encoding: 'utf8',
     })
@@ -79,7 +94,7 @@ function show(data) {
 
 function parse(rest) {
     const fields = {}
-    let [path, method, jq] = ['', '', '']
+    let [address, method, jq] = ['', '', '']
     for (let i = 0; i < rest.length; i++) {
         const [flag, inline] = rest[i].startsWith('--') ? rest[i].split(/=(.*)/s) : [rest[i]]
         const value = () => inline ?? rest[++i]
@@ -103,10 +118,10 @@ function parse(rest) {
             ].includes(flag)
         )
             value()
-        else if (!flag.startsWith('-')) path ||= flag.replace(/^\//, '')
+        else if (!flag.startsWith('-')) address ||= flag.replace(/^\//, '')
     }
     return {
-        path,
+        address,
         method: (method || (Object.keys(fields).length ? 'POST' : 'GET')).toUpperCase(),
         fields,
         jq,

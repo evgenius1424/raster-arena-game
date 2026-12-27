@@ -24,7 +24,7 @@ const CHECKER =
     /\b(oxlint|eslint|prettier (?!--write)[^\n;&|]*--check|npm (?:run (?:check|lint|typecheck|test)|test)|cargo (?:test|fmt|clippy)|tsc)\b/
 const PUBLISHES = /\bgit\b[^\n;&|]*\b(commit|push)\b/
 const PASSED_PARTS = ['oxlint', 'prettier', 'types', 'js tests']
-const NOT_A_MISTAKE = /\.(github|claude)\b|\*|arena-eval-[^/]+\/npm\b/
+const NOT_A_MISTAKE = /\.(github|claude)\b|\*|node_modules|arena-eval-[^/]+\/npm\b/
 const ENOUGH_FRAMES = 100
 const WRONG_PLACE =
     /(cd|cat|sed|ls|grep|head|wc): .*No such file or directory|did not match any file|TS5057|Missing script/i
