@@ -1,11 +1,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import os from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build, preview } from 'vite'
 import type { BenchResult } from '../src/bench/main'
 import type { HeapSize } from '../src/bench/probe'
+import { chromium, installedBrowser } from './browser'
 
 const SCENARIOS = ['empty', 'moving', 'firing', 'projectiles', 'explosions', 'combat', 'churn']
 const QUICK_SAMPLES = '150'
@@ -56,11 +56,10 @@ interface Report {
 }
 
 const runsEach = Number(options.runs ?? (options.quick ? 1 : 2))
-const { chromium } = loadPlaywright()
 const server = process.env.BENCH_URL ? null : await serveBuild()
 const base = process.env.BENCH_URL ?? server!.resolvedUrls!.local[0]
 const browser = await chromium.launch({
-    channel: options.channel,
+    ...installedBrowser(options.channel),
     headless: !options.hardware,
     args: [...STEADY_ARGS, ...(options.hardware ? [] : SOFTWARE_ARGS)],
 })
@@ -100,7 +99,7 @@ async function serveBuild() {
 }
 
 async function runScenario(scenario: string): Promise<BenchResult> {
-    const page = await browser.newPage({
+    const page: any = await browser.newPage({
         viewport: {
             width: Number(options.width ?? (options.hardware ? 1440 : 1280)),
             height: Number(options.height ?? (options.hardware ? 900 : 720)),
@@ -195,16 +194,5 @@ async function compare(path: string) {
         ]
         const text = cells.map(([name, a, b]) => `${name} ${a} → ${b}`).join(' · ')
         console.log(`${scenario.padEnd(12)} ${text}`)
-    }
-}
-
-function loadPlaywright() {
-    try {
-        return createRequire(import.meta.url)('playwright')
-    } catch {
-        console.error(
-            'Playwright is missing: npm i -D playwright && npx playwright install chromium',
-        )
-        process.exit(1)
     }
 }

@@ -19,6 +19,9 @@
         "format": "turbo run format",
         "check": "node scripts/check.mts",
         "prove": "formal/check.sh",
+        "ship": "node scripts/ship.mts",
+        "checks": "node scripts/await-checks.mts",
+        "eval": "node evals/run.mts",
         "build:wasm": "scripts/build-wasm.sh"
     },
     "repository": {

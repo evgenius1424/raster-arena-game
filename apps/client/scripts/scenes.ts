@@ -1,6 +1,6 @@
-import { createRequire } from 'node:module'
 import { availableParallelism } from 'node:os'
 import { createServer } from 'vite'
+import { chromium, installedBrowser } from './browser'
 
 const SCENE_TIMEOUT_MS = 60000
 
@@ -14,10 +14,9 @@ export interface SceneChoice {
 }
 
 export async function serveGame() {
-    const { chromium } = createRequire(import.meta.url)('playwright')
     const server = await createServer({ server: { port: 0 }, logLevel: 'error' })
     await server.listen()
-    const browser = await chromium.launch()
+    const browser = await chromium.launch(installedBrowser())
     return {
         base: server.resolvedUrls!.local[0]!,
         browser,
