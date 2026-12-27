@@ -2,6 +2,7 @@ import { createRandom, type Rng } from '../../core/random'
 import { createArt, grain, radial, rect } from '../canvas'
 import { paintContacts, surfaces } from '../grid'
 import { addProps, furnishBays, lampPool } from '../props'
+import { lightSolids } from '../solidLight'
 import { sceneryLayer } from '../scenery'
 import type { LiveMap, MapGrid, Point } from '../types'
 import { paintBowl, paintRafters } from './arena'
@@ -29,6 +30,11 @@ export function bakeBuzzerMap(map: MapGrid, seed: number, density: number, live?
     furnishBays(ctx, map, createRandom(seed ^ 0xba4), FURNITURE)
     paintContacts(ctx, map)
     paintBricks(ctx, map, createRandom(seed ^ 0xba5))
+    lightSolids(
+        ctx,
+        map,
+        lamps.map(({ x, y }) => ({ x, y, color: '#ffe2a8', reach: LAMP_REACH, strength: 0.32 })),
+    )
     fadeBorder(ctx, map)
     paintTeams(ctx, map)
     paintLedges(ctx, map, createRandom(seed ^ 0xba6))

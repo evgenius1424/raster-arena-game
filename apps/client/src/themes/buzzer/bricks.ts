@@ -7,7 +7,7 @@ import { NICHES } from './niches'
 
 const RED = ['#a8443f', '#b34d42', '#9d3d41', '#ba5744', '#943a3d', '#ab484a']
 const BLUE = ['#4369a5', '#4c75b1', '#3b609a', '#547fbc', '#395b91', '#476ea8']
-const MORTAR = '#10162a'
+const MORTAR = '#273047'
 const EDGE = '#050811'
 const CAP = '#efd5a0'
 const NIGHT = '#0a1020'
@@ -47,19 +47,19 @@ export function fadeBorder(ctx: Ctx, map: MapGrid) {
     const veil: [number, string][] = [
         [0, NIGHT],
         [0.3, rgba(NIGHT, 0.86)],
-        [1, rgba(NIGHT, 0.3)],
+        [1, rgba(NIGHT, 0)],
     ]
     for (const flip of [0, 1]) {
         ctx.save()
         ctx.translate(flip * w, 0)
         ctx.scale(flip ? -1 : 1, 1)
-        ctx.fillStyle = hGradient(ctx, 0, map.tileW, veil)
+        ctx.fillStyle = hGradient(ctx, 0, map.tileW * 0.62, veil)
         ctx.fillRect(0, 0, map.tileW, h)
         ctx.restore()
         ctx.save()
         ctx.translate(0, flip * h)
         ctx.scale(1, flip ? -1 : 1)
-        ctx.fillStyle = vGradient(ctx, 0, map.tileH, veil)
+        ctx.fillStyle = vGradient(ctx, 0, map.tileH * 0.54, veil)
         ctx.fillRect(0, 0, w, map.tileH)
         ctx.restore()
     }
@@ -85,7 +85,7 @@ function paintCourse(
     for (let x = from; x < end;) {
         const width = end - x < 25 ? end - x : 14 + Math.floor(rng() * 7)
         const tones = isBlue(x, y) ? BLUE : RED
-        const tone = shade(tones[Math.floor(rng() * tones.length)]!, rng() * 0.12 - 0.07)
+        const tone = shade(tones[Math.floor(rng() * tones.length)]!, rng() * 0.1 + 0.01)
         ctx.save()
         ctx.translate(x, y)
         paintBrick(ctx, width, h, tone, rng)
@@ -96,7 +96,7 @@ function paintCourse(
 
 function paintBrick(ctx: Ctx, w: number, h: number, tone: string, rng: Rng) {
     const cut = 0.7 + rng() * 0.9
-    fill(ctx, shade(tone, -0.5), `M.4 1.200H${w - 0.4}V${h - 0.2}H.4Z`)
+    fill(ctx, shade(tone, -0.36), `M.4 1.200H${w - 0.4}V${h - 0.2}H.4Z`)
     ctx.fillStyle = vGradient(ctx, 0, h, [
         [0, shade(tone, 0.2)],
         [0.3, tone],
@@ -124,6 +124,7 @@ function paintBrick(ctx: Ctx, w: number, h: number, tone: string, rng: Rng) {
             `M${w * (0.3 + rng() * 0.4)} .7l-1.400 1.900 1.200 1 -1.500 2.200`,
             0.5,
         )
+    if (cut > 1.53) line(ctx, '#ffdfb69c', `M1 ${cut}L${cut + 0.5} 1h2`, 0.7)
     if (rng() < 0.09)
         fill(ctx, MORTAR, `M${w - 0.4} ${h - 0.8}h-3.200q.6 -1.600 1.700 -1.500q.3 -1 1.500 -1Z`)
 }
