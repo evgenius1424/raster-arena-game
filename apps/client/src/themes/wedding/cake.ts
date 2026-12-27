@@ -13,7 +13,7 @@ interface Sponge {
     cream: string
 }
 
-const CREAM = '#fff3e2'
+const CREAM = '#f6e5d1'
 const VICTORIA: Sponge = { crumb: '#cf9f62', filling: '#b8415a', cream: '#f7e4c8' }
 const LEMON: Sponge = { crumb: '#d8b06c', filling: '#e9cf7c', cream: '#fbeccb' }
 const HONEY: Sponge = { crumb: '#bd8a52', filling: '#f2dcb8', cream: '#e8cda2' }
@@ -289,8 +289,8 @@ function paintIcing(ctx: Ctx, map: MapGrid, rng: Rng) {
             `V${y}Z`
         fill(ctx, '#7a4c3866', coat(1.6))
         fill(ctx, '#d9c3bd', coat(0.5))
-        fill(ctx, '#f8eee4', coat(-0.4))
-        rect(ctx, '#ffffff', left, y, right - left, 1)
+        fill(ctx, '#f0dfd1', coat(-0.4))
+        rect(ctx, '#fff3de', left, y, right - left, 1)
         for (let x = left + 10 + rng() * 40; x < right - 8; x += 40 + rng() * 60)
             topping(ctx, x, y + 2.6, rng)
     }
@@ -319,4 +319,5 @@ function topping(ctx: Ctx, x: number, y: number, rng: Rng) {
     disc(ctx, '#d97f95', x, y + 0.4, 2.3)
     disc(ctx, '#f6bcc8', x - 0.4, y, 1.4)
     disc(ctx, '#c45a76', x, y + 0.2, 0.5)
+    disc(ctx, '#fff2d6', x - 1.1, y - 0.65, 0.45)
 }

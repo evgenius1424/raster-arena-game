@@ -2,6 +2,7 @@ import { createRandom, type Rng } from '../../core/random'
 import { createArt, disc, glow, grain, rect, shade, stroke } from '../canvas'
 import { openFloors, paintContacts, surfaces } from '../grid'
 import { addProps, furnishBays, lampPool, placeProps } from '../props'
+import { lightSolids } from '../solidLight'
 import { sceneryLayer } from '../scenery'
 import type { Bulb, LiveMap, MapGrid, Point } from '../types'
 import { paintCake } from './cake'
@@ -31,6 +32,11 @@ export function bakeWeddingMap(map: MapGrid, seed: number, density: number, live
     furnishBays(ctx, map, createRandom(seed ^ 0xc53), FURNITURE)
     paintContacts(ctx, map)
     paintCake(ctx, map, createRandom(seed ^ 0xc54))
+    lightSolids(
+        ctx,
+        map,
+        lamps.map(({ x, y }) => ({ x, y, color: '#ffcc87', reach: CANDLE_REACH, strength: 0.22 })),
+    )
     grain(ctx, 0, 0, w, h, 0.07, density, !!live?.scenery)
     const hung = placeProps(map, seed, lamps, HANGING)
     paintFairyLights(ctx, map, createRandom(seed ^ 0xc55), hung, live)
