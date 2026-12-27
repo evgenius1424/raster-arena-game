@@ -1,7 +1,7 @@
 export const W = {
     ink: '#0d0f1e',
     night: '#0b1024',
-    mortar: '#1b2338',
+    mortar: '#8291ac',
     wood: '#6b4428',
     woodHi: '#a8714a',
     woodDark: '#2e1b10',

@@ -12,7 +12,7 @@ interface Ridge {
     trees: number
 }
 
-const MIST = '#9cbdca'
+const MIST = '#80a2bc'
 const LAMP = '#ffd58a'
 const MOON = { x: 0.34, y: 0.36 }
 const CASTLE = 0.8
@@ -31,8 +31,8 @@ export function paintHeavens(ctx: Ctx, map: MapGrid, rng: Rng) {
         [0, '#0c1033'],
         [0.26, '#1b2756'],
         [0.5, '#3a527f'],
-        [0.68, '#6f8fae'],
-        [0.8, '#6484a4'],
+        [0.68, '#5a7ba0'],
+        [0.8, '#597798'],
         [1, '#1c2d4e'],
     ])
     ctx.fillRect(0, 0, w, h)
@@ -50,7 +50,7 @@ export function paintHeavens(ctx: Ctx, map: MapGrid, rng: Rng) {
 export function paintValley(ctx: Ctx, map: MapGrid, rng: Rng) {
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
-    ridge(ctx, w, { color: '#466785', foot: '#7b9eb0', base: h * 0.77, swell: 14, trees: 13 }, rng)
+    ridge(ctx, w, { color: '#466785', foot: '#648aa3', base: h * 0.77, swell: 14, trees: 13 }, rng)
     castle(ctx, w * CASTLE, h * 0.775, h / 480)
     ridge(ctx, w, { color: '#33526f', foot: '#55798e', base: h * 0.835, swell: 11, trees: 21 }, rng)
     fog(ctx, w, h * 0.76, h * 0.88, '#8fb4bf', 0.32)

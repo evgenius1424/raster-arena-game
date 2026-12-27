@@ -2,6 +2,7 @@ import { createRandom, type Rng } from '../../core/random'
 import { createArt, grain, radial, rect, rgba } from '../canvas'
 import { paintContacts, surfaces } from '../grid'
 import { addProps, furnishBays, lampPool } from '../props'
+import { lightSolids } from '../solidLight'
 import { sceneryLayer } from '../scenery'
 import type { LiveMap, MapGrid, Point } from '../types'
 import { HANGING, armillary, cauldron, lantern, lectern, mushrooms } from './decorations'
@@ -29,6 +30,11 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number, live?
     paintContacts(ctx, map)
     ctx.globalAlpha = 1
     paintMasonry(ctx, map, createRandom(seed ^ 0xe15), density)
+    lightSolids(
+        ctx,
+        map,
+        lamps.map(({ x, y }) => ({ x, y, color: '#ffdb93', reach: LAMP_REACH, strength: 0.36 })),
+    )
     paintFrame(ctx, w, h, density)
     grain(ctx, 0, 0, w, h, 0.1, density, !!live?.scenery)
     addProps(ctx, map, seed, density, live, lamps, HANGING)

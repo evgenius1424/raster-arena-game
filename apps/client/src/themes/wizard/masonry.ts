@@ -6,7 +6,7 @@ import type { MapGrid } from '../types'
 import { flame, gem, leaf, line, type Ctx } from './draw'
 import { W } from './palette'
 
-const TONES = ['#7f8699', '#767d92', '#8a8c9c', '#6e7b8c', '#7b8a8e', '#8b8596']
+const TONES = ['#ccd5ee', '#c4cee8', '#d9daeb', '#bacde7', '#c5d8dd', '#d3cfe4']
 const PANELS = [stainedWindow, potionShelf, runeStone, candleNiche]
 const SPINES = ['#8c3b46', '#3c6b5a', '#3d5a94', '#a8763a', '#6a4a86', '#7d4a34', '#4b7b86']
 const RUNES = [
@@ -16,8 +16,8 @@ const RUNES = [
     'M-1.4 -3V3M-1.4 -2.6L1.8 -.8L-1.4 .8',
     'M-1.8 -3L1.8 3M1.8 -3L-1.8 3',
 ]
-const FRAME = 24
-const BAND = 13
+const FRAME = 19
+const BAND = 8
 
 export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng, density: number) {
     const { tileW: w, tileH: h } = map
@@ -51,7 +51,9 @@ export function paintFrame(ctx: Ctx, w: number, h: number, density: number) {
         [0, 0, FRAME, h],
         [w - FRAME, 0, FRAME, h],
     ] as const)
-        rect(ctx, '#101c33', x, y, fw, fh)
+        rect(ctx, '#172746', x, y, fw, fh)
+    ctx.save()
+    ctx.globalAlpha = 0.2
     line(ctx, '#0a1224', `M${FRAME} ${BAND}H${w - FRAME}V${h - BAND}H${FRAME}Z`, 2)
     line(
         ctx,
@@ -64,13 +66,13 @@ export function paintFrame(ctx: Ctx, w: number, h: number, density: number) {
         ctx.save()
         ctx.translate(side * w, 0)
         ctx.scale(side ? -1 : 1, 1)
-        braid(ctx, h, 11.4, 6.6, 44, density)
+        braid(ctx, h, 9, 5, 44, density)
         ctx.restore()
         ctx.save()
         ctx.translate(w, side * h)
         ctx.rotate(Math.PI / 2)
         if (side) ctx.scale(-1, 1)
-        braid(ctx, w, 6.2, 3.2, 32, density)
+        braid(ctx, w, 3.8, 2.2, 32, density)
         ctx.restore()
     }
     for (const sx of [0, 1])
@@ -81,10 +83,11 @@ export function paintFrame(ctx: Ctx, w: number, h: number, density: number) {
             corner(ctx, density)
             ctx.restore()
         }
+    ctx.restore()
 }
 
 function stone(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
-    const tone = shade(TONES[Math.floor(rng() * TONES.length)]!, rng() * 0.16 - 0.14)
+    const tone = shade(TONES[Math.floor(rng() * TONES.length)]!, rng() * 0.12 - 0.07)
     ctx.save()
     ctx.translate(x, y)
     const cut = 0.8 + rng() * 1.6
@@ -94,8 +97,8 @@ function stone(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
     ctx.fillStyle = vGradient(ctx, 0, h, [
         [0, shade(tone, 0.28)],
         [0.25, tone],
-        [0.75, shade(tone, -0.18)],
-        [1, shade(tone, -0.48)],
+        [0.75, shade(tone, -0.1)],
+        [1, shade(tone, -0.32)],
     ])
     ctx.fill(shape)
     line(ctx, '#dfe9ff70', `M.9 ${h - 2}V${cut + 0.4}L${cut + 0.4} .9H${w - 2}`, 0.55)
@@ -108,7 +111,10 @@ function stone(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
             0.3 + rng() * 1.6,
             0.3 + rng() * 0.5,
         )
-    if (rng() < 0.14) line(ctx, '#1a2340aa', `M${w * 0.6} .6l-1.8 2l1 1l-2 2.4`, 0.45)
+    if (rng() < 0.14) {
+        line(ctx, '#30395996', `M${w * 0.6} .6l-1.8 2l1 1l-2 2.4`, 0.45)
+        line(ctx, '#fffcebc0', `M${w * 0.6 + 0.5} .8l-1.8 2l1 1`, 0.5)
+    }
     if (rng() < 0.12) disc(ctx, '#6f9a5c55', rng() * w, h - 1.4, 1.6)
     ctx.restore()
 }
@@ -122,7 +128,7 @@ function shadeMass(ctx: Ctx, map: MapGrid) {
             for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++)
                 for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++)
                     open ||= !map.solid(c, r)
-            if (!open) rect(ctx, '#0c142a70', col * w, row * h, w, h)
+            if (!open) rect(ctx, '#25376419', col * w, row * h, w, h)
         }
 }
 
@@ -138,6 +144,7 @@ function paintPanels(ctx: Ctx, map: MapGrid, rng: Rng, density: number) {
             if (!plain || rng() > 0.46) continue
             ctx.save()
             ctx.translate((col + 0.5) * w, (row + 1) * h + 1.6)
+            ctx.scale(0.74, 0.74)
             PANELS[next++ % PANELS.length]!(ctx, density)
             ctx.restore()
             col++
@@ -255,11 +262,11 @@ function paintArches(ctx: Ctx, map: MapGrid) {
 }
 
 function root(ctx: Ctx, w: number, h: number) {
-    rect(ctx, '#1d1a26', 0, 0, w, h)
+    rect(ctx, '#cab38d', 0, 0, w, h)
     for (const [phase, y, thick, color] of [
-        [0, 10.4, 5, '#5b4238'],
-        [2.2, 6, 5.4, '#6f5141'],
-        [4.1, 8.6, 4, '#86644d'],
+        [0, 10.4, 5, '#cca476'],
+        [2.2, 6, 5.4, '#d6b187'],
+        [4.1, 8.6, 4, '#f2d19a'],
     ] as const) {
         let path = `M-2 ${y}`
         for (let x = 0; x <= w + 4; x += 4) path += `L${x} ${y + 2.6 * Math.sin(x / 11 + phase)}`
@@ -267,7 +274,7 @@ function root(ctx: Ctx, w: number, h: number) {
         ctx.beginPath()
         ctx.rect(0, 1, w, h - 1.6)
         ctx.clip()
-        line(ctx, '#251a1c', path, thick + 1.4)
+        line(ctx, '#a88258', path, thick + 1.4)
         line(ctx, color, path, thick)
         ctx.translate(0, -thick * 0.26)
         line(ctx, shade(color, 0.32), path, 0.7)
@@ -289,10 +296,10 @@ function moonsilver(ctx: Ctx, w: number, h: number) {
     ctx.fillStyle = vGradient(ctx, 0, h, [
         [0, '#dfeaf8'],
         [0.35, '#9db2d0'],
-        [1, '#4a5f86'],
+        [1, '#8299ba'],
     ])
     ctx.fillRect(0, 1, w, h - 1.6)
-    rect(ctx, '#142545', 2, 4.2, w - 4, h - 7.4)
+    rect(ctx, '#97b6d2', 2, 4.2, w - 4, h - 7.4)
     const count = Math.max(1, Math.round(w / 32))
     for (let i = 0; i < count; i++) {
         ctx.save()
@@ -312,18 +319,18 @@ function moonsilver(ctx: Ctx, w: number, h: number) {
 }
 
 function books(ctx: Ctx, w: number, h: number) {
-    rect(ctx, '#2a1c1c', 0, 0, w, h)
-    rect(ctx, '#171120', 3, 3, w - 6, h - 5.6)
+    rect(ctx, '#d7b48b', 0, 0, w, h)
+    rect(ctx, '#b39a81', 3, 3, w - 6, h - 5.6)
     let x = 3.4
     for (let i = 0; x < w - 5; i++) {
         const width = Math.min(w - 3.4 - x, 2.6 + ((i * 7) % 4) * 0.7)
-        const color = SPINES[(i * 5 + (i >> 2)) % SPINES.length]!
+        const color = shade(SPINES[(i * 5 + (i >> 2)) % SPINES.length]!, 0.4)
         const drop = (i * 3) % 4 ? 0 : 1.4
         const tall = h - 6 - drop
         ctx.fillStyle = hGradient(ctx, x, x + width, [
             [0, shade(color, 0.22)],
             [0.5, color],
-            [1, shade(color, -0.45)],
+            [1, shade(color, -0.15)],
         ])
         ctx.fillRect(x, 3.4 + drop, width - 0.3, tall)
         rect(ctx, '#efd08a', x + 0.4, 5 + drop, width - 1.1, 0.6)
@@ -334,12 +341,12 @@ function books(ctx: Ctx, w: number, h: number) {
         [1, 2.2],
         [h - 2.8, 2.2],
     ] as const) {
-        rect(ctx, '#7c5238', 0, y, w, tall)
-        rect(ctx, '#bb8657', 0, y, w, 0.7)
+        rect(ctx, '#dfba89', 0, y, w, tall)
+        rect(ctx, '#f5d490', 0, y, w, 0.7)
     }
     for (const at of [0, w - 3.4]) {
-        rect(ctx, '#7c5238', at, 1, 3.4, h - 1.6)
-        rect(ctx, '#bb8657', at + 0.4, 1, 0.7, h - 1.6)
+        rect(ctx, '#dfba89', at, 1, 3.4, h - 1.6)
+        rect(ctx, '#f5d490', at + 0.4, 1, 0.7, h - 1.6)
     }
 }
 
@@ -352,8 +359,8 @@ function paintTeams(ctx: Ctx, map: MapGrid) {
             const color = team === 'red' ? W.teamRed : W.teamBlue
             const [x, y] = [col * w, row * h]
             ctx.fillStyle = vGradient(ctx, y, y + h, [
-                [0, shade(color, -0.1)],
-                [1, shade(color, -0.55)],
+                [0, shade(color, 0.32)],
+                [1, shade(color, 0.08)],
             ])
             ctx.fillRect(x, y + 2, w, h - 3)
             line(ctx, shade(color, 0.5), `M${x + 1} ${y + 4.4}H${x + w - 1}`, 0.7)
@@ -368,8 +375,8 @@ function paintMoss(ctx: Ctx, map: MapGrid, rng: Rng) {
     const { tileW: w, tileH: h } = map
     for (const { row, from, to } of surfaces(map).floors) {
         const [x0, x1, y] = [from * w, (to + 1) * w, row * h]
-        rect(ctx, '#0e172fb0', x0, y + 2.2, x1 - x0, 0.9)
-        rect(ctx, '#a9bbd6', x0, y, x1 - x0, 2.2)
+        rect(ctx, '#35446690', x0, y + 2.2, x1 - x0, 0.9)
+        rect(ctx, '#cedcf4', x0, y, x1 - x0, 2.2)
         rect(ctx, '#eef5ff', x0, y, x1 - x0, 0.9)
         for (let x = x0 + rng() * 14; x < x1 - 5; x += 14 + rng() * 34) {
             const size = Math.min(4 + rng() * 9, x1 - x)
