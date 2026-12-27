@@ -1,6 +1,5 @@
 import type { Rng } from '../../core/random'
 import { disc, fill, hGradient, radial, rect, rgba, shade, vGradient } from '../canvas'
-import { clearSpot } from '../scenery'
 import type { MapGrid, Point } from '../types'
 import { line, type Ctx } from './draw'
 
@@ -14,7 +13,7 @@ interface Range {
 
 type Building = (ctx: Ctx, size: number, range: Range, rng: Rng) => number
 
-const HAZE = '#2d6f7b'
+const HAZE = '#19434c'
 const MOLTEN = '#ff9a3d'
 const WATERLINE = 0.87
 const SHUTTERS = 7
@@ -22,15 +21,15 @@ const TEETH = 40
 
 export const FREIGHTER = { width: 132, height: 44 }
 
-export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng) {
+export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: number }, city: Rng) {
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
     ctx.fillStyle = vGradient(ctx, 0, h, [
-        [0, '#0a1828'],
-        [0.3, '#10303f'],
-        [0.62, '#235a66'],
-        [0.8, '#34727a'],
-        [1, '#1b4752'],
+        [0, '#060f20'],
+        [0.3, '#0a2031'],
+        [0.62, '#174150'],
+        [0.8, '#1c4c57'],
+        [1, '#112e40'],
     ])
     ctx.fillRect(0, 0, w, h)
     for (let i = 0; i < w / 8; i++)
@@ -41,8 +40,8 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng) {
             rng() * h * 0.36,
             0.3 + rng() * 0.4,
         )
-    const spot = clearSpot(map, 0.64, 0.42)
-    const glow = spot.r * 4.6
+
+    const glow = spot.r * 3.2
     ctx.fillStyle = radial(ctx, spot.x, spot.y, glow, [
         [0, rgba('#ff9d4c', 0.4)],
         [0.3, rgba('#f0803c', 0.18)],
@@ -50,11 +49,12 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng) {
         [1, rgba('#c76a45', 0)],
     ])
     ctx.fillRect(0, 0, w, h)
-    paintSmog(ctx, w, h, rng)
+
+    distantWorks(ctx, w, h, city)
     skyline(
         ctx,
         w,
-        { color: '#2b6470', foot: HAZE, base: h * 0.8, size: h * 0.3, lights: 0.1 },
+        { color: '#143440', foot: HAZE, base: h * 0.8, size: h * 0.41, lights: 0.1 },
         rng,
         spot,
         0.5,
@@ -62,35 +62,22 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng) {
     skyline(
         ctx,
         w,
-        { color: '#1f505d', foot: '#2a6671', base: h * 0.84, size: h * 0.27, lights: 0.3 },
+        { color: '#102938', foot: '#133540', base: h * 0.84, size: h * 0.32, lights: 0.22 },
         rng,
         spot,
         0.8,
     )
     paintCrucible(ctx, spot, h * WATERLINE)
-    for (const [side, rise, reach] of [
-        [-0.5, 0.42, 1.5],
-        [0.45, -0.3, 1.2],
-    ] as const)
-        wisp(
-            ctx,
-            spot.x + spot.r * side,
-            spot.y + spot.r * rise,
-            spot.r * reach,
-            spot.r * 0.05,
-            '#7fb0ae',
-            0.3,
-        )
 }
 
-export function paintWorks(ctx: Ctx, map: MapGrid, rng: Rng) {
+export function paintWorks(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: number }) {
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
-    const spot = clearSpot(map, 0.64, 0.42)
+
     skyline(
         ctx,
         w,
-        { color: '#163e4b', foot: '#1d4f5b', base: h * 0.875, size: h * 0.21, lights: 0.55 },
+        { color: '#0b1c28', foot: '#102936', base: h * 0.875, size: h * 0.21, lights: 0.22 },
         rng,
         spot,
         1.35,
@@ -119,32 +106,20 @@ export function drawFreighter(ctx: Ctx) {
     disc(ctx, '#ff5a66', 5.5, 5, 1.1)
 }
 
-function paintSmog(ctx: Ctx, w: number, h: number, rng: Rng) {
-    for (let i = 0; i < 16; i++) {
-        const x = rng() * w
-        const y = h * (0.1 + rng() * 0.6)
-        const half = 60 + rng() * 130
-        wisp(ctx, x, y, half, 2.5 + rng() * 5, i % 4 ? '#6fb4b8' : '#e8a878', 0.1)
+function distantWorks(ctx: Ctx, w: number, h: number, rng: Rng) {
+    for (let x = 0; x < w;) {
+        const width = 7 + rng() * 19
+        const y = h * (0.59 + rng() * 0.105) - Math.pow(rng(), 4) * h * 0.18
+        const tint = '#133545'
+        rect(ctx, tint, x, y, width, h * 0.8 - y)
+        rect(ctx, tint, x + width * 0.3, y - 3, width * 0.44, 3)
+        rect(ctx, tint, x + width * 0.4, y - 15, 0.85, 15)
+        if (rng() < 0.4) rect(ctx, '#ab6857', x + width * 0.4, y - 16, 1, 1)
+        for (let i = 3; i < width - 1; i += 3)
+            for (let j = y + 3; j < h * 0.72; j += 4)
+                if (rng() < 0.23) rect(ctx, rng() < 0.5 ? '#35606a' : '#62574a', x + i, j, 1, 1.3)
+        x += width + 1
     }
-}
-
-function wisp(
-    ctx: Ctx,
-    x: number,
-    y: number,
-    half: number,
-    thick: number,
-    color: string,
-    alpha: number,
-) {
-    ctx.fillStyle = hGradient(ctx, x - half, x + half, [
-        [0, rgba(color, 0)],
-        [0.5, rgba(color, alpha)],
-        [1, rgba(color, 0)],
-    ])
-    ctx.beginPath()
-    ctx.ellipse(x, y, half, thick, 0, 0, Math.PI * 2)
-    ctx.fill()
 }
 
 function skyline(
@@ -342,9 +317,9 @@ function windows(ctx: Ctx, x: number, y: number, w: number, h: number, range: Ra
             if (rng() > 0.36) continue
             ctx.fillStyle = rgba(
                 rng() < 0.2 ? '#5fe0ea' : '#ffbe6e',
-                range.lights * (0.45 + rng() * 0.5),
+                range.lights * (0.6 + rng() * 0.5),
             )
-            ctx.fillRect(wx, wy, 1.9, 2.3)
+            ctx.fillRect(wx, wy, 1.3, 1.6)
         }
 }
 
@@ -364,7 +339,7 @@ function plume(ctx: Ctx, x: number, y: number, size: number, color: string) {
 }
 
 function paintCrucible(ctx: Ctx, { x, y, r }: Point & { r: number }, ground: number) {
-    const steel = '#1b4452'
+    const steel = '#102735'
     const lit = '#c9744a'
     ctx.save()
     ctx.translate(x, y)
@@ -391,6 +366,16 @@ function paintCrucible(ctx: Ctx, { x, y, r }: Point & { r: number }, ground: num
         gear += `${i ? 'L' : 'M'}${at(0, 1.2)}L${at(0.12, 1.26)}L${at(0.48, 1.26)}L${at(0.6, 1.2)}`
     }
     fill(ctx, steel, `${gear}Z`)
+    ring(ctx, '#061725', r * 1.18, r * 0.07)
+    ring(ctx, '#855442', r * 1.2, 0.7)
+    ring(ctx, '#492d28', r * 1.025, r * 0.06)
+    ring(ctx, '#ee853d', r * 1.05, 0.75)
+    for (let i = 0; i < 12; i++) {
+        ctx.rotate(Math.PI / 6)
+        fill(ctx, '#102733', `M-3 ${-r * 1.22}h6l-1 ${r * 0.2}h-4Z`)
+        rect(ctx, '#527279', -2.7, -r * 1.21, 0.65, r * 0.16)
+        rect(ctx, '#fdac54', -2, -r * 1.04, 4, 1)
+    }
     ring(ctx, '#2a5f6c', r * 1.17, 1)
     ring(ctx, '#143a47', r * 1.09, r * 0.07)
     for (let i = 0; i < 24; i++) {
@@ -398,7 +383,7 @@ function paintCrucible(ctx: Ctx, { x, y, r }: Point & { r: number }, ground: num
         const on = i % 6 < 4
         disc(
             ctx,
-            on ? '#5fe0ea' : '#2a6876',
+            on ? '#ed9754' : '#2a6876',
             Math.cos(a) * r * 1.09,
             Math.sin(a) * r * 1.09,
             on ? 0.9 : 0.6,
@@ -435,10 +420,10 @@ function paintMelt(ctx: Ctx, r: number) {
     ctx.arc(0, 0, r, 0, Math.PI * 2)
     ctx.clip()
     ctx.fillStyle = vGradient(ctx, -r, r, [
-        [0, '#f3c98a'],
-        [0.35, '#e9a159'],
-        [0.68, '#cc7046'],
-        [1, '#93483f'],
+        [0, '#fff2bb'],
+        [0.35, '#ffb04e'],
+        [0.68, '#e66328'],
+        [1, '#902f26'],
     ])
     ctx.fillRect(-r, -r, r * 2, r * 2)
     for (let i = 0; i < 9; i++) {
@@ -451,10 +436,12 @@ function paintMelt(ctx: Ctx, r: number) {
             r * (i % 3 ? 0.018 : 0.035),
         )
     }
+    ring(ctx, '#ad3f19', r, r * 0.09)
+    ring(ctx, '#ffe994', r * 0.946, r * 0.024)
     for (let i = 0; i < SHUTTERS; i++) {
         const y = r * (0.06 + i * 0.135)
         const thick = r * (0.018 + i * 0.0125)
-        rect(ctx, '#1a3f4b', -r, y, r * 2, thick)
+        rect(ctx, '#502e2b', -r, y, r * 2, thick)
         rect(ctx, '#f0b878', -r, y - 0.5, r * 2, 0.5)
     }
     ctx.restore()
@@ -463,14 +450,14 @@ function paintMelt(ctx: Ctx, r: number) {
 function paintCanal(ctx: Ctx, w: number, h: number, spot: Point, rng: Rng) {
     const top = h * WATERLINE
     ctx.fillStyle = vGradient(ctx, top, h, [
-        [0, '#286069'],
-        [0.35, '#1a4855'],
-        [1, '#0f2e3a'],
+        [0, '#143443'],
+        [0.35, '#102e3c'],
+        [1, '#071322'],
     ])
     ctx.fillRect(0, top, w, h - top)
     rect(ctx, '#0f303c', 0, top - 1.6, w, 2.2)
     ctx.fillStyle = radial(ctx, spot.x, top, 90, [
-        [0, rgba(MOLTEN, 0.55)],
+        [0, rgba(MOLTEN, 0.36)],
         [0.25, rgba(MOLTEN, 0.22)],
         [1, rgba(MOLTEN, 0)],
     ])
@@ -481,7 +468,7 @@ function paintCanal(ctx: Ctx, w: number, h: number, spot: Point, rng: Rng) {
         const x = spot.x + (rng() - 0.5) * (24 + down * 60)
         rect(
             ctx,
-            rgba('#ffc27a', 0.5 * (1 - down * 0.7)),
+            rgba('#ffc27a', 0.32 * (1 - down * 0.7)),
             x - half,
             top + 2 + down * (h - top),
             half * 2,
