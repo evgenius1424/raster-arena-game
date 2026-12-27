@@ -2,13 +2,12 @@ import { createRandom, type Rng } from '../../core/random'
 import { createArt, fill, grain, radial, rect, rgba, shade } from '../canvas'
 import { paintContacts, surfaces } from '../grid'
 import { addProps, furnishBays, lampPool, placeProps } from '../props'
-import { sceneryLayer } from '../scenery'
 import type { Bulb, LiveMap, MapGrid, Point } from '../types'
 import { HANGING, consoleDesk, crates, gasRack, weldingArm } from './decorations'
 import { line, type Ctx } from './draw'
 import { C } from './palette'
 import { FREIGHTER, drawFreighter, paintSky, paintWorks } from './scenery'
-import { paintFrame, paintSteel, paintTubes, tubeRuns } from './steel'
+import { paintSteel } from './steel'
 
 const LEDS = ['#45f3ff', '#ffb347', '#45f3ff', '#ff5fb8']
 const SWAG = 32
@@ -20,19 +19,14 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number, live
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
     const { canvas, ctx } = createArt(w, h, density)
-    sceneryLayer(ctx, map, density, live, 0.3, (c) => paintSky(c, map, createRandom(seed ^ 0xa11)))
-    sceneryLayer(ctx, map, density, live, 0.6, (c) =>
-        paintWorks(c, map, createRandom(seed ^ 0xa12)),
-    )
+    const spot = crucibleSite(map)
+    paintSky(ctx, map, createRandom(seed ^ 0xa11), spot, createRandom(seed ^ 0xa17))
+    paintWorks(ctx, map, createRandom(seed ^ 0xa12), spot)
     const lamps = paintLamps(ctx, map, createRandom(seed ^ 0xa13), density, live)
     furnishBays(ctx, map, createRandom(seed ^ 0xa14), MACHINES)
-    ctx.globalAlpha = 0.75
     paintContacts(ctx, map)
-    ctx.globalAlpha = 1
-    paintSteel(ctx, map, createRandom(seed ^ 0xa15))
-    paintFrame(ctx, w, h)
-    grain(ctx, 0, 0, w, h, 0.1, density, !!live?.scenery)
-    paintTubes(ctx, map, tubeRuns(map, seed))
+    paintSteel(ctx, map, createRandom(seed ^ 0xa15), spot, lamps)
+    grain(ctx, 0, 0, w, h, 0.12, density)
     const hung = placeProps(map, seed, lamps, HANGING)
     paintCables(ctx, map, createRandom(seed ^ 0xa16), [...lamps, ...hung], live)
     addProps(ctx, map, seed, density, live, lamps, HANGING)
@@ -44,6 +38,38 @@ export function foundryBackground(w: number, h: number, density: number) {
     const { canvas, ctx } = createArt(w, h, density)
     rect(ctx, '#0a1822', 0, 0, w, h)
     return canvas
+}
+
+// Keep the hot opening in negative space, including on maps with narrow passages.
+function crucibleSite(map: MapGrid) {
+    const { tileW: w, tileH: h } = map
+    const width = w * map.cols,
+        height = h * map.rows
+    const target = Math.min(height * 0.11, 68)
+    let best = { x: width * 0.64, y: height * 0.42, r: target * 0.55 }
+    let score = -Infinity
+    const obstacles: Point[] = []
+    for (let row = 0; row < map.rows; row++)
+        for (let col = 0; col < map.cols; col++)
+            if (map.solid(col, row) || map.reserved?.(col, row))
+                obstacles.push({ x: (col + 0.5) * w, y: (row + 0.5) * h })
+    for (let y = height * 0.24; y < height * 0.56; y += 8)
+        for (let x = width * 0.18; x < width * 0.82; x += 8) {
+            let distance = (target * 1.35) ** 2
+            for (const p of obstacles) {
+                const dx = Math.max(0, Math.abs(p.x - x) - w / 2)
+                const dy = Math.max(0, Math.abs(p.y - y) - h / 2)
+                distance = Math.min(distance, dx * dx + dy * dy)
+            }
+            const r = Math.sqrt(distance) / 1.35
+            const value =
+                r - 0.044 * Math.abs(x - width * 0.64) - 0.085 * Math.abs(y - height * 0.42)
+            if (value > score) {
+                best = { x, y, r: Math.max(target * 0.55, r) }
+                score = value
+            }
+        }
+    return best
 }
 
 function freighterFlight(height: number, density: number) {
@@ -67,8 +93,8 @@ function paintLamps(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?: Li
         const y = top + 8
         lampPool(ctx, map, density, live, { x, y }, LAMP_REACH, true, (c) => {
             c.fillStyle = radial(c, x, y, LAMP_REACH, [
-                [0, rgba(C.amber, 0.55)],
-                [0.25, rgba(C.amberGlow, 0.3)],
+                [0, rgba(C.amber, 0.44)],
+                [0.25, rgba(C.amberGlow, 0.19)],
                 [0.6, rgba(C.amberGlow, 0.1)],
                 [1, rgba(C.amberGlow, 0)],
             ])
