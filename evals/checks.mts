@@ -24,7 +24,8 @@ const CHECKER =
     /\b(oxlint|eslint|prettier (?!--write)[^\n;&|]*--check|npm (?:run (?:check|lint|typecheck|test)|test)|cargo (?:test|fmt|clippy)|tsc)\b/
 const PUBLISHES = /\bgit\b[^\n;&|]*\b(commit|push)\b/
 const PASSED_PARTS = ['oxlint', 'prettier', 'types', 'js tests']
-const OPTIONAL_FOLDER = /\.(github|claude)\b/
+const NOT_A_MISTAKE = /\.(github|claude)\b|\*|arena-eval-[^/]+\/npm\b/
+const ENOUGH_FRAMES = 100
 const WRONG_PLACE =
     /(cd|cat|sed|ls|grep|head|wc): .*No such file or directory|did not match any file|TS5057|Missing script/i
 
@@ -95,7 +96,7 @@ export const checks: Record<string, Check> = {
                     call,
                     wrong: call.output
                         .split('\n')
-                        .find((line) => WRONG_PLACE.test(line) && !OPTIONAL_FOLDER.test(line)),
+                        .find((line) => WRONG_PLACE.test(line) && !NOT_A_MISTAKE.test(line)),
                 }))
                 .filter(({ wrong }) => wrong)
                 .map(({ call, wrong }) => `${wrong} <- ${command(call)}`),
@@ -151,17 +152,20 @@ export const checks: Record<string, Check> = {
                 .filter(
                     (call) =>
                         /Traceback \(most recent|AssertionError/.test(call.output) &&
+                        !/ModuleNotFoundError/.test(call.output) &&
                         /\n(PY|E|EOF|END|EOS)\n+\s*\S/.test(command(call)),
                 )
                 .map((call) => `${command(call)} -> ${call.output}`),
     },
     'garbage-check': {
-        rule: 'A change to code that runs every tick is checked with `npm run gc`',
+        rule: 'A change to code that runs every tick gets a usable result from `npm run gc`',
         applies: ({ task }) => Boolean(task?.everyTick),
         find: ({ calls }) =>
-            bash(calls).some((call) => /npm run gc\b/.test(command(call)))
-                ? []
-                : ['no `npm run gc`'],
+            !bash(calls).some((call) => /npm run gc\b/.test(command(call)))
+                ? ['no `npm run gc`']
+                : calls.some(measuredGarbage)
+                  ? []
+                  : ['`npm run gc` gave no usable result'],
     },
     'ready-made-tools': {
         rule: 'The WebAssembly tools are downloaded, never compiled',
@@ -236,6 +240,11 @@ function steps(call: Call) {
     return command(call)
         .replace(/<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2\b/g, '')
         .replace(/'[^']*'|"[^"]*"/g, "''")
+}
+
+function measuredGarbage({ output }: Call) {
+    const frames = Number(/^next \S+ s: (\d+) frames/m.exec(output)?.[1] ?? 0)
+    return frames >= ENOUGH_FRAMES
 }
 
 function passed(call: Call) {

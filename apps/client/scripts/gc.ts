@@ -21,8 +21,9 @@ const COLLECTION = /\[(\d+:\w+)\S*\]\s+(\d+) ms: GC: (\{.*\})/
 const FLUSHES = 4
 
 const { values: options } = parseArgs({
+    allowNegative: true,
     options: {
-        hardware: { type: 'boolean', default: false },
+        hardware: { type: 'boolean', default: process.platform === 'darwin' },
         channel: { type: 'string' },
         query: { type: 'string', default: 'bots=7&mode=ffa&level=nightmare' },
         seconds: { type: 'string', default: '20' },
