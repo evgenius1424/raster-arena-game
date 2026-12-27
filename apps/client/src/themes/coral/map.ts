@@ -2,6 +2,7 @@ import { createRandom, type Rng } from '../../core/random'
 import { createArt, grain, radial, rect, rgba } from '../canvas'
 import { paintContacts, surfaces } from '../grid'
 import { addProps, furnishBays, lampPool } from '../props'
+import { lightSolids } from '../solidLight'
 import { sceneryLayer } from '../scenery'
 import type { LiveMap, MapGrid, Point } from '../types'
 import type { Ctx } from './draw'
@@ -32,6 +33,17 @@ export function bakeCoralMap(map: MapGrid, seed: number, density: number, live?:
     paintContacts(ctx, map)
     ctx.globalAlpha = 1
     paintMasonry(ctx, map, createRandom(seed ^ 0xc05))
+    lightSolids(
+        ctx,
+        map,
+        lamps.map(({ x, y }, i) => ({
+            x,
+            y,
+            color: JELLIES[i % JELLIES.length]!,
+            reach: LAMP_REACH,
+            strength: 0.23,
+        })),
+    )
     fadeBorder(ctx, map)
     grain(ctx, 0, 0, w, h, 0.08, density, !!live?.scenery)
     addProps(ctx, map, seed, density, live, lamps, HANGING)

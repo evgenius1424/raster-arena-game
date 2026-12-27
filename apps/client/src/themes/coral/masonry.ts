@@ -6,7 +6,7 @@ import type { MapGrid } from '../types'
 import { branch, circle, line, type Ctx } from './draw'
 import { C } from './palette'
 
-const TONES = ['#a9ab98', '#9ea795', '#b5b29c', '#a7a08e', '#98a69b', '#aeb0a4']
+const TONES = ['#e6e1bf', '#dbdebf', '#ede4c4', '#e3d6b8', '#d2ded0', '#e4e6d4']
 const PANELS = [shield, lampNiche, tridentMosaic, amphoraNiche, waveMosaic]
 const DEEP = '#0c3049'
 const CARVINGS = [carvedWave, carvedShell, carvedFish, carvedTrident]
@@ -19,7 +19,7 @@ export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng) {
             const start = col * w
             while (map.solid(col + 1, row) && col + 1 < map.cols) col++
             const end = (col + 1) * w
-            rect(ctx, '#2b3f47', start, row * h, end - start, h)
+            rect(ctx, '#88998e', start, row * h, end - start, h)
             for (let x = start; x < end;) {
                 const left = end - x
                 const width = left < 40 ? left : Math.floor(17 + rng() * 21)
@@ -42,26 +42,26 @@ export function fadeBorder(ctx: Ctx, map: MapGrid) {
     const veil: [number, string][] = [
         [0, DEEP],
         [0.3, rgba(DEEP, 0.86)],
-        [1, rgba(DEEP, 0.3)],
+        [1, rgba(DEEP, 0)],
     ]
     for (const flip of [0, 1]) {
         ctx.save()
         ctx.translate(flip * w, 0)
         ctx.scale(flip ? -1 : 1, 1)
-        ctx.fillStyle = hGradient(ctx, 0, map.tileW, veil)
+        ctx.fillStyle = hGradient(ctx, 0, map.tileW * 0.68, veil)
         ctx.fillRect(0, 0, map.tileW, h)
         ctx.restore()
         ctx.save()
         ctx.translate(0, flip * h)
         ctx.scale(1, flip ? -1 : 1)
-        ctx.fillStyle = vGradient(ctx, 0, map.tileH, veil)
+        ctx.fillStyle = vGradient(ctx, 0, map.tileH * 0.5, veil)
         ctx.fillRect(0, 0, w, map.tileH)
         ctx.restore()
     }
 }
 
 function block(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
-    const tone = shade(TONES[Math.floor(rng() * TONES.length)]!, rng() * 0.14 - 0.12)
+    const tone = shade(TONES[Math.floor(rng() * TONES.length)]!, rng() * 0.11 - 0.075)
     ctx.save()
     ctx.translate(x, y)
     const r = 1.6 + rng() * 1.6
@@ -69,13 +69,13 @@ function block(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
         `M${r} .5H${w - r}Q${w - 0.5} .5 ${w - 0.5} ${r}V${h - r}Q${w - 0.5} ${h - 0.5} ${w - r} ${h - 0.5}H${r}Q.5 ${h - 0.5} .5 ${h - r}V${r}Q.5 .5 ${r} .5Z`,
     )
     ctx.fillStyle = vGradient(ctx, 0, h, [
-        [0, shade(tone, 0.22)],
+        [0, shade(tone, 0.13)],
         [0.22, tone],
         [0.74, shade(tone, -0.1)],
-        [1, shade(tone, -0.3)],
+        [1, shade(tone, -0.2)],
     ])
     ctx.fill(shape)
-    line(ctx, '#f3f3dc80', `M1.1 ${h - 3}V${r + 0.6}Q1.1 1.2 ${r + 0.6} 1.2H${w - 3}`, 0.6)
+    line(ctx, '#b9ebd462', `M1.1 ${h - 3}V${r + 0.6}Q1.1 1.2 ${r + 0.6} 1.2H${w - 3}`, 0.6)
     for (let i = 0; i < w * 0.55; i++) {
         const [px, py] = [2 + rng() * (w - 4), 2.6 + rng() * (h - 5)]
         disc(ctx, rng() < 0.6 ? '#3a4c4c40' : '#f1f1dc3c', px, py, 0.25 + rng() * 0.65)
@@ -88,6 +88,7 @@ function block(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
     )
     if (w > 19 && rng() < 0.12) {
         ctx.translate(w / 2, h / 2 + 0.3)
+        disc(ctx, '#aaf7db99', 1.8, 2.6, 0.65)
         CARVINGS[Math.floor(rng() * CARVINGS.length)]!(ctx)
     } else if (rng() < 0.07) ammonite(ctx, w * (0.3 + rng() * 0.4), h * 0.5, 3.4)
     ctx.restore()
@@ -142,7 +143,7 @@ function shadeMass(ctx: Ctx, map: MapGrid) {
             for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++)
                 for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++)
                     open ||= !map.solid(c, r)
-            if (!open) rect(ctx, '#0f2c4480', col * w, row * h, w, h)
+            if (!open) rect(ctx, '#29526020', col * w, row * h, w, h)
         }
 }
 
@@ -158,6 +159,7 @@ function paintPanels(ctx: Ctx, map: MapGrid, rng: Rng) {
             if (!plain || rng() > 0.3) continue
             ctx.save()
             ctx.translate((col + 0.5) * w, (row + 1) * h + 1.4)
+            ctx.scale(0.82, 0.82)
             PANELS[next++ % PANELS.length]!(ctx)
             ctx.restore()
             col++
@@ -300,10 +302,10 @@ function nacre(ctx: Ctx, w: number, h: number) {
     ctx.fillStyle = vGradient(ctx, 1, h, [
         [0, '#d3d4c2'],
         [0.5, '#a9b3a8'],
-        [1, '#68797a'],
+        [1, '#9dafa4'],
     ])
     ctx.fillRect(0, 1, w, h - 1.4)
-    rect(ctx, '#24414a', 0, 4.4, w, h - 7.6)
+    rect(ctx, '#86a99c', 0, 4.4, w, h - 7.6)
     line(ctx, C.gold, `M0 4.6H${w}M0 ${h - 3.4}H${w}`, 0.6)
     const count = Math.max(1, Math.round(w / 12))
     const step = w / count
@@ -331,22 +333,22 @@ function nacre(ctx: Ctx, w: number, h: number) {
 }
 
 function timber(ctx: Ctx, w: number, h: number) {
-    rect(ctx, '#211a1c', 0, 0, w, h)
+    rect(ctx, '#96715d', 0, 0, w, h)
     for (const [y, tall, tone] of [
-        [2.4, 5.6, '#6b5141'],
-        [8.6, 6, '#5c4538'],
+        [2.4, 5.6, '#efca95'],
+        [8.6, 6, '#dfb786'],
     ] as const) {
         ctx.fillStyle = vGradient(ctx, y, y + tall, [
             [0, shade(tone, 0.3)],
             [0.3, tone],
-            [1, shade(tone, -0.3)],
+            [1, shade(tone, -0.2)],
         ])
         ctx.fillRect(0.6, y, w - 1.2, tall)
         for (let x = 3; x < w - 10; x += 13)
             line(ctx, shade(tone, -0.34), `M${x} ${y + 2 + ((x * 7) % 3)}q5 -1.2 9 .3`, 0.6)
     }
     for (let x = 16; x < w; x += 32) {
-        rect(ctx, '#211a1c', x + 9, 2.4, 0.9, 5.6)
+        rect(ctx, '#96715d', x + 9, 2.4, 0.9, 5.6)
         fill(ctx, C.gold, circle(x, 8.4, 4.6))
         line(ctx, C.goldDark, circle(x, 8.4, 4.6), 0.8)
         fill(ctx, '#27596a', circle(x, 8.4, 3))
@@ -359,11 +361,11 @@ function timber(ctx: Ctx, w: number, h: number) {
 }
 
 function branches(ctx: Ctx, w: number, h: number) {
-    rect(ctx, '#33222c', 0, 1, w, h - 1.6)
+    rect(ctx, '#c88a76', 0, 1, w, h - 1.6)
     for (const [phase, y, thick, color] of [
-        [0, 11, 4.4, '#5e2c37'],
-        [2.4, 6, 4.8, '#80393f'],
-        [4.4, 8.8, 3.8, '#9c4b47'],
+        [0, 11, 4.4, '#e8aa89'],
+        [2.4, 6, 4.8, '#f4bd9f'],
+        [4.4, 8.8, 3.8, '#ffcfad'],
     ] as const) {
         let path = `M-2 ${y}`
         for (let x = 0; x <= w + 4; x += 4) path += `L${x} ${y + 2.5 * Math.sin(x / 9 + phase)}`
@@ -371,7 +373,7 @@ function branches(ctx: Ctx, w: number, h: number) {
         ctx.beginPath()
         ctx.rect(0, 1, w, h - 1.6)
         ctx.clip()
-        line(ctx, '#33222c', path, thick + 1.4)
+        line(ctx, '#c88a76', path, thick + 1.4)
         line(ctx, color, path, thick)
         ctx.translate(0, -thick * 0.24)
         line(ctx, shade(color, 0.4), path, 0.8)
@@ -382,12 +384,12 @@ function branches(ctx: Ctx, w: number, h: number) {
 }
 
 function mosaic(ctx: Ctx, w: number, h: number) {
-    rect(ctx, '#0f3646', 0, 1, w, h - 1.6)
+    rect(ctx, '#668c8a', 0, 1, w, h - 1.6)
     for (let x = 0.6; x < w - 1; x += 2.6)
         for (let y = 2.4; y < h - 2; y += 2.6)
             rect(
                 ctx,
-                ['#1a4d5c', '#235f6b', '#164352', '#2c6e74'][(x * 3 + y * 7) & 3]!,
+                ['#9fcac3', '#b5dbca', '#94bcb0', '#cae4d4'][(x * 3 + y * 7) & 3]!,
                 x,
                 y,
                 2.1,
@@ -440,8 +442,8 @@ function paintSand(ctx: Ctx, map: MapGrid, rng: Rng) {
         for (let x = x1; x > x0; x -= 8)
             drift += `Q${x - 4} ${y + 3 + rng() * 2.8} ${Math.max(x0, x - 8)} ${y + 2.6}`
         fill(ctx, '#24394280', drift.replace(`M${x0} ${y}`, `M${x0} ${y + 1.2}`))
-        fill(ctx, '#cdc8a8', drift + 'Z')
-        rect(ctx, '#eeebd0', x0, y, x1 - x0, 1)
+        fill(ctx, '#ebe1b9', drift + 'Z')
+        rect(ctx, '#fff7dd', x0, y, x1 - x0, 1)
         for (let x = x0 + 2; x < x1 - 2; x += 3 + rng() * 9)
             disc(
                 ctx,
@@ -467,7 +469,7 @@ function growth(ctx: Ctx, x: number, y: number, rng: Rng) {
                 0.7,
             )
         }
-    else if (pick < 0.82) branch(ctx, x, y + 0.6, 3, rng() * 0.5 - 0.25, '#9c4b47', 4)
+    else if (pick < 0.82) branch(ctx, x, y + 0.6, 3, rng() * 0.5 - 0.25, '#ffcfad', 4)
     else {
         const color = '#8f7f9c'
         for (let i = 0; i < 9; i++) {
