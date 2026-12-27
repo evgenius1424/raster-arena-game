@@ -13,7 +13,7 @@ interface Range {
 
 type Building = (ctx: Ctx, size: number, range: Range, rng: Rng) => number
 
-const HAZE = '#19434c'
+const HAZE = '#235964'
 const MOLTEN = '#ff9a3d'
 const WATERLINE = 0.87
 const SHUTTERS = 7
@@ -25,11 +25,11 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: nu
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
     ctx.fillStyle = vGradient(ctx, 0, h, [
-        [0, '#060f20'],
-        [0.3, '#0a2031'],
-        [0.62, '#174150'],
-        [0.8, '#1c4c57'],
-        [1, '#112e40'],
+        [0, '#081424'],
+        [0.3, '#0d2838'],
+        [0.62, '#1d4e5b'],
+        [0.8, '#285f68'],
+        [1, '#163a49'],
     ])
     ctx.fillRect(0, 0, w, h)
     for (let i = 0; i < w / 8; i++)
@@ -41,7 +41,7 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: nu
             0.3 + rng() * 0.4,
         )
 
-    const glow = spot.r * 3.2
+    const glow = spot.r * 4
     ctx.fillStyle = radial(ctx, spot.x, spot.y, glow, [
         [0, rgba('#ff9d4c', 0.4)],
         [0.3, rgba('#f0803c', 0.18)],
@@ -49,12 +49,12 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: nu
         [1, rgba('#c76a45', 0)],
     ])
     ctx.fillRect(0, 0, w, h)
-
+    paintSmog(ctx, w, h, rng)
     distantWorks(ctx, w, h, city)
     skyline(
         ctx,
         w,
-        { color: '#143440', foot: HAZE, base: h * 0.8, size: h * 0.41, lights: 0.1 },
+        { color: '#204c58', foot: HAZE, base: h * 0.8, size: h * 0.41, lights: 0.1 },
         rng,
         spot,
         0.5,
@@ -62,7 +62,7 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: nu
     skyline(
         ctx,
         w,
-        { color: '#102938', foot: '#133540', base: h * 0.84, size: h * 0.32, lights: 0.22 },
+        { color: '#183c4a', foot: '#1e4e58', base: h * 0.84, size: h * 0.32, lights: 0.22 },
         rng,
         spot,
         0.8,
@@ -77,7 +77,7 @@ export function paintWorks(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: 
     skyline(
         ctx,
         w,
-        { color: '#0b1c28', foot: '#102936', base: h * 0.875, size: h * 0.21, lights: 0.22 },
+        { color: '#102d3a', foot: '#163c48', base: h * 0.875, size: h * 0.21, lights: 0.4 },
         rng,
         spot,
         1.35,
@@ -106,11 +106,28 @@ export function drawFreighter(ctx: Ctx) {
     disc(ctx, '#ff5a66', 5.5, 5, 1.1)
 }
 
+function paintSmog(ctx: Ctx, w: number, h: number, rng: Rng) {
+    for (let i = 0; i < 16; i++) {
+        const x = rng() * w
+        const y = h * (0.1 + rng() * 0.6)
+        const half = 60 + rng() * 130
+        const color = i % 4 ? '#6fb4b8' : '#e8a878'
+        ctx.fillStyle = hGradient(ctx, x - half, x + half, [
+            [0, rgba(color, 0)],
+            [0.5, rgba(color, 0.06)],
+            [1, rgba(color, 0)],
+        ])
+        ctx.beginPath()
+        ctx.ellipse(x, y, half, 2.5 + rng() * 5, 0, 0, Math.PI * 2)
+        ctx.fill()
+    }
+}
+
 function distantWorks(ctx: Ctx, w: number, h: number, rng: Rng) {
     for (let x = 0; x < w;) {
         const width = 7 + rng() * 19
         const y = h * (0.59 + rng() * 0.105) - Math.pow(rng(), 4) * h * 0.18
-        const tint = '#133545'
+        const tint = '#1f4c5a'
         rect(ctx, tint, x, y, width, h * 0.8 - y)
         rect(ctx, tint, x + width * 0.3, y - 3, width * 0.44, 3)
         rect(ctx, tint, x + width * 0.4, y - 15, 0.85, 15)
@@ -339,7 +356,7 @@ function plume(ctx: Ctx, x: number, y: number, size: number, color: string) {
 }
 
 function paintCrucible(ctx: Ctx, { x, y, r }: Point & { r: number }, ground: number) {
-    const steel = '#102735'
+    const steel = '#163644'
     const lit = '#c9744a'
     ctx.save()
     ctx.translate(x, y)
@@ -450,14 +467,14 @@ function paintMelt(ctx: Ctx, r: number) {
 function paintCanal(ctx: Ctx, w: number, h: number, spot: Point, rng: Rng) {
     const top = h * WATERLINE
     ctx.fillStyle = vGradient(ctx, top, h, [
-        [0, '#143443'],
-        [0.35, '#102e3c'],
-        [1, '#071322'],
+        [0, '#1e4a56'],
+        [0.35, '#153b48'],
+        [1, '#0b202e'],
     ])
     ctx.fillRect(0, top, w, h - top)
     rect(ctx, '#0f303c', 0, top - 1.6, w, 2.2)
     ctx.fillStyle = radial(ctx, spot.x, top, 90, [
-        [0, rgba(MOLTEN, 0.36)],
+        [0, rgba(MOLTEN, 0.46)],
         [0.25, rgba(MOLTEN, 0.22)],
         [1, rgba(MOLTEN, 0)],
     ])

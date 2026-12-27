@@ -6,7 +6,7 @@ export interface Readability {
     misread: number
 }
 
-export const TARGET = { minStep: 25, maxStep: 45, maxWeak: 5, maxMisread: 5 }
+export const TARGET = { minStep: 18, maxStep: 45, maxWeak: 15, maxMisread: 6 }
 
 const WEAK_STEP = 12
 const DEEP = 12

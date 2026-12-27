@@ -47,7 +47,7 @@ function crucibleSite(map: MapGrid) {
     const { tileW: w, tileH: h } = map
     const width = w * map.cols,
         height = h * map.rows
-    const target = Math.min(height * 0.11, 68)
+    const target = Math.min(height * 0.12, 74)
     let best = { x: width * 0.64, y: height * 0.42, r: target * 0.55 }
     let score = -Infinity
     const obstacles: Point[] = []
@@ -57,13 +57,13 @@ function crucibleSite(map: MapGrid) {
                 obstacles.push({ x: (col + 0.5) * w, y: (row + 0.5) * h })
     for (let y = height * 0.24; y < height * 0.56; y += 8)
         for (let x = width * 0.18; x < width * 0.82; x += 8) {
-            let distance = (target * 1.35) ** 2
+            let distance = (target * 1.25) ** 2
             for (const p of obstacles) {
                 const dx = Math.max(0, Math.abs(p.x - x) - w / 2)
                 const dy = Math.max(0, Math.abs(p.y - y) - h / 2)
                 distance = Math.min(distance, dx * dx + dy * dy)
             }
-            const r = Math.sqrt(distance) / 1.35
+            const r = Math.sqrt(distance) / 1.25
             const value =
                 r - 0.044 * Math.abs(x - width * 0.64) - 0.085 * Math.abs(y - height * 0.42)
             if (value > score) {
@@ -95,8 +95,8 @@ function paintLamps(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?: Li
         const y = top + 8
         lampPool(ctx, map, density, live, { x, y }, LAMP_REACH, true, (c) => {
             c.fillStyle = radial(c, x, y, LAMP_REACH, [
-                [0, rgba(C.amber, 0.36)],
-                [0.25, rgba(C.amberGlow, 0.15)],
+                [0, rgba(C.amber, 0.46)],
+                [0.25, rgba(C.amberGlow, 0.22)],
                 [0.6, rgba(C.amberGlow, 0.1)],
                 [1, rgba(C.amberGlow, 0)],
             ])
