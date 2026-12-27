@@ -20,6 +20,7 @@ const REPO = join(HERE, '..')
 const RESULTS = join(HERE, 'results')
 const BRANCH = 'claude/thread'
 const HISTORY_COMMITS = 50
+const PUBLISHING_TOOLS = 'Artifact ArtifactComments ArtifactData'
 const COPY = process.platform === 'darwin' ? ['-cR'] : ['-R', '--reflink=auto']
 
 interface Result {
@@ -188,6 +189,7 @@ function runClaude(prompt: string, work: string, transcript: string, log: string
         ...['--output-format', 'stream-json', '--verbose', '--no-session-persistence'],
         ...['--setting-sources', 'project', '--strict-mcp-config', '--no-chrome'],
         ...['--permission-mode', 'auto', '--permission-prompts', 'none'],
+        ...['--disallowed-tools', PUBLISHING_TOOLS],
     ]
     const {
         ANTHROPIC_API_KEY: _key,
