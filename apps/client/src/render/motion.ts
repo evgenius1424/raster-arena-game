@@ -229,8 +229,6 @@ export function updateMotion(
             const push = tuck * tuck * (3 - 2 * tuck)
             m.front.x = m.launchFront + (m.front.x - m.launchFront) * push
             m.back.x = m.launchBack + (m.back.x - m.launchBack) * push
-            m.lean += flight * (0.12 - 0.18 * fall)
-            m.headTurn -= flight * 0.09
         }
         m.direction = 0
     } else if (moving) {
@@ -388,10 +386,6 @@ function advance(m: Motion, x: number, s: CharacterSizes, facing: number) {
         const arc = 4 * t * (1 - t) * (1 - m.stance)
         free.x += dir * arc * (t - 0.5) * 8
         free.y += arc * (0.5 - t) * 4
-        const twist = ((m.back.x - m.front.x) / s.stride) * 0.5 * m.walk * (1 - m.stance)
-        m.armX += twist * 1.35
-        m.hipX -= twist * 0.42
-        m.headX += twist * 0.32
     }
     m.phase = (m.supportFront ? 0 : 0.5) + 0.5 * t
 }

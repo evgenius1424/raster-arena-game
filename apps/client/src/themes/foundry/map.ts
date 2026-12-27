@@ -7,7 +7,7 @@ import { HANGING, consoleDesk, crates, gasRack, weldingArm } from './decorations
 import { line, type Ctx } from './draw'
 import { C } from './palette'
 import { FREIGHTER, drawFreighter, paintSky, paintWorks } from './scenery'
-import { paintSteel } from './steel'
+import { fadeBorder, paintSteel, paintTubes, tubeRuns } from './steel'
 
 const LEDS = ['#45f3ff', '#ffb347', '#45f3ff', '#ff5fb8']
 const SWAG = 32
@@ -26,7 +26,9 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number, live
     furnishBays(ctx, map, createRandom(seed ^ 0xa14), MACHINES)
     paintContacts(ctx, map)
     paintSteel(ctx, map, createRandom(seed ^ 0xa15), spot, lamps)
-    grain(ctx, 0, 0, w, h, 0.12, density)
+    grain(ctx, 0, 0, w, h, 0.1, density)
+    paintTubes(ctx, map, tubeRuns(map, seed))
+    fadeBorder(ctx, map)
     const hung = placeProps(map, seed, lamps, HANGING)
     paintCables(ctx, map, createRandom(seed ^ 0xa16), [...lamps, ...hung], live)
     addProps(ctx, map, seed, density, live, lamps, HANGING)
@@ -93,8 +95,8 @@ function paintLamps(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?: Li
         const y = top + 8
         lampPool(ctx, map, density, live, { x, y }, LAMP_REACH, true, (c) => {
             c.fillStyle = radial(c, x, y, LAMP_REACH, [
-                [0, rgba(C.amber, 0.44)],
-                [0.25, rgba(C.amberGlow, 0.19)],
+                [0, rgba(C.amber, 0.36)],
+                [0.25, rgba(C.amberGlow, 0.15)],
                 [0.6, rgba(C.amberGlow, 0.1)],
                 [1, rgba(C.amberGlow, 0)],
             ])

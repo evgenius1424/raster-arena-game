@@ -2,9 +2,10 @@ import { hGradient, shade, vGradient } from '../canvas'
 import type { LookDraw, LookPen } from '../looks'
 import { C } from './palette'
 
-const PLATE = '#a1c3de'
-const SUIT = '#536987'
+const PLATE = '#8fa8c4'
+const SUIT = '#465770'
 const FACE = '#c98f6b'
+const EDGE = '#bfd3e6'
 
 const scout: LookDraw = {
     girth: 1,
@@ -22,11 +23,11 @@ const scout: LookDraw = {
                 metal(ctx, -12, -4),
             )
             shape('M-5 -8.9Q-3.1 -12.1 1 -11.4L4.2 -10.3L5.1 -8.9L.3 -9.5L-5 -7.6Z', skin, 0)
-            line('M-4.9 -8.8Q-3 -11.7 1.6 -11', '#e9ffff', 0.85)
+            line('M-4.9 -8.8Q-3 -11.7 1.6 -11', shade(skin, 0.5), 0.7)
             shape('M-1.6 -7.1L6.4 -8L5.6 -3.4L2 -2.7L-.8 -4Z', C.ink)
             visor(pen, 'M-.3 -6.4L6.1 -7.2L5.2 -4.4L2 -4Z')
             disc(-3.3, -4.7, 2.1, skin)
-            disc(-3.3, -4.7, 0.76, '#e1ffff', 0.52)
+            disc(-3.3, -4.7, 0.76, EDGE, 0.52)
             shape('M-2.8 -2.4L.2 -3.7L2.6 -2.2L5.8 -2.6L4.3 .4H.3Z', metal(ctx, -4, 0))
             line('M1 -1.6L3 -.7', C.ink, 0.72)
         },
@@ -38,7 +39,7 @@ const scout: LookDraw = {
             const { ctx, skin, shape, line } = pen
             shape('M-4 1L-6 -12L-4 -15H4L6 -11L4 1Z', suit(ctx))
             shape('M-6.6 -12L-4 -14.8H4L6.6 -11L5 -6L1 -4.4L-5 -6Z', metal(ctx, -15, -4))
-            line('M-6 -12L-4 -14H3.5L5 -12', '#e2ffff', 1)
+            line('M-6 -12L-4 -14H3.5L5 -12', EDGE, 0.7)
             shape('M-4 -8L1 -6L5 -8L4 -5L1 -3.5L-4 -5Z', metal(ctx, -8, -3.5))
             shape('M-4 -3H4V0H-4Z', '#162339')
             line('M1 -1.7H3', C.amber, 1.3)
@@ -53,7 +54,7 @@ const scout: LookDraw = {
             line('M-3 -11V-10', C.amber, 1.2)
             shape('M-5 -5L-3 -7H2V4H-3L-5 2Z', suit(ctx))
             shape('M-5 -4H1V-1H-5Z', skin)
-            line('M-4 -4H0', '#efffff')
+            line('M-4 -4H0', shade(skin, 0.5), 0.7)
             line('M-3 1H-1', C.cyan, 1.1)
         },
     },
@@ -134,7 +135,7 @@ const heavy: LookDraw = {
             shape('M-2 -8.8 L7 -8.8 L7.4 -3.7 L-2 -3.7Z', C.ink)
             visor(pen, 'M-.8 -7.8 L6.8 -7.8 L7 -5 L-.8 -5Z')
             line('M2 -2.8 L6.4 -2.8 M2 -1.2 L6 -1.2', shade(PLATE, -0.6))
-            line('M-6 -9V-3L-4 -.2', '#e1f4ff', 0.9)
+            line('M-6 -9V-3L-4 -.2', EDGE, 0.7)
             line('M-5 -7.6 L-5 -7.4 M-5 -1.4 L-5 -1.2', C.ink, 1.2)
         },
     },
@@ -150,7 +151,7 @@ const heavy: LookDraw = {
                 suit(ctx, -18, -4),
             )
             shape('M-16.4 -13.4 L-7 -13.4 L-7 -8 L-16.4 -8Z', skin)
-            line('M-17 -3V-15L-15.5 -16.5H-7', '#c9edff', 0.85)
+            line('M-17 -3V-15L-15.5 -16.5H-7', EDGE, 0.7)
             line('M-15.6 -6.4 L-7.6 -6.4 M-15.6 -4 L-7.6 -4', shade(PLATE, -0.1), 0.9)
             shape(
                 'M-6 0.8 L6.4 0.8 L6.6 -5 L8.2 -12 L4 -15.4 L-5 -15.4 L-7.4 -12Z',
@@ -219,7 +220,7 @@ const topknot: LookDraw = {
             ]),
         )
         line('M-1.6 3 Q-4 14 -10.6 22 M2 4 Q1.6 15 -2 24', shade(skin, -0.65), 0.9)
-        line('M-3 2Q-6 15 -13.2 22.6', shade(skin, 0.64), 1)
+        line('M-3 2Q-6 15 -13.2 22.6', shade(skin, 0.4), 0.8)
         line('M-13.4 22.8 L-7 24.4 L-2 25.2 L4 23.6', C.amber, 0.9)
     }),
 }
@@ -256,7 +257,7 @@ function visor({ ctx, density, shape }: LookPen, path: string) {
 
 function dye({ ctx, skin }: LookPen, y0: number, y1: number) {
     return vGradient(ctx, y0, y1, [
-        [0, shade(skin, 0.58)],
+        [0, shade(skin, 0.4)],
         [0.45, skin],
         [1, shade(skin, -0.4)],
     ])
