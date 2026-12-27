@@ -1,7 +1,7 @@
 import { hashString } from '../../core/random'
-import { createArt, hGradient, rgba, shade, vGradient } from '../canvas'
+import { createArt, hGradient, shade, vGradient } from '../canvas'
 import type { Art, CharacterArt, CharacterSizes } from '../types'
-import { drawLook } from '../looks'
+import { dim, drawLook, inkPen } from '../looks'
 import { FOUNDRY_LOOKS } from './looks'
 import { C } from './palette'
 
@@ -16,7 +16,8 @@ export const FOUNDRY_SIZES: CharacterSizes = {
     hipSpread: 1.6,
     shoulderSpread: 2.2,
     stride: 9,
-    stepLift: 6,
+    stepLift: 7.5,
+    ankleHeight: 1.8,
 }
 
 const SKINS: Record<string, string> = {
@@ -28,13 +29,6 @@ const SKINS: Record<string, string> = {
     nuker: '#4dffa0',
 }
 
-const SUIT = '#3a4458'
-const PLATE = '#798aa6'
-const BOOT = '#161a23'
-const LINE = 0.7
-
-type Ctx = CanvasRenderingContext2D
-
 export function foundrySkinColor(skinId: string): string {
     return SKINS[skinId] ?? `hsl(${hashString(skinId) % 360} 80% 62%)`
 }
@@ -45,309 +39,114 @@ export function foundryCharacter(
     darken: number,
     density: number,
 ): CharacterArt {
-    const variant = FOUNDRY_LOOKS[look]
-    const parts = { gear, head, torso, upperArm, foreArm, thigh, shin }
     const color = skin.startsWith('#') ? skin : '#8899aa'
-    const standard = {} as Record<keyof typeof parts, Art>
-    for (const [name, draw] of Object.entries(parts))
-        standard[name as keyof typeof parts] = draw(color, density)
-    const out = variant ? drawLook(variant, standard, color, C.ink, density) : standard
-    if (darken > 0) for (const art of Object.values(out)) dim(art, darken)
+    const limbs = {
+        upperArm: part(10, 13, 5, 3, density, color, shoulder),
+        foreArm: part(9, 12, 4.5, 2, density, color, gauntlet),
+        thigh: part(10, 16, 5, 2.4, density, color, thigh),
+        shin: part(10, 14, 5, 3, density, color, shin),
+    }
+    const out = drawLook(FOUNDRY_LOOKS[look] ?? FOUNDRY_LOOKS[0], limbs, color, C.ink, density)
+    out.boot = part(12, 7, 4, 3, density, color, boot)
+    // Cool reflected light still reaches the far limbs. Keep the two legs distinct.
+    if (darken > 0) for (const art of Object.values(out)) dim(art, '#102345', darken * 0.72)
     return out
 }
 
-function head(skin: string, d: number): Art {
-    const { canvas, ctx } = createArt(14, 14, d)
-    ctx.translate(7, 12.5)
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.moveTo(-4.6, 0)
-            ctx.lineTo(-4.8, -6)
-            ctx.quadraticCurveTo(-4.6, -10.2, 0, -10.4)
-            ctx.quadraticCurveTo(4.8, -10.2, 5.2, -5.6)
-            ctx.lineTo(5.4, -2.2)
-            ctx.lineTo(3.6, 0)
-            ctx.closePath()
-        },
-        metal(ctx, -5, 5.5),
-    )
-    ctx.fillStyle = skin
-    ctx.beginPath()
-    ctx.moveTo(-3.6, -9.4)
-    ctx.quadraticCurveTo(0, -10.9, 2.4, -9.8)
-    ctx.lineTo(1.8, -8.4)
-    ctx.quadraticCurveTo(-1, -9.2, -3.4, -8.2)
-    ctx.closePath()
-    ctx.fill()
-    ctx.save()
-    ctx.shadowColor = C.cyan
-    ctx.shadowBlur = 4 * d
-    ctx.fillStyle = hGradient(ctx, 0, 5.4, [
-        [0, '#1aa7c4'],
-        [0.6, C.cyan],
-        [1, C.cyanHot],
+type Ctx = CanvasRenderingContext2D
+const { shape, line } = inkPen(C.ink)
+const JOINT = '#19263e'
+const EDGE = '#eaffff'
+
+function part(
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    density: number,
+    skin: string,
+    paint: (ctx: Ctx, skin: string) => void,
+): Art {
+    const { ctx, canvas } = createArt(w, h, density)
+    ctx.translate(x, y)
+    paint(ctx, skin)
+    return { canvas, density, pivot: { x, y } }
+}
+
+function enamel(ctx: Ctx, skin: string, r: number) {
+    return hGradient(ctx, -r, r, [
+        [0, shade(skin, -0.28)],
+        [0.18, shade(skin, 0.48)],
+        [0.38, skin],
+        [0.76, skin],
+        [1, shade(skin, -0.42)],
     ])
-    ctx.beginPath()
-    ctx.roundRect(0.6, -7, 4.8, 3, [0.6, 1.4, 1.4, 0.6])
-    ctx.fill()
-    ctx.restore()
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'
-    ctx.fillRect(2.4, -6.6, 2, 0.5)
-    ctx.fillStyle = shade(PLATE, -0.45)
-    ctx.fillRect(-4.4, -2.2, 8, 1.6)
-    return { canvas, density: d, pivot: { x: 7, y: 12.5 } }
 }
 
-function torso(skin: string, d: number): Art {
-    const { canvas, ctx } = createArt(18, 19, d)
-    ctx.translate(9, 17)
-    outlined(
+function shoulder(ctx: Ctx, skin: string) {
+    shape(ctx, JOINT, 'M-2 1H2L2.3 6.4Q2.2 9 -1 8L-2 6Z', 0.75)
+    shape(
         ctx,
-        () => {
-            ctx.beginPath()
-            ctx.moveTo(-4, 0.5)
-            ctx.lineTo(4, 0.5)
-            ctx.lineTo(4.4, -5)
-            ctx.lineTo(5.8, -12)
-            ctx.quadraticCurveTo(5.4, -14.6, 2, -14.8)
-            ctx.lineTo(-3, -14.8)
-            ctx.quadraticCurveTo(-5.8, -14.4, -5.6, -11.5)
-            ctx.lineTo(-4.4, -5)
-            ctx.closePath()
-        },
-        hGradient(ctx, -6, 6, [
-            [0, shade(SUIT, 0.25)],
-            [1, shade(SUIT, -0.35)],
+        vGradient(ctx, -2.5, 4, [
+            [0, EDGE],
+            [0.24, shade(skin, 0.35)],
+            [0.42, skin],
+            [0.76, skin],
+            [1, shade(skin, -0.5)],
         ]),
+        'M-3.6 2.8L-3.2 -.8Q-2.7 -2.5 .5 -2.4L3 -.9L3.8 2.5L1.7 4.1H-2Z',
+        0.85,
     )
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.moveTo(-4.4, -13.6)
-            ctx.lineTo(4.6, -13.6)
-            ctx.quadraticCurveTo(5.6, -9, 4.2, -6.2)
-            ctx.lineTo(-3.6, -6.2)
-            ctx.quadraticCurveTo(-5.2, -9.4, -4.4, -13.6)
-            ctx.closePath()
-        },
-        metal(ctx, -14, -6),
-    )
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(-5, -14, 10.5, 8)
-    ctx.clip()
-    ctx.fillStyle = skin
-    ctx.beginPath()
-    ctx.moveTo(-2.2, -6.2)
-    ctx.lineTo(4.8, -12.4)
-    ctx.lineTo(5.4, -10.6)
-    ctx.lineTo(0.2, -6.2)
-    ctx.closePath()
-    ctx.fill()
-    ctx.restore()
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.roundRect(-4.6, -3.2, 9.2, 2.4, 0.6)
-        },
-        vGradient(ctx, -3.2, -0.8, [
-            [0, '#3a3f4c'],
-            [1, '#14171e'],
-        ]),
-    )
-    ctx.save()
-    ctx.shadowColor = C.amber
-    ctx.shadowBlur = 3 * d
-    ctx.fillStyle = C.amber
-    ctx.fillRect(0.4, -2.6, 1.6, 1.2)
-    ctx.restore()
-    return { canvas, density: d, pivot: { x: 9, y: 17 } }
+    line(ctx, EDGE, 'M-2.9 1L-2.4 -.8L-.5 -1.6', 0.72)
+    line(ctx, shade(skin, 0.62), 'M-1.6 3.2H1.5L2.8 2.1', 0.58)
+    line(ctx, '#85aac4', 'M-1.6 5.2L1.2 5.6', 0.8)
 }
 
-function upperArm(skin: string, d: number): Art {
-    const { canvas, ctx } = createArt(10, 12, d)
-    ctx.translate(5, 2.2)
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.roundRect(-1.9, -0.5, 3.8, 8.4, 1.6)
-        },
-        hGradient(ctx, -2, 2, [
-            [0, shade(SUIT, 0.2)],
-            [1, shade(SUIT, -0.3)],
-        ]),
-    )
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.moveTo(-3.2, 2.6)
-            ctx.quadraticCurveTo(-3.4, -1.8, 0, -1.9)
-            ctx.quadraticCurveTo(3.4, -1.8, 3.2, 2.6)
-            ctx.quadraticCurveTo(0, 3.6, -3.2, 2.6)
-            ctx.closePath()
-        },
-        vGradient(ctx, -2, 3, [
-            [0, shade(skin, 0.35)],
-            [0.5, skin],
-            [1, shade(skin, -0.45)],
-        ]),
-    )
-    return { canvas, density: d, pivot: { x: 5, y: 2.2 } }
+function gauntlet(ctx: Ctx, skin: string) {
+    shape(ctx, JOINT, 'M-2 4H2L2.4 7.6L.7 9H-1.4L-2.4 7Z', 0.7)
+    shape(ctx, enamel(ctx, skin, 2.6), 'M-2.6 -.4L-.8 -1.2L2.3 -.3L1.8 5H-1.8Z', 0.78)
+    line(ctx, EDGE, 'M-1.9 0L-1.5 3.3', 0.66)
+    line(ctx, '#b3cde4', 'M-1.8 5.6H1.7M-1.3 7L-.2 7.6', 0.8)
 }
 
-function foreArm(_skin: string, d: number): Art {
-    const { canvas, ctx } = createArt(8, 12, d)
-    ctx.translate(4, 1.8)
-    outlined(
+function thigh(ctx: Ctx, skin: string) {
+    shape(
         ctx,
-        () => {
-            ctx.beginPath()
-            ctx.roundRect(-1.7, -1, 3.4, 6.6, 1.4)
-        },
-        metal(ctx, -1, 6),
-    )
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.roundRect(-2, 5, 4, 3.6, 1.4)
-        },
-        vGradient(ctx, 5, 8.6, [
-            [0, '#2c3240'],
-            [1, '#11141b'],
+        hGradient(ctx, -3.3, 3.3, [
+            [0, '#91b5cd'],
+            [0.25, '#415272'],
+            [0.7, JOINT],
+            [1, '#0e1221'],
         ]),
+        'M-3.3 -.7L-.6 -1.7L3.2 -.6L3.3 3L2.2 10.8L-1.8 11.6L-3.2 5Z',
+        0.84,
     )
-    return { canvas, density: d, pivot: { x: 4, y: 1.8 } }
+    shape(ctx, enamel(ctx, skin, 3), 'M-2.3 1L1.8 .2L3.4 1.8L2.7 7L.2 8.6L-1.7 6.6Z', 0.7)
+    line(ctx, EDGE, 'M-1.8 1.6L1.4 .9L2.4 1.9', 0.7)
+    line(ctx, shade(skin, -0.53), 'M-1.4 5L.1 6.1L2.6 4.5', 0.7)
+    line(ctx, '#82a8c6', 'M-1.6 8.8L.1 9.7L2.1 8.8', 0.8)
 }
 
-function thigh(_skin: string, d: number): Art {
-    const { canvas, ctx } = createArt(10, 15, d)
-    ctx.translate(5, 2)
-    outlined(
+function shin(ctx: Ctx, skin: string) {
+    shape(ctx, JOINT, 'M-2.8 0H2.7L2.1 10H-2.2Z', 0.8)
+    shape(ctx, enamel(ctx, skin, 2.7), 'M-2.7 -.9L0 -2.2L3.1 -.9L2.8 2L.6 3.2L-2.1 2Z', 0.78)
+    line(ctx, EDGE, 'M-1.9 -.8L.1 -1.5L2.3 -.6', 0.74)
+    shape(
         ctx,
-        () => {
-            ctx.beginPath()
-            ctx.moveTo(-3, -1.4)
-            ctx.lineTo(3.2, -1.4)
-            ctx.lineTo(2.6, 11.4)
-            ctx.lineTo(-2.4, 11.4)
-            ctx.closePath()
-        },
-        hGradient(ctx, -3, 3, [
-            [0, shade(SUIT, 0.22)],
-            [1, shade(SUIT, -0.35)],
-        ]),
-    )
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.roundRect(0.2, 0.4, 2.8, 8.4, 1.2)
-        },
-        metal(ctx, 0, 9),
-    )
-    return { canvas, density: d, pivot: { x: 5, y: 2 } }
-}
-
-function shin(_skin: string, d: number): Art {
-    const { canvas, ctx } = createArt(14, 17, d)
-    ctx.translate(5, 2)
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.moveTo(-2.4, -1)
-            ctx.lineTo(2.6, -1)
-            ctx.lineTo(2.2, 9)
-            ctx.lineTo(-2, 9)
-            ctx.closePath()
-        },
         hGradient(ctx, -2.5, 2.5, [
-            [0, shade(SUIT, 0.22)],
-            [1, shade(SUIT, -0.35)],
+            [0, '#567494'],
+            [0.45, '#9cc1db'],
+            [0.6, EDGE],
+            [1, '#83adc8'],
         ]),
+        'M-2 2L.4 3L2.8 2L2.1 7L.6 8L-1.3 6.6Z',
+        0.55,
     )
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.roundRect(-2.6, -2, 5.6, 3.6, 1.6)
-        },
-        metal(ctx, -2, 1.6),
-    )
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.roundRect(0.4, 1.4, 2.4, 6, 1)
-        },
-        metal(ctx, 1, 7),
-    )
-    outlined(
-        ctx,
-        () => {
-            ctx.beginPath()
-            ctx.moveTo(-2.6, 7.4)
-            ctx.lineTo(2.4, 7.4)
-            ctx.quadraticCurveTo(6.2, 8.4, 6.6, 11.2)
-            ctx.lineTo(6.4, 12.2)
-            ctx.lineTo(-2.8, 12.2)
-            ctx.closePath()
-        },
-        vGradient(ctx, 7.4, 12.2, [
-            [0, '#353b49'],
-            [0.5, BOOT],
-            [1, '#07080c'],
-        ]),
-    )
-    return { canvas, density: d, pivot: { x: 5, y: 2 } }
+    line(ctx, JOINT, 'M-.4 3.1L-.1 6.2', 0.6)
 }
 
-function metal(ctx: Ctx, y0: number, y1: number) {
-    return vGradient(ctx, y0, y1, [
-        [0, shade(PLATE, 0.45)],
-        [0.25, PLATE],
-        [1, shade(PLATE, -0.45)],
-    ])
-}
-
-function outlined(ctx: Ctx, path: () => void, fill: string | CanvasGradient) {
-    path()
-    ctx.fillStyle = fill
-    ctx.fill()
-    ctx.strokeStyle = C.ink
-    ctx.lineWidth = LINE
-    ctx.stroke()
-}
-
-function dim(art: Art, amount: number) {
-    const ctx = art.canvas.getContext('2d') as Ctx
-    ctx.save()
-    ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.globalCompositeOperation = 'source-atop'
-    ctx.fillStyle = rgba('#05060a', amount)
-    ctx.fillRect(0, 0, art.canvas.width, art.canvas.height)
-    ctx.restore()
-}
-
-function gear(_skin: string, d: number): Art {
-    const { canvas, ctx } = createArt(8, 19, d)
-    ctx.fillStyle = C.ink
-    ctx.fillRect(2, 1, 1, 14)
-    ctx.fillStyle = PLATE
-    ctx.fillRect(1, 1, 2, 2)
-    ctx.fillStyle = C.ink
-    ctx.fillRect(1, 10, 7, 8)
-    ctx.fillStyle = SUIT
-    ctx.fillRect(2, 11, 5, 6)
-    ctx.fillStyle = PLATE
-    ctx.fillRect(2, 11, 5, 2)
-    ctx.fillRect(4, 14, 1, 1)
-    return { canvas, density: d, pivot: { x: 6, y: 12 } }
+function boot(ctx: Ctx, skin: string) {
+    shape(ctx, JOINT, 'M-2.5 -1.9L2.3 -1.6L3.4 -.2L6.3 .8L6.7 2.6H-2.9Z', 0.84)
+    line(ctx, '#a5c5dc', 'M-2 -1.2L1 -.9L3 .5L5 .9', 0.85)
+    line(ctx, skin, 'M-2 1.2H.3', 1)
 }

@@ -13,6 +13,7 @@ import {
     flinch,
     hitDirection,
     hitWeapon,
+    bootAngle,
     createMotion,
     updateMotion,
     updateWeapon,
@@ -46,7 +47,7 @@ import type { Run } from '../themes/grid'
 import type { Player } from '../game/player'
 
 const BACK_SHADE = 0.38
-const BACK_PARTS = ['upperArm', 'foreArm', 'thigh', 'shin'] as const
+const BACK_PARTS = ['upperArm', 'foreArm', 'thigh', 'shin', 'boot'] as const
 const LOOKS_WIDTH = 512
 const WALL_GAP = 1
 const GRIP_MARGIN = 2
@@ -84,6 +85,8 @@ export interface Rig {
     frontArm: Limb
     backLeg: Limb
     frontLeg: Limb
+    frontBoot: Part
+    backBoot: Part
     rim: Rim
     torso: Part
     head: Part
@@ -193,6 +196,8 @@ export function createRig(skinId: string, look = 0) {
         frontArm: limb(),
         backLeg: limb(),
         frontLeg: limb(),
+        frontBoot: createPart(),
+        backBoot: createPart(),
         rim: createRim(),
         torso: createPart(),
         head: createPart(),
@@ -236,10 +241,12 @@ export function createRig(skinId: string, look = 0) {
         rig.backArm.lower,
         rig.backLeg.upper,
         rig.backLeg.lower,
+        rig.backBoot,
         rig.gear,
         rig.torso,
         rig.frontLeg.upper,
         rig.frontLeg.lower,
+        rig.frontBoot,
         rig.hairTip,
         rig.hair,
         rig.head,
@@ -349,15 +356,21 @@ export function updateRig(rig: Rig, player: Player, pos: RenderPosition) {
         now - rig.hitAt < 330 ? flinch(rig.damage, rig.hitDirection * facing, now - rig.hitAt) : 0
     const lean = m.lean + response
     const half = sizes.hipSpread / 2
+    const ankle = sizes.ankleHeight ?? 0
     origin.y = m.hipY
     origin.x = m.hipX - half
     target.x = m.back.x
-    target.y = floor - SOLE - m.back.y
-    placeLimb(rig.backLeg, sizes.thigh, sizes.shin, 1)
+    target.y = floor - SOLE - ankle - m.back.y
+    placeLimb(rig.backLeg, sizes.thigh, sizes.shin - ankle, 1)
     origin.x = m.hipX + half
     target.x = m.front.x
-    target.y = floor - SOLE - m.front.y
-    placeLimb(rig.frontLeg, sizes.thigh, sizes.shin, 1)
+    target.y = floor - SOLE - ankle - m.front.y
+    placeLimb(rig.frontLeg, sizes.thigh, sizes.shin - ankle, 1)
+
+    if (ankle) {
+        plantBoot(rig.backBoot, rig.backLeg.lower, m.back, floor - SOLE - ankle)
+        plantBoot(rig.frontBoot, rig.frontLeg.lower, m.front, floor - SOLE - ankle)
+    }
 
     const sin = Math.sin(lean),
         cos = Math.cos(lean)
@@ -416,6 +429,11 @@ export function updateRig(rig: Rig, player: Player, pos: RenderPosition) {
     target.x = rig.rear.x
     target.y = rig.rear.y
     placeLimb(rig.frontArm, sizes.upperArm, sizes.foreArm, -1)
+}
+
+function plantBoot(boot: Part, shin: Part, foot: Point, height: number) {
+    movePart(boot, foot.x, height - foot.y)
+    boot.rotation = bootAngle(shin.rotation, foot.y)
 }
 
 function placeCloth(rig: Rig, m: Motion) {
@@ -636,6 +654,8 @@ function applyParts(rig: Rig) {
     dressPart(rig.hairTip, front.hairTip, frames['front.hairTip'])
     dressPart(rig.torso, front.torso, frames['front.torso'])
     dressPart(rig.head, front.head, frames['front.head'])
+    dressPart(rig.frontBoot, front.boot, frames['front.boot'])
+    dressPart(rig.backBoot, back.boot, frames['back.boot'])
     dressPart(rig.frontArm.upper, front.upperArm, frames['front.upperArm'])
     dressPart(rig.frontArm.lower, front.foreArm, frames['front.foreArm'])
     dressPart(rig.frontLeg.upper, front.thigh, frames['front.thigh'])
@@ -657,7 +677,7 @@ function looksOf({ skinId, look, density }: Rig) {
     const pictures = {} as Record<FrontPart | BackPart, HTMLCanvasElement>
     for (const name of Object.keys(front) as (keyof CharacterArt)[])
         if (front[name]) pictures[`front.${name}`] = front[name].canvas
-    for (const name of BACK_PARTS) pictures[`back.${name}`] = back[name].canvas
+    for (const name of BACK_PARTS) if (back[name]) pictures[`back.${name}`] = back[name].canvas
     looks = { ...packAtlas(pictures, LOOKS_WIDTH), front, back }
     looksCache.set(key, looks)
     return looks
@@ -706,6 +726,11 @@ function drawRagdoll(rig: Rig, d: Ragdoll, t: number) {
     poseLimb(rig, rig.frontArm, p, 1, 5)
     poseLimb(rig, rig.backLeg, p, 0, 7)
     poseLimb(rig, rig.frontLeg, p, 0, 9)
+    if (rig.frontBoot.shown) {
+        const length = theme.sizes.shin - (theme.sizes.ankleHeight ?? 0)
+        fallenBoot(rig.backBoot, rig.backLeg.lower, length)
+        fallenBoot(rig.frontBoot, rig.frontLeg.lower, length)
+    }
     const { gear, hair, hairTip, torso, head, hooks } = rig
     const tilt = clampAngle(torso.rotation)
     const trail = tilt * Math.min(1, t / 370)
@@ -722,6 +747,15 @@ function drawRagdoll(rig: Rig, d: Ragdoll, t: number) {
     }
     if (hooks.hair) hang(hair, hooks.hair, head, trail)
     if (hooks.hairTip) hang(hairTip, hooks.hairTip, hair, trail * 0.93)
+}
+
+function fallenBoot(boot: Part, shin: Part, length: number) {
+    boot.rotation = shin.rotation
+    movePart(
+        boot,
+        shin.x - Math.sin(shin.rotation) * length,
+        shin.y + Math.cos(shin.rotation) * length,
+    )
 }
 
 function poseLimb(rig: Rig, limb: Limb, p: RagdollPoint[], base: number, i: number) {

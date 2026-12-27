@@ -89,6 +89,18 @@ function drawFigure(g: CanvasRenderingContext2D, themeId: string, look: number, 
         place(g, upper, { x, y }, bend)
         const elbow = { x: x - Math.sin(bend) * length, y: y + Math.cos(bend) * length }
         place(g, lower, elbow, bend / 3)
+        if (lower === art.shin && art.boot) {
+            const reach = sizes.shin - (sizes.ankleHeight ?? 0)
+            place(
+                g,
+                art.boot,
+                {
+                    x: elbow.x - Math.sin(bend / 3) * reach,
+                    y: elbow.y + Math.cos(bend / 3) * reach,
+                },
+                0,
+            )
+        }
     }
     g.imageSmoothingQuality = 'high'
     g.translate(FIGURE.x, FIGURE.y)
