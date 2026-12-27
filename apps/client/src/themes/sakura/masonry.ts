@@ -55,8 +55,11 @@ function paintStone(ctx: Ctx, x: number, y: number, w: number, h: number, rng: R
             rng() < 0.5 ? '#14182e30' : '#e6dcf01f',
             0.24 + rng() * 0.7,
         )
-    if (rng() < 0.035)
-        stroke(ctx, `M${w * 0.35} 0l4 4 -2 2 6 3 -2 5 5 3m-3 -10l4 -3 8 1`, GOLD_SEAM, 0.8)
+    if (rng() < 0.035) {
+        const seam = w * 0.35
+        stroke(ctx, `M${seam} 0l4 4 -2 2 6 3 -2 5 5 3m-3 -10l4 -3 8 1`, GOLD_SEAM, 0.8)
+        stroke(ctx, `M${seam + 0.6} 0l2.4 2.4M${seam + 8} 7l2 -1.5`, '#fff1be', 0.55)
+    }
     ctx.restore()
 }
 

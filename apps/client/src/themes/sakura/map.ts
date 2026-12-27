@@ -3,6 +3,7 @@ import { createArt, disc, fill, grain, radial, rect, rgba, shade, vGradient } fr
 import { forEachSolid, openFloors, paintContacts, surfaces } from '../grid'
 import { materialAt, materials, paintPlatforms } from '../materials'
 import { addProps, furnishBays, lampPool, placeProps } from '../props'
+import { lightSolids } from '../solidLight'
 import { sceneryLayer } from '../scenery'
 import type { Bulb, LiveMap, MapGrid, Point } from '../types'
 import { CRANES, drawCranes } from './cranes'
@@ -41,6 +42,11 @@ export function bakeSakuraMap(map: MapGrid, seed: number, density: number, live?
     paintPlatforms(ctx, map, 'sakura', PLATFORMS)
     paintTeams(ctx, map)
     grain(ctx, 0, 0, w, h, 0.09, density, !!live?.scenery)
+    lightSolids(
+        ctx,
+        map,
+        lamps.map(({ x, y }) => ({ x, y, color: '#ffa453', reach: 38, strength: 0.16 })),
+    )
     paintRafters(ctx, map)
     paintRoofs(ctx, map)
     paintFallenPetals(ctx, map, createRandom(seed ^ 0xa46))
