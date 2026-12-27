@@ -1,9 +1,9 @@
 import { writeFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { parseArgs } from 'node:util'
 import { build, preview } from 'vite'
+import { chromium, installedBrowser } from './browser'
 
 const SAMPLE_BYTES = 2048
 const KEYS = ['KeyD', 'KeyW', 'KeyA', 'ArrowUp', 'KeyD', 'ArrowDown', 'KeyA']
@@ -21,8 +21,9 @@ const COLLECTION = /\[(\d+:\w+)\S*\]\s+(\d+) ms: GC: (\{.*\})/
 const FLUSHES = 4
 
 const { values: options } = parseArgs({
+    allowNegative: true,
     options: {
-        hardware: { type: 'boolean', default: false },
+        hardware: { type: 'boolean', default: process.platform === 'darwin' },
         channel: { type: 'string' },
         query: { type: 'string', default: 'bots=7&mode=ffa&level=nightmare' },
         seconds: { type: 'string', default: '20' },
@@ -63,7 +64,6 @@ interface Collection {
     ms: number
 }
 
-const { chromium } = createRequire(import.meta.url)('playwright')
 const outDir = options.dist ?? resolve('node_modules/.gc-dist')
 if (!options.dist)
     await build({ logLevel: 'warn', build: { outDir, emptyOutDir: true, minify: false } })
@@ -91,12 +91,12 @@ process.exit(0)
 async function inMatch<T>(measure: (page: any, collections: Collection[]) => Promise<T>) {
     const collections: Collection[] = []
     const host = await chromium.launchServer({
-        channel: options.channel,
+        ...installedBrowser(options.channel),
         headless: !options.hardware,
         args: [...STEADY_ARGS, ...(options.hardware ? [] : SOFTWARE_ARGS)],
     })
     for (const output of [host.process().stdout, host.process().stderr])
-        createInterface(output).on('line', (line) => {
+        createInterface(output!).on('line', (line) => {
             const [, thread, at, details] = COLLECTION.exec(line) ?? []
             if (!thread) return
             const { gc: kind, pause: ms } = JSON.parse(details)

@@ -13,13 +13,22 @@ interface Glow {
 }
 
 const themes = listThemes()
+const asked = process.argv.slice(2)
+const unknown = asked.filter((id) => !themes.some((theme) => theme.id === id))
+if (unknown.length) throw new Error(`No theme named ${unknown.join(', ')}`)
+
+const before = (await readFile(OUT, 'utf8').catch(() => '')) || '{}'
+const old: Record<string, Glow> = JSON.parse(before)
 const glows: Record<string, Glow & { name: string }> = {}
-for (const { id, name } of themes) glows[id] = { name, ground: '', image: '' }
-await writeFile(OUT, (await readFile(OUT, 'utf8').catch(() => '')) || '{}')
+for (const { id, name } of themes) glows[id] = { name, ...(old[id] ?? { ground: '', image: '' }) }
+await writeFile(OUT, before)
 const game = await serveGame()
-await inPages(themes, async ({ id }) => {
-    Object.assign(glows[id], await bakeGlow(id))
-})
+await inPages(
+    asked.length ? themes.filter(({ id }) => asked.includes(id)) : themes,
+    async ({ id }) => {
+        Object.assign(glows[id], await bakeGlow(id))
+    },
+)
 await game.close()
 await writeFile(OUT, `${JSON.stringify(glows, null, 4)}\n`)
 

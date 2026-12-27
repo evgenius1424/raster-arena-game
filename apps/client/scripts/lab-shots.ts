@@ -1,15 +1,13 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { createRequire } from 'node:module'
+import { chromium, installedBrowser } from './browser'
 
 const BASE = process.env.LAB_URL ?? 'http://localhost:8080/lab.html'
 const OUT = process.env.LAB_OUT ?? 'lab-shots'
 const THEMES = (process.env.LAB_THEMES ?? 'foundry,wizard').split(',')
 const MAPS = (process.env.LAB_MAPS ?? 'crucible,spire').split(',')
 
-const { chromium } = await loadPlaywright()
-
-const browser = await chromium.launch({ args: ['--ignore-gpu-blocklist'] })
+const browser = await chromium.launch({ ...installedBrowser(), args: ['--ignore-gpu-blocklist'] })
 const page = await browser.newPage({
     viewport: { width: 1600, height: 1000 },
     deviceScaleFactor: 1,
@@ -30,19 +28,3 @@ for (const theme of THEMES) {
 }
 
 await browser.close()
-
-async function loadPlaywright() {
-    try {
-        const name: string = 'playwright'
-        return await import(name)
-    } catch {
-        try {
-            return createRequire(import.meta.url)('playwright')
-        } catch {
-            console.error(
-                'Playwright is missing: npm i -D playwright && npx playwright install chromium',
-            )
-            process.exit(1)
-        }
-    }
-}
