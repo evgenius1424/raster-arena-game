@@ -39,6 +39,7 @@ export interface CharacterArt {
     foreArm: Art
     thigh: Art
     shin: Art
+    boot?: Art
 }
 
 export interface CharacterSizes {
@@ -53,6 +54,7 @@ export interface CharacterSizes {
     shoulderSpread: number
     stride: number
     stepLift: number
+    ankleHeight?: number
 }
 
 export interface WeaponArt extends Art {
