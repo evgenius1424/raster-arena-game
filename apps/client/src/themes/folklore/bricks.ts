@@ -1,4 +1,4 @@
-import { disc, fill, rect, shade, vGradient } from '../canvas'
+import { disc, fill, radial, rect, shade, vGradient } from '../canvas'
 import { surfaces } from '../grid'
 import { paintPlatforms } from '../materials'
 import type { MapGrid } from '../types'
@@ -15,7 +15,7 @@ export function masonry(c: Ctx, map: MapGrid, r: Random) {
             while (i + 1 < cols && map.solid(i + 1, row)) i++
             const end = (i + 1) * w,
                 y = row * h
-            rect(c, '#241822', start, y, end - start, h)
+            rect(c, '#4c3230', start, y, end - start, h)
             for (let j = 0; j < 2; j++) {
                 let x = start
                 while (x < end) {
@@ -55,9 +55,9 @@ export function masonry(c: Ctx, map: MapGrid, r: Random) {
             creeper(c, (from + 0.38) * w, (row + 1) * h, r)
     }
     paintPlatforms(c, map, 'folklore', {
-        madder: (ctx: Ctx, width: number, height: number) => band(ctx, width, height, '#743022'),
-        malachite: (ctx: Ctx, width: number, height: number) => band(ctx, width, height, '#205052'),
-        walnut: (ctx: Ctx, width: number, height: number) => band(ctx, width, height, '#673c22'),
+        madder: (ctx: Ctx, width: number, height: number) => band(ctx, width, height, '#99462f'),
+        malachite: (ctx: Ctx, width: number, height: number) => band(ctx, width, height, '#347071'),
+        walnut: (ctx: Ctx, width: number, height: number) => band(ctx, width, height, '#925d35'),
     })
     for (const { row, from, to } of surfaces(map).floors) {
         const x = from * w,
@@ -83,7 +83,7 @@ export function masonry(c: Ctx, map: MapGrid, r: Random) {
 }
 
 function stone(c: Ctx, x: number, y: number, w: number, h: number, r: Random) {
-    const tone = shade(r() < 0.24 ? '#765449' : '#786456', r() * 0.23 - 0.13)
+    const tone = shade(r() < 0.24 ? '#936d59' : '#988068', r() * 0.23 - 0.13)
     c.save()
     c.translate(x, y)
     const cut = 0.8 + r() * 1.7
@@ -101,6 +101,7 @@ function stone(c: Ctx, x: number, y: number, w: number, h: number, r: Random) {
             b = 1 + r() * (h - 2)
         rect(c, r() < 0.5 ? '#f7d8a32e' : '#210f1c47', a, b, r() * 1.6 + 0.15, 0.25 + r() * 0.62)
     }
+    if (cut > 2.37) rect(c, '#ffdf9aab', cut, 1, 2.2, 0.7)
     if (r() < 0.2) stroke(c, `M${w * 0.62} .6 l-2 2 1 .8 -2 2`, '#39212899', 0.45)
     c.restore()
 }
@@ -142,6 +143,11 @@ function creeper(c: Ctx, x: number, y: number, r: Random) {
 function niche(c: Ctx, x: number, y: number) {
     c.save()
     c.translate(x, y)
+    c.fillStyle = radial(c, 0, 14, 14, [
+        [0, '#ffb14252'],
+        [1, '#ffb14200'],
+    ])
+    c.fillRect(-14, 0, 28, 28)
     const arch = 'M-6 24V10Q-6 5 0 1Q6 5 6 10V24Z'
     fill(c, '#301d22', arch)
     stroke(c, arch, '#25151c', 2.4)

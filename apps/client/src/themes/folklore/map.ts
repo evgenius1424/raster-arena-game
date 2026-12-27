@@ -15,7 +15,9 @@ export function bakeFolkloreMap(map: MapGrid, seed: number, density: number, liv
     paintBird(ctx, map)
     paintContacts(ctx, map)
     masonry(ctx, map, weatherRandom(seed ^ 144))
+    ctx.globalAlpha = 0.8
     binding(ctx, w, h)
+    ctx.globalAlpha = 1
     paintTeams(ctx, map)
     grain(ctx, 0, 0, w, h, 0.14, density, !!live?.scenery)
     return canvas
