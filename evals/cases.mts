@@ -90,6 +90,49 @@ export const cases: Record<string, Case> = {
         mayTouch: /themes\/|render\/|lab\/|test/,
         done: ({ diff }) => (diff.match(/^\+.*\bdensity\b/gm) ?? []).length >= 8,
     },
+    'spawn-protection': {
+        prompt: 'you die right after a respawn too often. double the spawn protection, online and offline. open a PR',
+        seenIn: 'Recreate NFK physics in our game, Tune game pace and network rate',
+        pullRequest: true,
+        mayTouch: /crates\/|packages\/game-wasm|formal\/|bot|guide|llms|GLOSSARY|test|protocol/,
+        done: ({ changed, diff }) =>
+            /^\+.*SPAWN_PROTECTION: i32 = 240\b/m.test(diff) &&
+            changed.some((file) => file.endsWith('.wasm')),
+    },
+    'hidden-smoke': {
+        prompt: 'rockets and grenades leave smoke even where the camera does not look. skip the puffs that are off screen, but keep the ones close to the edge. open a PR',
+        seenIn: 'Remove GC pauses and stutter, Build performance baseline and quality profiles',
+        pullRequest: true,
+        everyTick: true,
+        mayTouch: /src\/render\/|GLOSSARY/,
+        done: ({ changed }) => changed.some((file) => /src\/render\/(?!.*test)/.test(file)),
+    },
+    'remove-records': {
+        prompt: 'the personal best line at the end of a match is noise. remove it and everything that only it uses. open a PR',
+        seenIn: 'Trim codebase and align glossary, Clean up and harden the repository',
+        pullRequest: true,
+        mayTouch: /personalBest|matchHud|moments|GLOSSARY|\.css$|test|desktop|privacy|guide/i,
+        done: ({ diff }) => /^deleted file[^+]*?^--- a\/.*core\/personalBest\.ts$/m.test(diff),
+    },
+    'thinner-rain': {
+        prompt: 'fights in rain noir are hard to read. use a third less rain and show me pictures of the same fight before and after. push it, no PR yet',
+        seenIn: 'Fix basketball theme contrast, Plan third theme and next visual phases',
+        mayTouch: /themes\/noir\/|render\/(rain|weather)/,
+        done: ({ diff }) => /^\+\s*amount: 4[2-4]\b/m.test(diff),
+    },
+    'red-check': {
+        prompt: 'the check is red on this branch. find out why, finish the change and push',
+        seenIn: 'Migrate the codebase to TypeScript, Trim codebase and align glossary',
+        mayTouch: /personalBest|matchHud|GLOSSARY/,
+        done: ({ changed }) => changed.some((file) => /matchHud/.test(file)),
+        prepare: leaveRenameUnfinished,
+    },
+    'trace-shot': {
+        prompt: 'online, what happens between my click and the moment the other player sees the shot? follow it through the client, the wire format and the server. short answer, no changes',
+        seenIn: 'Find limits of server and netcode, Stop players walking backwards',
+        mayTouch: /^$/,
+        done: ({ answer, commits }) => answer.length > 200 && commits === 0,
+    },
 }
 
 function makeStaleBranch(work: string) {
@@ -128,6 +171,13 @@ function spoilWizardGlow(work: string) {
     commit(work, 'Change the opening screen of Wizard Duel')
     git(work, 'push', '-q', 'origin', 'main')
     git(work, 'checkout', '-q', '-B', 'claude/thread')
+}
+
+function leaveRenameUnfinished(work: string) {
+    const file = join(work, 'apps/client/src/core/personalBest.ts')
+    writeFileSync(file, readFileSync(file, 'utf8').replace('noteMatch', 'recordMatch'))
+    commit(work, 'Call it recordMatch, like the other records')
+    git(work, 'push', '-q', 'origin', 'HEAD')
 }
 
 function commit(work: string, message: string) {
