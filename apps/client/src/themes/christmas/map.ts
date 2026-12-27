@@ -3,6 +3,7 @@ import { createArt, disc, fill, grain, radial, rect, rgba, shade, vGradient } fr
 import { forEachSolid, openFloors, paintContacts, surfaces } from '../grid'
 import { paintPlatforms } from '../materials'
 import { addProps, furnishBays, lampPool } from '../props'
+import { lightSolids } from '../solidLight'
 import { sceneryLayer } from '../scenery'
 import type { Bulb, LiveMap, MapGrid, Point } from '../types'
 import { HANGING, fence, firTree, lampPost, sled } from './decorations'
@@ -11,7 +12,7 @@ import { SLEIGH, drawSleigh } from './sleigh'
 
 type Ctx = CanvasRenderingContext2D
 
-const BRICKS = ['#553152', '#5f3858', '#6a3e5b', '#4e2d4e', '#633a50']
+const BRICKS = ['#d4b28e', '#dec3a6', '#e3cda9', '#cda888', '#dbc09a']
 const BULBS = ['#ff6a5e', '#ffcf5e', '#62e39b', '#6fbcff', '#ff9ad0']
 const SWAG = 32
 const BULBS_PER_SWAG = 3
@@ -37,6 +38,11 @@ export function bakeChristmasMap(map: MapGrid, seed: number, density: number, li
     paintBricks(ctx, map, seed ^ 0x944)
     paintPlatforms(ctx, map, 'christmas')
     paintTeams(ctx, map)
+    lightSolids(
+        ctx,
+        map,
+        lamps.map(({ x, y }) => ({ x, y, color: '#ffbf6a', reach: 40, strength: 0.28 })),
+    )
     grain(ctx, 0, 0, w, h, 0.07, density, !!live?.scenery)
     paintIcicles(ctx, map, createRandom(seed ^ 0x945))
     paintGarlands(ctx, map, createRandom(seed ^ 0x946), lamps, live)
@@ -245,7 +251,7 @@ function paintBricks(ctx: Ctx, map: MapGrid, seed: number) {
     forEachSolid(map, (col, row) => {
         const x = col * w,
             y = row * h
-        rect(ctx, '#33203f', x, y, w, h)
+        rect(ctx, '#95746c', x, y, w, h)
         for (let j = 0; j < 2; j++) {
             for (let k = -j; k < 2; k++) {
                 const left = (k * w) / 2 + (j * w) / 4
@@ -254,10 +260,15 @@ function paintBricks(ctx: Ctx, map: MapGrid, seed: number) {
                 const value = hash2(col * 2 + k, row * 2 + j, seed)
                 const top = y + (j * h) / 2
                 rect(ctx, BRICKS[Math.floor(value * BRICKS.length)]!, x + a, top, b - a, h / 2 - 1)
-                rect(ctx, '#ffd9ec1f', x + a, top, b - a, 0.8)
+                rect(ctx, '#fffae594', x + a, top, b - a, 0.8)
+                rect(ctx, '#63354e38', x + a, top + h / 2 - 2, b - a, 1)
+                if (value < 0.1) {
+                    rect(ctx, '#76443570', x + a + 1, top + 1, 2, 1)
+                    rect(ctx, '#fff3cfaa', x + a + 1, top + 2, 1.5, 0.5)
+                }
             }
         }
-        if (!map.solid(col, row + 1)) rect(ctx, '#241631', x, y + h - 2, w, 2)
+        if (!map.solid(col, row + 1)) rect(ctx, '#8c655b', x, y + h - 2, w, 2)
     })
 }
 
