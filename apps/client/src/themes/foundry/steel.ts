@@ -10,7 +10,6 @@ import { C } from './palette'
 const TONES = ['#7b8fae', '#7085a4', '#8698b3', '#7588a8', '#6d8ca3', '#8a879c']
 const NARROW = 18
 const KEY_LIGHT = '#96faff'
-const NIGHT = '#0a1822'
 const PANELS = [furnaceDoor, fan, valve]
 
 const PLATFORMS = { hazard, furnace, pipes }
@@ -39,26 +38,6 @@ export function paintSteel(
     paintTeams(ctx, map)
     lightSteel(ctx, map, spot, lamps)
     paintEdges(ctx, map)
-}
-
-export function fadeBorder(ctx: Ctx, map: MapGrid) {
-    const { tileW: w, tileH: h } = map
-    const width = map.cols * w
-    const height = map.rows * h
-    const stops: [number, string][] = [
-        [0, NIGHT],
-        [0.28, rgba(NIGHT, 0.88)],
-        [0.84, rgba(NIGHT, 0.1)],
-        [1, rgba(NIGHT, 0)],
-    ]
-    for (const side of [1, -1]) {
-        const x = side === 1 ? 0 : width
-        const y = side === 1 ? 0 : height
-        ctx.fillStyle = hGradient(ctx, x, x + side * w, stops)
-        ctx.fillRect(x, 0, side * w, height)
-        ctx.fillStyle = vGradient(ctx, y, y + side * h, stops)
-        ctx.fillRect(0, y, width, side * h)
-    }
 }
 
 export function tubeRuns(map: MapGrid, seed: number) {
@@ -109,7 +88,7 @@ function lightSteel(ctx: Ctx, map: MapGrid, spot: Point & { r: number }, lamps: 
 }
 
 function plate(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng, plain = false) {
-    const tone = shade(TONES[Math.floor(rng() * TONES.length)]!, rng() * 0.12 - 0.1)
+    const tone = shade(TONES[Math.floor(rng() * TONES.length)]!, rng() * 0.11 - 0.015)
     rect(ctx, '#111825', x, y, w, h)
     ctx.save()
     ctx.translate(x + 0.4, y + 0.4)
@@ -147,6 +126,7 @@ function plate(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng, p
         ctx.fillRect(a, 2, 1.6 + rng() * 3, ph)
     }
     ctx.restore()
+    if (cut > 2.85) line(ctx, '#defaffaa', `M${cut} .6h3.8`, 0.8)
     line(ctx, '#c3d6f266', `M.5 ${ph - 2}V${cut}L${cut} .5H${pw - 1.4}`, 0.6)
     line(ctx, '#080d1688', `M${pw - 0.4} 2V${ph - cut}L${pw - cut} ${ph - 0.4}H2`, 0.7)
     for (const at of [3, pw - 3]) {
@@ -191,7 +171,7 @@ function shadeMass(ctx: Ctx, map: MapGrid) {
                     return c >= 0 && r >= 0 && c < map.cols && r < map.rows && !map.solid(c, r)
                 }),
             )
-            rect(ctx, near ? '#0d142205' : '#0d142240', col * w, row * h, w, h)
+            rect(ctx, near ? '#0d142205' : '#0d14221a', col * w, row * h, w, h)
         }
 }
 
@@ -208,6 +188,7 @@ function paintPanels(ctx: Ctx, map: MapGrid, rng: Rng) {
             for (const r of [row, row + 1]) plate(ctx, col * w, r * h, w, h, rng, true)
             ctx.save()
             ctx.translate((col + 0.5) * w, (row + 1) * h + 1.4)
+            ctx.scale(0.9, 0.9)
             PANELS[next++ % PANELS.length]!(ctx)
             ctx.restore()
             col++
@@ -300,9 +281,9 @@ function hazard(ctx: Ctx, w: number, h: number) {
     ctx.beginPath()
     ctx.rect(4, 4.4, w - 8, h - 8.4)
     ctx.clip()
-    rect(ctx, '#c98a35', 0, 0, w, h)
+    rect(ctx, '#eda844', 0, 0, w, h)
     for (let x = -h; x < w; x += 11)
-        fill(ctx, '#1b2130', `M${x} ${h}L${x + h} 0h5.5L${x + 5.5} ${h}Z`)
+        fill(ctx, '#30394b', `M${x} ${h}L${x + h} 0h5.5L${x + 5.5} ${h}Z`)
     for (let i = 0; i < w / 2; i++)
         rect(
             ctx,
@@ -356,11 +337,11 @@ function chassis(ctx: Ctx, w: number, h: number) {
     rect(ctx, '#0f1622', 0, 0, w, h)
     ctx.fillStyle = vGradient(ctx, 0, h, [
         [0, '#8798b3'],
-        [0.4, '#6a7a95'],
-        [1, '#47546c'],
+        [0.4, '#8192ac'],
+        [1, '#5c6e8a'],
     ])
     ctx.fillRect(0.5, 1, w - 1, h - 1.6)
-    rect(ctx, '#26344a', 3, 4.4, w - 6, h - 8.4)
+    rect(ctx, '#445670', 3, 4.4, w - 6, h - 8.4)
 }
 
 function caps(ctx: Ctx, w: number, h: number) {
@@ -398,7 +379,7 @@ function paintEdges(ctx: Ctx, map: MapGrid) {
     for (const { row, from, to } of surfaces(map).ceilings) {
         ctx.fillStyle = vGradient(ctx, (row + 1) * h - 4, (row + 1) * h, [
             [0, rgba(C.edgeDark, 0)],
-            [1, rgba(C.edgeDark, 0.85)],
+            [1, rgba(C.edgeDark, 0.64)],
         ])
         ctx.fillRect(from * w, (row + 1) * h - 4, (to - from + 1) * w, 4)
     }

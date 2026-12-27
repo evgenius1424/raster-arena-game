@@ -13,7 +13,7 @@ interface Range {
 
 type Building = (ctx: Ctx, size: number, range: Range, rng: Rng) => number
 
-const HAZE = '#235964'
+const HAZE = '#2d6f7b'
 const MOLTEN = '#ff9a3d'
 const WATERLINE = 0.87
 const SHUTTERS = 7
@@ -25,11 +25,11 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: nu
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
     ctx.fillStyle = vGradient(ctx, 0, h, [
-        [0, '#081424'],
-        [0.3, '#0d2838'],
-        [0.62, '#1d4e5b'],
-        [0.8, '#285f68'],
-        [1, '#163a49'],
+        [0, '#0a1828'],
+        [0.3, '#10303f'],
+        [0.62, '#235a66'],
+        [0.8, '#34727a'],
+        [1, '#1b4752'],
     ])
     ctx.fillRect(0, 0, w, h)
     for (let i = 0; i < w / 8; i++)
@@ -54,7 +54,7 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: nu
     skyline(
         ctx,
         w,
-        { color: '#204c58', foot: HAZE, base: h * 0.8, size: h * 0.41, lights: 0.1 },
+        { color: '#2b6470', foot: HAZE, base: h * 0.8, size: h * 0.41, lights: 0.1 },
         rng,
         spot,
         0.5,
@@ -62,7 +62,7 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: nu
     skyline(
         ctx,
         w,
-        { color: '#183c4a', foot: '#1e4e58', base: h * 0.84, size: h * 0.32, lights: 0.22 },
+        { color: '#1f505d', foot: '#2a6671', base: h * 0.84, size: h * 0.32, lights: 0.22 },
         rng,
         spot,
         0.8,
@@ -77,7 +77,7 @@ export function paintWorks(ctx: Ctx, map: MapGrid, rng: Rng, spot: Point & { r: 
     skyline(
         ctx,
         w,
-        { color: '#102d3a', foot: '#163c48', base: h * 0.875, size: h * 0.21, lights: 0.4 },
+        { color: '#163e4b', foot: '#1d4f5b', base: h * 0.875, size: h * 0.21, lights: 0.4 },
         rng,
         spot,
         1.35,
@@ -356,7 +356,7 @@ function plume(ctx: Ctx, x: number, y: number, size: number, color: string) {
 }
 
 function paintCrucible(ctx: Ctx, { x, y, r }: Point & { r: number }, ground: number) {
-    const steel = '#163644'
+    const steel = '#1b4452'
     const lit = '#c9744a'
     ctx.save()
     ctx.translate(x, y)

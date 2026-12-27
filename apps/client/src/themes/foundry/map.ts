@@ -7,7 +7,7 @@ import { HANGING, consoleDesk, crates, gasRack, weldingArm } from './decorations
 import { line, type Ctx } from './draw'
 import { C } from './palette'
 import { FREIGHTER, drawFreighter, paintSky, paintWorks } from './scenery'
-import { fadeBorder, paintSteel, paintTubes, tubeRuns } from './steel'
+import { paintSteel, paintTubes, tubeRuns } from './steel'
 
 const LEDS = ['#45f3ff', '#ffb347', '#45f3ff', '#ff5fb8']
 const SWAG = 32
@@ -28,7 +28,6 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number, live
     paintSteel(ctx, map, createRandom(seed ^ 0xa15), spot, lamps)
     grain(ctx, 0, 0, w, h, 0.1, density)
     paintTubes(ctx, map, tubeRuns(map, seed))
-    fadeBorder(ctx, map)
     const hung = placeProps(map, seed, lamps, HANGING)
     paintCables(ctx, map, createRandom(seed ^ 0xa16), [...lamps, ...hung], live)
     addProps(ctx, map, seed, density, live, lamps, HANGING)
