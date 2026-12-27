@@ -10,7 +10,7 @@ type Inlay = (ctx: Ctx, w: number, h: number) => void
 
 const KEY = 4
 const BLACK_KEYS = [0, 1, 3, 4, 5]
-const WOODS = ['#6b3d2c', '#61362a', '#744431', '#583026']
+const WOODS = ['#995d3c', '#905334', '#a16b47', '#844c34']
 const INLAYS: Inlay[] = [diamonds, soundHoles, rosette, stave, diamonds, stave]
 const INLAY_CHANCE = 0.17
 
@@ -73,6 +73,7 @@ function paintPanel(ctx: Ctx, w: number, h: number, rng: Rng) {
         )
     }
     ctx.restore()
+    if (bow > 2) rect(ctx, '#ffe4ae94', 3.4, 2.2, w * 0.21, 0.65)
     rect(ctx, '#ffd0a052', 0.8, 0.8, w - 1.6, 0.6)
     rect(ctx, '#ffd0a02e', 3.4, h - 3.6, w - 6.4, 0.5)
 }
@@ -146,12 +147,12 @@ function keys(ctx: Ctx, w: number, h: number) {
 }
 
 function damask(ctx: Ctx, w: number, h: number) {
-    rect(ctx, '#6a1a2c', 0.6, 1.6, w - 1.2, h - 2)
+    rect(ctx, '#a3394a', 0.6, 1.6, w - 1.2, h - 2)
     for (let x = 8; x < w; x += 16) {
         stroke(
             ctx,
             `M${x} 12.6V9M${x} 9Q${x - 5} 9 ${x - 4} 5.4Q${x - 1} 6 ${x} 9Q${x + 1} 6 ${x + 4} 5.4Q${x + 5} 9 ${x} 9M${x - 7} 12Q${x - 5} 9 ${x - 7} 5M${x + 7} 12Q${x + 5} 9 ${x + 7} 5`,
-            '#a83a4e',
+            '#d57565',
             0.9,
         )
         disc(ctx, '#c98a4a', x, 5.4, 0.9)

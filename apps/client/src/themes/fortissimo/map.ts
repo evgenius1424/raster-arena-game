@@ -2,6 +2,7 @@ import { createRandom, type Rng } from '../../core/random'
 import { createArt, grain, radial, rect } from '../canvas'
 import { forEachSolid, openFloors, paintContacts, surfaces } from '../grid'
 import { addProps, furnishBays, lampPool } from '../props'
+import { lightSolids } from '../solidLight'
 import { sceneryLayer } from '../scenery'
 import type { LiveMap, MapGrid, Point } from '../types'
 import { FURNITURE, HANGING, footlight } from './furniture'
@@ -28,6 +29,17 @@ export function bakeFortissimoMap(map: MapGrid, seed: number, density: number, l
     paintContacts(ctx, map)
     panelling(ctx, map, createRandom(seed ^ 0xb44))
     paintTeams(ctx, map)
+    lightSolids(
+        ctx,
+        map,
+        lamps.map(({ x, y }) => ({
+            x,
+            y,
+            color: '#ffca78',
+            reach: FOOTLIGHT_REACH,
+            strength: 0.37,
+        })),
+    )
     grain(ctx, 0, 0, w, h, 0.1, density, !!live?.scenery)
     addProps(ctx, map, seed, density, live, lamps, HANGING)
     return canvas
