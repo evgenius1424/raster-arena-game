@@ -9,6 +9,7 @@
         "preview": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite preview --host 0.0.0.0 --port 4173",
         "format": "prettier --write .",
         "shoot": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true node --import tsx scripts/shoot.ts",
+        "readability": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true node --import tsx scripts/readability.ts",
         "lab:shots": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true node --import tsx scripts/lab-shots.ts",
         "bench": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true node --import tsx scripts/bench.ts",
         "gc": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true node --import tsx scripts/gc.ts",
