@@ -1,190 +1,268 @@
 import type { Container } from 'pixi.js'
 import { Projectiles } from '../game/projectiles'
-import type { LiveMap, Point, SolidGrid } from '../themes/types'
+import type { BreezeArt, LiveMap, Point, SolidGrid } from '../themes/types'
 import { theme } from './app'
-import { packAtlas } from './atlas'
+import { packAtlas, type Frame } from './atlas'
 import { now } from './clock'
 import { quality } from './quality'
 import { corners, pen, Quads } from './quads'
 import { shownRigs } from './sprites'
 import type { Pendulum } from './swing'
 
+const ATLAS_WIDTH = 1024
+const GUST_MS = 5200
+const GUST_JITTER_MS = 1351
+const BREATH = 0.18
+const BREATH_SPEED = 0.0017
+const CALM_MS = 110
+const RECOVER_MS = 850
+const NEAR_FIGHT = 0.5
+const SHELTERED = 0.65
+const LOWER_HALF = 0.8
+const FOLD = 0.32
+const REACH = { grass: 0.42, ivy: 3.4, flame: 0.16, hem: 2.8 }
+const LAG = { grass: 0, blades: 170, ivy: 350, flame: 160, warmth: 160 }
+const HEM_LAG = 810
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
+type Kind = BreezeArt['kind']
+type Items = readonly (Point & { active: boolean })[]
+
+interface Wind {
+    travel: number
+    phase: number
+    duration: number
+    value: number
+}
+
+interface Piece extends Point {
+    middle: number
+    kind: Kind
+    frame: Frame
+    width: number
+    height: number
+    pin: number
+    exposure: number
+    pressed: number
+    quiet: number
+    slope: number
+    scale: number
+    wind: Wind
+}
+
+interface Cloth extends Point {
+    middle: number
+    bend: number
+    prop: LiveMap['props'][number] & Pendulum
+    seam: number
+    exposure: number
+    quiet: number
+    wind: Wind
+    upper: Frame
+    lower: Frame
+}
+
+let batch: Quads | null = null
+let pieces: Piece[] = []
+let cloths: Cloth[] = []
+const clock = { time: 0.5, blend: 0.5, blows: false }
+
 export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
-    if (!live.breeze) return
+    batch = null
+    pieces = []
+    cloths = []
+    const banners = live.props.filter((prop) => prop.hem)
+    const art = live.breeze ?? []
+    if (!art.length && !banners.length) return
     const pictures: Record<string, HTMLCanvasElement> = {}
-    const pieces = live.breeze.map(({ kind, canvas, density, x, y, pin }, i) => {
-        pictures[i] = canvas
-        const w = canvas.width / density,
-            h = canvas.height / density
-        const col = Math.floor(x / map.tileW),
-            row = Math.floor((y - 2) / map.tileH)
-        const sheltered = kind === 'grass' && (map.solid(col - 1, row) || map.solid(col, row - 1))
-        const exposure = (sheltered ? 0.55 : 1) * (y > (map.rows * map.tileH) / 2 ? 0.68 : 1)
-        const lag = kind === 'ivy' ? 350 : kind === 'grass' ? 0 : 160
-        return {
-            kind,
-            x,
-            y,
-            w,
-            h,
-            pin,
-            exposure,
-            pressed: -Infinity,
-            quiet: 1,
-            wind: sample(x, y, lag, 1400),
-        }
-    })
-    const banners = live.props
-        .filter((p) => p.hem)
-        .map((p, i) => {
-            const key = 'cloth' + i
-            pictures[key] = p.art.canvas
-            return { key, p: p as typeof p & Pendulum, quiet: 1 }
-        })
-    if (!pieces.length && !banners.length) return
-    const atlas = packAtlas(pictures, 1024)
-    const cloth = banners.map(({ key, p, quiet }) => {
-        const frame = atlas.frames[key]
-        const split = frame.top + ((frame.bottom - frame.top) * p.hem!) / p.length
-        return {
-            p,
-            quiet,
-            wind: sample(p.x, p.y, 810, 2050),
-            upper: { ...frame, bottom: split },
-            lower: { ...frame, top: split },
-        }
-    })
-    const batch = new Quads(pieces.length + cloth.length * 2)
-    batch.setSource(atlas.source)
+    art.forEach(({ canvas }, i) => (pictures[i] = canvas))
+    banners.forEach((prop, i) => (pictures[`cloth${i}`] = prop.art.canvas))
+    const { source, frames } = packAtlas(pictures, ATLAS_WIDTH)
+    pieces = art.map((piece, i) => createPiece(piece, frames[i], map))
+    cloths = banners.map((prop, i) => createCloth(prop as Cloth['prop'], frames[`cloth${i}`], map))
+    batch = new Quads(pieces.length + cloths.length * 2)
+    batch.setSource(source)
+    batch.once('destroyed', () => source.destroy())
     layer.addChild(batch)
-    batch.once('destroyed', () => atlas.source.destroy())
-    const clock = { time: now(), enabled: false }
-    return (items: readonly (Point & { active: boolean })[]) => {
-        const time = now(),
-            enabled = quality.fx.props && !calm.matches
-        const blend = 1 - Math.exp(-Math.max(0, time - clock.time) / 110)
-        clock.time = time
-        clock.enabled = enabled
-        const { hipY, thigh, shin } = theme.sizes
-        batch.clear()
-        // Each pool precedes its three wicks in the bake. Sample the draft once per niche.
-        let draft = 0
-        for (let i = 0; i < pieces.length; i++) {
-            const a = pieces[i]
-            const { x, y, w, h, kind } = a
-            const grass = kind === 'grass',
-                ivy = kind === 'ivy'
-            let near = false
-            for (let j = 0; j < shownRigs.length; j++) {
-                const { pose, motion: m, last } = shownRigs[j]
-                if (last?.dead || Math.abs(x - pose.x) > 36) continue
-                const feet = pose.y + hipY + thigh + shin
-                if (Math.abs(y - feet + 14) < 45) near = true
-                if (!grass || !enabled || !m.grounded || Math.abs(y - feet - 0.8) > 1.5) continue
-                const dx = (x - pose.x) * pose.side,
-                    reach = (w - 4) * 0.5 + 2
-                if (
-                    (m.front.y < 0.6 && Math.abs(dx - m.front.x) < reach) ||
-                    (m.back.y < 0.6 && Math.abs(dx - m.back.x) < reach)
-                )
-                    a.pressed = time
-            }
-            if (!enabled) a.pressed = -Infinity
-            a.quiet += ((near || busy(a, items) ? 0.23 : 1) - a.quiet) * blend
-            gust(clock, a.wind)
-            const wind = kind === 'flame' ? draft : a.wind.value * a.exposure * a.quiet
-            if (kind === 'warmth') draft = wind
-            const release = Math.min(1, (time - a.pressed) / 850)
-            const fold = 1 - release * release * (3 - 2 * release)
-            const pin = a.pin
-            const slope = grass
-                ? -0.115 * wind * (1 - fold)
-                : ivy
-                  ? (1.05 * wind) / h
-                  : kind === 'flame'
-                    ? -0.08 * wind
-                    : 0
-            const scale = 1 - 0.32 * fold
-            const left = x - w / 2
-            corners[0] = left - pin * slope
-            corners[2] = corners[0] + w
-            corners[4] = left + w + (h - pin) * slope
-            corners[6] = corners[4] - w
-            corners[1] = corners[3] = y - pin * scale
-            corners[5] = corners[7] = y + (h - pin) * scale
-            pen.alpha = kind === 'warmth' ? Math.abs(wind) * 0.03 : 1
-            batch.shape(atlas.frames[i], 0xffffff, false)
+    clock.time = now()
+}
+
+export function drawBreeze(items: Items) {
+    if (!batch) return
+    const time = now()
+    clock.blows = quality.fx.props && !calm.matches
+    clock.blend = 1 - Math.exp(-Math.max(0, time - clock.time) / CALM_MS)
+    clock.time = time
+    batch.clear()
+    // Each niche's warmth comes before its flames, which share its draft.
+    let draft = 0
+    for (let i = 0; i < pieces.length; i++) {
+        const piece = pieces[i]
+        const { kind, wind } = piece
+        settle(piece, items)
+        if (kind !== 'flame') {
+            gust(wind)
+            draft = wind.value * piece.exposure
         }
-        pen.alpha = 1
-        for (let i = 0; i < cloth.length; i++) {
-            const a = cloth[i],
-                p = a.p
-            let near = busy(p, items)
-            for (let j = 0; j < shownRigs.length; j++) {
-                const pose = shownRigs[j].pose
-                if (Math.abs(pose.x - p.x) < 40 && Math.abs(pose.y - p.y - 20) < 55) near = true
-            }
-            a.quiet += ((near ? 0.2 : 1) - a.quiet) * blend
-            gust(clock, a.wind)
-            const bend = a.wind.value * a.quiet * (p.y > (map.rows * map.tileH) / 2 ? 0.8 : 1.28)
-            const c = Math.cos(p.angle),
-                s = Math.sin(p.angle),
-                half = p.art.pivot.x,
-                seam = p.hem!
-            corners[0] = p.x - half * c
-            corners[1] = p.y - half * s
-            corners[2] = p.x + half * c
-            corners[3] = p.y + half * s
-            corners[4] = corners[2] - seam * s
-            corners[5] = corners[3] + seam * c
-            corners[6] = corners[0] - seam * s
-            corners[7] = corners[1] + seam * c
-            batch.shape(a.upper, 0xffffff, false)
-            corners[0] = corners[6]
-            corners[1] = corners[7]
-            corners[2] = corners[4]
-            corners[3] = corners[5]
-            const dx = bend * c - (p.length - seam) * s,
-                dy = bend * s + (p.length - seam) * c
-            corners[4] += dx
-            corners[5] += dy
-            corners[6] += dx
-            corners[7] += dy
-            batch.shape(a.lower, 0xffffff, false)
+        const push = draft * piece.quiet
+        pen.alpha = kind === 'warmth' ? Math.abs(draft) * 0.03 : 1
+        if (kind === 'ivy') piece.slope = (REACH.ivy * push) / piece.height
+        else if (kind === 'flame') piece.slope = -REACH.flame * push
+        else if (kind !== 'warmth') {
+            if (clock.blows && steppedOn(piece)) piece.pressed = time
+            const back = Math.min(1, (time - piece.pressed) / RECOVER_MS)
+            const fold = clock.blows ? 1 - back * back * (3 - 2 * back) : 0
+            piece.slope = -REACH.grass * push * (1 - fold)
+            piece.scale = 1 - FOLD * fold
         }
-        batch.upload()
+        drawPiece(piece)
+    }
+    pen.alpha = 1
+    for (let i = 0; i < cloths.length; i++) {
+        const cloth = cloths[i]
+        settle(cloth, items)
+        gust(cloth.wind)
+        cloth.bend = REACH.hem * cloth.wind.value * cloth.exposure * cloth.quiet
+        drawCloth(cloth)
+    }
+    batch.upload()
+}
+
+function createPiece(art: BreezeArt, frame: Frame, map: SolidGrid): Piece {
+    const { kind, canvas, density, x, y, pin } = art
+    const col = Math.floor(x / map.tileW)
+    const row = Math.floor((y - 2) / map.tileH)
+    const grows = kind === 'grass' || kind === 'blades'
+    const sheltered = grows && (map.solid(col - 1, row) || map.solid(col, row - 1))
+    return {
+        kind,
+        x,
+        y,
+        middle: y - 14,
+        pin,
+        frame,
+        width: canvas.width / density,
+        height: canvas.height / density,
+        exposure: (sheltered ? SHELTERED : 1) * exposureAt(y, map),
+        pressed: -Infinity,
+        quiet: 1,
+        slope: 0,
+        scale: 1,
+        wind: createWind(x, y, LAG[kind], 2100),
     }
 }
 
-function busy(p: Point, items: readonly (Point & { active: boolean })[]) {
-    const shots = Projectiles.getAll()
-    for (let i = 0; i < shots.length; i++)
-        if (Math.abs(shots[i].x - p.x) < 35 && Math.abs(shots[i].y - p.y) < 40) return true
-    for (let i = 0; i < items.length; i++)
-        if (items[i].active && Math.abs(items[i].x - p.x) < 28 && Math.abs(items[i].y - p.y) < 36)
-            return true
+function createCloth(prop: Cloth['prop'], frame: Frame, map: SolidGrid): Cloth {
+    const seam = prop.hem!
+    const split = frame.top + ((frame.bottom - frame.top) * seam) / prop.length
+    return {
+        prop,
+        x: prop.x,
+        y: prop.y,
+        middle: prop.y + 20,
+        seam,
+        bend: 0,
+        exposure: exposureAt(prop.y, map),
+        quiet: 1,
+        wind: createWind(prop.x, prop.y, HEM_LAG, 2500),
+        upper: { ...frame, bottom: split },
+        lower: { ...frame, top: split },
+    }
+}
+
+function exposureAt(y: number, { rows, tileH }: SolidGrid) {
+    return y > (rows * tileH) / 2 ? LOWER_HALF : 1
+}
+
+function createWind(x: number, y: number, lag: number, duration: number): Wind {
+    return {
+        travel: lag + x * 1.35 + y * 0.23,
+        phase: x * 0.17 + y * 0.09 + lag * 0.01,
+        duration,
+        value: 0,
+    }
+}
+
+function settle(place: Piece | Cloth, items: Items) {
+    const target = inFight(place, items) ? NEAR_FIGHT : 1
+    place.quiet += (target - place.quiet) * clock.blend
+}
+
+function gust(wind: Wind) {
+    wind.value = 0
+    if (!clock.blows) return
+    const at = clock.time - wind.travel
+    const cycle = Math.floor(at / GUST_MS)
+    const delay = Math.abs((cycle * 733) % GUST_JITTER_MS)
+    const t = (at - cycle * GUST_MS - delay) / wind.duration
+    wind.value = BREATH * Math.sin(clock.time * BREATH_SPEED + wind.phase)
+    if (t <= 0 || t >= 1) return
+    const swell = Math.sin(Math.PI * t)
+    wind.value += swell * swell * (0.8 + 0.2 * Math.sin(wind.phase + t * 9))
+}
+
+function steppedOn({ x, y, width }: Piece) {
+    const { hipY, thigh, shin } = theme.sizes
+    const reach = width / 2
+    for (let i = 0; i < shownRigs.length; i++) {
+        const { pose, motion, last: seen } = shownRigs[i]
+        if (seen?.dead || !motion.grounded) continue
+        if (Math.abs(y - pose.y - hipY - thigh - shin - 0.8) > 1.5) continue
+        const dx = (x - pose.x) * pose.side
+        const { front, back } = motion
+        if (front.y < 0.6 && Math.abs(dx - front.x) < reach) return true
+        if (back.y < 0.6 && Math.abs(dx - back.x) < reach) return true
+    }
     return false
 }
 
-function sample(x: number, y: number, lag: number, duration: number) {
-    return { travel: lag + x * 1.35 + y * 0.23, phase: x * 0.17 + y * 0.09, duration, value: 0.5 }
+function drawPiece({ frame, x, y, width, height, pin, slope, scale }: Piece) {
+    corners[0] = x - width / 2 - pin * slope
+    corners[2] = corners[0] + width
+    corners[4] = x + width / 2 + (height - pin) * slope
+    corners[6] = corners[4] - width
+    corners[1] = corners[3] = y - pin * scale
+    corners[5] = corners[7] = y + (height - pin) * scale
+    batch!.shape(frame, 0xffffff, false)
 }
 
-function gust(clock: { time: number; enabled: boolean }, wind: ReturnType<typeof sample>) {
-    wind.value = 0
-    if (!clock.enabled) return
-    const t = clock.time - wind.travel
-    const cycle = Math.floor(t / 5200)
-    // Vary the onset within each window, leaving enough time for the hem to settle.
-    const delay = Math.abs((cycle * 733) % 1351)
-    const phase = (t - cycle * 5200 - delay) / wind.duration
-    if (phase <= 0 || phase >= 1) return
-    const envelope = Math.sin(Math.PI * phase)
-    wind.value =
-        (cycle % 2 ? -1 : 1) *
-        envelope *
-        envelope *
-        (0.86 + 0.14 * Math.sin(wind.phase + phase * 8))
+function drawCloth({ prop, seam, bend, upper, lower }: Cloth) {
+    const cos = Math.cos(prop.angle)
+    const sin = Math.sin(prop.angle)
+    const half = prop.art.pivot.x
+    const drop = prop.length - seam
+    corners[0] = prop.x - half * cos
+    corners[1] = prop.y - half * sin
+    corners[2] = prop.x + half * cos
+    corners[3] = prop.y + half * sin
+    corners[4] = corners[2] - seam * sin
+    corners[5] = corners[3] + seam * cos
+    corners[6] = corners[0] - seam * sin
+    corners[7] = corners[1] + seam * cos
+    batch!.shape(upper, 0xffffff, false)
+    corners[0] = corners[6]
+    corners[1] = corners[7]
+    corners[2] = corners[4]
+    corners[3] = corners[5]
+    const dx = bend * cos - drop * sin
+    const dy = bend * sin + drop * cos
+    corners[4] += dx
+    corners[5] += dy
+    corners[6] += dx
+    corners[7] += dy
+    batch!.shape(lower, 0xffffff, false)
+}
+
+function inFight({ x, y, middle }: Piece | Cloth, items: Items) {
+    for (let i = 0; i < shownRigs.length; i++) {
+        const { pose, last: seen } = shownRigs[i]
+        if (!seen?.dead && Math.abs(pose.x - x) < 36 && Math.abs(pose.y - middle) < 45) return true
+    }
+    const shots = Projectiles.getAll()
+    for (let i = 0; i < shots.length; i++)
+        if (Math.abs(shots[i].x - x) < 35 && Math.abs(shots[i].y - y) < 40) return true
+    for (let i = 0; i < items.length; i++)
+        if (items[i].active && Math.abs(items[i].x - x) < 28 && Math.abs(items[i].y - y) < 36)
+            return true
+    return false
 }

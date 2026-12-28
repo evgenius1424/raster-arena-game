@@ -13,7 +13,7 @@ import { gearFor, type Gear } from './gear'
 import { pen } from './quads'
 import { bakeMapArt, createGrid, type MapArt } from '../themes/bake'
 import { bakeAhead, isBaking, keepBakes, returnBake, takeBake, type BakeJob } from './bakeAhead'
-import { mountBreeze } from './breeze'
+import { drawBreeze, mountBreeze } from './breeze'
 import { mountProps, drawProps } from './props'
 import { mountGarland, drawGarland } from './garland'
 import { mountFlyover, drawFlyover } from './flyover'
@@ -50,7 +50,6 @@ interface ItemSprite extends Point {
 }
 
 const itemSprites: ItemSprite[] = []
-let drawBreeze: ReturnType<typeof mountBreeze>
 let rendering = false
 let mounted: { job: BakeJob; art: MapArt } | null = null
 let gear: Gear
@@ -88,7 +87,7 @@ export function renderMap() {
     const art = ahead ?? bakeMapArt(theme, grid, seed, density, isLargeMap())
     const { canvas, live } = art
     mountProps(tiles, grid, live)
-    drawBreeze = mountBreeze(tiles, grid, live)
+    mountBreeze(tiles, grid, live)
     mountGarland(live.bulbs)
     const sprite = new PIXI.Sprite(canvasTexture(canvas))
     sprite.scale.set(1 / density)
@@ -113,7 +112,7 @@ export function renderMap() {
 
 export function updateItemSprites() {
     drawProps()
-    drawBreeze?.(itemSprites)
+    drawBreeze(itemSprites)
     drawGarland()
     drawFlyover()
     drawStands()

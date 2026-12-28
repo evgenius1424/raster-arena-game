@@ -394,8 +394,22 @@ function piece(
     density: number,
 ) {
     const { canvas, ctx } = createArt(width, height, density)
-    const pin = kind === 'grass' ? 5 : kind === 'ivy' ? 1 : height / 2
+    const pin = kind === 'grass' || kind === 'blades' ? height - 1 : kind === 'ivy' ? 1 : height / 2
     list.push({ kind, x, y, canvas, density, pin })
+    return ctx
+}
+
+function tuft(
+    list: BreezeArt[],
+    kind: 'grass' | 'blades',
+    x: number,
+    y: number,
+    size: number,
+    density: number,
+) {
+    const width = Math.ceil(size) + 6
+    const ctx = piece(list, kind, x + size / 2, y + 0.8, width, 9, density)
+    ctx.translate(width / 2 - x - size / 2, 7.2 - y)
     return ctx
 }
 
@@ -413,16 +427,18 @@ function paintMoss(ctx: Ctx, map: MapGrid, rng: Rng, density: number, breeze?: B
                 '#3f6b45',
                 `M${x} ${y + 1}Q${x + size * 0.5} ${y - 2.4} ${x + size} ${y + 1}Q${x + size * 0.8} ${y + 5} ${x + size * 0.6} ${y + 2.6}Q${x + size * 0.4} ${y + 6} ${x + size * 0.25} ${y + 2.6}Z`,
             )
-            const width = Math.ceil(size) + 4
-            const blades = breeze
-                ? piece(breeze, 'grass', x + size / 2, y + 0.8, width, 6, density)
-                : ctx
-            if (breeze) blades.translate(width / 2 - x - size / 2, 5 - y - 0.8)
+            const [back, front] = breeze
+                ? [
+                      tuft(breeze, 'grass', x, y, size, density),
+                      tuft(breeze, 'blades', x, y, size, density),
+                  ]
+                : [ctx, ctx]
             for (let a = x; a < x + size; a += 1) {
-                const tall = 1.4 + rng() * 3
+                const tall = 1.4 + rng() * 4.4
+                const lit = rng() < 0.45
                 line(
-                    blades,
-                    rng() < 0.45 ? '#a8d374' : '#6da455',
+                    lit ? front : back,
+                    lit ? '#a8d374' : '#6da455',
                     `M${a} ${y + 0.8}q.2 ${-tall * 0.6} ${(rng() - 0.5) * 2.4} ${-tall}`,
                     0.6,
                 )

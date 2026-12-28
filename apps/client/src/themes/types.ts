@@ -360,7 +360,7 @@ export interface SceneryLayer {
 
 export interface BreezeArt extends Point {
     pin: number
-    kind: 'grass' | 'ivy' | 'flame' | 'warmth'
+    kind: 'grass' | 'blades' | 'ivy' | 'flame' | 'warmth'
     canvas: HTMLCanvasElement
     density: number
 }
