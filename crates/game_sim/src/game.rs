@@ -10,6 +10,7 @@ use crate::constants::{
 use crate::dice::Dice;
 use crate::events::SimEvent;
 use crate::map::GameMap;
+use crate::map::ItemEffect;
 use crate::physics::PlayerState;
 use physics_core::{player_hitbox, segment_aabb_t};
 use smallvec::SmallVec;
@@ -538,7 +539,6 @@ fn is_player_near_item(player: &PlayerState, item: &crate::map::MapItem) -> bool
 }
 
 fn apply_item_effect(player: &mut PlayerState, item: &crate::map::MapItem) {
-    use crate::map::ItemEffect;
     match item.kind.effect() {
         ItemEffect::Health { amount, max } => player.health = (player.health + amount).min(max),
         ItemEffect::Armor { amount, max } => player.armor = (player.armor + amount).min(max),
@@ -546,10 +546,7 @@ fn apply_item_effect(player: &mut PlayerState, item: &crate::map::MapItem) {
             player.boosted = true;
             player.boost_timer = BOOST_DURATION;
         }
-        ItemEffect::Weapon { weapon_id } => {
-            let weapon = WeaponId::try_from(weapon_id as i32).expect("weapon item");
-            give_weapon(player, weapon, PICKUP_AMMO[weapon_id as usize]);
-        }
+        ItemEffect::Weapon(weapon) => give_weapon(player, weapon, PICKUP_AMMO[weapon as usize]),
     }
 }
 

@@ -105,18 +105,18 @@ export function itemsByNode(graph: NavGraph) {
 }
 
 export function itemBenefit(player: Player, item: Item) {
-    const def = item.effect
-    switch (def.kind) {
+    const { effect } = item
+    switch (effect.kind) {
         case 'health': {
-            const room = Math.max(0, def.max - player.health)
-            return Math.min(room, def.amount) / 50
+            const room = Math.max(0, effect.max - player.health)
+            return Math.min(room, effect.amount) / 50
         }
         case 'armor':
-            return Math.min(def.max - player.armor, def.amount) / 70
+            return Math.min(effect.max - player.armor, effect.amount) / 70
         case 'boost':
             return 2.5
         case 'weapon': {
-            const ammo = player.ammo[def.weaponId]
+            const ammo = player.ammo[effect.weaponId]
             return ammo === -1 ? 0 : 0.8 / (1 + ammo / 5)
         }
         default:

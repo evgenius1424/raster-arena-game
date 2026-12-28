@@ -77,8 +77,6 @@ npm run eval -- --name now                   # replays past agent failures with 
 
 - `packages/game-wasm/pkg` is generated but committed, because Vercel builds without Rust. Rebuild and commit it with the Rust change.
 - Every rule lives in `crates/game_sim`. Offline play, browser hosts and the server all run that `Sim`. TypeScript mirrors its state and never decides damage, pickups or spawns.
-- Steering, weapon selection policy, item effects, map parsing and protocol encoding are Rust-owned. Input adapters submit intent; player control fields come back from Rust with the rest of the player row. Never copy a rule into an adapter.
-- Keep `packages/game-wasm/parity-fixture.json` and the native/wasm parity tests in sync when intentional rule changes change checksums. Online host turns and offline simulation must produce byte-identical state for the same seed, commands and inputs. Online prediction may temporarily differ and is not authoritative.
 - Baked nav graphs replay exact movement. If `movement_matches_the_paths_baked_into_the_nav_graphs` fails, movement changed: rebake, then update its digest.
 - `npm run prove` compares the match, turn and input code with its TLA+ model, state by state. Change both together.
 - Bots never write player state. They fill an `InputFrame`, like a human.

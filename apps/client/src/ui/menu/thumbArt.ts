@@ -1,5 +1,5 @@
 import { blankCanvas } from '../../themes/canvas'
-import { getTheme, type MapGrid } from '../../themes'
+import { getTheme } from '../../themes'
 import { createGrid } from '../../themes/bake'
 import { findTerrain } from '../../game/terrain'
 import { paintTerrain } from '../../themes/terrain'
@@ -123,19 +123,10 @@ function place(g: CanvasRenderingContext2D, art: Art, at: Point, angle: number) 
 
 function bake(mapId: string, themeId: string, density: number) {
     const theme = getTheme(themeId)
-    const grid = parseGrid(SOURCES[mapId] ?? crucibleMap)
+    const grid = createGrid(SOURCES[mapId] ?? crucibleMap, TILE.w, TILE.h)
     const canvas = theme.bakeMap(grid, 7, density)
-    paintTerrain(
-        canvas.getContext('2d')!,
-        findTerrain({ ...grid, tile: grid.tile! }),
-        theme.terrain,
-        density,
-    )
+    paintTerrain(canvas.getContext('2d')!, findTerrain(grid), theme.terrain, density)
     return canvas
-}
-
-function parseGrid(text: string): MapGrid {
-    return createGrid(text, TILE.w, TILE.h)
 }
 
 function css(color: number, alpha: number) {

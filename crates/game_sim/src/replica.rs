@@ -120,12 +120,6 @@ impl Replica {
         }
     }
 
-    pub fn prepare(&mut self) -> bool {
-        let changed = self.outdated;
-        self.settle();
-        changed
-    }
-
     pub fn step(&mut self, input: PlayerInput) -> bool {
         self.settle();
         if !self.is_playing() || self.pending.len() >= MAX_PENDING {

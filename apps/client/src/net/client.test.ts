@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
-import { mock, test } from 'node:test'
-
-mock.method(globalThis, 'fetch', async (url: URL) => {
-    return new Response(await readFile(url), { headers: { 'Content-Type': 'application/wasm' } })
-})
-const { Player } = await import('../game/player')
-const { NetworkClient } = await import('./client')
+import { test } from 'node:test'
+import '../wasm/forTests'
+import { Player } from '../game/player'
+import { NetworkClient } from './client'
 
 test('leaving while connecting closes the link and never opens the connection', async () => {
     const client = new NetworkClient(new Player())
@@ -31,12 +27,12 @@ test('leaving while connecting closes the link and never opens the connection', 
     assert.equal(closed, true)
 })
 
-test('disconnect restores the local simulation player identity before close handlers run', () => {
+test('leaving a match gives the player their offline id back', () => {
     const player = new Player()
-    const id = player.id
+    const offlineId = player.id
     const client = new NetworkClient(player)
     client.handleMessage({ type: 'welcome', player_id: 99 })
     assert.equal(player.id, 99)
     client.disconnect()
-    assert.equal(player.id, id)
+    assert.equal(player.id, offlineId)
 })

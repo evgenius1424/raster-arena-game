@@ -60,6 +60,7 @@ export function createReplay(engine: WasmReplay) {
         for (const player of cast) {
             if (!engine.read_player(player.id, Physics.stateOf(player))) continue
             Physics.adoptState(player)
+            Physics.readControls(player)
         }
     }
 }

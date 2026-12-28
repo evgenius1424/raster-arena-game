@@ -1,4 +1,4 @@
-import { prepareMovementInput, frameKeyMask } from '../game/input'
+import { applyMovementInput, frameKeyMask } from '../game/input'
 import { Physics } from '../game/physics'
 import { Player } from '../game/player'
 import { readHighlights } from '../game/replay'
@@ -32,21 +32,19 @@ export function createReplica({
 
     return {
         receive: (bytes: Uint8Array) => engine.receive(bytes),
-        step(beforeTick?: () => void) {
-            if (engine.prepare()) sync()
-            beforeTick?.()
+        step() {
             const input = localPlayer.input
-            prepareMovementInput(localPlayer, input)
+            applyMovementInput(localPlayer, input)
+            input.pitchDelta = 0
             const stepped = engine.step(
                 frameKeyMask(input),
                 input.fire,
-                input.aimAngle,
-                input.facingLeft,
+                localPlayer.aimAngle,
+                localPlayer.facingLeft,
                 input.weaponSwitch,
                 input.weaponScroll,
             )
             if (stepped) {
-                input.pitchDelta = 0
                 input.weaponSwitch = -1
                 input.weaponScroll = 0
             }
@@ -83,6 +81,7 @@ export function createReplica({
         for (const player of remoteList) {
             if (!engine.read_player(player.id, Physics.stateOf(player))) continue
             Physics.adoptState(player)
+            Physics.readControls(player)
         }
         smoothCorrections()
     }

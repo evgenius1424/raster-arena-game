@@ -1,23 +1,13 @@
-import { mock } from 'node:test'
-import { readFile } from 'node:fs/promises'
-import { initWasm } from '../wasm/client'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import '../wasm/forTests'
 import { Map } from './map'
 import type { Player } from './player'
 import { createTerrainWatch, findTerrain, type Portal } from './terrain'
 
 const FEET = 23
 const caldera = readFileSync(new URL('../../public/maps/caldera.txt', import.meta.url), 'utf8')
-
-mock.method(
-    globalThis,
-    'fetch',
-    async (url: URL) =>
-        new Response(await readFile(url), { headers: { 'Content-Type': 'application/wasm' } }),
-)
-await initWasm()
 
 test('caldera has one lava lake and an exit for every entrance', () => {
     const { pools, pads, entrances, exits } = load(caldera)

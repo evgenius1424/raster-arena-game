@@ -33,7 +33,7 @@ export type SimEventOf<T extends SimEvent['type']> = Extract<SimEvent, { type: T
 
 export type ServerMessage =
     | { type: 'welcome'; player_id: number }
-    | { type: 'room_state'; map: string; tick_rate: number; map_hash: number }
+    | { type: 'room_state'; map: string; tick_rate: number }
     | { type: 'join_rejected'; reason: string }
     | { type: 'pong'; client_time_ms: number }
 
@@ -55,8 +55,8 @@ export function encodePing(clientTimeMs: number) {
     return getWasmModuleSync().wasm_encode_ping(BigInt(clientTimeMs)) as EncodedMessage
 }
 
-export function isSimMessage(bytes: Uint8Array) {
-    return getWasmModuleSync().wasm_is_sim_message(bytes[0] ?? 0)
+export function isMatchMessage(bytes: Uint8Array) {
+    return getWasmModuleSync().wasm_is_match_message(bytes[0])
 }
 
 export function decodeServerMessage(bytes: Uint8Array): ServerMessage | null {

@@ -4,7 +4,6 @@ import * as PIXI from 'pixi.js'
 import { hashString } from '../core/random'
 import { Map, type Item } from '../game/map'
 import { backdrop, items, renderer, theme, tiles } from './app'
-import { WEAPON_ITEM_MAP } from './constants'
 import type { ItemId, Point, MapGrid } from '../themes/types'
 import { getView, isLargeMap, mapDensity, onDensityChange, recalcCamera } from './camera'
 import { PhysicsConstants } from '../game/physics'
@@ -149,23 +148,23 @@ function bakeJob({ themeId = theme.id, text = Map.getText() }) {
 }
 
 function itemSprite(item: Item, { weapons, items, frames }: Gear): ItemSprite {
-    const weaponId = WEAPON_ITEM_MAP[item.type]
-    const isWeapon = weaponId !== undefined
+    const { effect } = item
+    const isWeapon = effect.kind === 'weapon'
     const id = item.type as ItemId
-    const { canvas, density, pivot } = isWeapon ? weapons[weaponId] : items[id]
+    const { canvas, density, pivot } = isWeapon ? weapons[effect.weaponId] : items[id]
     const width = canvas.width / density
     const height = canvas.height / density
     return {
         item,
         x: (item.col + 0.5) * PhysicsConstants.TILE_W,
         y: (item.row + 0.5) * PhysicsConstants.TILE_H,
-        frame: isWeapon ? frames[`weapon${weaponId}`] : frames[id],
+        frame: isWeapon ? frames[`weapon${effect.weaponId}`] : frames[id],
         width,
         height,
         anchorX: isWeapon ? 0.5 : pivot.x / width,
         anchorY: isWeapon ? 0.5 : pivot.y / height,
         sways: id === 'boost' || id === 'health100',
-        color: (isWeapon ? theme.fx.muzzle[weaponId]?.color : theme.fx.item[id]) ?? 0xffffff,
+        color: (isWeapon ? theme.fx.muzzle[effect.weaponId]?.color : theme.fx.item[id]) ?? 0xffffff,
         phase: (item.col * 7 + item.row * 13) % 10,
         active: item.active,
     }

@@ -1,5 +1,5 @@
 import { getWasmModuleSync } from '../wasm/client'
-import { prepareMovementInput, frameKeyMask } from './input'
+import { applyMovementInput, frameKeyMask } from './input'
 import { Map as ArenaMap } from './map'
 import { Physics } from './physics'
 import type { Player } from './player'
@@ -57,10 +57,6 @@ export function createSim({ seed = Math.random() } = {}) {
             engine.set_recipe(mode, timeLimitS, fragLimit)
             sync()
         },
-        requestRecipe(id: number, mode: string, timeLimitS: number, fragLimit: number) {
-            engine.request_recipe(id, mode, timeLimitS, fragLimit)
-            sync()
-        },
         setReady: (id: number, ready: boolean) => engine.set_ready(id, ready),
         place(player: Player, x: number, y: number) {
             engine.place(player.id, x, y)
@@ -84,14 +80,14 @@ export function createSim({ seed = Math.random() } = {}) {
 
     function drive(player: Player) {
         const input = player.input
-        prepareMovementInput(player, input)
+        applyMovementInput(player, input)
         input.pitchDelta = 0
         engine.drive(
             player.id,
             frameKeyMask(input),
             input.fire,
-            input.aimAngle,
-            input.facingLeft,
+            player.aimAngle,
+            player.facingLeft,
             input.weaponSwitch,
             input.weaponScroll,
         )

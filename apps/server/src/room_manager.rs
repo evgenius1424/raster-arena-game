@@ -7,9 +7,8 @@ use tokio::sync::{Mutex, RwLock};
 use uuid::Uuid;
 
 use crate::room::{Links, PlayerCard, PlayerId, RoomConfig, RoomHandle, RoomId};
-use game_sim::{GameMap, JoinError};
-
 use game_sim::constants::MAX_MATCH_PLAYERS;
+use game_sim::{GameMap, JoinError};
 
 #[derive(Default)]
 pub struct RoomMetrics {

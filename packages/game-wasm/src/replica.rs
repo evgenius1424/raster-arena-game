@@ -38,10 +38,6 @@ impl WasmReplica {
         self.replica.receive(bytes);
     }
 
-    pub fn prepare(&mut self) -> bool {
-        self.replica.prepare()
-    }
-
     pub fn step(
         &mut self,
         keys: u8,

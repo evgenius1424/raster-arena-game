@@ -238,10 +238,11 @@ export const Physics = {
 
     adoptState(player: Player) {
         const entry = entryOf(player)
-        const at = entry.state.write_row() >> 3
-        const row = wasmMemory().f64
-        readPlayerRow(player, entry.mirror, row, at)
-        readControlRow(player, row, at)
+        readPlayerRow(player, entry.mirror, wasmMemory().f64, entry.state.write_row() >> 3)
+    },
+
+    readControls(player: Player) {
+        readControlRow(player, wasmMemory().f64, entryOf(player).state.write_row() >> 3)
     },
 }
 
@@ -249,6 +250,7 @@ function readConstants() {
     const weaponCount = module.get_weapon_count()
     return {
         WEAPON_COUNT: weaponCount,
+        MAX_MATCH_PLAYERS: module.get_max_match_players(),
         // Projectile physics
         GRENADE_GRAVITY: module.get_grenade_gravity(),
         GRENADE_MAX_FALL_SPEED: module.get_grenade_max_fall_speed(),

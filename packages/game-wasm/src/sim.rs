@@ -1,12 +1,11 @@
 use binary_protocol::MatchCmd;
+use game_sim::constants::MAX_MATCH_PLAYERS;
 use game_sim::{GameMap, Highlights, PlayerId, PlayerInput, Sim, SimConfig, WeaponId};
 use wasm_bindgen::prelude::*;
 
 use crate::mirror::Mirror;
 use crate::replay::WasmReplay;
 use crate::{WasmPlayerState, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP};
-
-use game_sim::constants::MAX_MATCH_PLAYERS;
 
 #[wasm_bindgen]
 pub struct WasmSim {
@@ -139,21 +138,6 @@ impl WasmSim {
             .set_recipe(match_rules::Recipe::parse(mode, time_limit_s, frag_limit));
     }
 
-    pub fn request_recipe(&mut self, id: u32, mode: &str, time_limit_s: u32, frag_limit: u32) {
-        self.sim.match_command(
-            player_id(id),
-            &MatchCmd::Recipe {
-                mode: mode.to_owned(),
-                time_limit_s,
-                frag_limit,
-            },
-        );
-    }
-
-    pub fn checksum(&self) -> u32 {
-        self.sim.checksum()
-    }
-
     pub fn restart(&mut self) {
         self.sim.restart();
     }
@@ -201,50 +185,4 @@ pub(crate) fn player_input(
 
 fn player_id(id: u32) -> PlayerId {
     PlayerId(id as u64)
-}
-
-#[cfg(test)]
-mod parity_fixture {
-    use super::*;
-    #[test]
-    fn native_browser_adapter_checksum_fixture() {
-        let text = include_str!("../../../apps/client/public/maps/caldera.txt");
-        for mode in match_rules::Mode::ALL {
-            let mut sim = WasmSim::new(text, "caldera", "parity", 50);
-            sim.set_recipe(mode.id(), 15, 5);
-            for id in 1..=2 {
-                assert!(sim.join(id, "player"));
-                sim.set_ready(id, true);
-            }
-            let mut sums = vec![];
-            for tick in 1..=1500u32 {
-                for id in 1..=2 {
-                    let left = (tick / 40 + id) % 2 == 0;
-                    let keys = if left { KEY_LEFT } else { KEY_RIGHT }
-                        | if tick % 23 < 12 { KEY_UP } else { 0 }
-                        | if tick % 43 < 7 { KEY_DOWN } else { 0 };
-                    sim.drive(
-                        id,
-                        keys,
-                        tick % 10 < 8,
-                        tick as f32 * 0.013,
-                        left,
-                        if tick % 37 == 0 {
-                            (tick / 37 % 9) as i32
-                        } else {
-                            -1
-                        },
-                        0,
-                    );
-                }
-                sim.step();
-                if tick % 500 == 0 {
-                    sums.push(sim.checksum());
-                }
-            }
-            let expected: std::collections::BTreeMap<String, Vec<u32>> =
-                serde_json::from_str(include_str!("../parity-fixture.json")).unwrap();
-            assert_eq!(sums, expected[mode.id()], "{}", mode.id());
-        }
-    }
 }

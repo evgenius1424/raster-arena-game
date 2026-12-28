@@ -1,17 +1,18 @@
-import { getWasmModuleSync, initWasm, wasmMemory } from '../wasm/client'
+import { getWasmModuleSync, wasmMemory } from '../wasm/client'
 import type { SimRows } from './simRows'
 import type { ItemId } from '../themes/types'
 
 export type ItemType = ItemId | `weapon_${string}`
 
-export type ItemDef =
+export type ItemEffect =
     | { kind: 'health' | 'armor'; amount: number; max: number }
     | { kind: 'boost' }
     | { kind: 'weapon'; weaponId: number }
 
 export interface Item {
     type: ItemType
-    effect: ItemDef
+    effect: ItemEffect
+    respawnTicks: number
     row: number
     col: number
     active: boolean
@@ -29,6 +30,18 @@ export const Tile = Object.freeze({
     EXIT_B: 7,
 })
 
+const TILE_TOKENS: Record<string, number> = {
+    0: Tile.SOLID,
+    1: Tile.SOLID,
+    2: Tile.SOLID,
+    '^': Tile.JUMP_PAD,
+    '~': Tile.LAVA,
+    u: Tile.ENTRANCE_A,
+    U: Tile.EXIT_A,
+    v: Tile.ENTRANCE_B,
+    V: Tile.EXIT_B,
+}
+
 const texts = new globalThis.Map<string, string>()
 const state = {
     text: '',
@@ -38,22 +51,8 @@ const state = {
     items: [] as Item[],
 }
 
-interface RustMapView {
-    rows: number
-    cols: number
-    tiles: number[]
-    items: {
-        kind: string
-        row: number
-        col: number
-        active: boolean
-        respawn_timer: number
-        effect: ItemDef
-    }[]
-}
-
-export function readMapView(text: string): RustMapView {
-    return JSON.parse(getWasmModuleSync().map_view(text))
+export function tileFromChar(char: string) {
+    return TILE_TOKENS[char] ?? Tile.OPEN
 }
 
 export const Map = {
@@ -63,14 +62,12 @@ export const Map = {
             ? params.get('maptext')
             : await loadMapText(params.get('mapfile') ?? 'crucible')
 
-        await initWasm()
         if (mapText) {
             parseMapText(mapText)
         }
     },
     async loadFromName(mapName: string) {
         const mapText = await loadMapText(mapName)
-        await initWasm()
         if (mapText) {
             parseMapText(mapText)
             return true
@@ -128,17 +125,19 @@ export async function loadMapText(mapFile: string) {
 }
 
 function parseMapText(mapText: string) {
-    const map = readMapView(mapText)
     state.text = mapText
-    state.rows = map.rows
-    state.cols = map.cols
-    state.tiles = map.tiles
-    state.items = map.items.map(({ kind, row, col, active, respawn_timer, effect }) => ({
-        type: kind.replace(/^Weapon/, 'weapon_').toLowerCase() as ItemType,
-        effect,
-        row,
-        col,
-        active,
-        respawnTimer: respawn_timer,
-    }))
+    const lines = mapText.replaceAll('\r', '').replace(/\n+$/, '').split('\n')
+
+    state.rows = lines.length
+    state.cols = Math.max(...lines.map((l) => l.length))
+    state.tiles = Array(state.rows * state.cols).fill(0)
+    state.items = JSON.parse(getWasmModuleSync().map_items_json(mapText))
+
+    for (let row = 0; row < state.rows; row++) {
+        const line = lines[row] ?? ''
+
+        for (let col = 0; col < state.cols; col++) {
+            state.tiles[row * state.cols + col] = tileFromChar(line[col] ?? ' ')
+        }
+    }
 }

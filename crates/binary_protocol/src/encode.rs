@@ -46,7 +46,7 @@ pub fn encode_match_cmd(cmd: &MatchCmd) -> Vec<u8> {
             time_limit_s,
             frag_limit,
         } => {
-            let mode = clip(mode, MAX_MODE_LEN).as_bytes();
+            let mode = &mode.as_bytes()[..mode.len().min(MAX_MODE_LEN)];
             out.push(MATCH_CMD_RECIPE);
             out.push(mode.len() as u8);
             out.extend_from_slice(mode);
@@ -80,11 +80,10 @@ pub fn encode_join_rejected(reason: &str) -> Vec<u8> {
     out
 }
 
-pub fn encode_room_state(map_name: &str, tick_rate: u16, map_hash: u32) -> Vec<u8> {
-    let mut out = Vec::with_capacity(7 + map_name.len());
+pub fn encode_room_state(map_name: &str, tick_rate: u16) -> Vec<u8> {
+    let mut out = Vec::with_capacity(3 + map_name.len());
     out.push(MSG_ROOM_STATE);
     out.extend_from_slice(&tick_rate.to_le_bytes());
-    out.extend_from_slice(&map_hash.to_le_bytes());
     out.extend_from_slice(map_name.as_bytes());
     out
 }

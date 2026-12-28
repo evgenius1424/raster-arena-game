@@ -2,7 +2,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::game::WeaponId;
-use physics_core::constants::{BFG_INITIAL_DELAY, PLAYER_HALF_H, TILE_H, TILE_W, WEAPON_RESPAWN};
+use physics_core::constants::{
+    BFG_INITIAL_DELAY, MAX_ARMOR, MAX_HEALTH, MEGA_HEALTH, PLAYER_HALF_H, TILE_H, TILE_W,
+    WEAPON_RESPAWN,
+};
 use physics_core::tilemap::{FlatTileMap, Tile, TileMap};
 use rand::{Rng, RngExt};
 use serde::{Deserialize, Serialize};
@@ -26,22 +29,12 @@ pub enum ItemKind {
     WeaponBfg,
 }
 
-#[derive(Clone, Copy, Serialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ItemEffect {
-    Health {
-        amount: i32,
-        max: i32,
-    },
-    Armor {
-        amount: i32,
-        max: i32,
-    },
+    Health { amount: i32, max: i32 },
+    Armor { amount: i32, max: i32 },
     Boost,
-    Weapon {
-        #[serde(rename = "weaponId")]
-        weapon_id: u8,
-    },
+    Weapon(WeaponId),
 }
 
 impl ItemKind {
@@ -80,37 +73,41 @@ impl ItemKind {
         })
     }
 
-    pub fn effect(self) -> ItemEffect {
-        use physics_core::constants::{MAX_ARMOR, MAX_HEALTH, MEGA_HEALTH};
+    pub fn id(self) -> &'static str {
         match self {
-            Self::Health5 => ItemEffect::Health {
-                amount: 5,
-                max: MAX_HEALTH,
-            },
-            Self::Health25 => ItemEffect::Health {
-                amount: 25,
-                max: MAX_HEALTH,
-            },
-            Self::Health50 => ItemEffect::Health {
-                amount: 50,
-                max: MAX_HEALTH,
-            },
-            Self::Health100 => ItemEffect::Health {
-                amount: 100,
-                max: MEGA_HEALTH,
-            },
-            Self::Armor50 => ItemEffect::Armor {
-                amount: 50,
-                max: MAX_ARMOR,
-            },
-            Self::Armor100 => ItemEffect::Armor {
-                amount: 100,
-                max: MAX_ARMOR,
-            },
+            Self::Health5 => "health5",
+            Self::Health25 => "health25",
+            Self::Health50 => "health50",
+            Self::Health100 => "health100",
+            Self::Armor50 => "armor50",
+            Self::Armor100 => "armor100",
+            Self::Boost => "boost",
+            Self::WeaponMachine => "weapon_machine",
+            Self::WeaponShotgun => "weapon_shotgun",
+            Self::WeaponGrenade => "weapon_grenade",
+            Self::WeaponRocket => "weapon_rocket",
+            Self::WeaponRail => "weapon_rail",
+            Self::WeaponPlasma => "weapon_plasma",
+            Self::WeaponShaft => "weapon_shaft",
+            Self::WeaponBfg => "weapon_bfg",
+        }
+    }
+
+    pub fn effect(self) -> ItemEffect {
+        let health = |amount, max| ItemEffect::Health { amount, max };
+        let armor = |amount| ItemEffect::Armor {
+            amount,
+            max: MAX_ARMOR,
+        };
+        match self {
+            Self::Health5 => health(5, MAX_HEALTH),
+            Self::Health25 => health(25, MAX_HEALTH),
+            Self::Health50 => health(50, MAX_HEALTH),
+            Self::Health100 => health(100, MEGA_HEALTH),
+            Self::Armor50 => armor(50),
+            Self::Armor100 => armor(100),
             Self::Boost => ItemEffect::Boost,
-            kind => ItemEffect::Weapon {
-                weapon_id: kind.weapon_id().expect("weapon item") as u8,
-            },
+            kind => ItemEffect::Weapon(kind.weapon_id().expect("weapon item")),
         }
     }
 
@@ -133,7 +130,6 @@ pub struct GameMap {
     pub spawns: Vec<(i32, i32)>,
     pub items: Vec<MapItem>,
     pub name: String,
-    pub fingerprint: u32,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -249,18 +245,7 @@ fn parse_map(map_text: &str, map_name: &str) -> GameMap {
         spawns,
         items,
         name: map_name.to_string(),
-        fingerprint: map_fingerprint(map_text),
     }
-}
-
-/// The exact map revision, independent of platform line endings and a final newline.
-pub fn map_fingerprint(text: &str) -> u32 {
-    text.trim_end_matches(['\r', '\n'])
-        .lines()
-        .flat_map(|line| line.bytes().chain([b'\n']))
-        .fold(0x811c_9dc5, |hash, byte| {
-            (hash ^ u32::from(byte)).wrapping_mul(0x0100_0193)
-        })
 }
 
 // Own code, because a new `rand` may pick other spawns from the same seed. That would break

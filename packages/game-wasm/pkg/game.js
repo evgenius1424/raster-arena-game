@@ -82,10 +82,8 @@ export class WasmHost {
      * @param {string} map_text
      * @param {string} map_name
      * @param {string} room_id
-     * @param {number} max_players
      */
-    constructor(map_text, map_name, room_id, max_players) {
-        const val4 = +max_players;
+    constructor(map_text, map_name, room_id) {
         let ptr0, len0, ptr1, len1, ptr2, len2;
         try {
             ptr0 = passStringToWasm0(map_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -100,7 +98,7 @@ export class WasmHost {
             if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
             throw e;
         }
-        const ret = wasm.wasmhost_new(ptr0, len0, ptr1, len1, ptr2, len2, val4);
+        const ret = wasm.wasmhost_new(ptr0, len0, ptr1, len1, ptr2, len2);
         this.__wbg_ptr = ret;
         WasmHostFinalization.register(this, this.__wbg_ptr, this);
         return this;
@@ -561,13 +559,6 @@ export class WasmReplica {
         return ret >>> 0;
     }
     /**
-     * @returns {boolean}
-     */
-    prepare() {
-        const ret = wasm.wasmreplica_prepare(this.__wbg_ptr);
-        return ret !== 0;
-    }
-    /**
      * @returns {number}
      */
     projectiles_ptr() {
@@ -735,13 +726,6 @@ export class WasmSim {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_wasmsim_free(ptr, 0);
-    }
-    /**
-     * @returns {number}
-     */
-    checksum() {
-        const ret = wasm.wasmsim_checksum(this.__wbg_ptr);
-        return ret >>> 0;
     }
     /**
      * @param {number} id
@@ -918,20 +902,6 @@ export class WasmSim {
         wasm.wasmsim_rename(this.__wbg_ptr, val2, ptr0, len0);
     }
     /**
-     * @param {number} id
-     * @param {string} mode
-     * @param {number} time_limit_s
-     * @param {number} frag_limit
-     */
-    request_recipe(id, mode, time_limit_s, frag_limit) {
-        const val2 = +id;
-        const val3 = +time_limit_s;
-        const val4 = +frag_limit;
-        const ptr0 = passStringToWasm0(mode, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        const len0 = WASM_VECTOR_LEN;
-        wasm.wasmsim_request_recipe(this.__wbg_ptr, val2, ptr0, len0, val3, val4);
-    }
-    /**
      * @returns {number}
      */
     resets() {
@@ -1042,35 +1012,6 @@ export class WasmWeaponKernel {
 if (Symbol.dispose) WasmWeaponKernel.prototype[Symbol.dispose] = WasmWeaponKernel.prototype.free;
 
 /**
- * @param {number} angle
- * @param {boolean} facing_left
- * @returns {number}
- */
-export function aim_pitch(angle, facing_left) {
-    const ret = wasm.aim_pitch(angle, facing_left);
-    return ret;
-}
-
-/**
- * @param {number | null | undefined} previous
- * @param {number} usable
- * @param {number} current
- * @param {boolean} fire
- * @param {string} mode
- * @returns {number}
- */
-export function auto_switch(previous, usable, current, fire, mode) {
-    const val2 = +(isLikeNone(previous) ? 0xFFFFFF : previous);
-    const val3 = +usable;
-    const val4 = +current;
-    const val5 = +fire;
-    const ptr0 = passStringToWasm0(mode, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.auto_switch(val2, val3, val4, val5, ptr0, len0);
-    return ret;
-}
-
-/**
  * @param {number} weapon_id
  * @returns {number}
  */
@@ -1160,6 +1101,14 @@ export function get_max_armor() {
 export function get_max_health() {
     const ret = wasm.get_max_health();
     return ret;
+}
+
+/**
+ * @returns {number}
+ */
+export function get_max_match_players() {
+    const ret = wasm.get_max_match_players();
+    return ret >>> 0;
 }
 
 /**
@@ -1286,27 +1235,16 @@ export function hitscan_reach(start_x, start_y, end_x, end_y, player_x, player_y
 }
 
 /**
- * @param {string} text
- * @returns {number}
- */
-export function map_fingerprint(text) {
-    const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.map_fingerprint(ptr0, len0);
-    return ret >>> 0;
-}
-
-/**
- * @param {string} text
+ * @param {string} map_text
  * @returns {string}
  */
-export function map_view(text) {
+export function map_items_json(map_text) {
     let deferred2_0;
     let deferred2_1;
     try {
-        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const ptr0 = passStringToWasm0(map_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.map_view(ptr0, len0);
+        const ret = wasm.map_items_json(ptr0, len0);
         deferred2_0 = ret[0];
         deferred2_1 = ret[1];
         return getStringFromWasm0(ret[0], ret[1]);
@@ -1327,18 +1265,6 @@ export function map_view(text) {
 export function resolve_facing(left, right, wanted_left, was_running, facing_left, velocity_x) {
     const ret = wasm.resolve_facing(left, right, wanted_left, was_running, facing_left, velocity_x);
     return ret !== 0;
-}
-
-/**
- * @param {number} angle
- * @param {boolean} facing_left
- * @param {boolean} next_left
- * @param {number} delta
- * @returns {number}
- */
-export function steer_aim(angle, facing_left, next_left, delta) {
-    const ret = wasm.steer_aim(angle, facing_left, next_left, delta);
-    return ret;
 }
 
 /**
@@ -1449,8 +1375,8 @@ export function wasm_encode_recipe(mode, time_limit_s, frag_limit) {
  * @param {number} kind
  * @returns {boolean}
  */
-export function wasm_is_sim_message(kind) {
-    const ret = wasm.wasm_is_sim_message(kind);
+export function wasm_is_match_message(kind) {
+    const ret = wasm.wasm_is_match_message(kind);
     return ret !== 0;
 }
 

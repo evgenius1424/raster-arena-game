@@ -1,6 +1,7 @@
 import { playerName } from '../core/playerName'
 import { playerOutfit } from '../core/playerOutfit'
 import { Match } from '../game/match'
+import { PhysicsConstants } from '../game/physics'
 import { MAX_ONLINE_BOTS, createBotPeers, isBotName } from '../net/botPeers'
 import {
     hasOnlineSignaling,
@@ -24,7 +25,6 @@ import { syncUrl } from './url'
 import { sessionStore } from '../core/storage'
 
 const BOT_FILL_CHECK_MS = 1000
-const MAX_ROOM_PLAYERS = 8
 const REJOIN_ATTEMPTS = 5
 const REJOIN_PAUSE_MS = 2000
 const REJOIN_ANSWER_MS = 6000
@@ -36,11 +36,8 @@ declare global {
 }
 
 type ActiveRoom = RoomParams & Omit<RoomInfo, 'players' | 'online' | 'pingMs'>
-type Recipe = HostRecipe
-type RoomAddress = Pick<
-    RoomParams,
-    'via' | 'code' | 'mode' | 'mapName' | 'timeLimitS' | 'fragLimit'
->
+type Recipe = Pick<HostRecipe, 'mode'>
+type RoomAddress = Pick<RoomParams, 'via' | 'code' | 'mode' | 'mapName'>
 
 interface RoomControlOptions {
     network: NetworkClient
@@ -124,7 +121,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
             state.mode !== recipe.mode ||
             (recipe.timeLimitS > 0 && state.timeLimitMs !== recipe.timeLimitS * 1000) ||
             (recipe.fragLimit > 0 && state.fragLimit !== recipe.fragLimit)
-        if (differs) Match.setMode(recipe.mode, recipe)
+        if (differs) Match.setMode(recipe.mode)
     }
 
     function rejected(reason: string) {
@@ -139,7 +136,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
     }
 
     function setBotFill(target: number) {
-        botFill.target = Math.max(0, Math.min(MAX_ROOM_PLAYERS, target))
+        botFill.target = Math.max(0, Math.min(PhysicsConstants.MAX_MATCH_PLAYERS, target))
         syncUrl({ fill: String(botFill.target) })
         syncBotFill()
         refreshMenu()
@@ -183,8 +180,6 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
             via: chooseTransport(probe, transportPreference()),
             mode: mode ?? Match.state.mode,
             mapName: map ?? currentMap(),
-            timeLimitS: mode ? 0 : Match.state.timeLimitMs / 1000,
-            fragLimit: mode ? 0 : Match.state.fragLimit,
         }
         await copyText(inviteLink(room.code, room.via))
         sessionStore.setItem(CREATED_KEY, room.code)
@@ -272,7 +267,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
                 return moveToServer(recipe)
             }
         }
-        await joinServerRoom({ ...room, ...recipe })
+        await joinServerRoom(room)
         updateRoom({ notice: null })
         return true
     }
@@ -280,11 +275,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
     async function followToServer() {
         if (active.moving || active.room?.via !== 'p2p') return
         active.moving = true
-        const recipe = {
-            mode: Match.state.mode,
-            timeLimitS: Match.state.timeLimitMs / 1000,
-            fragLimit: Match.state.fragLimit,
-        }
+        const recipe = { mode: Match.state.mode }
         try {
             await moveToServer(recipe)
         } catch {
@@ -301,8 +292,6 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
         const moved: RoomParams = {
             ...room,
             mode: recipe && recipe.mode !== 'practice' ? recipe.mode : room.mode,
-            timeLimitS: recipe?.timeLimitS ?? room.timeLimitS,
-            fragLimit: recipe?.fragLimit ?? room.fragLimit,
             via: 'server',
             role: 'member',
             mapName: active.mapName ?? room.mapName,
@@ -378,7 +367,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
 
 function readBotFill() {
     const wanted = Number(new URLSearchParams(location.search).get('fill')) || 0
-    return Math.max(0, Math.min(MAX_ROOM_PLAYERS, wanted))
+    return Math.max(0, Math.min(PhysicsConstants.MAX_MATCH_PLAYERS, wanted))
 }
 
 function delay(ms: number) {
@@ -402,7 +391,5 @@ function roomSearch(room: RoomAddress) {
     }
     params.set('mode', room.mode)
     params.set('mapfile', room.mapName)
-    params.set('time', String(room.timeLimitS))
-    params.set('frags', String(room.fragLimit))
     return params.toString()
 }

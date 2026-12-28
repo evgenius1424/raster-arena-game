@@ -12,7 +12,6 @@ mod packer;
 pub mod physics;
 pub mod replica;
 pub mod sim;
-pub mod weapon_choice;
 
 #[cfg(test)]
 mod bad_internet;

@@ -1,21 +1,11 @@
-import { mock } from 'node:test'
-import { readFile } from 'node:fs/promises'
-import { initWasm } from '../wasm/client'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import '../wasm/forTests'
 import { Map } from '../game/map'
 import { createGrid } from './bake'
 
 const MAPS = new URL('../../public/maps/', import.meta.url)
-
-mock.method(
-    globalThis,
-    'fetch',
-    async (url: URL) =>
-        new Response(await readFile(url), { headers: { 'Content-Type': 'application/wasm' } }),
-)
-await initWasm()
 
 test('a grid made from text matches the loaded map', () => {
     for (const file of readdirSync(MAPS).filter((name) => name.endsWith('.txt'))) {

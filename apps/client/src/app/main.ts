@@ -28,6 +28,7 @@ import {
     type TerrainGrid,
     type TerrainWatch,
 } from '../game/terrain'
+import { applyMovementInput, clearInputFrame } from '../game/input'
 import { mountOverlay, resumeMatch, showMenu } from '../ui/overlay'
 import { warmThumbs } from '../ui/menu/rows'
 import { toast } from '../ui/menu/store'
@@ -46,7 +47,7 @@ import {
 import { createRecorder, type Recorder } from '../game/recorder'
 import { mountDevPanel } from '../ui/devPanel'
 import { devSections } from './devTweaks'
-import { readHumanInput, prepareHumanTick, resetHumanInput } from './humanInput'
+import { readHumanInput } from './humanInput'
 import { createNetStats } from './netStats'
 import { forgetFragLink, hasFragLink, openFragLink } from './fragLink'
 import { createRecap } from './recap'
@@ -127,7 +128,7 @@ Render.renderMap()
 const matchParams = readMatchParams()
 let localMode = matchParams.mode
 
-Match.init(sim, matchParams.mode === 'quick' ? 'practice' : matchParams.mode, matchParams.limits)
+Match.init(sim, matchParams.mode, matchParams.limits)
 watchFinalFrag(() => network.isActive())
 Match.setSender((bytes) => network.sendMatchCommand(bytes))
 BotManager.init(localPlayer)
@@ -407,7 +408,6 @@ function afterReset() {
     simEvents.forgetItems()
     simEvents.read(sim.rows)
     BotManager.reset()
-    resetHumanInput()
     if (autopilot.enabled) autopilot.controller.reset()
 }
 
@@ -452,6 +452,10 @@ function playFrameSounds(players: Player[]) {
         Sound.terrain(cues[i])
     }
     Sound.frame(players, Projectiles.getAll(), Physics.getTickMs())
+}
+
+function stepAutopilot() {
+    if (autopilot.enabled) autopilot.controller.update(visiblePlayers())
 }
 
 function setupRecorder() {
@@ -504,6 +508,9 @@ function gameLoop(timestamp: number) {
     for (let i = 0; i < players.length; i++) players[i].prevAimAngle = players[i].aimAngle
 
     if (!autopilot.enabled) readHumanInput(player)
+    if (Match.frozen) clearInputFrame(player.input)
+    applyMovementInput(player, player.input)
+    player.input.pitchDelta = 0
     const steps = Physics.consumeTicks(slowMotionTime(timestamp))
     for (let i = 0; i < steps; i++) stepLocalTick(player)
 
@@ -512,35 +519,30 @@ function gameLoop(timestamp: number) {
     playFrameSounds(players)
 }
 
-function preparePlayerTick(player: Player, players: Player[]) {
+function stepLocalTick(player: Player) {
+    BotManager.update()
+    const players = BotManager.getAllPlayers()
     if (autopilot.enabled) autopilot.controller.update(players)
-    else prepareHumanTick(player)
+    if (Match.frozen) for (const p of players) clearInputFrame(p.input)
     if (player.input.fire && !player.dead && player.ammo[player.currentWeapon] === 0) {
         Sound.dryFire(player)
     }
-}
-
-function prepareOnlinePlayerTick() {
-    preparePlayerTick(localPlayer, visiblePlayers())
-}
-
-function stepLocalTick(player: Player) {
-    BotManager.update()
-    preparePlayerTick(player, BotManager.getAllPlayers())
     sim.step()
     simEvents.read(sim.rows)
     Match.advance(Physics.getTickMs())
     afterReset()
-    recorder?.capture(BotManager.getAllPlayers(), (p) => p !== localPlayer)
+    recorder?.capture(players, (p) => p !== localPlayer)
 }
 
 function stepNetworkFrame(timestamp: number, player: Player) {
     player.prevAimAngle = player.aimAngle
     if (!autopilot.enabled) readHumanInput(player)
+    applyMovementInput(player, player.input)
+    player.input.pitchDelta = 0
 
     const steps = Physics.consumeTicks(timestamp)
-    network.step(steps, timestamp, prepareOnlinePlayerTick)
-    room.stepBots(timestamp, steps)
+    network.step(steps, stepAutopilot)
+    room.stepBots(steps)
 
     const players = visiblePlayers()
     for (let i = 0; i < players.length; i++)
@@ -582,11 +584,7 @@ function initNetwork() {
             room.applyPendingRecipe()
         },
         onClose: () => {
-            const recipe = {
-                mode: Match.state.mode,
-                timeLimitS: Match.state.timeLimitMs / 1000,
-                fragLimit: Match.state.fragLimit,
-            }
+            const recipe = { mode: Match.state.mode }
             Match.leaveRemote()
             sim.loadMap()
             afterReset()
@@ -618,7 +616,6 @@ function initNetwork() {
 function applyOnlineTick(replica: Replica) {
     if (replica.resets() !== onlineResets) {
         onlineResets = replica.resets()
-        resetHumanInput()
         if (autopilot.enabled) autopilot.controller.reset()
         simEvents.forgetItems()
     }

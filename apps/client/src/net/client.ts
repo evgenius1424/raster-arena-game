@@ -2,16 +2,16 @@ import type { Player } from '../game/player'
 import { loadMapText } from '../game/map'
 import {
     decodeServerMessage,
-    isSimMessage,
     encodeHello,
     encodeJoinRoom,
     encodePing,
+    isMatchMessage,
     type EncodedMessage,
     type ServerMessage,
     type ServerMessageOf,
 } from './protocol'
 import { createReplica, type Replica } from './replica'
-import { getWasmModuleSync, initWasm } from '../wasm/client'
+import { initWasm } from '../wasm/client'
 import { getServerUrl } from './serverUrl'
 import {
     connectionRoute,
@@ -40,7 +40,7 @@ export interface NetworkHandlers {
     onClose?(): void
     onJoinRejected?(reason: string): void
     onMatch?(json: string): void
-    onRoomState?(room: ServerMessageOf<'room_state'>): void | Promise<void>
+    onRoomState?(room: ServerMessageOf<'room_state'>): void
     onPlayerLeft?(playerId: number): void
     onTick?(replica: Replica): void
 }
@@ -156,12 +156,13 @@ export class NetworkClient {
         return connectionRoute(this.peerConnection)
     }
 
-    step(ticks: number, now = performance.now(), beforeTick?: () => void) {
+    step(ticks: number, beforeTick?: () => void, now = performance.now()) {
         this.maybeSendPing(now)
         const { replica } = this
         if (!replica || !ticks) return
         for (let i = 0; i < ticks; i++) {
-            replica.step(beforeTick)
+            beforeTick?.()
+            replica.step()
             this.handlers.onTick?.(replica)
         }
         this.lastPacketAt = now
@@ -229,7 +230,7 @@ export class NetworkClient {
         const onChannelMessage = (event: MessageEvent) => {
             if (!(event.data instanceof ArrayBuffer)) return
             const bytes = new Uint8Array(event.data)
-            if (isSimMessage(bytes)) {
+            if (isMatchMessage(bytes)) {
                 this.receiveMatch(bytes)
                 return
             }
@@ -292,6 +293,7 @@ export class NetworkClient {
                 this.localPlayer.id = msg.player_id
                 break
             case 'room_state':
+                this.handlers.onRoomState?.(msg)
                 void this.openReplica(msg)
                 break
             case 'join_rejected':
@@ -309,29 +311,15 @@ export class NetworkClient {
         else if (this.early.length < MAX_EARLY_MESSAGES) this.early.push(bytes)
     }
 
-    async openReplica(room: ServerMessageOf<'room_state'>) {
-        const { map, tick_rate: tickRate, map_hash: mapHash } = room
+    async openReplica({ map, tick_rate: tickRate }: ServerMessageOf<'room_state'>) {
         const control = this.controlDataChannel
         const mapText = await loadMapText(map).catch(() => null)
         if (this.replica || control !== this.controlDataChannel) return
-        if (!mapText || getWasmModuleSync().map_fingerprint(mapText) !== mapHash) {
-            this.handlers.onJoinRejected?.(
-                mapText
-                    ? 'the map differs from the host; reload the page or update the app'
-                    : 'the map did not load',
-            )
-            this.handleTransportClosed()
-            return
-        }
-        try {
-            await this.handlers.onRoomState?.(room)
-        } catch {
-            if (control !== this.controlDataChannel) return
+        if (!mapText) {
             this.handlers.onJoinRejected?.('the map did not load')
             this.handleTransportClosed()
             return
         }
-        if (this.replica || control !== this.controlDataChannel) return
         this.replica = createReplica({
             mapText,
             mapName: map,

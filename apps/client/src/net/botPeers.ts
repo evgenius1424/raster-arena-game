@@ -1,22 +1,24 @@
 import { NetworkClient, type ConnectOptions } from './client'
-import { encodeReady } from './protocol'
-import { readEvents } from '../game/simRows'
+import { encodeReady, type SimEvent } from './protocol'
 import { Player } from '../game/player'
 import type { MatchSnapshot } from '../game/match'
+import { readEvents, type EventReader } from '../game/simRows'
 import { Bot } from '../bot/bot'
 import { botName } from '../bot/levels'
-import { MAX_BOTS } from '../bot/params'
+import type { Replica } from './replica'
 
 const BOT_TAG = ' (bot)'
-export const MAX_ONLINE_BOTS = MAX_BOTS
+export const MAX_ONLINE_BOTS = 6
 
 interface BotPeer {
     player: Player
     bot: Bot
     client: NetworkClient
     nameIndex: number
+    players: Player[]
     resets: number
-    beforeTick(): void
+    think(): void
+    hear: EventReader
 }
 
 interface BotPeerOptions {
@@ -36,38 +38,21 @@ export function createBotPeers({ openLink, level }: BotPeerOptions) {
         const player = new Player()
         const bot = new Bot({ level: level(), player })
         const client = new NetworkClient(player)
-        const players = [player]
-        const beforeTick = () => {
-            const others = client.getRemotePlayers()
-            players.length = others.length + 1
-            for (let i = 0; i < others.length; i++) players[i + 1] = others[i]
-            bot.update(players)
-        }
         const nameIndex = added++
         const peer: BotPeer = {
             player,
             bot,
             client,
             nameIndex,
+            players: [player],
             resets: -1,
-            beforeTick,
+            think: () => think(peer),
+            hear: (event) => hear(peer, event),
         }
         client.setHandlers({
             onMatch: (json) => voteReady(peer, json),
             onClose: () => remove(peer),
-            onTick: (replica) => {
-                if (peer.resets !== replica.resets()) {
-                    peer.resets = replica.resets()
-                    bot.reset()
-                }
-                readEvents(replica.rows, (event) => {
-                    if (event.type !== 'damage' || event.target_id !== player.id) return
-                    const attacker = client
-                        .getRemotePlayers()
-                        .find((other) => other.id === event.attacker_id)
-                    if (attacker) bot.onDamaged(attacker)
-                })
-            },
+            onTick: (replica) => followTick(peer, replica),
         })
         peers.push(peer)
         try {
@@ -93,10 +78,9 @@ export function createBotPeers({ openLink, level }: BotPeerOptions) {
         }
     }
 
-    function step(timestamp: number, ticks: number) {
+    function step(ticks: number) {
         for (const peer of peers) {
-            if (!peer.client.isActive()) continue
-            stepPeer(peer, timestamp, ticks)
+            if (peer.client.isActive()) peer.client.step(ticks, peer.think)
         }
     }
 
@@ -124,8 +108,26 @@ function peerName({ bot, nameIndex }: BotPeer) {
     return `${botName(bot.level, nameIndex)}${BOT_TAG}`
 }
 
-function stepPeer(peer: BotPeer, timestamp: number, ticks: number) {
-    peer.client.step(ticks, timestamp, peer.beforeTick)
+function think({ bot, client, players }: BotPeer) {
+    const others = client.getRemotePlayers()
+    players.length = others.length + 1
+    for (let i = 0; i < others.length; i++) players[i + 1] = others[i]
+    bot.update(players)
+}
+
+function followTick(peer: BotPeer, replica: Replica) {
+    if (replica.resets() !== peer.resets) {
+        peer.resets = replica.resets()
+        peer.bot.reset()
+    }
+    readEvents(replica.rows, peer.hear)
+}
+
+function hear({ bot, player, players }: BotPeer, event: SimEvent) {
+    if (event.type !== 'damage' || event.target_id !== player.id) return
+    for (let i = 1; i < players.length; i++) {
+        if (players[i].id === event.attacker_id) return bot.onDamaged(players[i])
+    }
 }
 
 function voteReady(peer: BotPeer, json: string) {

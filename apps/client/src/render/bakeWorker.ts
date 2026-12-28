@@ -1,4 +1,3 @@
-import { initWasm } from '../wasm/client'
 import { getTheme } from '../themes'
 import { bakeMapArt, createGrid } from '../themes/bake'
 import { drawLookThumb, drawMapThumb, drawThemeThumb } from '../ui/menu/thumbArt'
@@ -18,7 +17,6 @@ type BakeRequest = ThumbJob | BakeJob
 
 self.onmessage = async ({ data }: MessageEvent<BakeRequest>) => {
     try {
-        await initWasm()
         if ('thumb' in data) await sendThumb(data)
         else sendArena(data)
     } catch (error) {

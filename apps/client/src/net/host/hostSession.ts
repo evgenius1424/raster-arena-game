@@ -13,7 +13,6 @@ interface HostSessionOptions {
     recipe?: HostRecipe
     roomId: string
     signaling: Signaling
-    maxPlayers?: number
     onPeersChange?(): void
     onMoved?(): void
 }
@@ -36,7 +35,6 @@ export async function startHostSession({
     recipe,
     roomId,
     signaling,
-    maxPlayers = 8,
     onPeersChange = () => {},
     onMoved,
 }: HostSessionOptions) {
@@ -49,7 +47,6 @@ export async function startHostSession({
         mapName,
         recipe,
         roomId,
-        maxPlayers,
         onSend: (peer, bytes, reliable) => {
             const entry = peers.get(peer)
             const channel = reliable ? entry?.control : entry?.game

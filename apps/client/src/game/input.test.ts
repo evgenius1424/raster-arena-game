@@ -1,24 +1,14 @@
-import { mock } from 'node:test'
-import { readFile } from 'node:fs/promises'
-import { initWasm } from '../wasm/client'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { aimPitch, prepareMovementInput, createInputFrame, type InputFrame } from './input'
+import '../wasm/forTests'
+import { aimPitch, applyMovementInput, createInputFrame, type InputFrame } from './input'
 import type { Player } from './player'
-
-mock.method(
-    globalThis,
-    'fetch',
-    async (url: URL) =>
-        new Response(await readFile(url), { headers: { 'Content-Type': 'application/wasm' } }),
-)
-await initWasm()
 
 test('a run key turns the player and keeps the pitch', () => {
     const player = standing({ aimAngle: 0.4 })
     press(player, { left: true })
     assert.equal(player.facingLeft, true)
-    assert.ok(Math.abs(aimPitch(player) - 0.4) < 1e-6)
+    assert.ok(Math.abs(aimPitch(player) - 0.4) < 1e-9)
 })
 
 test('look keys turn a standing player but not a gliding one', () => {
@@ -63,11 +53,5 @@ function standing(state?: Partial<Player>) {
 }
 
 function press(player: Player, keys: Partial<InputFrame>) {
-    const frame = { ...createInputFrame(), ...keys }
-    prepareMovementInput(player, frame)
-    // In production only the Rust simulation writes these fields back.
-    player.facingLeft = frame.facingLeft
-    player.aimAngle = frame.aimAngle
-    player.keyLeft = frame.left
-    player.keyRight = frame.right
+    applyMovementInput(player, { ...createInputFrame(), ...keys })
 }

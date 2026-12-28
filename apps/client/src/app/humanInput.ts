@@ -27,14 +27,7 @@ export function readHumanInput(player: Player) {
         input.weaponScroll = Input.weaponScroll < 0 ? -1 : 1
         Input.weaponScroll = 0
     }
-}
-
-export function resetHumanInput() {
-    weaponTracker.previous = undefined
-}
-
-export function prepareHumanTick(player: Player) {
-    chooseAutoSwitch(weaponTracker, player, player.input, Settings.pickupSwitch)
+    chooseAutoSwitch(weaponTracker, player, input, Settings.pickupSwitch)
 }
 
 function readAimDelta() {

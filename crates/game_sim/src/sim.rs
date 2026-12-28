@@ -67,6 +67,24 @@ pub struct Sim {
     pending_hits: Vec<(u64, u64, f32)>,
 }
 
+pub fn resolve_facing(
+    left: bool,
+    right: bool,
+    wanted_left: bool,
+    was_running: bool,
+    facing_left: bool,
+    velocity_x: f32,
+) -> bool {
+    if left != right {
+        return left;
+    }
+    if velocity_x != 0.0 && (was_running || wanted_left != facing_left) {
+        velocity_x < 0.0
+    } else {
+        wanted_left
+    }
+}
+
 impl SimState {
     pub fn to_bytes(&self) -> Vec<u8> {
         postcard::to_allocvec(self).unwrap_or_default()
@@ -620,58 +638,6 @@ fn next_facing(input: &PlayerInput, state: &PlayerState) -> bool {
         state.facing_left,
         state.velocity_x,
     )
-}
-
-/// The same steering rule used by input devices and the authoritative simulation.
-pub fn resolve_facing(
-    left: bool,
-    right: bool,
-    wanted_left: bool,
-    was_running: bool,
-    facing_left: bool,
-    velocity_x: f32,
-) -> bool {
-    if left != right {
-        return left;
-    }
-    if velocity_x != 0.0 && (was_running || wanted_left != facing_left) {
-        velocity_x < 0.0
-    } else {
-        wanted_left
-    }
-}
-
-pub fn aim_pitch(angle: f64, facing_left: bool) -> f64 {
-    normalize_angle(if facing_left {
-        std::f64::consts::PI - angle
-    } else {
-        angle
-    })
-}
-
-pub fn steer_aim(angle: f64, facing_left: bool, next_left: bool, delta: f64) -> f64 {
-    let pitch = (aim_pitch(
-        aim_within_facing(angle as f32, facing_left) as f64,
-        facing_left,
-    ) + delta)
-        .clamp(-std::f64::consts::FRAC_PI_2, std::f64::consts::FRAC_PI_2);
-    normalize_angle(if next_left {
-        std::f64::consts::PI - pitch
-    } else {
-        pitch
-    })
-}
-
-fn normalize_angle(angle: f64) -> f64 {
-    if !angle.is_finite() {
-        return 0.0;
-    }
-    let pi = std::f64::consts::PI;
-    if (-pi..=pi).contains(&angle) {
-        angle
-    } else {
-        (angle + pi).rem_euclid(2.0 * pi) - pi
-    }
 }
 
 fn aim_within_facing(aim: f32, facing_left: bool) -> f32 {

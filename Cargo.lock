@@ -632,7 +632,6 @@ dependencies = [
  "game_sim",
  "match_rules",
  "physics_core",
- "serde_json",
  "wasm-bindgen",
 ]
 

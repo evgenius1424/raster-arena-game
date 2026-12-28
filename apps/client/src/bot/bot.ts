@@ -1,5 +1,5 @@
 import { Player } from '../game/player'
-import { Map as ArenaMap, Tile, type Item, type ItemType } from '../game/map'
+import { Map as ArenaMap, Tile, type Item } from '../game/map'
 import { Match } from '../game/match'
 import {
     Physics,
@@ -82,14 +82,6 @@ const THROW_PATIENCE = 160
 const THROW_AIM_ERROR = 0.03
 const THROW_WATCH_TICKS = 45
 const WANDER_RETURN = 0.04
-const RESPAWN_TICKS: Partial<Record<ItemType, number>> = {
-    health100: 900,
-    armor100: 900,
-    boost: 1200,
-    health5: 300,
-    health25: 300,
-}
-
 let nextSeed = 1
 
 export interface BotOptions {
@@ -239,7 +231,7 @@ export class Bot {
         this.pendingWeapon = -1
         this.weaponTimer = 0
         this.weaponSince = -Infinity
-        this.weaponTracker.previous = undefined
+        this.weaponTracker.ready = false
         this.focusUntil = 0
         this.noticedId = null
         this.noticeTimer = 0
@@ -1016,8 +1008,7 @@ export class Bot {
         if (item.active) return benefit
         const seen = this.itemSeen.get(item)
         if (!seen || seen.active) return 0
-        const respawn = respawnTicks(item)
-        const due = seen.at + respawn - this.tick
+        const due = seen.at + item.respawnTicks - this.tick
         return due <= travel + 20 && due > -60 ? benefit * 0.8 : 0
     }
 
@@ -1033,10 +1024,6 @@ export class Bot {
         const h = Math.imul(nodeId * 374761393 + bucket * 668265263 + this.noiseSeed, 1274126177)
         return ((h >>> 0) % 1000) / 1000 - 0.5
     }
-}
-
-function respawnTicks(item: Item) {
-    return RESPAWN_TICKS[item.type] ?? 600
 }
 
 function fillKeys(keys: Uint8Array, mask: number, first = 0) {
