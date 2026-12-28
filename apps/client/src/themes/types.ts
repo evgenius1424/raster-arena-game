@@ -336,6 +336,7 @@ export interface Prop extends Point {
     length: number
     weight: number
     cable?: boolean
+    hem?: number
     chains?: Art
 }
 
@@ -357,7 +358,15 @@ export interface SceneryLayer {
     depth: number
 }
 
+export interface BreezeArt extends Point {
+    pin: number
+    kind: 'grass' | 'ivy' | 'flame' | 'warmth'
+    canvas: HTMLCanvasElement
+    density: number
+}
+
 export interface LiveMap {
+    breeze?: BreezeArt[]
     scenery?: SceneryLayer[]
     props: Prop[]
     lamps: (Point & { art: Art; add: boolean })[]

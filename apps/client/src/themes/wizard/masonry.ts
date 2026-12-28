@@ -1,8 +1,8 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, hGradient, radial, rect, rgba, shade, vGradient } from '../canvas'
+import { createArt, disc, fill, hGradient, radial, rect, rgba, shade, vGradient } from '../canvas'
 import { surfaces } from '../grid'
 import { paintPlatforms } from '../materials'
-import type { MapGrid } from '../types'
+import type { BreezeArt, LiveMap, MapGrid } from '../types'
 import { flame, gem, leaf, line, type Ctx } from './draw'
 import { W } from './palette'
 
@@ -19,7 +19,8 @@ const RUNES = [
 const FRAME = 24
 const BAND = 13
 
-export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng, density: number) {
+export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?: LiveMap) {
+    const breeze = live ? (live.breeze = []) : undefined
     const { tileW: w, tileH: h } = map
     for (let row = 0; row < map.rows; row++)
         for (let col = 0; col < map.cols; col++) {
@@ -36,12 +37,12 @@ export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng, density: number) 
                 }
         }
     shadeMass(ctx, map)
-    paintPanels(ctx, map, rng, density)
+    paintPanels(ctx, map, rng, density, breeze)
     paintArches(ctx, map)
     paintPlatforms(ctx, map, 'wizard', { root, moonsilver, books })
     paintTeams(ctx, map)
-    paintMoss(ctx, map, rng)
-    paintIvy(ctx, map, rng)
+    paintMoss(ctx, map, rng, density, breeze)
+    paintIvy(ctx, map, rng, density, breeze)
 }
 
 export function paintFrame(ctx: Ctx, w: number, h: number, density: number) {
@@ -126,7 +127,7 @@ function shadeMass(ctx: Ctx, map: MapGrid) {
         }
 }
 
-function paintPanels(ctx: Ctx, map: MapGrid, rng: Rng, density: number) {
+function paintPanels(ctx: Ctx, map: MapGrid, rng: Rng, density: number, breeze?: BreezeArt[]) {
     const { tileW: w, tileH: h, cols, rows } = map
     let next = Math.floor(rng() * PANELS.length)
     for (const { row, from, to } of surfaces(map).floors) {
@@ -137,8 +138,10 @@ function paintPanels(ctx: Ctx, map: MapGrid, rng: Rng, density: number) {
             )
             if (!plain || rng() > 0.46) continue
             ctx.save()
-            ctx.translate((col + 0.5) * w, (row + 1) * h + 1.6)
-            PANELS[next++ % PANELS.length]!(ctx, density)
+            const x = (col + 0.5) * w,
+                y = (row + 1) * h + 1.6
+            ctx.translate(x, y)
+            PANELS[next++ % PANELS.length]!(ctx, density, breeze, x, y)
             ctx.restore()
             col++
         }
@@ -217,7 +220,13 @@ function runeStone(ctx: Ctx) {
     }
 }
 
-function candleNiche(ctx: Ctx, density: number) {
+function candleNiche(
+    ctx: Ctx,
+    density: number,
+    breeze: BreezeArt[] | undefined,
+    cx: number,
+    cy: number,
+) {
     const arch = 'M-7.6 11V-3Q0 -14 7.6 -3V11Z'
     ctx.fillStyle = radial(ctx, 0, 2, 13, [
         [0, '#a8612f'],
@@ -227,6 +236,14 @@ function candleNiche(ctx: Ctx, density: number) {
     ctx.fill(new Path2D(arch))
     line(ctx, '#1a2440', arch, 2.2)
     line(ctx, '#aab6cd', arch, 0.9)
+    if (breeze) {
+        const warm = piece(breeze, 'warmth', cx, cy, 12, 12, density)
+        warm.fillStyle = radial(warm, 6, 6, 6, [
+            [0, '#ffb35a'],
+            [1, '#ffb35a00'],
+        ])
+        warm.fillRect(0, 0, 12, 12)
+    }
     for (const [x, tall] of [
         [-3.8, 6],
         [0.2, 9],
@@ -234,7 +251,10 @@ function candleNiche(ctx: Ctx, density: number) {
     ] as const) {
         rect(ctx, '#f3e6c6', x - 1.1, 11 - tall, 2.2, tall)
         rect(ctx, '#c7ad84', x + 0.3, 11 - tall, 0.8, tall)
-        flame(ctx, density, x, 10.8 - tall, 3.6)
+        const wick = 10.8 - tall
+        if (breeze)
+            flame(piece(breeze, 'flame', cx + x, cy + wick, 16, 16, density), density, 8, 8, 3.6)
+        else flame(ctx, density, x, wick, 3.6)
     }
 }
 
@@ -364,7 +384,22 @@ function paintTeams(ctx: Ctx, map: MapGrid) {
         }
 }
 
-function paintMoss(ctx: Ctx, map: MapGrid, rng: Rng) {
+function piece(
+    list: BreezeArt[],
+    kind: BreezeArt['kind'],
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    density: number,
+) {
+    const { canvas, ctx } = createArt(width, height, density)
+    const pin = kind === 'grass' ? 5 : kind === 'ivy' ? 1 : height / 2
+    list.push({ kind, x, y, canvas, density, pin })
+    return ctx
+}
+
+function paintMoss(ctx: Ctx, map: MapGrid, rng: Rng, density: number, breeze?: BreezeArt[]) {
     const { tileW: w, tileH: h } = map
     for (const { row, from, to } of surfaces(map).floors) {
         const [x0, x1, y] = [from * w, (to + 1) * w, row * h]
@@ -378,10 +413,15 @@ function paintMoss(ctx: Ctx, map: MapGrid, rng: Rng) {
                 '#3f6b45',
                 `M${x} ${y + 1}Q${x + size * 0.5} ${y - 2.4} ${x + size} ${y + 1}Q${x + size * 0.8} ${y + 5} ${x + size * 0.6} ${y + 2.6}Q${x + size * 0.4} ${y + 6} ${x + size * 0.25} ${y + 2.6}Z`,
             )
+            const width = Math.ceil(size) + 4
+            const blades = breeze
+                ? piece(breeze, 'grass', x + size / 2, y + 0.8, width, 6, density)
+                : ctx
+            if (breeze) blades.translate(width / 2 - x - size / 2, 5 - y - 0.8)
             for (let a = x; a < x + size; a += 1) {
                 const tall = 1.4 + rng() * 3
                 line(
-                    ctx,
+                    blades,
                     rng() < 0.45 ? '#a8d374' : '#6da455',
                     `M${a} ${y + 0.8}q.2 ${-tall * 0.6} ${(rng() - 0.5) * 2.4} ${-tall}`,
                     0.6,
@@ -415,7 +455,7 @@ function moonflower(ctx: Ctx, x: number, y: number, rng: Rng) {
     disc(ctx, '#ffe08a', x, y - tall, 0.6)
 }
 
-function paintIvy(ctx: Ctx, map: MapGrid, rng: Rng) {
+function paintIvy(ctx: Ctx, map: MapGrid, rng: Rng, density: number, breeze?: BreezeArt[]) {
     const { tileW: w, tileH: h } = map
     for (const { row, from, to } of surfaces(map).ceilings) {
         if (row === 0 || to === from || rng() > 0.55) continue
@@ -425,9 +465,18 @@ function paintIvy(ctx: Ctx, map: MapGrid, rng: Rng) {
             const x = (col + offset) * w
             const y = (row + 1) * h
             const tall = 7 + rng() * 17
-            line(ctx, '#3f6b45', `M${x} ${y}q${rng() * 4 - 2} ${tall / 2} 0 ${tall}`, 0.8)
+            const vine = breeze ? piece(breeze, 'ivy', x, y, 10, Math.ceil(tall) + 5, density) : ctx
+            if (breeze) vine.translate(5 - x, 1 - y)
+            line(vine, '#3f6b45', `M${x} ${y}q${rng() * 4 - 2} ${tall / 2} 0 ${tall}`, 0.8)
             for (let a = 1; a < tall; a += 2.6)
-                leaf(ctx, x, y + a, 3.6, a % 2 > 1 ? 0.5 : 2.5, rng() < 0.4 ? '#97c46c' : '#5d9455')
+                leaf(
+                    vine,
+                    x,
+                    y + a,
+                    3.6,
+                    a % 2 > 1 ? 0.5 : 2.5,
+                    rng() < 0.4 ? '#97c46c' : '#5d9455',
+                )
         }
     }
 }

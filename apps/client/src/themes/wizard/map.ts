@@ -28,7 +28,7 @@ export function bakeWizardMap(map: MapGrid, seed: number, density: number, live?
     ctx.globalAlpha = 0.75
     paintContacts(ctx, map)
     ctx.globalAlpha = 1
-    paintMasonry(ctx, map, createRandom(seed ^ 0xe15), density)
+    paintMasonry(ctx, map, createRandom(seed ^ 0xe15), density, live)
     paintFrame(ctx, w, h, density)
     grain(ctx, 0, 0, w, h, 0.1, density, !!live?.scenery)
     addProps(ctx, map, seed, density, live, lamps, HANGING)
