@@ -106,12 +106,8 @@ function paintBrick(ctx: Ctx, w: number, h: number, tone: string, rng: Rng) {
         const at = w * (0.3 + rng() * 0.4)
         line(ctx, '#fff3d56b', `M${at} 1.3l3 -.1m-2.2 1.1l1.6 -.2`, 0.5)
     }
-    if (rng() < 0.045) {
-        const channel = `M3 1Q7 4 3 ${h - 1}M${w - 3} 1q-4 3 0 ${h - 2}M1 4H${w - 1}`
-        line(ctx, '#261d335e', channel, 0.9)
-        ctx.translate(0, 0.5)
-        line(ctx, '#fff2d638', channel, 0.45)
-    }
+    if (rng() < 0.09)
+        fill(ctx, MORTAR, `M${w - 0.4} ${h - 0.8}h-3.200q.6 -1.600 1.700 -1.500q.3 -1 1.500 -1Z`)
 }
 
 function paintNiches(ctx: Ctx, map: MapGrid, rng: Rng) {
