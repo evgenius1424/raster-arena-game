@@ -22,7 +22,19 @@ export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
             row = Math.floor((y - 2) / map.tileH)
         const sheltered = kind === 'grass' && (map.solid(col - 1, row) || map.solid(col, row - 1))
         const exposure = (sheltered ? 0.55 : 1) * (y > (map.rows * map.tileH) / 2 ? 0.68 : 1)
-        return { kind, x, y, w, h, pin, exposure, pressed: -Infinity, quiet: 1 }
+        const lag = kind === 'ivy' ? 350 : kind === 'grass' ? 0 : 160
+        return {
+            kind,
+            x,
+            y,
+            w,
+            h,
+            pin,
+            exposure,
+            pressed: -Infinity,
+            quiet: 1,
+            wind: sample(x, y, lag, 1400),
+        }
     })
     const banners = live.props
         .filter((p) => p.hem)
@@ -36,18 +48,25 @@ export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
     const cloth = banners.map(({ key, p, quiet }) => {
         const frame = atlas.frames[key]
         const split = frame.top + ((frame.bottom - frame.top) * p.hem!) / p.length
-        return { p, quiet, upper: { ...frame, bottom: split }, lower: { ...frame, top: split } }
+        return {
+            p,
+            quiet,
+            wind: sample(p.x, p.y, 810, 2050),
+            upper: { ...frame, bottom: split },
+            lower: { ...frame, top: split },
+        }
     })
     const batch = new Quads(pieces.length + cloth.length * 2)
     batch.setSource(atlas.source)
     layer.addChild(batch)
     batch.once('destroyed', () => atlas.source.destroy())
-    let last = now()
+    const clock = { time: now(), enabled: false }
     return (items: readonly (Point & { active: boolean })[]) => {
         const time = now(),
             enabled = quality.fx.props && !calm.matches
-        const blend = 1 - Math.exp(-Math.max(0, time - last) / 110)
-        last = time
+        const blend = 1 - Math.exp(-Math.max(0, time - clock.time) / 110)
+        clock.time = time
+        clock.enabled = enabled
         const { hipY, thigh, shin } = theme.sizes
         batch.clear()
         // Each pool precedes its three wicks in the bake. Sample the draft once per niche.
@@ -74,13 +93,8 @@ export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
             }
             if (!enabled) a.pressed = -Infinity
             a.quiet += ((near || busy(a, items) ? 0.23 : 1) - a.quiet) * blend
-            const lag = ivy ? 350 : grass ? 0 : 160
-            const wind =
-                kind === 'flame'
-                    ? draft
-                    : enabled
-                      ? gust(time - lag, x, y) * a.exposure * a.quiet
-                      : 0
+            gust(clock, a.wind)
+            const wind = kind === 'flame' ? draft : a.wind.value * a.exposure * a.quiet
             if (kind === 'warmth') draft = wind
             const release = Math.min(1, (time - a.pressed) / 850)
             const fold = 1 - release * release * (3 - 2 * release)
@@ -113,11 +127,8 @@ export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
                 if (Math.abs(pose.x - p.x) < 40 && Math.abs(pose.y - p.y - 20) < 55) near = true
             }
             a.quiet += ((near ? 0.2 : 1) - a.quiet) * blend
-            const bend = enabled
-                ? gust(time - 810, p.x, p.y, 2050) *
-                  a.quiet *
-                  (p.y > (map.rows * map.tileH) / 2 ? 0.8 : 1.28)
-                : 0
+            gust(clock, a.wind)
+            const bend = a.wind.value * a.quiet * (p.y > (map.rows * map.tileH) / 2 ? 0.8 : 1.28)
             const c = Math.cos(p.angle),
                 s = Math.sin(p.angle),
                 half = p.art.pivot.x,
@@ -157,18 +168,23 @@ function busy(p: Point, items: readonly (Point & { active: boolean })[]) {
     return false
 }
 
-function gust(time: number, x: number, y: number, duration = 1400) {
-    const t = time - x * 1.35 - y * 0.23
+function sample(x: number, y: number, lag: number, duration: number) {
+    return { travel: lag + x * 1.35 + y * 0.23, phase: x * 0.17 + y * 0.09, duration, value: 0.5 }
+}
+
+function gust(clock: { time: number; enabled: boolean }, wind: ReturnType<typeof sample>) {
+    wind.value = 0
+    if (!clock.enabled) return
+    const t = clock.time - wind.travel
     const cycle = Math.floor(t / 5200)
     // Vary the onset within each window, leaving enough time for the hem to settle.
     const delay = Math.abs((cycle * 733) % 1351)
-    const phase = (t - cycle * 5200 - delay) / duration
-    if (phase <= 0 || phase >= 1) return 0
+    const phase = (t - cycle * 5200 - delay) / wind.duration
+    if (phase <= 0 || phase >= 1) return
     const envelope = Math.sin(Math.PI * phase)
-    return (
+    wind.value =
         (cycle % 2 ? -1 : 1) *
         envelope *
         envelope *
-        (0.86 + 0.14 * Math.sin(x * 0.17 + y * 0.09 + phase * 8))
-    )
+        (0.86 + 0.14 * Math.sin(wind.phase + phase * 8))
 }
