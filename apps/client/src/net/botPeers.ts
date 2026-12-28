@@ -124,7 +124,9 @@ function followTick(peer: BotPeer, replica: Replica) {
 }
 
 function hear({ bot, player, players }: BotPeer, event: SimEvent) {
-    if (event.type !== 'damage' || event.target_id !== player.id) return
+    if (event.type !== 'damage' || event.target_id === event.attacker_id) return
+    if (event.attacker_id === player.id) return bot.onHit()
+    if (event.target_id !== player.id) return
     for (let i = 1; i < players.length; i++) {
         if (players[i].id === event.attacker_id) return bot.onDamaged(players[i])
     }

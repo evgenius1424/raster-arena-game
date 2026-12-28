@@ -47,6 +47,7 @@ import {
     shotWindow,
     weaponValue,
 } from './combat'
+import { Memory } from './memory'
 import { perchesOf, type Perch } from './perches'
 import { planThrow, type Throw } from './throws'
 import { WeaponId } from '../core/weaponId'
@@ -72,7 +73,7 @@ const PERCH_MAX_TRAVEL = 300
 const PERCH_ARRIVE_TICKS = 450
 const PERCH_CLOSE_ENEMY = 130
 const PERCH_PAIN = 25
-const PERCH_LONGEST = 3
+const PERCH_LONGEST = 2
 const PERCH_SLACK = 12
 const ALERT_NOTICE = 0.6
 const FASTEST_NOTICE = 8
@@ -82,6 +83,11 @@ const THROW_PATIENCE = 160
 const THROW_AIM_ERROR = 0.03
 const THROW_WATCH_TICKS = 45
 const WANDER_RETURN = 0.04
+const HUNT_TICKS = 500
+const HEAL_SOON_TICKS = 200
+const HURT_WEIGHT = 0.25
+const DEATH_WEIGHT = 1
+const HIT_WEIGHT = -0.15
 let nextSeed = 1
 
 export interface BotOptions {
@@ -133,7 +139,9 @@ export class Bot {
     mode!: ModeName
     fighting!: boolean
     reaction!: number
-    dangerMap!: Map<number, number> | null
+    readonly memory = new Memory()
+    private restlessAt!: number
+    private huntUntil!: number
     goalOverride: GoalOverride | null
     passive: boolean
     trace: Trace | null
@@ -258,17 +266,25 @@ export class Bot {
         this.turnTimer = 0
         this.reaction = this.params.reactionTicks
         this.itemSeen = new Map()
-        this.dangerMap = null
+        this.calmDown()
         this.motor.reset()
         this.executor.reset()
         clearInputFrame(this.player.input)
     }
 
     onDamaged(attacker: Player) {
-        if (!attacker || attacker === this.player || this.fighting) return
+        if (!attacker || attacker === this.player) return
+        this.calmDown()
+        this.memory.mark(getNavGraph(), this.player, HURT_WEIGHT)
+        if (this.fighting) return
         const watching = this.targetId !== null && this.unseenTicks === 0
         if (watching) return
         this.focusOn(attacker.id)
+    }
+
+    onHit() {
+        this.calmDown()
+        this.memory.mark(getNavGraph(), this.player, HIT_WEIGHT)
     }
 
     clearInputs() {
@@ -278,7 +294,9 @@ export class Bot {
     update(allPlayers: Player[]) {
         const player = this.player
         const input = player.input
+        this.memory.step()
         if (player.dead) {
+            if (!this.wasDead) this.memory.mark(getNavGraph(), player, DEATH_WEIGHT)
             clearInputFrame(input)
             this.motor.reset()
             this.executor.reset()
@@ -288,6 +306,7 @@ export class Bot {
         }
         if (this.wasDead) this.reset()
         this.tick++
+        if (this.tick > this.huntUntil) this.calmDown()
         this.perception.record(allPlayers, player)
         const graph = getNavGraph()
         const view = this.perception.observe(this.reaction)
@@ -640,7 +659,8 @@ export class Bot {
               ? hypot(target.x - player.x, target.y - player.y)
               : NEUTRAL_DISTANCE
         const current = weaponValue(player, player.currentWeapon, distance, target)
-        const patience = current > 0 ? weaponCommit : weaponCommit * USELESS_WEAPON_PATIENCE
+        const useless = current <= 0 || this.restless
+        const patience = weaponCommit * (useless ? USELESS_WEAPON_PATIENCE : 1)
         if (!empty && this.tick - this.weaponSince < patience) return
         const weapon = mostValuableWeapon(player, distance, target)
         if (weapon === player.currentWeapon) return
@@ -659,7 +679,8 @@ export class Bot {
         if (this.passive || this.fighting || !this.player.isOnGround()) return false
         if (this.considerThrow(source)) return true
         const perches = perchesOf(graph)
-        if (this.tick < this.nextPerch || this.mode === Mode.RETREAT) return false
+        if (this.tick < this.nextPerch) return false
+        if (this.mode === Mode.RETREAT || this.mode === Mode.HUNT) return false
         this.nextPerch = this.after(this.params.perchInterval * 0.2)
         let best: Perch | null = null
         let bestScore = -Infinity
@@ -667,11 +688,12 @@ export class Bot {
             const perch = perches[i]
             const travel = paths.dist[perch.node]
             if (!(travel <= PERCH_MAX_TRAVEL)) continue
-            const towards = target && target.x < graph.nodes[perch.node].x === perch.facingLeft
+            const { x } = graph.nodes[perch.node]
+            if (target && target.x < x !== perch.facingLeft) continue
             const score =
                 perch.value / perches[0].value -
-                travel / PERCH_MAX_TRAVEL +
-                (towards ? 0.5 : 0) +
+                travel / PERCH_MAX_TRAVEL -
+                this.memory.at(graph, perch.node) +
                 this.random() * 0.6
             if (score <= bestScore) continue
             bestScore = score
@@ -729,7 +751,7 @@ export class Bot {
             hypot(target.x - player.x, target.y - player.y) < PERCH_CLOSE_ENEMY
         const hurt = player.health < hold.health - PERCH_PAIN
         const interrupted = hold.settled ? enemyNear || hurt || !near : this.fighting
-        if (interrupted) return this.endHold()
+        if (interrupted || (!this.planned && this.restless)) return this.endHold()
         if (hold.settled && this.fighting)
             hold.until = Math.max(hold.until, this.tick + FIGHT_LINGER)
         if (this.tick > Math.min(hold.until, hold.latest)) this.endHold()
@@ -994,7 +1016,11 @@ export class Bot {
     updateItemMemory() {
         for (const item of itemsByNode(getNavGraph()).values()) {
             const seen = this.itemSeen.get(item)
-            if (!seen) this.itemSeen.set(item, { active: item.active, at: this.tick })
+            if (!seen)
+                this.itemSeen.set(item, {
+                    active: item.active,
+                    at: item.active ? this.tick : -Infinity,
+                })
             else if (item.active || seen.active) {
                 seen.active = item.active
                 seen.at = this.tick
@@ -1017,6 +1043,24 @@ export class Bot {
             if (item.active && itemBenefit(this.player, item) > 0.3) return true
         }
         return false
+    }
+
+    canRecover() {
+        for (const item of itemsByNode(getNavGraph()).values()) {
+            const { kind } = item.effect
+            if (kind !== 'health' && kind !== 'armor') continue
+            if (this.itemValue(item, HEAL_SOON_TICKS) > 0) return true
+        }
+        return false
+    }
+
+    get restless() {
+        return !this.passive && this.tick >= this.restlessAt
+    }
+
+    calmDown() {
+        this.restlessAt = this.after(this.params.patience)
+        this.huntUntil = this.restlessAt + Math.round(HUNT_TICKS * (0.6 + this.random() * 0.8))
     }
 
     goalNoise(nodeId: number) {

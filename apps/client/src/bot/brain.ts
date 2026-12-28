@@ -10,12 +10,17 @@ import type { Player } from '../game/player'
 
 const HORIZON_TICKS = 900
 const ITEM_REACH = 20
+const HUNT_PULL = 250
+const HUNT_RANGE = 0.6
+const ELBOW_ROOM = 24
+const CROWDED_COST = 2
 
 export const Mode = Object.freeze({
     ENGAGE: 'engage',
     RETREAT: 'retreat',
     COLLECT: 'collect',
     ROAM: 'roam',
+    HUNT: 'hunt',
 } as const)
 
 export type ModeName = (typeof Mode)[keyof typeof Mode]
@@ -28,7 +33,8 @@ export function chooseMode(bot: Bot, target: Sighting | null): ModeName {
     const params = bot.params
     const strength = p.health + p.armor * 0.67
     if (!target) return Mode.ROAM
-    if (strength < params.retreatHealth) return Mode.RETREAT
+    if (bot.restless) return Mode.HUNT
+    if (strength < params.retreatHealth && bot.canRecover()) return Mode.RETREAT
     if (strength < params.pressureHealth && bot.hasUsefulItem()) return Mode.COLLECT
     return Mode.ENGAGE
 }
@@ -47,7 +53,9 @@ export function scoreGoals(
     const items = itemsByNode(graph)
     if (scores.length < graph.nodes.length) scores = new Float64Array(graph.nodes.length)
     scores.fill(-Infinity)
-    const hotspots = bot.dangerMap
+    const { memory } = bot
+    const hunting = mode === Mode.HUNT
+    const ideal = profile.ideal * (hunting ? HUNT_RANGE : 1)
 
     for (let i = 0; i < graph.nodes.length; i++) {
         const node = graph.nodes[i]
@@ -61,10 +69,11 @@ export function scoreGoals(
             const dy = target.y - node.y
             const dist = hypot(dx, dy)
             const sight = lineClear(node, EYE_OFFSET, target, 8)
-            if (mode === Mode.ENGAGE || mode === Mode.COLLECT) {
-                const rangeFit = Math.exp(
-                    -(((dist - profile.ideal) / Math.max(80, profile.ideal)) ** 2),
-                )
+            if (hunting) score -= dist / HUNT_PULL
+            // Shots start at the muzzle, so nobody can hit a player they stand inside.
+            if (dist < ELBOW_ROOM) score -= CROWDED_COST
+            if (mode !== Mode.RETREAT) {
+                const rangeFit = Math.exp(-(((dist - ideal) / Math.max(80, ideal)) ** 2))
                 score += p.goalRange * rangeFit
                 score += p.goalSight * (sight ? 1 : -0.4)
                 score += p.goalHeight * clamp(dy / 120, -1, 1)
@@ -77,7 +86,7 @@ export function scoreGoals(
         const item = items.get(node.id)
         if (item) score += p.goalItem * bot.itemValue(item, travel)
 
-        if (hotspots) score -= p.goalDanger * (hotspots.get(node.id) ?? 0)
+        if (!hunting) score -= p.goalDanger * memory.at(graph, node.id)
         score += bot.goalNoise(node.id) * p.goalNoise
         scores[node.id] = score
     }

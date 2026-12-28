@@ -47,6 +47,7 @@ node --import tsx --test src/bot/levels.test.ts   # one test file, from apps/cli
 npm run bots:bake -w @game/client            # after a map or movement change
 npm run bots:ladder -w @game/client          # how the bot levels score against each other
 npm run bots:habits -w @game/client          # how often bots switch, turn, crouch and throw
+npm run bots:stalls -w @game/client           # how long the last two bots of an arena round go without a hit or stay in one place
 npm run glows:bake -w @game/client coral     # after a theme's opening screen changes (loader); without a name, every theme
 npm run guide:shoot -w @game/client coral    # after a theme is added or redrawn
 npm run shoot -w @game/client -- --themes all --at 120,300   # pictures of a fight at set frames; use it instead of waiting in a browser
