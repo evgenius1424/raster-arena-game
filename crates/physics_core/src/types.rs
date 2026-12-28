@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::constants::{DEFAULT_AMMO, SPEED_JUMP_X, WEAPON_COUNT};
+use crate::constants::{DEFAULT_AMMO, RESPAWN_TIME, SPEED_JUMP_X, TEAM_RESPAWN_TIME, WEAPON_COUNT};
 use crate::movement::Contacts;
 use crate::tilemap::TileMap;
 
@@ -108,6 +108,15 @@ impl PlayerState {
 
     pub fn is_on_ground(&self) -> bool {
         self.contacts.floor
+    }
+
+    pub fn die(&mut self) {
+        self.dead = true;
+        self.respawn_timer = if self.team == 0 {
+            RESPAWN_TIME
+        } else {
+            TEAM_RESPAWN_TIME
+        };
     }
 
     pub fn tick_timers(&mut self) {
