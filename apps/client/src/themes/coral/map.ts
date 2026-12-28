@@ -7,7 +7,7 @@ import type { LiveMap, MapGrid, Point } from '../types'
 import type { Ctx } from './draw'
 import { FURNITURE, HANGING, jellyfish } from './furniture'
 import { DOLPHINS, drawDolphins, paintKingdom } from './kingdom'
-import { fadeBorder, paintMasonry } from './masonry'
+import { paintMasonry } from './masonry'
 import { paintReef } from './reef'
 
 const FAR = 0.3
@@ -32,7 +32,6 @@ export function bakeCoralMap(map: MapGrid, seed: number, density: number, live?:
     paintContacts(ctx, map)
     ctx.globalAlpha = 1
     paintMasonry(ctx, map, createRandom(seed ^ 0xc05))
-    fadeBorder(ctx, map)
     grain(ctx, 0, 0, w, h, 0.08, density, !!live?.scenery)
     addProps(ctx, map, seed, density, live, lamps, HANGING)
     if (live) live.flyover = dolphinPod(h, density)
