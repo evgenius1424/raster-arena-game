@@ -1,11 +1,18 @@
-import { wasmMemory } from '../wasm/client'
+import { getWasmModuleSync, wasmMemory } from '../wasm/client'
 import type { SimRows } from './simRows'
 import type { ItemId } from '../themes/types'
 
 export type ItemType = ItemId | `weapon_${string}`
 
+export type ItemEffect =
+    | { kind: 'health' | 'armor'; amount: number; max: number }
+    | { kind: 'boost' }
+    | { kind: 'weapon'; weaponId: number }
+
 export interface Item {
     type: ItemType
+    effect: ItemEffect
+    respawnTicks: number
     row: number
     col: number
     active: boolean
@@ -33,24 +40,6 @@ const TILE_TOKENS: Record<string, number> = {
     U: Tile.EXIT_A,
     v: Tile.ENTRANCE_B,
     V: Tile.EXIT_B,
-}
-
-const ITEM_TOKENS: Record<string, ItemType> = {
-    H: 'health100',
-    h: 'health25',
-    5: 'health5',
-    6: 'health50',
-    A: 'armor100',
-    a: 'armor50',
-    Q: 'boost',
-    M: 'weapon_machine',
-    T: 'weapon_shotgun',
-    3: 'weapon_grenade',
-    4: 'weapon_rocket',
-    L: 'weapon_rail',
-    P: 'weapon_plasma',
-    S: 'weapon_shaft',
-    B: 'weapon_bfg',
 }
 
 const texts = new globalThis.Map<string, string>()
@@ -142,20 +131,13 @@ function parseMapText(mapText: string) {
     state.rows = lines.length
     state.cols = Math.max(...lines.map((l) => l.length))
     state.tiles = Array(state.rows * state.cols).fill(0)
-    state.items = []
+    state.items = JSON.parse(getWasmModuleSync().map_items_json(mapText))
 
     for (let row = 0; row < state.rows; row++) {
         const line = lines[row] ?? ''
 
         for (let col = 0; col < state.cols; col++) {
-            const char = line[col] ?? ' '
-
-            state.tiles[row * state.cols + col] = tileFromChar(char)
-
-            const itemType = ITEM_TOKENS[char]
-            if (itemType) {
-                state.items.push({ type: itemType, row, col, active: true, respawnTimer: 0 })
-            }
+            state.tiles[row * state.cols + col] = tileFromChar(line[col] ?? ' ')
         }
     }
 }

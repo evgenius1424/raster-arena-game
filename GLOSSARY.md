@@ -36,7 +36,7 @@ Paths starting with `src/` are inside `apps/client/`.
 | **Outfit**        | A look and a colour. What a player leaves open is automatic  | `src/core/outfits.ts`, `Outfit` in `crates/match_rules/src/lib.rs` | loadout            |
 | **Input**         | Raw keyboard and mouse state                                 | `src/core/input.ts`                                                |                    |
 | **InputFrame**    | What a human or bot asks for in one tick                     | `src/game/input.ts`                                                | command            |
-| **Facing**        | Left or right: the run key, else the glide. Hits never turn  | `next_facing` in `crates/game_sim/src/sim.rs`, `src/game/input.ts` |                    |
+| **Facing**        | Left or right: the run key, else the glide. Hits never turn  | `resolve_facing` in `crates/game_sim/src/sim.rs`                   |                    |
 | **Pitch**         | Aim up or down, relative to where the player faces           | `src/game/input.ts`                                                |                    |
 | **Aim angle**     | World-space firing direction, from pitch and facing          | `src/game/player.ts`                                               |                    |
 | **Projectile**    | A flying shot: rocket, grenade, plasma or bfg                | `crates/physics_core/src/projectile.rs`, `src/game/projectiles.ts` | bullet, missile    |

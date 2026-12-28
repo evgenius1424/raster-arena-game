@@ -1,3 +1,4 @@
+use game_sim::constants::MAX_MATCH_PLAYERS;
 use game_sim::{GameMap, Host, PlayerId, SimConfig};
 use wasm_bindgen::prelude::*;
 
@@ -11,12 +12,12 @@ pub struct WasmHost {
 #[wasm_bindgen]
 impl WasmHost {
     #[wasm_bindgen(constructor)]
-    pub fn new(map_text: &str, map_name: &str, room_id: &str, max_players: u32) -> WasmHost {
+    pub fn new(map_text: &str, map_name: &str, room_id: &str) -> WasmHost {
         let host = Host::new(
             GameMap::parse(map_text, map_name),
             SimConfig {
                 room_id: room_id.to_string(),
-                max_players: max_players.max(1) as usize,
+                max_players: MAX_MATCH_PLAYERS,
                 tick_rate: physics_core::constants::TICK_RATE_HZ,
             },
         );

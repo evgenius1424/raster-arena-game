@@ -250,6 +250,7 @@ function readConstants() {
     const weaponCount = module.get_weapon_count()
     return {
         WEAPON_COUNT: weaponCount,
+        MAX_MATCH_PLAYERS: module.get_max_match_players(),
         // Projectile physics
         GRENADE_GRAVITY: module.get_grenade_gravity(),
         GRENADE_MAX_FALL_SPEED: module.get_grenade_max_fall_speed(),

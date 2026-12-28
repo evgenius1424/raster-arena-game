@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import '../wasm/forTests'
 import { Map } from './map'
 import type { Player } from './player'
 import { createTerrainWatch, findTerrain, type Portal } from './terrain'

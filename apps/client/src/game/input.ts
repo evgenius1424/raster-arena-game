@@ -1,3 +1,4 @@
+import { getWasmModuleSync } from '../wasm/client'
 import { KeyBit } from './keyBits'
 import type { Player } from './player'
 
@@ -51,12 +52,15 @@ export function applyMovementInput(player: Player, frame: InputFrame) {
 }
 
 export function nextFacing(player: Player, { left, right, lookLeft, lookRight }: Steering) {
-    if (left !== right) return left
-    const wasRunning = player.keyLeft !== player.keyRight
     const wanted = !!lookLeft === !!lookRight ? player.facingLeft : !!lookLeft
-    const glides = player.velocityX !== 0
-    if (glides && (wasRunning || wanted !== player.facingLeft)) return player.velocityX < 0
-    return wanted
+    return getWasmModuleSync().resolve_facing(
+        left,
+        right,
+        wanted,
+        player.keyLeft !== player.keyRight,
+        player.facingLeft,
+        player.velocityX,
+    )
 }
 
 export function aimPitch(player: Player) {

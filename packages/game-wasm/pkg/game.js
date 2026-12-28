@@ -82,10 +82,8 @@ export class WasmHost {
      * @param {string} map_text
      * @param {string} map_name
      * @param {string} room_id
-     * @param {number} max_players
      */
-    constructor(map_text, map_name, room_id, max_players) {
-        const val4 = +max_players;
+    constructor(map_text, map_name, room_id) {
         let ptr0, len0, ptr1, len1, ptr2, len2;
         try {
             ptr0 = passStringToWasm0(map_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
@@ -100,7 +98,7 @@ export class WasmHost {
             if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
             throw e;
         }
-        const ret = wasm.wasmhost_new(ptr0, len0, ptr1, len1, ptr2, len2, val4);
+        const ret = wasm.wasmhost_new(ptr0, len0, ptr1, len1, ptr2, len2);
         this.__wbg_ptr = ret;
         WasmHostFinalization.register(this, this.__wbg_ptr, this);
         return this;
@@ -1108,6 +1106,14 @@ export function get_max_health() {
 /**
  * @returns {number}
  */
+export function get_max_match_players() {
+    const ret = wasm.get_max_match_players();
+    return ret >>> 0;
+}
+
+/**
+ * @returns {number}
+ */
 export function get_mega_health() {
     const ret = wasm.get_mega_health();
     return ret;
@@ -1229,6 +1235,39 @@ export function hitscan_reach(start_x, start_y, end_x, end_y, player_x, player_y
 }
 
 /**
+ * @param {string} map_text
+ * @returns {string}
+ */
+export function map_items_json(map_text) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(map_text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.map_items_json(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * @param {boolean} left
+ * @param {boolean} right
+ * @param {boolean} wanted_left
+ * @param {boolean} was_running
+ * @param {boolean} facing_left
+ * @param {number} velocity_x
+ * @returns {boolean}
+ */
+export function resolve_facing(left, right, wanted_left, was_running, facing_left, velocity_x) {
+    const ret = wasm.resolve_facing(left, right, wanted_left, was_running, facing_left, velocity_x);
+    return ret !== 0;
+}
+
+/**
  * @param {WasmMap} map
  * @param {number} x
  * @param {number} y
@@ -1302,6 +1341,43 @@ export function wasm_encode_ping(client_time_ms) {
     var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     return v1;
+}
+
+/**
+ * @param {boolean} ready
+ * @returns {Uint8Array}
+ */
+export function wasm_encode_ready(ready) {
+    const ret = wasm.wasm_encode_ready(ready);
+    var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v1;
+}
+
+/**
+ * @param {string} mode
+ * @param {number} time_limit_s
+ * @param {number} frag_limit
+ * @returns {Uint8Array}
+ */
+export function wasm_encode_recipe(mode, time_limit_s, frag_limit) {
+    const val2 = +time_limit_s;
+    const val3 = +frag_limit;
+    const ptr0 = passStringToWasm0(mode, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.wasm_encode_recipe(ptr0, len0, val2, val3);
+    var v4 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v4;
+}
+
+/**
+ * @param {number} kind
+ * @returns {boolean}
+ */
+export function wasm_is_match_message(kind) {
+    const ret = wasm.wasm_is_match_message(kind);
+    return ret !== 0;
 }
 
 /**

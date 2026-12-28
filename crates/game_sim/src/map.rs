@@ -2,7 +2,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::game::WeaponId;
-use physics_core::constants::{BFG_INITIAL_DELAY, PLAYER_HALF_H, TILE_H, TILE_W, WEAPON_RESPAWN};
+use physics_core::constants::{
+    BFG_INITIAL_DELAY, MAX_ARMOR, MAX_HEALTH, MEGA_HEALTH, PLAYER_HALF_H, TILE_H, TILE_W,
+    WEAPON_RESPAWN,
+};
 use physics_core::tilemap::{FlatTileMap, Tile, TileMap};
 use rand::{Rng, RngExt};
 use serde::{Deserialize, Serialize};
@@ -24,6 +27,14 @@ pub enum ItemKind {
     WeaponPlasma,
     WeaponShaft,
     WeaponBfg,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ItemEffect {
+    Health { amount: i32, max: i32 },
+    Armor { amount: i32, max: i32 },
+    Boost,
+    Weapon(WeaponId),
 }
 
 impl ItemKind {
@@ -60,6 +71,44 @@ impl ItemKind {
             Self::WeaponBfg => WeaponId::Bfg,
             _ => return None,
         })
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Health5 => "health5",
+            Self::Health25 => "health25",
+            Self::Health50 => "health50",
+            Self::Health100 => "health100",
+            Self::Armor50 => "armor50",
+            Self::Armor100 => "armor100",
+            Self::Boost => "boost",
+            Self::WeaponMachine => "weapon_machine",
+            Self::WeaponShotgun => "weapon_shotgun",
+            Self::WeaponGrenade => "weapon_grenade",
+            Self::WeaponRocket => "weapon_rocket",
+            Self::WeaponRail => "weapon_rail",
+            Self::WeaponPlasma => "weapon_plasma",
+            Self::WeaponShaft => "weapon_shaft",
+            Self::WeaponBfg => "weapon_bfg",
+        }
+    }
+
+    pub fn effect(self) -> ItemEffect {
+        let health = |amount, max| ItemEffect::Health { amount, max };
+        let armor = |amount| ItemEffect::Armor {
+            amount,
+            max: MAX_ARMOR,
+        };
+        match self {
+            Self::Health5 => health(5, MAX_HEALTH),
+            Self::Health25 => health(25, MAX_HEALTH),
+            Self::Health50 => health(50, MAX_HEALTH),
+            Self::Health100 => health(100, MEGA_HEALTH),
+            Self::Armor50 => armor(50),
+            Self::Armor100 => armor(100),
+            Self::Boost => ItemEffect::Boost,
+            kind => ItemEffect::Weapon(kind.weapon_id().expect("weapon item")),
+        }
     }
 
     pub fn respawn_time(self) -> i32 {

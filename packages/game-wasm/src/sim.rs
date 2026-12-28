@@ -1,12 +1,11 @@
 use binary_protocol::MatchCmd;
+use game_sim::constants::MAX_MATCH_PLAYERS;
 use game_sim::{GameMap, Highlights, PlayerId, PlayerInput, Sim, SimConfig, WeaponId};
 use wasm_bindgen::prelude::*;
 
 use crate::mirror::Mirror;
 use crate::replay::WasmReplay;
 use crate::{WasmPlayerState, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP};
-
-const MAX_PLAYERS: usize = 16;
 
 #[wasm_bindgen]
 pub struct WasmSim {
@@ -21,7 +20,7 @@ impl WasmSim {
     pub fn new(map_text: &str, map_name: &str, seed: &str, tick_rate: u32) -> Self {
         let config = SimConfig {
             room_id: seed.to_string(),
-            max_players: MAX_PLAYERS,
+            max_players: MAX_MATCH_PLAYERS,
             tick_rate: tick_rate.max(1) as u64,
         };
         Self {

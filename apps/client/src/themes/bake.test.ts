@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import '../wasm/forTests'
 import { Map } from '../game/map'
 import { createGrid } from './bake'
 

@@ -1,6 +1,7 @@
 import { playerName } from '../core/playerName'
 import { playerOutfit } from '../core/playerOutfit'
 import { Match } from '../game/match'
+import { PhysicsConstants } from '../game/physics'
 import { MAX_ONLINE_BOTS, createBotPeers, isBotName } from '../net/botPeers'
 import {
     hasOnlineSignaling,
@@ -24,7 +25,6 @@ import { syncUrl } from './url'
 import { sessionStore } from '../core/storage'
 
 const BOT_FILL_CHECK_MS = 1000
-const MAX_ROOM_PLAYERS = 8
 const REJOIN_ATTEMPTS = 5
 const REJOIN_PAUSE_MS = 2000
 const REJOIN_ANSWER_MS = 6000
@@ -136,7 +136,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
     }
 
     function setBotFill(target: number) {
-        botFill.target = Math.max(0, Math.min(MAX_ROOM_PLAYERS, target))
+        botFill.target = Math.max(0, Math.min(PhysicsConstants.MAX_MATCH_PLAYERS, target))
         syncUrl({ fill: String(botFill.target) })
         syncBotFill()
         refreshMenu()
@@ -367,7 +367,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
 
 function readBotFill() {
     const wanted = Number(new URLSearchParams(location.search).get('fill')) || 0
-    return Math.max(0, Math.min(MAX_ROOM_PLAYERS, wanted))
+    return Math.max(0, Math.min(PhysicsConstants.MAX_MATCH_PLAYERS, wanted))
 }
 
 function delay(ms: number) {

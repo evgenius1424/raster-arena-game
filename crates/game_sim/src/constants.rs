@@ -1,3 +1,5 @@
+pub const MAX_MATCH_PLAYERS: usize = 8;
+
 pub use physics_core::constants::WEAPON_COUNT;
 pub use physics_core::constants::{
     ARMOR_ABSORPTION, BOOST_DURATION, BOOST_MULTIPLIER, DAMAGE, FIRE_RATE, GAUNTLET_PLAYER_RADIUS,

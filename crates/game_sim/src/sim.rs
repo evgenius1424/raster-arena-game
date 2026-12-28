@@ -67,6 +67,24 @@ pub struct Sim {
     pending_hits: Vec<(u64, u64, f32)>,
 }
 
+pub fn resolve_facing(
+    left: bool,
+    right: bool,
+    wanted_left: bool,
+    was_running: bool,
+    facing_left: bool,
+    velocity_x: f32,
+) -> bool {
+    if left != right {
+        return left;
+    }
+    if velocity_x != 0.0 && (was_running || wanted_left != facing_left) {
+        velocity_x < 0.0
+    } else {
+        wanted_left
+    }
+}
+
 impl SimState {
     pub fn to_bytes(&self) -> Vec<u8> {
         postcard::to_allocvec(self).unwrap_or_default()
@@ -612,16 +630,14 @@ fn apply_input_to_state(input: &PlayerInput, state: &mut PlayerState) {
 }
 
 fn next_facing(input: &PlayerInput, state: &PlayerState) -> bool {
-    if input.key_left != input.key_right {
-        return input.key_left;
-    }
-    let was_running = state.key_left != state.key_right;
-    let turns = input.facing_left != state.facing_left;
-    if state.velocity_x != 0.0 && (was_running || turns) {
-        state.velocity_x < 0.0
-    } else {
-        input.facing_left
-    }
+    resolve_facing(
+        input.key_left,
+        input.key_right,
+        input.facing_left,
+        state.key_left != state.key_right,
+        state.facing_left,
+        state.velocity_x,
+    )
 }
 
 fn aim_within_facing(aim: f32, facing_left: bool) -> f32 {

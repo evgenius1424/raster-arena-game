@@ -9,7 +9,6 @@ interface HostInit {
     mapName: string
     recipe?: HostRecipe
     roomId: string
-    maxPlayers: number
 }
 
 export type HostCommand =
@@ -51,10 +50,10 @@ self.onmessage = async (event: MessageEvent<HostCommand>) => {
     }
 }
 
-async function start({ mapText, mapName, recipe, roomId, maxPlayers }: HostInit) {
+async function start({ mapText, mapName, recipe, roomId }: HostInit) {
     await initWasm()
     tickMillis = get_tick_millis()
-    host = new WasmHost(mapText, mapName, roomId, maxPlayers)
+    host = new WasmHost(mapText, mapName, roomId)
     host.set_recipe(recipe?.mode ?? 'ffa', recipe?.timeLimitS ?? 0, recipe?.fragLimit ?? 0)
     startedAt = performance.now()
     ticksDone = 0

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import '../wasm/forTests'
 import { aimPitch, applyMovementInput, createInputFrame, type InputFrame } from './input'
 import type { Player } from './player'
 

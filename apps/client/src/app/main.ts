@@ -59,7 +59,6 @@ import { readBotCount, readBotLevel, readMatchParams, syncUrl } from './url'
 
 const AUTOPILOT_LEVEL = 'veteran'
 const RECORD_KEY = 'F9'
-const AUTOPILOT_MAX_CATCHUP = 3
 const WARM_DELAY_MS = 600
 const LONGEST_WAIT_MS = 700
 const THEMES_AHEAD = isTouch ? 1 : 2
@@ -121,7 +120,6 @@ const autopilot = {
     enabled: false,
     level: AUTOPILOT_LEVEL,
     controller: new Bot({ level: AUTOPILOT_LEVEL, player: localPlayer }),
-    lastTick: null as number | null,
 }
 
 Render.initSprites(localPlayer)
@@ -456,12 +454,8 @@ function playFrameSounds(players: Player[]) {
     Sound.frame(players, Projectiles.getAll(), Physics.getTickMs())
 }
 
-function stepAutopilot(timestamp: number, players: Player[]) {
-    const tick = Math.floor(timestamp / Physics.getTickMs())
-    const due =
-        autopilot.lastTick === null ? 1 : Math.min(AUTOPILOT_MAX_CATCHUP, tick - autopilot.lastTick)
-    autopilot.lastTick = tick
-    for (let i = 0; i < due; i++) autopilot.controller.update(players)
+function stepAutopilot() {
+    if (autopilot.enabled) autopilot.controller.update(visiblePlayers())
 }
 
 function setupRecorder() {
@@ -542,14 +536,13 @@ function stepLocalTick(player: Player) {
 
 function stepNetworkFrame(timestamp: number, player: Player) {
     player.prevAimAngle = player.aimAngle
-    if (autopilot.enabled) stepAutopilot(timestamp, visiblePlayers())
-    else readHumanInput(player)
+    if (!autopilot.enabled) readHumanInput(player)
     applyMovementInput(player, player.input)
     player.input.pitchDelta = 0
 
     const steps = Physics.consumeTicks(timestamp)
-    network.step(steps)
-    room.stepBots(timestamp, steps)
+    network.step(steps, stepAutopilot)
+    room.stepBots(steps)
 
     const players = visiblePlayers()
     for (let i = 0; i < players.length; i++)
@@ -623,6 +616,7 @@ function initNetwork() {
 function applyOnlineTick(replica: Replica) {
     if (replica.resets() !== onlineResets) {
         onlineResets = replica.resets()
+        if (autopilot.enabled) autopilot.controller.reset()
         simEvents.forgetItems()
     }
     if (replayScreen.active) return void replica.rows.write_events()

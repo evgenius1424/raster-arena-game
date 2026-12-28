@@ -5,6 +5,7 @@ import {
     encodeHello,
     encodeJoinRoom,
     encodePing,
+    isMatchMessage,
     type EncodedMessage,
     type ServerMessage,
     type ServerMessageOf,
@@ -25,8 +26,6 @@ import type { Signaling } from './p2p/signaling'
 
 export const MAX_UNSENT_BYTES = 4096
 const DEFAULT_MAP = 'crucible'
-const MSG_KEYFRAME = 0x8b
-const MSG_TURNS = 0x8c
 const MAX_EARLY_MESSAGES = 200
 const PING_INTERVAL_MS = 1000
 const HEARTBEAT_MS = 1000
@@ -75,7 +74,11 @@ export class NetworkClient {
     private matchVersion = -1
     private matchReadAt = 0
 
-    constructor(private localPlayer: Player) {}
+    private readonly offlineId: number
+
+    constructor(private localPlayer: Player) {
+        this.offlineId = localPlayer.id
+    }
 
     setHandlers(handlers: NetworkHandlers) {
         this.handlers = handlers
@@ -153,11 +156,12 @@ export class NetworkClient {
         return connectionRoute(this.peerConnection)
     }
 
-    step(ticks: number, now = performance.now()) {
+    step(ticks: number, beforeTick?: () => void, now = performance.now()) {
         this.maybeSendPing(now)
         const { replica } = this
         if (!replica || !ticks) return
         for (let i = 0; i < ticks; i++) {
+            beforeTick?.()
             replica.step()
             this.handlers.onTick?.(replica)
         }
@@ -226,7 +230,7 @@ export class NetworkClient {
         const onChannelMessage = (event: MessageEvent) => {
             if (!(event.data instanceof ArrayBuffer)) return
             const bytes = new Uint8Array(event.data)
-            if (bytes[0] === MSG_KEYFRAME || bytes[0] === MSG_TURNS) {
+            if (isMatchMessage(bytes)) {
                 this.receiveMatch(bytes)
                 return
             }
@@ -255,6 +259,7 @@ export class NetworkClient {
     resetConnectionState() {
         clearInterval(this.heartbeat)
         this.connected = false
+        this.localPlayer.id = this.offlineId
         this.replica?.free()
         this.replica = null
         this.early = []

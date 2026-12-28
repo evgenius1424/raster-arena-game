@@ -12,7 +12,6 @@ export interface HostSimOptions {
     mapName: string
     recipe?: HostRecipe
     roomId: string
-    maxPlayers?: number
     onSend(peer: number, bytes: Uint8Array<ArrayBuffer>, reliable: boolean): void
 }
 
@@ -22,13 +21,7 @@ interface HostFrame {
     bytes: Uint8Array<ArrayBuffer>
 }
 
-export async function startHostSim({
-    mapName,
-    recipe,
-    roomId,
-    maxPlayers = 8,
-    onSend,
-}: HostSimOptions) {
+export async function startHostSim({ mapName, recipe, roomId, onSend }: HostSimOptions) {
     const mapText = await loadMapText(mapName)
     const worker = new Worker(new URL('./hostWorker.ts', import.meta.url), { type: 'module' })
     const post = (command: HostCommand, transfer: Transferable[] = []) =>
@@ -49,7 +42,7 @@ export async function startHostSim({
         }
     })
 
-    post({ type: 'init', mapText, mapName, recipe, roomId, maxPlayers })
+    post({ type: 'init', mapText, mapName, recipe, roomId })
     const tickMillis = await ready
 
     return {

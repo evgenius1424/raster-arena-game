@@ -15,7 +15,7 @@ export class WasmHost {
     connect(peer: number): void;
     disconnect(peer: number): void;
     drain(): Uint8Array;
-    constructor(map_text: string, map_name: string, room_id: string, max_players: number);
+    constructor(map_text: string, map_name: string, room_id: string);
     receive(peer: number, bytes: Uint8Array | number[]): void;
     set_recipe(mode: string, time_limit_s: number, frag_limit: number): void;
     step(): void;
@@ -172,6 +172,8 @@ export function get_max_armor(): number;
 
 export function get_max_health(): number;
 
+export function get_max_match_players(): number;
+
 export function get_mega_health(): number;
 
 export function get_pickup_radius(): number;
@@ -200,6 +202,10 @@ export function get_weapon_pivot_y(crouch: boolean): number;
 
 export function hitscan_reach(start_x: number, start_y: number, end_x: number, end_y: number, player_x: number, player_y: number, crouch: boolean): number;
 
+export function map_items_json(map_text: string): string;
+
+export function resolve_facing(left: boolean, right: boolean, wanted_left: boolean, was_running: boolean, facing_left: boolean, velocity_x: number): boolean;
+
 export function wall_distance(map: WasmMap, x: number, y: number, angle: number, max_distance: number): number;
 
 export function wasm_decode_server_message(bytes: Uint8Array | number[]): any;
@@ -209,6 +215,12 @@ export function wasm_encode_hello(username: string, look?: number | null, color?
 export function wasm_encode_join_room(room_id: string, map: string): Uint8Array;
 
 export function wasm_encode_ping(client_time_ms: bigint): Uint8Array;
+
+export function wasm_encode_ready(ready: boolean): Uint8Array;
+
+export function wasm_encode_recipe(mode: string, time_limit_s: number, frag_limit: number): Uint8Array;
+
+export function wasm_is_match_message(kind: number): boolean;
 
 export function wasm_protocol_version(): number;
 
@@ -237,6 +249,7 @@ export interface InitOutput {
     readonly get_grenade_max_fall_speed: () => number;
     readonly get_max_armor: () => number;
     readonly get_max_health: () => number;
+    readonly get_max_match_players: () => number;
     readonly get_mega_health: () => number;
     readonly get_pickup_radius: () => number;
     readonly get_plasma_splash_radius: () => number;
@@ -251,11 +264,16 @@ export interface InitOutput {
     readonly get_weapon_pivot_x: (a: number) => number;
     readonly get_weapon_pivot_y: (a: number) => number;
     readonly hitscan_reach: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
+    readonly map_items_json: (a: number, b: number) => [number, number];
+    readonly resolve_facing: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly wall_distance: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly wasm_decode_server_message: (a: number, b: number) => any;
     readonly wasm_encode_hello: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasm_encode_join_room: (a: number, b: number, c: number, d: number) => [number, number];
     readonly wasm_encode_ping: (a: bigint) => [number, number];
+    readonly wasm_encode_ready: (a: number) => [number, number];
+    readonly wasm_encode_recipe: (a: number, b: number, c: number, d: number) => [number, number];
+    readonly wasm_is_match_message: (a: number) => number;
     readonly wasm_protocol_version: () => number;
     readonly wasmforecast_new: (a: number) => number;
     readonly wasmforecast_ptr: (a: number) => number;
@@ -263,7 +281,7 @@ export interface InitOutput {
     readonly wasmhost_connect: (a: number, b: number) => void;
     readonly wasmhost_disconnect: (a: number, b: number) => void;
     readonly wasmhost_drain: (a: number) => [number, number];
-    readonly wasmhost_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
+    readonly wasmhost_new: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly wasmhost_receive: (a: number, b: number, c: number, d: number) => void;
     readonly wasmhost_set_recipe: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly wasmhost_step: (a: number) => void;
@@ -359,8 +377,8 @@ export interface InitOutput {
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
-    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
+    readonly __wbindgen_free: (a: number, b: number, c: number) => void;
     readonly __wbindgen_start: () => void;
 }
 

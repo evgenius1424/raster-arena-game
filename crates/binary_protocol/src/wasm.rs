@@ -4,9 +4,11 @@ use js_sys::{Object, Reflect};
 use wasm_bindgen::prelude::*;
 
 use crate::constants::{
-    MSG_JOIN_REJECTED, MSG_PONG, MSG_ROOM_STATE, MSG_WELCOME, PROTOCOL_VERSION,
+    MSG_JOIN_REJECTED, MSG_KEYFRAME, MSG_PONG, MSG_ROOM_STATE, MSG_TURNS, MSG_WELCOME,
+    PROTOCOL_VERSION,
 };
-use crate::encode::{encode_hello, encode_join_room, encode_ping};
+use crate::encode::{encode_hello, encode_join_room, encode_match_cmd, encode_ping};
+use crate::types::MatchCmd;
 
 #[wasm_bindgen]
 pub fn wasm_encode_hello(username: &str, look: Option<u8>, color: Option<u8>) -> Vec<u8> {
@@ -26,6 +28,25 @@ pub fn wasm_protocol_version() -> u8 {
 #[wasm_bindgen]
 pub fn wasm_encode_ping(client_time_ms: u64) -> Vec<u8> {
     encode_ping(client_time_ms)
+}
+
+#[wasm_bindgen]
+pub fn wasm_encode_ready(ready: bool) -> Vec<u8> {
+    encode_match_cmd(&MatchCmd::Ready(ready))
+}
+
+#[wasm_bindgen]
+pub fn wasm_encode_recipe(mode: String, time_limit_s: u32, frag_limit: u32) -> Vec<u8> {
+    encode_match_cmd(&MatchCmd::Recipe {
+        mode,
+        time_limit_s,
+        frag_limit,
+    })
+}
+
+#[wasm_bindgen]
+pub fn wasm_is_match_message(kind: u8) -> bool {
+    matches!(kind, MSG_KEYFRAME | MSG_TURNS)
 }
 
 #[wasm_bindgen]

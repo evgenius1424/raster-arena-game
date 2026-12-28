@@ -6,6 +6,7 @@ mod sim;
 
 use wasm_bindgen::prelude::*;
 
+use game_sim::map::{ItemEffect, MapItem};
 use physics_core::constants;
 use physics_core::movement::step_player;
 use physics_core::projectile::{calculate_bounds, step_projectile, Projectile, ProjectileKind};
@@ -16,7 +17,7 @@ use physics_core::{player_hitbox, segment_aabb_t};
 
 pub use binary_protocol::wasm::{
     wasm_decode_server_message, wasm_encode_hello, wasm_encode_join_room, wasm_encode_ping,
-    wasm_protocol_version,
+    wasm_encode_ready, wasm_encode_recipe, wasm_is_match_message, wasm_protocol_version,
 };
 
 const PLAYER_ROW_LEN: usize = 21 + 2 * constants::WEAPON_COUNT;
@@ -26,6 +27,37 @@ const KEY_UP: u8 = 1;
 const KEY_DOWN: u8 = 2;
 const KEY_LEFT: u8 = 4;
 const KEY_RIGHT: u8 = 8;
+
+#[wasm_bindgen]
+pub fn get_max_match_players() -> usize {
+    game_sim::constants::MAX_MATCH_PLAYERS
+}
+
+#[wasm_bindgen]
+pub fn resolve_facing(
+    left: bool,
+    right: bool,
+    wanted_left: bool,
+    was_running: bool,
+    facing_left: bool,
+    velocity_x: f32,
+) -> bool {
+    game_sim::sim::resolve_facing(
+        left,
+        right,
+        wanted_left,
+        was_running,
+        facing_left,
+        velocity_x,
+    )
+}
+
+#[wasm_bindgen]
+pub fn map_items_json(map_text: &str) -> String {
+    let map = game_sim::GameMap::parse(map_text, "");
+    let items: Vec<String> = map.items.iter().map(item_json).collect();
+    format!("[{}]", items.join(","))
+}
 
 #[wasm_bindgen]
 pub struct WasmMap {
@@ -499,4 +531,28 @@ fn rollout_flags(p: &PlayerState) -> f32 {
     }
     flags |= (p.speed_jump.clamp(0, 7) as u32) << 3;
     flags as f32
+}
+
+fn item_json(item: &MapItem) -> String {
+    let effect = match item.kind.effect() {
+        ItemEffect::Health { amount, max } => {
+            format!(r#"{{"kind":"health","amount":{amount},"max":{max}}}"#)
+        }
+        ItemEffect::Armor { amount, max } => {
+            format!(r#"{{"kind":"armor","amount":{amount},"max":{max}}}"#)
+        }
+        ItemEffect::Boost => r#"{"kind":"boost"}"#.to_string(),
+        ItemEffect::Weapon(weapon) => {
+            format!(r#"{{"kind":"weapon","weaponId":{}}}"#, weapon as usize)
+        }
+    };
+    format!(
+        r#"{{"type":"{}","row":{},"col":{},"active":{},"respawnTimer":{},"respawnTicks":{},"effect":{effect}}}"#,
+        item.kind.id(),
+        item.row,
+        item.col,
+        item.active,
+        item.respawn_timer,
+        item.kind.respawn_time(),
+    )
 }
