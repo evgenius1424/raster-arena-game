@@ -362,15 +362,12 @@ export function updateRig(rig: Rig, player: Player, pos: RenderPosition) {
     target.x = m.back.x
     target.y = floor - SOLE - ankle - m.back.y
     placeLimb(rig.backLeg, sizes.thigh, sizes.shin - ankle, 1)
+    if (ankle) plantBoot(rig.backBoot, rig.backLeg.lower, m.back)
     origin.x = m.hipX + half
     target.x = m.front.x
     target.y = floor - SOLE - ankle - m.front.y
     placeLimb(rig.frontLeg, sizes.thigh, sizes.shin - ankle, 1)
-
-    if (ankle) {
-        plantBoot(rig.backBoot, rig.backLeg.lower, m.back, floor - SOLE - ankle)
-        plantBoot(rig.frontBoot, rig.frontLeg.lower, m.front, floor - SOLE - ankle)
-    }
+    if (ankle) plantBoot(rig.frontBoot, rig.frontLeg.lower, m.front)
 
     const sin = Math.sin(lean),
         cos = Math.cos(lean)
@@ -431,8 +428,9 @@ export function updateRig(rig: Rig, player: Player, pos: RenderPosition) {
     placeLimb(rig.frontArm, sizes.upperArm, sizes.foreArm, -1)
 }
 
-function plantBoot(boot: Part, shin: Part, foot: Point, height: number) {
-    movePart(boot, foot.x, height - foot.y)
+function plantBoot(boot: Part, shin: Part, foot: Point) {
+    boot.x = target.x
+    boot.y = target.y
     boot.rotation = bootAngle(shin.rotation, foot.y)
 }
 
