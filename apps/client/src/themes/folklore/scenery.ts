@@ -1,10 +1,10 @@
-import { disc, fill, rect, radial, vGradient, hGradient } from '../canvas'
-import type { MapGrid } from '../types'
+import { createArt, disc, fill, rect, radial, vGradient, hGradient } from '../canvas'
+import type { BreezeArt, LiveMap, MapGrid } from '../types'
 import { stroke, type Ctx } from './ornament'
 
 type Random = () => number
 
-export function landscape(c: Ctx, map: MapGrid, r: Random) {
+export function landscape(c: Ctx, map: MapGrid, r: Random, density: number, live?: LiveMap) {
     const w = map.cols * map.tileW,
         h = map.rows * map.tileH
     const town = opening(map, 0.69, Math.floor(map.rows * 0.54), Math.floor(map.rows * 0.69))
@@ -46,7 +46,26 @@ export function landscape(c: Ctx, map: MapGrid, r: Random) {
                 i * 0.087 +
                 0.04 * Math.sin(x * 0.014 + i * 2) +
                 0.018 * Math.cos(0.029 * x + i))
-        if (i === 2) city(c, town, ridge(town) + 9)
+        if (i === 2) {
+            const base = ridge(town) + 9
+            city(c, town, base)
+            if (live) {
+                const { canvas, ctx } = createArt(36, 40, density)
+                ctx.translate(18, 40)
+                ctx.scale(1.18, 1.18)
+                fill(ctx, '#ffb53866', 'M-8 0C-24 -16 -3 -20 0 -33C3 -20 24 -16 8 0Z')
+                for (const rib of [-2, -1, 0])
+                    stroke(ctx, `M0 -32 C${rib} -19 ${rib * 8} -12 ${rib * 3} 0`, '#ffdc82', 1.25)
+                live.dome = {
+                    canvas,
+                    density,
+                    pivot: { x: 18, y: 40 },
+                    x: town + 7,
+                    y: base - 44,
+                    depth: live.scenery ? 0.48 : 1,
+                }
+            }
+        }
         for (let x = 0; x < w; x++) {
             const y = ridge(x)
             rect(c, color, x, y, 1.1, h - y)
@@ -64,8 +83,8 @@ export function landscape(c: Ctx, map: MapGrid, r: Random) {
 }
 
 // Keep the plume in a gap even when the distant hills move with the camera.
-export function paintBird(c: Ctx, map: MapGrid) {
-    firebird(c, opening(map, 0.46, 1, 5), 50)
+export function paintBird(c: Ctx, map: MapGrid, density: number, breeze?: BreezeArt[]) {
+    firebird(c, opening(map, 0.46, 1, 5), 50, density, breeze)
 }
 
 function fir(c: Ctx, x: number, y: number, h: number, color: string, r: Random) {
@@ -148,7 +167,7 @@ function opening(map: MapGrid, preferred: number, first: number, last: number) {
     return (best + 0.5) * map.tileW
 }
 
-function firebird(c: Ctx, x: number, y: number) {
+function firebird(c: Ctx, x: number, y: number, density: number, breeze?: BreezeArt[]) {
     c.save()
     c.translate(x, y)
     c.fillStyle = radial(c, -9, 0, 52, [
@@ -156,12 +175,43 @@ function firebird(c: Ctx, x: number, y: number) {
         [1, '#e6451800'],
     ])
     c.fillRect(-62, -52, 106, 104)
-    c.globalAlpha = 0.56
+    c.restore()
+    // Paint each vane in its own local frame. Gold follows the same bend as the engraving.
+    function layer(kind: 'plume' | 'wing' | 'breast', offset: number, delay: number) {
+        const width = kind === 'plume' ? 92 : 84
+        const height = kind === 'plume' ? 76 : 52
+        const pin = kind === 'plume' ? 18 : 32
+        const base = createArt(width, height, density)
+        const warm = createArt(width, height, density)
+        for (const art of [base, warm]) art.ctx.translate(width / 2 - offset, pin)
+        base.ctx.globalAlpha = 0.56
+        if (breeze)
+            breeze.push({
+                kind,
+                x: x + offset,
+                y,
+                pin,
+                density,
+                delay,
+                canvas: base.canvas,
+                gold: warm.canvas,
+            })
+        return {
+            ink: base.ctx,
+            gold: warm.ctx,
+            finish() {
+                if (!breeze)
+                    c.drawImage(base.canvas, x + offset - width / 2, y - pin, width, height)
+            },
+        }
+    }
     const rim = '#e6984e'
     for (let i = 0; i < 5; i++) {
-        c.save()
-        c.rotate(0.19 * i - 0.32)
-        c.scale(1.05 - 0.12 * Math.abs(i - 2), 1)
+        const { ink: c, gold, finish } = layer('plume', -40, 1350 + (4 - i) * 430)
+        for (const brush of [c, gold]) {
+            brush.rotate(0.19 * i - 0.32)
+            brush.scale(1.05 - 0.12 * Math.abs(i - 2), 1)
+        }
         const d = 'M1 1 C-39 -2 -36 38 -78 19 C-39 49 -24 9 1 4'
         fill(c, i % 2 ? '#7b3230' : '#a4492b', d)
         stroke(c, d, rim, 0.6)
@@ -169,29 +219,44 @@ function firebird(c: Ctx, x: number, y: number) {
         fill(c, '#eeaa4d', 'M-44 25Q-57 32 -64 26Q-57 23 -44 25')
         fill(c, '#803228', 'M-48 26Q-58 29 -61 26Q-55 25 -48 26')
         stroke(c, 'M-18 6C-30 6 -29 17 -38 16C-45 14 -37 8 -36 13', rim)
-        c.restore()
+        fill(gold, '#ffa828', d)
+        stroke(gold, 'M-3 3C-37 5 -34 39 -71 23', '#ffe08b', 1.1)
+        for (let j = 0; j < 6; j++) {
+            const a = -40 - j * 4.4,
+                b = 24.5 + j * 0.85 - j * j * 0.17
+            const barb = `M${a} ${b}q-2 2 -5 ${2.6 - j * 0.5}`
+            stroke(c, barb, '#e3964c', 0.48)
+            stroke(gold, barb, '#ffe59a', 1)
+        }
+        finish()
     }
     for (const s of [-1, 1]) {
-        c.save()
+        const { ink: c, gold, finish } = layer('wing', 0, s < 0 ? 540 : 820)
+        gold.scale(s, 1)
+        gold.rotate(s === 1 ? 0.36 : -0.06)
         c.scale(s, 1)
         c.rotate(s === 1 ? 0.36 : -0.06)
         for (let i = 0; i < 8; i++) {
             const a = 29 - i * 1.6,
                 b = -26 + i * 4
             const d = `M0 0 Q11 ${b + 6} ${a} ${b} Q${a - 4} ${b + 8} 1 5Z`
+            fill(gold, i % 2 ? '#ffb332' : '#ffce58', d)
+            stroke(gold, `M4 1Q11 ${b + 8} ${a - 4} ${b + 3}`, '#ffeb9c', 1)
             fill(c, i % 2 ? '#b45328' : '#983727', d)
             stroke(c, d, rim, 0.75)
             stroke(c, `M4 1Q11 ${b + 8} ${a - 4} ${b + 3}`, '#e7802e', 0.7)
         }
         for (let i = 0; i < 4; i++)
             stroke(c, `M2 3q${4 + i * 3} -12 ${7 + i * 2} -8q1 3 -3 2`, '#f3bf5e', 0.85)
-        c.restore()
+        finish()
     }
+    const { ink, gold, finish } = layer('breast', 0, 0)
     const neck = 'M-10 7Q5 9 5 -5C5 -11 9 -10 12 -11Q9 -12 8 -14Q1 -18 0 -7Q-2 0 -10 7'
-    fill(c, '#da6127', neck)
-    stroke(c, neck, '#ffd472', 1)
-    stroke(c, 'M2 -13Q3 -18 -3 -20 M4 -14Q6 -21 3 -22 M5 -14Q10 -17 9 -20', '#edab50', 0.7)
-    disc(c, '#331824', 5.5, -12, 1)
-    stroke(c, 'M-7 6Q3 3 2 -6', '#ffce63', 1)
-    c.restore()
+    fill(gold, '#ffda63', 'M-10 7Q5 9 5 -5L1 -6Q-2 0 -10 7')
+    fill(ink, '#da6127', neck)
+    stroke(ink, neck, '#ffd472', 1)
+    stroke(ink, 'M2 -13Q3 -18 -3 -20 M4 -14Q6 -21 3 -22 M5 -14Q10 -17 9 -20', '#edab50', 0.7)
+    disc(ink, '#331824', 5.5, -12, 1)
+    stroke(ink, 'M-7 6Q3 3 2 -6', '#ffce63', 1)
+    finish()
 }

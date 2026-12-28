@@ -10,12 +10,13 @@ export function measureTheme(themeId: string, text: string, seed: number) {
     const width = grid.cols * grid.tileW
     const height = grid.rows * grid.tileH
     const { canvas, live } = bakeMapArt(theme, grid, seed, DENSITY, false)
+    const art = (canvas as HTMLCanvasElement).getContext('2d')!
+    if (live.behindTiles) art.globalCompositeOperation = 'destination-over'
     // Include the flexible parts of the masonry at rest before downsampling.
     if (live.breeze) {
-        const art = (canvas as HTMLCanvasElement).getContext('2d')!
         art.setTransform(DENSITY, 0, 0, DENSITY, 0, 0)
-        for (const piece of live.breeze) {
-            if (piece.kind === 'warmth') continue
+        for (const piece of live.behindTiles ? live.breeze.toReversed() : live.breeze) {
+            if (piece.kind === 'warmth' || piece.kind === 'dome') continue
             const w = piece.canvas.width / DENSITY,
                 h = piece.canvas.height / DENSITY
             art.drawImage(piece.canvas, piece.x - w / 2, piece.y - piece.pin, w, h)
