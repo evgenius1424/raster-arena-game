@@ -12,3 +12,4 @@ physics_core = { path = "../../crates/physics_core" }
 match_rules = { path = "../../crates/match_rules" }
 game_sim = { path = "../../crates/game_sim" }
 binary_protocol = { path = "../../crates/binary_protocol", features = ["wasm"] }
+serde_json = "1"

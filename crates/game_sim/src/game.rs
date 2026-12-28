@@ -2,10 +2,10 @@ use rand::RngExt;
 
 use crate::constants::{
     ARMOR_ABSORPTION, BOOST_DURATION, BOOST_MULTIPLIER, DAMAGE, FIRE_RATE, GAUNTLET_PLAYER_RADIUS,
-    GAUNTLET_RANGE, GRENADE_HIT_GRACE, HITSCAN_AABB_PADDING, MACHINE_RANGE, MAX_ARMOR, MAX_HEALTH,
-    MEGA_HEALTH, PICKUP_AMMO, PICKUP_RADIUS, PROJECTILE_AABB_RADIUS_SCALE, RESPAWN_TIME,
-    SELF_DAMAGE_REDUCTION, SELF_HIT_GRACE, SHOTGUN_BONUS_BASE, SHOTGUN_BONUS_MAX, SHOTGUN_PELLETS,
-    SHOTGUN_RANGE, SHOTGUN_SPREAD, TILE_H, TILE_W, WEAPON_KNOCKBACK,
+    GAUNTLET_RANGE, GRENADE_HIT_GRACE, HITSCAN_AABB_PADDING, MACHINE_RANGE, PICKUP_AMMO,
+    PICKUP_RADIUS, PROJECTILE_AABB_RADIUS_SCALE, RESPAWN_TIME, SELF_DAMAGE_REDUCTION,
+    SELF_HIT_GRACE, SHOTGUN_BONUS_BASE, SHOTGUN_BONUS_MAX, SHOTGUN_PELLETS, SHOTGUN_RANGE,
+    SHOTGUN_SPREAD, TILE_H, TILE_W, WEAPON_KNOCKBACK,
 };
 use crate::dice::Dice;
 use crate::events::SimEvent;
@@ -538,34 +538,17 @@ fn is_player_near_item(player: &PlayerState, item: &crate::map::MapItem) -> bool
 }
 
 fn apply_item_effect(player: &mut PlayerState, item: &crate::map::MapItem) {
-    use crate::map::ItemKind;
-
-    match item.kind {
-        ItemKind::Health5 => {
-            player.health = (player.health + 5).min(MAX_HEALTH);
-        }
-        ItemKind::Health25 => {
-            player.health = (player.health + 25).min(MAX_HEALTH);
-        }
-        ItemKind::Health50 => {
-            player.health = (player.health + 50).min(MAX_HEALTH);
-        }
-        ItemKind::Health100 => {
-            player.health = (player.health + 100).min(MEGA_HEALTH);
-        }
-        ItemKind::Armor50 => {
-            player.armor = (player.armor + 50).min(MAX_ARMOR);
-        }
-        ItemKind::Armor100 => {
-            player.armor = (player.armor + 100).min(MAX_ARMOR);
-        }
-        ItemKind::Boost => {
+    use crate::map::ItemEffect;
+    match item.kind.effect() {
+        ItemEffect::Health { amount, max } => player.health = (player.health + amount).min(max),
+        ItemEffect::Armor { amount, max } => player.armor = (player.armor + amount).min(max),
+        ItemEffect::Boost => {
             player.boosted = true;
             player.boost_timer = BOOST_DURATION;
         }
-        kind => {
-            let weapon = kind.weapon_id().expect("weapon item");
-            give_weapon(player, weapon, PICKUP_AMMO[weapon as usize]);
+        ItemEffect::Weapon { weapon_id } => {
+            let weapon = WeaponId::try_from(weapon_id as i32).expect("weapon item");
+            give_weapon(player, weapon, PICKUP_AMMO[weapon_id as usize]);
         }
     }
 }

@@ -16,7 +16,8 @@ impl WasmHost {
             GameMap::parse(map_text, map_name),
             SimConfig {
                 room_id: room_id.to_string(),
-                max_players: max_players.max(1) as usize,
+                max_players: (max_players as usize)
+                    .clamp(1, game_sim::constants::MAX_MATCH_PLAYERS),
                 tick_rate: physics_core::constants::TICK_RATE_HZ,
             },
         );

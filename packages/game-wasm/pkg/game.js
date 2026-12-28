@@ -561,6 +561,13 @@ export class WasmReplica {
         return ret >>> 0;
     }
     /**
+     * @returns {boolean}
+     */
+    prepare() {
+        const ret = wasm.wasmreplica_prepare(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
      * @returns {number}
      */
     projectiles_ptr() {
@@ -728,6 +735,13 @@ export class WasmSim {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_wasmsim_free(ptr, 0);
+    }
+    /**
+     * @returns {number}
+     */
+    checksum() {
+        const ret = wasm.wasmsim_checksum(this.__wbg_ptr);
+        return ret >>> 0;
     }
     /**
      * @param {number} id
@@ -904,6 +918,20 @@ export class WasmSim {
         wasm.wasmsim_rename(this.__wbg_ptr, val2, ptr0, len0);
     }
     /**
+     * @param {number} id
+     * @param {string} mode
+     * @param {number} time_limit_s
+     * @param {number} frag_limit
+     */
+    request_recipe(id, mode, time_limit_s, frag_limit) {
+        const val2 = +id;
+        const val3 = +time_limit_s;
+        const val4 = +frag_limit;
+        const ptr0 = passStringToWasm0(mode, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.wasmsim_request_recipe(this.__wbg_ptr, val2, ptr0, len0, val3, val4);
+    }
+    /**
      * @returns {number}
      */
     resets() {
@@ -1012,6 +1040,35 @@ export class WasmWeaponKernel {
     }
 }
 if (Symbol.dispose) WasmWeaponKernel.prototype[Symbol.dispose] = WasmWeaponKernel.prototype.free;
+
+/**
+ * @param {number} angle
+ * @param {boolean} facing_left
+ * @returns {number}
+ */
+export function aim_pitch(angle, facing_left) {
+    const ret = wasm.aim_pitch(angle, facing_left);
+    return ret;
+}
+
+/**
+ * @param {number | null | undefined} previous
+ * @param {number} usable
+ * @param {number} current
+ * @param {boolean} fire
+ * @param {string} mode
+ * @returns {number}
+ */
+export function auto_switch(previous, usable, current, fire, mode) {
+    const val2 = +(isLikeNone(previous) ? 0xFFFFFF : previous);
+    const val3 = +usable;
+    const val4 = +current;
+    const val5 = +fire;
+    const ptr0 = passStringToWasm0(mode, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.auto_switch(val2, val3, val4, val5, ptr0, len0);
+    return ret;
+}
 
 /**
  * @param {number} weapon_id
@@ -1229,6 +1286,62 @@ export function hitscan_reach(start_x, start_y, end_x, end_y, player_x, player_y
 }
 
 /**
+ * @param {string} text
+ * @returns {number}
+ */
+export function map_fingerprint(text) {
+    const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.map_fingerprint(ptr0, len0);
+    return ret >>> 0;
+}
+
+/**
+ * @param {string} text
+ * @returns {string}
+ */
+export function map_view(text) {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.map_view(ptr0, len0);
+        deferred2_0 = ret[0];
+        deferred2_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
+ * @param {boolean} left
+ * @param {boolean} right
+ * @param {boolean} wanted_left
+ * @param {boolean} was_running
+ * @param {boolean} facing_left
+ * @param {number} velocity_x
+ * @returns {boolean}
+ */
+export function resolve_facing(left, right, wanted_left, was_running, facing_left, velocity_x) {
+    const ret = wasm.resolve_facing(left, right, wanted_left, was_running, facing_left, velocity_x);
+    return ret !== 0;
+}
+
+/**
+ * @param {number} angle
+ * @param {boolean} facing_left
+ * @param {boolean} next_left
+ * @param {number} delta
+ * @returns {number}
+ */
+export function steer_aim(angle, facing_left, next_left, delta) {
+    const ret = wasm.steer_aim(angle, facing_left, next_left, delta);
+    return ret;
+}
+
+/**
  * @param {WasmMap} map
  * @param {number} x
  * @param {number} y
@@ -1302,6 +1415,43 @@ export function wasm_encode_ping(client_time_ms) {
     var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
     return v1;
+}
+
+/**
+ * @param {boolean} ready
+ * @returns {Uint8Array}
+ */
+export function wasm_encode_ready(ready) {
+    const ret = wasm.wasm_encode_ready(ready);
+    var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v1;
+}
+
+/**
+ * @param {string} mode
+ * @param {number} time_limit_s
+ * @param {number} frag_limit
+ * @returns {Uint8Array}
+ */
+export function wasm_encode_recipe(mode, time_limit_s, frag_limit) {
+    const val2 = +time_limit_s;
+    const val3 = +frag_limit;
+    const ptr0 = passStringToWasm0(mode, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.wasm_encode_recipe(ptr0, len0, val2, val3);
+    var v4 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v4;
+}
+
+/**
+ * @param {number} kind
+ * @returns {boolean}
+ */
+export function wasm_is_sim_message(kind) {
+    const ret = wasm.wasm_is_sim_message(kind);
+    return ret !== 0;
 }
 
 /**

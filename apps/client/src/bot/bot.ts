@@ -239,7 +239,7 @@ export class Bot {
         this.pendingWeapon = -1
         this.weaponTimer = 0
         this.weaponSince = -Infinity
-        this.weaponTracker.ready = false
+        this.weaponTracker.previous = undefined
         this.focusUntil = 0
         this.noticedId = null
         this.noticeTimer = 0

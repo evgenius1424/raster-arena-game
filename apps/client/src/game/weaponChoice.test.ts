@@ -1,3 +1,6 @@
+import { mock } from 'node:test'
+import { readFile } from 'node:fs/promises'
+import { initWasm } from '../wasm/client'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PickupSwitch, chooseAutoSwitch, createWeaponTracker } from './weaponChoice'
@@ -5,6 +8,14 @@ import { createInputFrame } from './input'
 import type { Player } from './player'
 
 const DEFAULT_AMMO = [-1, 100, 0, 0, 0, 0, 0, 0, 0]
+
+mock.method(
+    globalThis,
+    'fetch',
+    async (url: URL) =>
+        new Response(await readFile(url), { headers: { 'Content-Type': 'application/wasm' } }),
+)
+await initWasm()
 
 test('picking up a stronger weapon switches to it', () => {
     const { player, tracker, input } = setup()

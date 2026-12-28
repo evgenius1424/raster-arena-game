@@ -74,7 +74,6 @@ interface RosterEntry {
     player: Player
 }
 
-const MODES = ['practice', 'ffa', 'duel', 'team', 'rail', 'arena']
 const EMPTY_STATE = Object.freeze<MatchSnapshot>({
     v: 0,
     mode: 'practice',
@@ -124,15 +123,15 @@ export const Match = {
     init(sim: Sim, mode = 'practice', { timeLimitS = 0, fragLimit = 0 } = {}) {
         state.sim = sim
         state.limits = { timeLimitS, fragLimit }
-        sim.setRecipe(normalizeMode(mode), timeLimitS, fragLimit)
+        sim.setRecipe(mode, timeLimitS, fragLimit)
         refresh()
     },
     register(player: Player, { name, local = false }: { name: string; local?: boolean }) {
         if (roster.has(player.id)) return roster.get(player.id)!
         const entry = { id: player.id, local, player }
+        if (!state.sim.join(player, name)) return null
         roster.set(player.id, entry)
         if (local) state.localId = state.offlineId = player.id
-        state.sim.join(player, name)
         refresh()
         return entry
     },
@@ -189,10 +188,10 @@ export const Match = {
     },
     setMode(mode: string, { timeLimitS, fragLimit } = state.limits) {
         if (state.remote) {
-            state.send?.(encodeRecipe(normalizeMode(mode), timeLimitS, fragLimit))
+            state.send?.(encodeRecipe(mode, timeLimitS, fragLimit))
             return
         }
-        state.sim.setRecipe(normalizeMode(mode), timeLimitS, fragLimit)
+        state.sim.requestRecipe(state.offlineId, mode, timeLimitS, fragLimit)
         refresh(true)
     },
     setReady(ready: boolean) {
@@ -222,10 +221,6 @@ export const Match = {
     },
     teamOf(id: number) {
         return members.get(id)?.team ?? 0
-    },
-    get frozen() {
-        const phase = state.snapshot.phase
-        return phase === 'countdown' || phase === 'ended'
     },
     get localId() {
         return state.localId
@@ -356,10 +351,6 @@ function emitKill(
 
 function emitChange() {
     for (const fn of changeListeners) fn()
-}
-
-function normalizeMode(mode: string) {
-    return MODES.includes(mode) ? mode : 'practice'
 }
 
 function now() {

@@ -2,6 +2,7 @@ import type { Player } from '../game/player'
 import { loadMapText } from '../game/map'
 import {
     decodeServerMessage,
+    isSimMessage,
     encodeHello,
     encodeJoinRoom,
     encodePing,
@@ -10,7 +11,7 @@ import {
     type ServerMessageOf,
 } from './protocol'
 import { createReplica, type Replica } from './replica'
-import { initWasm } from '../wasm/client'
+import { getWasmModuleSync, initWasm } from '../wasm/client'
 import { getServerUrl } from './serverUrl'
 import {
     connectionRoute,
@@ -25,8 +26,6 @@ import type { Signaling } from './p2p/signaling'
 
 export const MAX_UNSENT_BYTES = 4096
 const DEFAULT_MAP = 'crucible'
-const MSG_KEYFRAME = 0x8b
-const MSG_TURNS = 0x8c
 const MAX_EARLY_MESSAGES = 200
 const PING_INTERVAL_MS = 1000
 const HEARTBEAT_MS = 1000
@@ -41,7 +40,7 @@ export interface NetworkHandlers {
     onClose?(): void
     onJoinRejected?(reason: string): void
     onMatch?(json: string): void
-    onRoomState?(room: ServerMessageOf<'room_state'>): void
+    onRoomState?(room: ServerMessageOf<'room_state'>): void | Promise<void>
     onPlayerLeft?(playerId: number): void
     onTick?(replica: Replica): void
 }
@@ -75,7 +74,11 @@ export class NetworkClient {
     private matchVersion = -1
     private matchReadAt = 0
 
-    constructor(private localPlayer: Player) {}
+    private readonly offlineId: number
+
+    constructor(private localPlayer: Player) {
+        this.offlineId = localPlayer.id
+    }
 
     setHandlers(handlers: NetworkHandlers) {
         this.handlers = handlers
@@ -153,12 +156,12 @@ export class NetworkClient {
         return connectionRoute(this.peerConnection)
     }
 
-    step(ticks: number, now = performance.now()) {
+    step(ticks: number, now = performance.now(), beforeTick?: () => void) {
         this.maybeSendPing(now)
         const { replica } = this
         if (!replica || !ticks) return
         for (let i = 0; i < ticks; i++) {
-            replica.step()
+            replica.step(beforeTick)
             this.handlers.onTick?.(replica)
         }
         this.lastPacketAt = now
@@ -226,7 +229,7 @@ export class NetworkClient {
         const onChannelMessage = (event: MessageEvent) => {
             if (!(event.data instanceof ArrayBuffer)) return
             const bytes = new Uint8Array(event.data)
-            if (bytes[0] === MSG_KEYFRAME || bytes[0] === MSG_TURNS) {
+            if (isSimMessage(bytes)) {
                 this.receiveMatch(bytes)
                 return
             }
@@ -255,6 +258,7 @@ export class NetworkClient {
     resetConnectionState() {
         clearInterval(this.heartbeat)
         this.connected = false
+        this.localPlayer.id = this.offlineId
         this.replica?.free()
         this.replica = null
         this.early = []
@@ -288,7 +292,6 @@ export class NetworkClient {
                 this.localPlayer.id = msg.player_id
                 break
             case 'room_state':
-                this.handlers.onRoomState?.(msg)
                 void this.openReplica(msg)
                 break
             case 'join_rejected':
@@ -306,15 +309,29 @@ export class NetworkClient {
         else if (this.early.length < MAX_EARLY_MESSAGES) this.early.push(bytes)
     }
 
-    async openReplica({ map, tick_rate: tickRate }: ServerMessageOf<'room_state'>) {
+    async openReplica(room: ServerMessageOf<'room_state'>) {
+        const { map, tick_rate: tickRate, map_hash: mapHash } = room
         const control = this.controlDataChannel
         const mapText = await loadMapText(map).catch(() => null)
         if (this.replica || control !== this.controlDataChannel) return
-        if (!mapText) {
+        if (!mapText || getWasmModuleSync().map_fingerprint(mapText) !== mapHash) {
+            this.handlers.onJoinRejected?.(
+                mapText
+                    ? 'the map differs from the host; reload the page or update the app'
+                    : 'the map did not load',
+            )
+            this.handleTransportClosed()
+            return
+        }
+        try {
+            await this.handlers.onRoomState?.(room)
+        } catch {
+            if (control !== this.controlDataChannel) return
             this.handlers.onJoinRejected?.('the map did not load')
             this.handleTransportClosed()
             return
         }
+        if (this.replica || control !== this.controlDataChannel) return
         this.replica = createReplica({
             mapText,
             mapName: map,

@@ -1,3 +1,4 @@
+import { getWasmModuleSync } from '../wasm/client'
 import { KeyBit } from './keyBits'
 import type { Player } from './player'
 
@@ -5,8 +6,6 @@ export type InputFrame = ReturnType<typeof createInputFrame>
 
 type Steering = Pick<InputFrame, 'left' | 'right'> &
     Partial<Pick<InputFrame, 'lookLeft' | 'lookRight'>>
-
-const HALF_PI = Math.PI / 2
 
 export { KeyBit }
 
@@ -22,8 +21,11 @@ export function createInputFrame() {
         fire: false,
         weaponSwitch: -1,
         weaponScroll: 0,
+        aimAngle: 0.5,
+        facingLeft: false,
     }
     frame.pitchDelta = 0
+    frame.aimAngle = 0
     return frame
 }
 
@@ -41,33 +43,31 @@ export function clearInputFrame(frame: InputFrame) {
     return frame
 }
 
-export function applyMovementInput(player: Player, frame: InputFrame) {
-    face(player, nextFacing(player, frame))
-    player.keyUp = frame.up
-    player.keyDown = frame.down
-    player.keyLeft = frame.left
-    player.keyRight = frame.right
-    if (frame.pitchDelta) setAimPitch(player, aimPitch(player) + frame.pitchDelta)
+// Convert device intent without writing the authoritative player mirror.
+export function prepareMovementInput(player: Player, frame: InputFrame) {
+    frame.facingLeft = nextFacing(player, frame)
+    frame.aimAngle = getWasmModuleSync().steer_aim(
+        player.aimAngle,
+        player.facingLeft,
+        frame.facingLeft,
+        frame.pitchDelta,
+    )
 }
 
 export function nextFacing(player: Player, { left, right, lookLeft, lookRight }: Steering) {
-    if (left !== right) return left
-    const wasRunning = player.keyLeft !== player.keyRight
     const wanted = !!lookLeft === !!lookRight ? player.facingLeft : !!lookLeft
-    const glides = player.velocityX !== 0
-    if (glides && (wasRunning || wanted !== player.facingLeft)) return player.velocityX < 0
-    return wanted
+    return getWasmModuleSync().resolve_facing(
+        left,
+        right,
+        wanted,
+        player.keyLeft !== player.keyRight,
+        player.facingLeft,
+        player.velocityX,
+    )
 }
 
 export function aimPitch(player: Player) {
-    return player.facingLeft
-        ? normalizeAngle(Math.PI - player.aimAngle)
-        : normalizeAngle(player.aimAngle)
-}
-
-function setAimPitch(player: Player, pitch: number) {
-    const clamped = Math.max(-HALF_PI, Math.min(HALF_PI, pitch))
-    player.aimAngle = player.facingLeft ? normalizeAngle(Math.PI - clamped) : clamped
+    return getWasmModuleSync().aim_pitch(player.aimAngle, player.facingLeft)
 }
 
 export function frameKeyMask(frame: InputFrame) {
@@ -77,18 +77,4 @@ export function frameKeyMask(frame: InputFrame) {
         (frame.left ? KeyBit.LEFT : 0) |
         (frame.right ? KeyBit.RIGHT : 0)
     )
-}
-
-function face(player: Player, left: boolean) {
-    player.facingLeft = left
-    const cos = Math.cos(player.aimAngle)
-    if (Math.abs(cos) < 1e-6 || cos < 0 === left) return
-    player.aimAngle = normalizeAngle(Math.PI - player.aimAngle)
-    player.prevAimAngle = player.aimAngle
-}
-
-function normalizeAngle(angle: number) {
-    while (angle > Math.PI) angle -= Math.PI * 2
-    while (angle < -Math.PI) angle += Math.PI * 2
-    return angle
 }

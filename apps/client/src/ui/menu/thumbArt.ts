@@ -1,6 +1,6 @@
 import { blankCanvas } from '../../themes/canvas'
-import { getTheme, type MapGrid, type TileTeam } from '../../themes'
-import { tileFromChar } from '../../game/map'
+import { getTheme, type MapGrid } from '../../themes'
+import { createGrid } from '../../themes/bake'
 import { findTerrain } from '../../game/terrain'
 import { paintTerrain } from '../../themes/terrain'
 import type { Art, Point } from '../../themes/types'
@@ -19,7 +19,6 @@ const SOURCES: Record<string, string> = {
     overlook: overlookMap,
     caldera: calderaMap,
 }
-const TEAMS: Record<string, TileTeam> = { 0: 'neutral', 1: 'red', 2: 'blue' }
 const TILE = { w: 32, h: 16 }
 const MAP_WIDTH = 256
 const SCENE = { w: 288, h: 216, tiles: 5, col: 6, row: 9, density: 2 }
@@ -136,20 +135,7 @@ function bake(mapId: string, themeId: string, density: number) {
 }
 
 function parseGrid(text: string): MapGrid {
-    const lines = text.replaceAll('\r', '').replace(/\n+$/, '').split('\n')
-    const cols = Math.max(...lines.map((line) => line.length))
-    const team = (col: number, row: number) => TEAMS[lines[row]?.[col] ?? ''] ?? null
-    const inside = (col: number, row: number) =>
-        col >= 0 && row >= 0 && col < cols && row < lines.length
-    return {
-        cols,
-        rows: lines.length,
-        tileW: TILE.w,
-        tileH: TILE.h,
-        solid: (col, row) => !inside(col, row) || team(col, row) !== null,
-        tile: (col, row) => tileFromChar(lines[row]?.[col] ?? ' '),
-        team,
-    }
+    return createGrid(text, TILE.w, TILE.h)
 }
 
 function css(color: number, alpha: number) {

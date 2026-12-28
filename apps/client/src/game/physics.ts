@@ -238,11 +238,10 @@ export const Physics = {
 
     adoptState(player: Player) {
         const entry = entryOf(player)
-        readPlayerRow(player, entry.mirror, wasmMemory().f64, entry.state.write_row() >> 3)
-    },
-
-    readControls(player: Player) {
-        readControlRow(player, wasmMemory().f64, entryOf(player).state.write_row() >> 3)
+        const at = entry.state.write_row() >> 3
+        const row = wasmMemory().f64
+        readPlayerRow(player, entry.mirror, row, at)
+        readControlRow(player, row, at)
     },
 }
 

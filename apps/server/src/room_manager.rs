@@ -9,7 +9,7 @@ use uuid::Uuid;
 use crate::room::{Links, PlayerCard, PlayerId, RoomConfig, RoomHandle, RoomId};
 use game_sim::{GameMap, JoinError};
 
-pub const ROOM_MAX_PLAYERS_HARD_CAP: usize = 8;
+use game_sim::constants::MAX_MATCH_PLAYERS;
 
 #[derive(Default)]
 pub struct RoomMetrics {
@@ -44,7 +44,7 @@ impl fmt::Display for RoomCreateError {
 
 impl RoomManager {
     pub fn new(max_rooms: usize, max_players_per_room: usize) -> Self {
-        let effective_max_players = max_players_per_room.min(ROOM_MAX_PLAYERS_HARD_CAP);
+        let effective_max_players = max_players_per_room.min(MAX_MATCH_PLAYERS);
         Self {
             rooms: RwLock::new(HashMap::new()),
             names: RwLock::new(HashMap::new()),

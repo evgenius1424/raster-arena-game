@@ -239,7 +239,11 @@ impl Host {
         }
         self.dress(id);
         let tick_rate = self.sim.tick_rate().min(u16::MAX as u64) as u16;
-        self.push(id, true, encode_room_state(self.sim.map_name(), tick_rate));
+        self.push(
+            id,
+            true,
+            encode_room_state(self.sim.map_name(), tick_rate, self.sim.map().fingerprint),
+        );
         Ok(())
     }
 
@@ -554,5 +558,79 @@ mod tests {
         host.step();
         let ids: Vec<u64> = host.sim().player_ids().map(|id| id.0).collect();
         assert_eq!(ids, [1, 3]);
+    }
+}
+
+#[cfg(test)]
+mod authority_parity {
+    use super::*;
+    use binary_protocol::{
+        encode_hello, encode_inputs, encode_join_room, encode_match_cmd, PlayerInput,
+    };
+    use match_rules::{Mode, Recipe};
+    use std::collections::VecDeque;
+
+    #[test]
+    fn offline_and_online_are_byte_identical_at_every_authoritative_tick() {
+        let map = GameMap::parse(
+            include_str!("../../../apps/client/public/maps/caldera.txt"),
+            "caldera",
+        );
+        let config = SimConfig {
+            room_id: "parity".into(),
+            max_players: 8,
+            tick_rate: 50,
+        };
+        for mode in Mode::ALL {
+            let mut offline = Sim::new(map.clone(), config.clone());
+            let mut host = Host::new(map.clone(), config.clone());
+            let recipe = Recipe::parse(mode.id(), 15, 5);
+            offline.set_recipe(recipe);
+            host.set_recipe(recipe);
+            for id in [PlayerId(1), PlayerId(2)] {
+                host.connect(id);
+                host.receive(id, &encode_hello("player", None, None));
+                host.receive(id, &encode_join_room("parity", "caldera"));
+                host.receive(id, &encode_match_cmd(&MatchCmd::Ready(true)));
+            }
+            for tick in 1..=2000u32 {
+                if tick == 1200 {
+                    host.disconnect(PlayerId(2));
+                }
+                if tick == 1300 {
+                    host.connect(PlayerId(2));
+                    host.receive(PlayerId(2), &encode_hello("player", None, None));
+                    host.receive(PlayerId(2), &encode_join_room("parity", "caldera"));
+                }
+                for id in [PlayerId(1), PlayerId(2)] {
+                    let input = PlayerInput {
+                        key_left: (tick / 40 + id.0 as u32) % 2 == 0,
+                        key_right: (tick / 40 + id.0 as u32) % 2 != 0,
+                        key_up: tick % 23 < 12,
+                        key_down: tick % 43 < 7,
+                        mouse_down: tick % 10 < 8,
+                        aim_angle: tick as f32 * 0.013,
+                        weapon_switch: (tick % 37 == 0).then_some((tick / 37 % 9) as u8),
+                        ..PlayerInput::default()
+                    }
+                    .as_sent();
+                    host.receive(id, &encode_inputs(tick - 1, tick, &VecDeque::from([input])));
+                }
+                host.step();
+                let turn = host.last_turn();
+                for command in &turn.commands {
+                    offline.command(command);
+                }
+                offline.drive_all(&turn.inputs);
+                offline.advance();
+                assert_eq!(
+                    offline.state().to_bytes(),
+                    host.sim().state().to_bytes(),
+                    "{} tick {tick}",
+                    mode.id()
+                );
+                host.drain().for_each(drop);
+            }
+        }
     }
 }

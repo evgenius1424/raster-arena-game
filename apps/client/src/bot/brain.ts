@@ -1,7 +1,6 @@
 import { hypot } from '../core/math'
 import { Map, type Item } from '../game/map'
-import { PhysicsConstants } from '../game/physics'
-import { itemPosition, ITEM_DEFS } from '../game/items'
+import { itemPosition } from '../game/items'
 import { EYE_OFFSET, WEAPON_PROFILE, lineClear } from './combat'
 import type { Bot } from './bot'
 import type { Sighting } from './perception'
@@ -106,15 +105,14 @@ export function itemsByNode(graph: NavGraph) {
 }
 
 export function itemBenefit(player: Player, item: Item) {
-    const def = ITEM_DEFS[item.type]
-    if (!def) return 0
+    const def = item.effect
     switch (def.kind) {
         case 'health': {
             const room = Math.max(0, def.max - player.health)
             return Math.min(room, def.amount) / 50
         }
         case 'armor':
-            return Math.min(PhysicsConstants.MAX_ARMOR - player.armor, def.amount) / 70
+            return Math.min(def.max - player.armor, def.amount) / 70
         case 'boost':
             return 2.5
         case 'weapon': {

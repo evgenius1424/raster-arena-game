@@ -36,8 +36,11 @@ declare global {
 }
 
 type ActiveRoom = RoomParams & Omit<RoomInfo, 'players' | 'online' | 'pingMs'>
-type Recipe = Pick<HostRecipe, 'mode'>
-type RoomAddress = Pick<RoomParams, 'via' | 'code' | 'mode' | 'mapName'>
+type Recipe = HostRecipe
+type RoomAddress = Pick<
+    RoomParams,
+    'via' | 'code' | 'mode' | 'mapName' | 'timeLimitS' | 'fragLimit'
+>
 
 interface RoomControlOptions {
     network: NetworkClient
@@ -121,7 +124,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
             state.mode !== recipe.mode ||
             (recipe.timeLimitS > 0 && state.timeLimitMs !== recipe.timeLimitS * 1000) ||
             (recipe.fragLimit > 0 && state.fragLimit !== recipe.fragLimit)
-        if (differs) Match.setMode(recipe.mode)
+        if (differs) Match.setMode(recipe.mode, recipe)
     }
 
     function rejected(reason: string) {
@@ -180,6 +183,8 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
             via: chooseTransport(probe, transportPreference()),
             mode: mode ?? Match.state.mode,
             mapName: map ?? currentMap(),
+            timeLimitS: mode ? 0 : Match.state.timeLimitMs / 1000,
+            fragLimit: mode ? 0 : Match.state.fragLimit,
         }
         await copyText(inviteLink(room.code, room.via))
         sessionStore.setItem(CREATED_KEY, room.code)
@@ -267,7 +272,7 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
                 return moveToServer(recipe)
             }
         }
-        await joinServerRoom(room)
+        await joinServerRoom({ ...room, ...recipe })
         updateRoom({ notice: null })
         return true
     }
@@ -275,7 +280,11 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
     async function followToServer() {
         if (active.moving || active.room?.via !== 'p2p') return
         active.moving = true
-        const recipe = { mode: Match.state.mode }
+        const recipe = {
+            mode: Match.state.mode,
+            timeLimitS: Match.state.timeLimitMs / 1000,
+            fragLimit: Match.state.fragLimit,
+        }
         try {
             await moveToServer(recipe)
         } catch {
@@ -292,6 +301,8 @@ export function createRoomControl({ network, botLevel }: RoomControlOptions) {
         const moved: RoomParams = {
             ...room,
             mode: recipe && recipe.mode !== 'practice' ? recipe.mode : room.mode,
+            timeLimitS: recipe?.timeLimitS ?? room.timeLimitS,
+            fragLimit: recipe?.fragLimit ?? room.fragLimit,
             via: 'server',
             role: 'member',
             mapName: active.mapName ?? room.mapName,
@@ -391,5 +402,7 @@ function roomSearch(room: RoomAddress) {
     }
     params.set('mode', room.mode)
     params.set('mapfile', room.mapName)
+    params.set('time', String(room.timeLimitS))
+    params.set('frags', String(room.fragLimit))
     return params.toString()
 }
