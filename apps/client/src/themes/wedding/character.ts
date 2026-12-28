@@ -1,6 +1,6 @@
 import { hashString } from '../../core/random'
 import { hueColor, shade } from '../canvas'
-import { dim, drawLook, inkPen, limb, tube } from '../looks'
+import { boot, dim, drawLook, inkPen, limb, tube } from '../looks'
 import type { CharacterArt, CharacterSizes } from '../types'
 import { WEDDING_LOOKS, type Outfit } from './looks'
 import { W } from './palette'
@@ -54,6 +54,7 @@ function limbs(o: Outfit, density: number) {
         foreArm: limb(16, 18, density, (ctx) => foreArm(ctx, o)),
         thigh: limb(16, 19, density, (ctx) => thigh(ctx, o)),
         shin: limb(18, 20, density, (ctx) => shin(ctx, o)),
+        boot: boot(4, 10, density, (ctx) => paintShoe(ctx, o), !!o.flare && !o.stocking),
     }
 }
 
@@ -85,16 +86,19 @@ function thigh(ctx: Ctx, { cloth, hem, flare }: Outfit) {
     else line(ctx, hem, 'M-1.4 0 L-1.2 11.6', 0.9)
 }
 
-function shin(ctx: Ctx, { cloth, hem, shoe, flare, stocking }: Outfit) {
+function shin(ctx: Ctx, { cloth, hem, flare, stocking }: Outfit) {
     if (stocking) shape(ctx, stocking, 'M-2.2 -2 H2.2 L2 9.4 H-2Z')
     else if (!flare) {
         shape(ctx, tube(ctx, cloth, 2.9), 'M-2.8 -2 L2.8 -2 L3 9.4 L-3 9.4Z')
         line(ctx, hem, 'M-1.2 -1.4 L-1.4 8.6', 0.9)
     }
-    shape(ctx, shoe, 'M-3 8.6 L2.4 8.6 Q8.2 8.8 8.4 12.3 L-3.2 12.3Z')
-    line(ctx, shade(shoe, 0.5), 'M3 9.8 Q5.8 10 6.8 11', 0.8)
     if (!flare || stocking) return
     shape(ctx, tube(ctx, cloth, 4.7), 'M-4.3 -2 L4.3 -2 L5.7 7.4 Q0 9.8 -5.7 7.4Z')
     line(ctx, shade(cloth, -0.24), 'M-2.4 -1 L-3.2 7 M1.6 -1 L2.4 7.4')
     line(ctx, hem, 'M-5.1 6 Q0 8.2 5.1 6', 1.9)
+}
+
+function paintShoe(ctx: Ctx, { shoe }: Outfit) {
+    shape(ctx, shoe, 'M-3 7.8 L2.4 7.8 Q8.2 8.4 8.4 12.3 L-3.2 12.3Z')
+    line(ctx, shade(shoe, 0.5), 'M3 9.8 Q5.8 10 6.8 11', 0.8)
 }

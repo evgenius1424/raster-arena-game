@@ -1,6 +1,6 @@
 import { hashString } from '../../core/random'
 import { hueColor, shade } from '../canvas'
-import { dim, drawLook, inkPen, limb, tube } from '../looks'
+import { boot, dim, drawLook, inkPen, limb, tube } from '../looks'
 import type { CharacterArt, CharacterSizes } from '../types'
 import type { Ctx } from './draw'
 import { WIZARD_LOOKS, type Dress } from './looks'
@@ -53,6 +53,7 @@ function limbs(d: Dress, density: number) {
         foreArm: limb(17, 18, density, (ctx) => foreArm(ctx, d)),
         thigh: limb(16, 20, density, (ctx) => thigh(ctx, d)),
         shin: limb(20, 20, density, (ctx) => shin(ctx, d)),
+        boot: boot(4, 11, density, (ctx) => foot(ctx, d), d.leg === 'robe' || d.leg === 'skirt'),
     }
 }
 
@@ -109,26 +110,38 @@ function shin(ctx: Ctx, { leg, cloth, trim }: Dress) {
     if (leg === 'skirt') {
         shape(ctx, '#efe6da', 'M-2.4 -2H2.4L2 9H-2Z')
         for (let y = 0; y < 8; y += 3) line(ctx, cloth, `M-2.1 ${y}H2.1`, 1.5)
-        shape(ctx, W.boot, 'M-2.8 6H2.8Q5 9 9.4 9.4Q8.6 12.2 5 12.2H-2.8Z')
         shape(
             ctx,
             tube(ctx, cloth, 5),
             'M-4.6 -2H4.6L5.8 3.6L3.4 5.2L1 3.8L-1.4 5.4L-3.6 3.8L-5.8 4.6Z',
         )
         line(ctx, trim, 'M-5.2 3.4L-3.6 2.8L-1.4 4.4L1 2.8L3.4 4.2L5.2 2.8', 0.9)
-        line(ctx, trim, 'M-1 8.4H2.4', 1.2)
         return
     }
     if (leg === 'robe') {
-        shape(ctx, W.boot, 'M-2.6 6H3Q5.6 8.6 9 7.6Q10.4 12.2 6 12.3H-2.6Z')
         shape(ctx, tube(ctx, cloth, 5), 'M-4.6 -2H4.6L5.6 8Q0 10.4 -6 8.6Z')
         line(ctx, trim, 'M-5.4 7.2Q0 9 5.2 6.8', 1.6)
         line(ctx, shade(cloth, -0.3), 'M-1.8 0L-2.4 6M1.6 0L2.2 6')
         return
     }
-    const boot = leg === 'greave' ? W.silver : W.leather
-    shape(ctx, tube(ctx, boot, 3), 'M-3.2 -1.6L0 -3L3.2 -1.6L2.6 7.6Q7.4 8 9 11L8 12.3H-3.2Z')
-    line(ctx, shade(boot, 0.4), 'M-1.6 0L-1.4 8', 0.8)
-    line(ctx, trim, leg === 'greave' ? 'M0 -1.6V6.6L4.6 9.6' : 'M-3 1.4H3M-2.8 7H2.8', 1)
+    const leather = leg === 'greave' ? W.silver : W.leather
+    shape(ctx, tube(ctx, leather, 3), 'M-3.2 -1.6L0 -3L3.2 -1.6L2.6 9.6H-2.8Z')
+    line(ctx, shade(leather, 0.4), 'M-1.6 0L-1.4 7', 0.8)
+    line(ctx, trim, leg === 'greave' ? 'M0 -1.6V6.6' : 'M-3 1.4H3M-2.8 6.4H2.8', 1)
+}
+
+function foot(ctx: Ctx, { leg, trim }: Dress) {
+    if (leg === 'skirt') {
+        shape(ctx, W.boot, 'M-2.8 6H2.8Q5 9 9.4 9.4Q8.6 12.2 5 12.2H-2.8Z')
+        line(ctx, trim, 'M-1 8.4H2.4', 1.2)
+        return
+    }
+    if (leg === 'robe') {
+        shape(ctx, W.boot, 'M-2.6 6H3Q5.6 8.6 9 7.6Q10.4 12.2 6 12.3H-2.6Z')
+        return
+    }
+    const leather = leg === 'greave' ? W.silver : W.leather
+    shape(ctx, tube(ctx, leather, 3), 'M-2.9 7.6H2.6Q7.4 8 9 11L8 12.3H-3.2Z')
+    if (leg === 'greave') line(ctx, trim, 'M1.4 8L4.6 9.6', 1)
     line(ctx, W.ink, 'M-3 11.4H8', 0.7)
 }

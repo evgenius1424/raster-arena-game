@@ -1,6 +1,6 @@
 import { hashString } from '../../core/random'
 import { hueColor, shade } from '../canvas'
-import { dim, drawLook, inkPen, limb, tube } from '../looks'
+import { boot, dim, drawLook, inkPen, limb, tube } from '../looks'
 import type { CharacterArt, CharacterSizes } from '../types'
 import { FORTISSIMO_LOOKS, type Dress } from './looks'
 import { F } from './palette'
@@ -54,6 +54,7 @@ function limbs(d: Dress, density: number) {
         foreArm: limb(16, 18, density, (ctx) => foreArm(ctx, d)),
         thigh: limb(14, 19, density, (ctx) => thigh(ctx, d)),
         shin: limb(18, 20, density, (ctx) => shin(ctx, d)),
+        boot: boot(4, 10, density, (ctx) => paintShoe(ctx, d), !!d.gown),
     }
 }
 
@@ -90,15 +91,18 @@ function thigh(ctx: Ctx, { cloth, gown, stripe }: Dress) {
     else line(ctx, stripe, 'M-1.4 0 L-1.2 11.6', 0.9)
 }
 
-function shin(ctx: Ctx, { cloth, gown, stripe, shoe }: Dress) {
+function shin(ctx: Ctx, { cloth, gown, stripe }: Dress) {
     if (!gown) {
         shape(ctx, tube(ctx, cloth, 2.9), 'M-2.8 -2 L2.8 -2 L3 9.4 L-3 9.4Z')
         line(ctx, stripe, 'M-1.2 -1.4 L-1.4 8.6', 0.9)
     }
-    shape(ctx, shoe, 'M-3 8.6 L2.4 8.6 Q8.2 8.8 8.4 12.3 L-3.2 12.3Z')
-    line(ctx, shade(shoe, 0.55), 'M3 9.8 Q5.8 10 6.8 11', 0.8)
     if (!gown) return
     shape(ctx, tube(ctx, cloth, 5), 'M-4.6 -2 L4.6 -2 L5.8 7 Q0 9.4 -5.8 7Z')
     line(ctx, shade(cloth, -0.32), 'M-2.4 -1 L-3 6.6 M1.6 -1 L2.2 7')
     line(ctx, F.brass, 'M-5.4 5.8 Q0 8 5.4 5.8', 1.2)
+}
+
+function paintShoe(ctx: Ctx, { shoe }: Dress) {
+    shape(ctx, shoe, 'M-3 7.8 L2.4 7.8 Q8.2 8.4 8.4 12.3 L-3.2 12.3Z')
+    line(ctx, shade(shoe, 0.55), 'M3 9.8 Q5.8 10 6.8 11', 0.8)
 }

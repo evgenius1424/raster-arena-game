@@ -1,7 +1,7 @@
 import { hashString } from '../../core/random'
 import { createArt, hGradient, rgba, shade, vGradient } from '../canvas'
 import type { Art, CharacterArt, CharacterSizes } from '../types'
-import { drawLook } from '../looks'
+import { boot, drawLook } from '../looks'
 import { FOUNDRY_LOOKS } from './looks'
 import { C } from './palette'
 
@@ -16,7 +16,7 @@ export const FOUNDRY_SIZES: CharacterSizes = {
     hipSpread: 1.6,
     shoulderSpread: 2.2,
     stride: 9,
-    stepLift: 6,
+    stepLift: 6.5,
 }
 
 const SKINS: Record<string, string> = {
@@ -48,7 +48,10 @@ export function foundryCharacter(
     const variant = FOUNDRY_LOOKS[look]
     const parts = { gear, head, torso, upperArm, foreArm, thigh, shin }
     const color = skin.startsWith('#') ? skin : '#8899aa'
-    const standard = {} as Record<keyof typeof parts, Art>
+    const standard = { boot: boot(4, 8, density, paintBoot) } as Record<
+        keyof typeof parts | 'boot',
+        Art
+    >
     for (const [name, draw] of Object.entries(parts))
         standard[name as keyof typeof parts] = draw(color, density)
     const out = variant ? drawLook(variant, standard, color, C.ink, density) : standard
@@ -256,7 +259,7 @@ function thigh(_skin: string, d: number): Art {
 }
 
 function shin(_skin: string, d: number): Art {
-    const { canvas, ctx } = createArt(14, 17, d)
+    const { canvas, ctx } = createArt(10, 13, d)
     ctx.translate(5, 2)
     outlined(
         ctx,
@@ -289,6 +292,10 @@ function shin(_skin: string, d: number): Art {
         },
         metal(ctx, 1, 7),
     )
+    return { canvas, density: d, pivot: { x: 5, y: 2 } }
+}
+
+function paintBoot(ctx: Ctx) {
     outlined(
         ctx,
         () => {
@@ -306,7 +313,6 @@ function shin(_skin: string, d: number): Art {
             [1, '#07080c'],
         ]),
     )
-    return { canvas, density: d, pivot: { x: 5, y: 2 } }
 }
 
 function metal(ctx: Ctx, y0: number, y1: number) {

@@ -1,6 +1,6 @@
 import { hashString } from '../../core/random'
 import { hueColor, shade } from '../canvas'
-import { dim, drawLook, inkPen, limb, tube } from '../looks'
+import { boot, dim, drawLook, inkPen, limb, tube } from '../looks'
 import type { CharacterArt, CharacterSizes } from '../types'
 import type { Ctx } from './draw'
 import { BUZZER_LOOKS, type Kit } from './looks'
@@ -53,6 +53,7 @@ function limbs(kit: Kit, density: number) {
         foreArm: limb(16, 18, density, (ctx) => foreArm(ctx, kit)),
         thigh: limb(16, 19, density, (ctx) => thigh(ctx, kit)),
         shin: limb(18, 20, density, (ctx) => shin(ctx, kit)),
+        boot: boot(5, 10, density, (ctx) => sneaker(ctx, kit)),
     }
 }
 
@@ -87,7 +88,7 @@ function thigh(ctx: Ctx, { tone, cloth, trim, trousers }: Kit) {
     line(ctx, trim, 'M-4.4 7.6 Q0 9 4.4 7.6', 0.9)
 }
 
-function shin(ctx: Ctx, { tone, cloth, trim, trousers, shoe, accent }: Kit) {
+function shin(ctx: Ctx, { tone, cloth, trim, trousers, accent }: Kit) {
     if (trousers) {
         shape(ctx, tube(ctx, cloth, 2.9), 'M-2.8 -2 L2.8 -2 L3.1 9.4 L-3.1 9.4Z')
         line(ctx, trim, 'M-1.2 -1.4 L-1.4 8.6', 0.9)
@@ -96,6 +97,9 @@ function shin(ctx: Ctx, { tone, cloth, trim, trousers, shoe, accent }: Kit) {
         shape(ctx, B.cream, 'M-2.5 3.4 H2.5 L2.4 8.6 H-2.4Z', 0.8)
         line(ctx, accent, 'M-2.2 4.7 H2.2', 1)
     }
+}
+
+function sneaker(ctx: Ctx, { trousers, shoe, accent }: Kit) {
     shape(ctx, shoe, 'M-3.2 6.8 Q0 8.2 2.4 6.8 Q3.6 8.6 6.4 9 Q8.8 9.6 8.6 12.3 L-3.4 12.3Z')
     line(ctx, trousers ? '#6d7690' : '#ffffff', 'M-3 11.6 H8.2', 1.3)
     line(ctx, accent, 'M-2.2 10.2 Q1.4 11 4.2 9.2', 1.2)

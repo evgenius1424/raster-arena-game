@@ -1,6 +1,6 @@
 import { hashString } from '../../core/random'
 import { hueColor, shade } from '../canvas'
-import { dim, drawLook, inkPen, limb, tube } from '../looks'
+import { boot, dim, drawLook, inkPen, limb, tube } from '../looks'
 import type { CharacterArt, CharacterSizes } from '../types'
 import { FOLKLORE_LOOKS, type Dress } from './looks'
 import { P } from './palette'
@@ -54,6 +54,7 @@ function limbs(d: Dress, density: number) {
         foreArm: limb(16, 18, density, (ctx) => foreArm(ctx, d)),
         thigh: limb(14, 19, density, (ctx) => thigh(ctx, d)),
         shin: limb(18, 20, density, (ctx) => shin(ctx, d)),
+        boot: boot(5, 10, density, (ctx) => foot(ctx, d), d.leg === 'skirt'),
     }
 }
 
@@ -106,12 +107,7 @@ function thigh(ctx: Ctx, { leg, cloth }: Dress) {
 
 function shin(ctx: Ctx, { leg, cloth, trim }: Dress) {
     if (leg === 'fur') {
-        shape(
-            ctx,
-            tube(ctx, P.fur, 3.6),
-            'M-3.5 -2 L3.5 -2 L3.6 7 Q8.6 7.6 8.4 12.2 L-4 12.2 L-3.6 7Z',
-        )
-        line(ctx, P.cream, 'M5 12 l.6 -1.6 M7.2 12 l.2 -1.4', 1)
+        shape(ctx, tube(ctx, P.fur, 3.6), 'M-3.5 -2 L3.5 -2 L3.6 9 Q0 10.4 -3.6 9Z')
         return
     }
     if (leg === 'lapti') {
@@ -122,6 +118,22 @@ function shin(ctx: Ctx, { leg, cloth, trim }: Dress) {
             'M-2.6 0 L2.6 3 M2.6 0 L-2.6 3 M-2.6 3 L2.6 6 M2.6 3 L-2.6 6 M-2.6 6 L2.6 9 M2.6 6 L-2.6 9',
             0.8,
         )
+        return
+    }
+    shape(ctx, tube(ctx, trim, 3), 'M-3 -1 L3 -1 L2.7 9.6 L-2.8 9.6Z')
+    line(ctx, P.gold, 'M-2.4 0.4 H2.4', 1.4)
+    if (leg !== 'skirt') return
+    shape(ctx, tube(ctx, cloth, 5), 'M-4.5 -2 L4.5 -2 L5.6 5.6 Q0 7.6 -5.6 5.6Z')
+    line(ctx, P.gold, 'M-5 4.4 Q0 6.2 5 4.4', 1.2)
+}
+
+function foot(ctx: Ctx, { leg, trim }: Dress) {
+    if (leg === 'fur') {
+        shape(ctx, tube(ctx, P.fur, 3.6), 'M-3.6 8 Q0 6 3.6 7.2 Q8.6 7.6 8.4 12.2 L-4 12.2Z')
+        line(ctx, P.cream, 'M5 12 l.6 -1.6 M7.2 12 l.2 -1.4', 1)
+        return
+    }
+    if (leg === 'lapti') {
         shape(ctx, P.bast, 'M-3.4 8 L2.6 8 Q8 8.6 8 12.3 L-3.4 12.3Z')
         line(
             ctx,
@@ -131,10 +143,6 @@ function shin(ctx: Ctx, { leg, cloth, trim }: Dress) {
         )
         return
     }
-    shape(ctx, tube(ctx, trim, 3), 'M-3 -1 L3 -1 L2.7 7.6 Q7.4 7.8 8.6 10.4 L8 12.3 L-3.2 12.3Z')
-    line(ctx, P.gold, 'M-2.4 0.4 H2.4', 1.4)
+    shape(ctx, tube(ctx, trim, 3), 'M-3 7.6 L2.7 7.6 Q7.4 7.8 8.6 10.4 L8 12.3 L-3.2 12.3Z')
     line(ctx, P.ink, 'M-3 11.4 H7.6', 0.8)
-    if (leg !== 'skirt') return
-    shape(ctx, tube(ctx, cloth, 5), 'M-4.5 -2 L4.5 -2 L5.6 5.6 Q0 7.6 -5.6 5.6Z')
-    line(ctx, P.gold, 'M-5 4.4 Q0 6.2 5 4.4', 1.2)
 }

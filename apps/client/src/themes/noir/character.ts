@@ -1,6 +1,6 @@
 import { hashString } from '../../core/random'
 import { createArt, hGradient, hueColor, rgba, shade } from '../canvas'
-import { drawLook } from '../looks'
+import { boot, drawLook } from '../looks'
 import type { Art, CharacterArt, CharacterSizes } from '../types'
 
 import { NOIR_LOOKS } from './looks'
@@ -116,9 +116,13 @@ export function noirCharacter(
             line(c, rim, 'M-2.6 5 L-2 11')
         }),
         shin: part(13, 17, 5, 4, (c) => {
-            shape(c, ink, 'M-2 -2 L2 -2 L2 8 L6 10 L6 12 L-2.5 12Z')
-            line(c, '#87919e', 'M-2 1 L-2 10 M2 8 L5 10')
+            shape(c, ink, 'M-2 -2 L2 -2 L2 9.6 L-2 9.6Z')
+            line(c, '#87919e', 'M-2 1 L-2 8')
             line(c, wool, 'M-2 1 L2 1')
+        }),
+        boot: boot(4, 8, density, (c) => {
+            shape(c, ink, 'M-2.4 7.6 L2 7.6 L6 10 L6 12 L-2.5 12Z')
+            line(c, '#87919e', 'M-2.2 8.4 L-2.2 10.6 M2 8 L5 10')
         }),
     }
     const out = variant ? drawLook(variant, standard, skin, ink, density) : standard

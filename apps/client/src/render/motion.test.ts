@@ -4,6 +4,7 @@ import {
     noteHit,
     hitDirection,
     flinch,
+    bootAngle,
     createMotion,
     updateMotion,
     updateWeapon,
@@ -232,4 +233,42 @@ test('hair and capes stream behind a runner, settle at rest and reset on a telep
         run(0, 1)
         assert.ok(Math.abs(m.trailSway) < 0.01 && Math.abs(m.tipSway) < 0.01)
     }
+})
+
+test('boots stay flat on the floor and roll only as far as the lifted toe allows', () => {
+    for (const shin of [-1.4, -0.4, 0.4, 1.4]) {
+        for (let lift = 0; lift <= 10; lift += 0.25) {
+            const angle = bootAngle(shin, lift)
+            assert.ok(Math.abs(Math.sin(angle)) * 6.7 <= lift)
+            if (lift === 0) assert.ok(angle === 0)
+            else assert.equal(Math.sign(angle), Math.sign(shin))
+        }
+    }
+})
+
+test('a jump keeps the takeoff stride, then tucks and settles both boots at rest', () => {
+    const m = createMotion()
+    const step = (x: number, vx: number, vy: number) =>
+        updateMotion(
+            m,
+            { velocityX: vx, velocityY: vy },
+            { x, y: 0 },
+            FOUNDRY_SIZES,
+            1,
+            vy === 0,
+            Infinity,
+            1,
+            100,
+        )
+    for (let x = 0; x <= 24; x += 3) step(x, 3, 0)
+    const front = m.front.x,
+        back = m.back.x
+    step(27, 3, -6)
+    assert.equal(m.front.x, front)
+    assert.equal(m.back.x, back)
+    for (let i = 0; i < 6; i++) step(30 + 3 * i, 3, -4)
+    assert.ok(m.front.y > m.back.y && m.front.x > m.back.x)
+    step(48, 3, 5)
+    step(51, 0, 0)
+    assert.ok(m.landing && m.front.y === 0 && m.back.y === 0)
 })
