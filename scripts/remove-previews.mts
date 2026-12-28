@@ -40,7 +40,7 @@ async function list(filter: Record<string, string>) {
 }
 
 function isPreview({ target, readySubstate }: Deployment) {
-    return target === null && !readySubstate
+    return target === null && (!readySubstate || readySubstate === 'STAGED')
 }
 
 async function remove({ uid, url }: Deployment) {
