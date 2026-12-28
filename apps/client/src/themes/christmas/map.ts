@@ -345,7 +345,7 @@ function paintSnow(ctx: Ctx, map: MapGrid, rng: Rng) {
             const deep = open[col] === row || row === map.rows - 1
             const drape = scallops(col * w, y, w, deep ? DEEP_SNOW : FROST, rng)
             ctx.save()
-            ctx.translate(0, 1.4)
+            ctx.translate(0, 1)
             fill(ctx, X.snowDeep, drape)
             ctx.restore()
             fill(ctx, '#dcecf9', drape)
