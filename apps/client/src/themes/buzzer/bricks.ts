@@ -1,16 +1,15 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, hGradient, rect, rgba, shade, vGradient } from '../canvas'
+import { disc, fill, rect, rgba, shade, vGradient } from '../canvas'
 import { forEachSolid, surfaces } from '../grid'
 import type { MapGrid } from '../types'
 import { line, type Ctx } from './draw'
 import { NICHES } from './niches'
 
-const RED = ['#a8443f', '#b34d42', '#9d3d41', '#ba5744', '#943a3d', '#ab484a']
-const BLUE = ['#4369a5', '#4c75b1', '#3b609a', '#547fbc', '#395b91', '#476ea8']
-const MORTAR = '#10162a'
+const RED = ['#c6674a', '#c86048', '#bd5847', '#cc6c4a', '#b95a47', '#c6604b']
+const BLUE = ['#527bb7', '#5884bd', '#517bb1', '#638ac0', '#5077ad', '#557fbb']
+const MORTAR = '#29314a'
 const EDGE = '#050811'
 const CAP = '#efd5a0'
-const NIGHT = '#0a1020'
 const RIM = 1.5
 const NICHE_CHANCE = 0.6
 
@@ -36,33 +35,19 @@ export function paintBricks(ctx: Ctx, map: MapGrid, rng: Rng) {
                     rng,
                 )
         }
+    for (const { from, to, row } of surfaces(map).ceilings) {
+        const y = (row + 1) * h
+        const bounce = Math.max(0, (row + 1) / map.rows - 0.45)
+        if (!bounce) continue
+        ctx.fillStyle = vGradient(ctx, y - 6, y, [
+            [0, '#ffc98500'],
+            [1, rgba('#ffc985', bounce * 0.55)],
+        ])
+        ctx.fillRect(from * w, y - 6, (to - from + 1) * w, 6)
+    }
     paintNiches(ctx, map, rng)
     paintBrackets(ctx, map)
     paintCaps(ctx, map, rng)
-}
-
-export function fadeBorder(ctx: Ctx, map: MapGrid) {
-    const w = map.cols * map.tileW
-    const h = map.rows * map.tileH
-    const veil: [number, string][] = [
-        [0, NIGHT],
-        [0.3, rgba(NIGHT, 0.86)],
-        [1, rgba(NIGHT, 0.3)],
-    ]
-    for (const flip of [0, 1]) {
-        ctx.save()
-        ctx.translate(flip * w, 0)
-        ctx.scale(flip ? -1 : 1, 1)
-        ctx.fillStyle = hGradient(ctx, 0, map.tileW, veil)
-        ctx.fillRect(0, 0, map.tileW, h)
-        ctx.restore()
-        ctx.save()
-        ctx.translate(0, flip * h)
-        ctx.scale(1, flip ? -1 : 1)
-        ctx.fillStyle = vGradient(ctx, 0, map.tileH, veil)
-        ctx.fillRect(0, 0, w, map.tileH)
-        ctx.restore()
-    }
 }
 
 function patches(rng: Rng) {
@@ -85,7 +70,7 @@ function paintCourse(
     for (let x = from; x < end;) {
         const width = end - x < 25 ? end - x : 14 + Math.floor(rng() * 7)
         const tones = isBlue(x, y) ? BLUE : RED
-        const tone = shade(tones[Math.floor(rng() * tones.length)]!, rng() * 0.12 - 0.07)
+        const tone = shade(tones[Math.floor(rng() * tones.length)]!, rng() * 0.08 - 0.005)
         ctx.save()
         ctx.translate(x, y)
         paintBrick(ctx, width, h, tone, rng)
@@ -96,11 +81,11 @@ function paintCourse(
 
 function paintBrick(ctx: Ctx, w: number, h: number, tone: string, rng: Rng) {
     const cut = 0.7 + rng() * 0.9
-    fill(ctx, shade(tone, -0.5), `M.4 1.200H${w - 0.4}V${h - 0.2}H.4Z`)
+    fill(ctx, shade(tone, -0.32), `M.4 1.200H${w - 0.4}V${h - 0.2}H.4Z`)
     ctx.fillStyle = vGradient(ctx, 0, h, [
         [0, shade(tone, 0.2)],
         [0.3, tone],
-        [1, shade(tone, -0.2)],
+        [1, shade(tone, -0.13)],
     ])
     ctx.fill(
         new Path2D(
@@ -117,13 +102,10 @@ function paintBrick(ctx: Ctx, w: number, h: number, tone: string, rng: Rng) {
             0.3 + rng() * 1.3,
             0.3 + rng() * 0.5,
         )
-    if (rng() < 0.13)
-        line(
-            ctx,
-            '#0c102088',
-            `M${w * (0.3 + rng() * 0.4)} .7l-1.400 1.900 1.200 1 -1.500 2.200`,
-            0.5,
-        )
+    if (rng() < 0.13) {
+        const at = w * (0.3 + rng() * 0.4)
+        line(ctx, '#fff3d56b', `M${at} 1.3l3 -.1m-2.2 1.1l1.6 -.2`, 0.5)
+    }
     if (rng() < 0.09)
         fill(ctx, MORTAR, `M${w - 0.4} ${h - 0.8}h-3.200q.6 -1.600 1.700 -1.500q.3 -1 1.500 -1Z`)
 }

@@ -5,7 +5,7 @@ import { addProps, furnishBays, lampPool } from '../props'
 import { sceneryLayer } from '../scenery'
 import type { LiveMap, MapGrid, Point } from '../types'
 import { paintBowl, paintRafters } from './arena'
-import { fadeBorder, paintBricks, paintTeams } from './bricks'
+import { paintBricks, paintTeams } from './bricks'
 import type { Ctx } from './draw'
 import { FURNITURE, HANGING, cageLamp } from './furniture'
 import { paintLedges } from './ledges'
@@ -14,6 +14,8 @@ const RAFTERS = 0.3
 const BOWL = 0.5
 const LAMP_CHANCE = 0.42
 const LAMP_REACH = 46
+const LAMP_DROP = 11
+const REFLECTION = 27
 
 export function bakeBuzzerMap(map: MapGrid, seed: number, density: number, live?: LiveMap) {
     const w = map.cols * map.tileW,
@@ -29,7 +31,13 @@ export function bakeBuzzerMap(map: MapGrid, seed: number, density: number, live?
     furnishBays(ctx, map, createRandom(seed ^ 0xba4), FURNITURE)
     paintContacts(ctx, map)
     paintBricks(ctx, map, createRandom(seed ^ 0xba5))
-    fadeBorder(ctx, map)
+    for (const { x, y } of lamps) {
+        ctx.fillStyle = radial(ctx, x, y, REFLECTION, [
+            [0, '#ffce87ac'],
+            [1, '#ffad5100'],
+        ])
+        ctx.fillRect(x - REFLECTION, y - REFLECTION, REFLECTION * 2, REFLECTION - LAMP_DROP)
+    }
     paintTeams(ctx, map)
     paintLedges(ctx, map, createRandom(seed ^ 0xba6))
     grain(ctx, 0, 0, w, h, 0.08, density, !!live?.scenery)
@@ -50,7 +58,7 @@ function paintLamps(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?: Li
         const col = Math.floor(x / map.tileW)
         if (row === 0 || to <= from || rng() > LAMP_CHANCE || map.solid(col, row + 2)) continue
         const top = (row + 1) * map.tileH
-        const y = top + 11
+        const y = top + LAMP_DROP
         lampPool(ctx, map, density, live, { x, y }, LAMP_REACH, true, (c) => {
             c.fillStyle = radial(c, x, y, LAMP_REACH, [
                 [0, '#ffe2a878'],
