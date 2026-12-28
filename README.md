@@ -26,6 +26,7 @@ No install, no account, no download screen. The page opens on a live match, and 
 | `Q` `E`, wheel, `1`–`9` | Switch weapon       |
 | `Tab`                   | Scores              |
 | `N`                     | Names above players |
+| `H`                     | Score bar and timer |
 | `Esc`                   | Menu                |
 
 ## Run it yourself
