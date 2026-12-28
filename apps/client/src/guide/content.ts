@@ -20,6 +20,7 @@ export const CONTROLS = [
     ['Q, E, mouse wheel or 1 to 9', 'Switch weapon'],
     ['Tab', 'Scores'],
     ['N', 'Names above players'],
+    ['H', 'Score bar and timer'],
     ['Esc', 'Menu'],
     ['Ctrl+K or ⌘K', 'Command menu'],
 ] as const

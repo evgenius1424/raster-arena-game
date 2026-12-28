@@ -6,7 +6,7 @@ import { Match } from '../game/match'
 import { peekNameTags } from '../render/nameTags'
 import { getTheme } from '../themes'
 import { activeTheme as theme, onThemeChange } from '../themes/active'
-import { TEAM_COLORS, mountMatchHud } from './matchHud'
+import { TEAM_COLORS, TEAM_NAMES, mountMatchHud } from './matchHud'
 import { modeOf } from './menu/catalog'
 import { Shell } from './menu/Shell'
 import { stepTheme } from './menu/rows'
@@ -38,6 +38,7 @@ type KillEvent = {
 const THEME_KEY = 't'
 const MENU_KEY = 'k'
 const NAMES_KEY = 'n'
+const SCORE_BAR_KEY = 'h'
 const TAP_MS = 250
 const FEED_LIMIT = 5
 const FEED_TTL_MS = 4500
@@ -105,6 +106,8 @@ export function mountOverlay() {
             if (!actions().isDemo()) toast(getTheme(actions().wantedTheme()).name)
         } else if (isKey(e, NAMES_KEY) && !e.repeat && !e.metaKey && !e.ctrlKey) {
             if (!actions().isDemo()) holdNames()
+        } else if (isKey(e, SCORE_BAR_KEY) && !e.repeat && !e.metaKey && !e.ctrlKey) {
+            if (!actions().isDemo()) toggleScoreBar()
         } else if (e.key === 'Tab') {
             e.preventDefault()
             if (!actions().isDemo()) showBoard(true)
@@ -141,6 +144,12 @@ function stopPeeking() {
     peekNameTags(false)
 }
 
+function toggleScoreBar() {
+    const shown = Settings.setShowScoreBar(!Settings.showScoreBar)
+    toast(shown ? 'Score bar shown' : 'Score bar hidden · H to show')
+    refreshMenu()
+}
+
 function pushFeed(event: KillEvent) {
     if (!ui.feed) return
     const row = el('div', `ra-kill${event.localInvolved ? ' ra-kill-local' : ''}`)
@@ -166,6 +175,8 @@ function pushFeed(event: KillEvent) {
 function matchLine() {
     const m = Match.state
     const parts = [modeOf(m.mode).name, m.phase]
+    if (m.teams)
+        parts.push(`${TEAM_NAMES[1]} ${m.teamScores[0]}, ${TEAM_NAMES[2]} ${m.teamScores[1]}`)
     if (m.leftMs !== null) parts.push(clock(m.leftMs))
     if (m.fragLimit > 0) parts.push(`to ${m.fragLimit}`)
     return parts.join(' · ')

@@ -31,7 +31,7 @@ export const CONTINUOUS_WEAPONS = new Set<number>([
 ])
 
 export const WEAPON_PROFILE: Record<number, WeaponProfile> = {
-    [WeaponId.GAUNTLET]: { ideal: 10, near: 0, far: 34, accuracy: 0.9 },
+    [WeaponId.GAUNTLET]: { ideal: 28, near: 0, far: 34, accuracy: 0.9 },
     [WeaponId.MACHINE]: { ideal: 160, near: 0, far: 600, accuracy: 0.55 },
     [WeaponId.SHOTGUN]: { ideal: 50, near: 0, far: 220, accuracy: 0.75 },
     [WeaponId.GRENADE]: { ideal: 130, near: 70, far: 260, accuracy: 0.3 },

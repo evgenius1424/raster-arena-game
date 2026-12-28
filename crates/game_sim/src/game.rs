@@ -3,9 +3,9 @@ use rand::RngExt;
 use crate::constants::{
     ARMOR_ABSORPTION, BOOST_DURATION, BOOST_MULTIPLIER, DAMAGE, FIRE_RATE, GAUNTLET_PLAYER_RADIUS,
     GAUNTLET_RANGE, GRENADE_HIT_GRACE, HITSCAN_AABB_PADDING, MACHINE_RANGE, PICKUP_AMMO,
-    PICKUP_RADIUS, PROJECTILE_AABB_RADIUS_SCALE, RESPAWN_TIME, SELF_DAMAGE_REDUCTION,
-    SELF_HIT_GRACE, SHOTGUN_BONUS_BASE, SHOTGUN_BONUS_MAX, SHOTGUN_PELLETS, SHOTGUN_RANGE,
-    SHOTGUN_SPREAD, TILE_H, TILE_W, WEAPON_KNOCKBACK,
+    PICKUP_RADIUS, PROJECTILE_AABB_RADIUS_SCALE, SELF_DAMAGE_REDUCTION, SELF_HIT_GRACE,
+    SHOTGUN_BONUS_BASE, SHOTGUN_BONUS_MAX, SHOTGUN_PELLETS, SHOTGUN_RANGE, SHOTGUN_SPREAD, TILE_H,
+    TILE_W, WEAPON_KNOCKBACK,
 };
 use crate::dice::Dice;
 use crate::events::SimEvent;
@@ -473,8 +473,7 @@ fn apply_damage(
     player.health -= rounded;
     let killed = player.health <= 0;
     if killed {
-        player.dead = true;
-        player.respawn_timer = RESPAWN_TIME;
+        player.die();
     }
     if rounded > 0 {
         events.push(SimEvent::Damage {

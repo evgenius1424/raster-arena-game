@@ -57,6 +57,9 @@ export const BotManager = {
 
     notifyDamage(victim: Player, attacker: Player | null) {
         if (!attacker || attacker === victim) return
-        state.bots.find((bot) => bot.player === victim)?.onDamaged(attacker)
+        for (const bot of state.bots) {
+            if (bot.player === victim) bot.onDamaged(attacker)
+            else if (bot.player === attacker) bot.onHit()
+        }
     },
 }

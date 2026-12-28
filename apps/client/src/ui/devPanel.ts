@@ -32,6 +32,7 @@ const REFRESH_MS = 400
 const OPEN_CODES = new Set(['Backquote', 'IntlBackslash'])
 const OPEN_KEYS = new Set(['`', '~', '^', '°', '§', '±'])
 const SELECTED_KEY = 'dev.row'
+const MAX_INLINE_OPTIONS = 4
 
 const panel = {
     root: null as HTMLElement | null,
@@ -164,6 +165,7 @@ function syncer(control: Control, node: HTMLElement, value: HTMLElement) {
     if (control.kind === 'choice') {
         const chips = control.options.map((option) => text('span', option, 'ra-dev-chip'))
         value.append(...chips)
+        node.classList.toggle('ra-dev-stacked', chips.length > MAX_INLINE_OPTIONS)
         return () => {
             const current = control.get()
             for (const chip of chips)
@@ -269,6 +271,9 @@ const DEV_STYLE = `
 .ra-dev h4 { margin: 0 8px 4px; font: 600 10px var(--d-mono); letter-spacing: 2px; text-transform: uppercase; color: var(--d-dim); }
 .ra-dev-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; padding: 5px 8px; border-radius: 7px; border: 1px solid transparent; transition: background .1s, border-color .1s; }
 .ra-dev-row.ra-dev-sel { background: var(--d-sel); border-color: var(--d-line-hi); }
+.ra-dev-stacked { flex-direction: column; align-items: stretch; gap: 6px; }
+.ra-dev-stacked .ra-dev-value { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ra-dev-stacked .ra-dev-chip { text-align: center; }
 .ra-dev-label { display: flex; flex-direction: column; gap: 1px; }
 .ra-dev-label small { font-size: 11px; font-weight: 400; color: var(--d-dim); }
 .ra-dev-value { display: flex; align-items: center; gap: 6px; flex: none; }

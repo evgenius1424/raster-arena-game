@@ -6,9 +6,7 @@ use rand::Rng;
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
-use crate::constants::{
-    LAVA_DAMAGE, LAVA_DAMAGE_TICKS, MAX_AMMO, MEGA_HEALTH, RESPAWN_TIME, SPAWN_PROTECTION,
-};
+use crate::constants::{LAVA_DAMAGE, LAVA_DAMAGE_TICKS, MAX_AMMO, MEGA_HEALTH, SPAWN_PROTECTION};
 use crate::dice::Dice;
 use crate::events::SimEvent;
 use crate::game::{
@@ -680,8 +678,7 @@ fn wear_down(state: &mut PlayerState, damage: i32, events: &mut EventVec) {
     state.health -= amount;
     let killed = state.health <= 0;
     if killed {
-        state.dead = true;
-        state.respawn_timer = RESPAWN_TIME;
+        state.die();
     }
     events.push(SimEvent::Damage {
         attacker_id: state.id,
@@ -841,6 +838,29 @@ mod tests {
         assert!(sim.leave(PlayerId(10)));
         assert!(!sim.leave(PlayerId(10)));
         assert!(sim.is_empty());
+    }
+
+    #[test]
+    fn the_dead_wait_longer_in_team_matches() {
+        for (mode, wait) in [("ffa", 100), ("duel", 100), ("team", 150)] {
+            let mut sim = sim(2);
+            sim.join(PlayerId(1), "a").ok().unwrap();
+            sim.match_command(
+                PlayerId(1),
+                &MatchCmd::Recipe {
+                    mode: mode.to_string(),
+                    time_limit_s: 0,
+                    frag_limit: 0,
+                },
+            );
+            sim.advance();
+            sim.state.players[0].die();
+            let ticks = (1..=500).find(|_| {
+                sim.advance();
+                !sim.state.players[0].dead
+            });
+            assert_eq!(ticks, Some(wait), "{mode}");
+        }
     }
 
     #[test]

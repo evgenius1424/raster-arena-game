@@ -50,7 +50,7 @@ Paths starting with `src/` are inside `apps/client/`.
 | **Frag**          | The score unit. A suicide or team kill costs one             | `crates/match_rules/src/lib.rs`                                    | point              |
 | **Run**           | Frags in one life. It ends when the player dies              | `src/game/moments.ts`                                              | streak, spree      |
 | **Moment**        | A frag worth naming, such as a double frag. Most are not     | `src/game/moments.ts`                                              | medal, achievement |
-| **Rival**         | Whoever just fragged you. Red name tag for a moment          | `src/render/nameTags.ts`                                           | killer, nemesis    |
+| **Rival**         | Whoever just fragged you. Red or ringed tag for a moment     | `src/render/nameTags.ts`                                           | killer, nemesis    |
 | **Personal best** | Best aim and run per mode. Mentioned only when beaten        | `src/core/personalBest.ts`                                         | record             |
 
 ## Weapons
@@ -122,6 +122,8 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | **Perch**     | A place with a long view and little open behind it, where a bot crouches and aims                    | `src/bot/perches.ts`                              | camp spot         |
 | **Hold**      | Going to a perch and waiting there, until time runs out, it hurts or an enemy is close               | `src/bot/bot.ts`                                  | camping           |
 | **Throw**     | A crouched bot's grenade: off a wall, or far, at where an enemy was last seen                        | `src/bot/throws.ts`                               | lob               |
+| **Hunt**      | What a bot does after some seconds without a hit: it goes straight for its enemy and stops waiting   | `chooseMode` in `src/bot/brain.ts`                | search            |
+| **Memory**    | Where a bot got hurt and where it did well. It fades, but outlives deaths and rounds                 | `src/bot/memory.ts`                               | danger map        |
 | **Nav graph** | Where a player can stand and how to get between those places                                         | `src/bot/nav/graph.ts`                            | waypoints         |
 | **Script**    | The key presses that carry a player along one edge                                                   | `src/bot/nav/climb.ts`                            | macro             |
 | **Bake**      | Computing something slow ahead of time: nav graphs, map textures                                     | `apps/client/botlab/bake.ts`, `src/render/map.ts` |                   |
@@ -146,6 +148,7 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | **Scenery**     | Layers behind a large map that move slower than it does                                                                                                    | `src/render/scenery.ts`, `src/themes/scenery.ts`      | parallax           |
 | **Flyover**     | Art that crosses the sky behind the platforms now and then                                                                                                 | `src/render/flyover.ts`                               |                    |
 | **Scoreboard**  | A hanging screen in the scenery with the match clock and the top two scores                                                                                | `src/render/scoreboard.ts`, `src/game/scoreFace.ts`   | match HUD          |
+| **Score bar**   | The match clock and score at the top of the screen. `H` hides it; Tab still shows the scores                                                               | `src/ui/matchHud.ts`                                  | scoreboard, timer  |
 | **Stands**      | Seats in the scenery whose fans jump and take photos when someone is fragged. In Coral Crown, fish that dart                                               | `src/render/stands.ts`                                | crowd              |
 | **Weather**     | Slow rain, snow, petals, leaves or embers that land on open floors, or bubbles that rise                                                                   | `src/render/weather.ts`                               |                    |
 | **Bake ahead**  | A worker paints the next themes, what the highlighted menu row leads to, and in the demo the next map, before a player asks. It returns plain data and art | `src/render/bakeAhead.ts`, `src/render/bakeWorker.ts` | precache           |

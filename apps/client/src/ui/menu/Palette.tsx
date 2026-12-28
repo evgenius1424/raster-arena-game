@@ -68,6 +68,7 @@ const CONTROLS: [string, string][] = [
     ['R', 'Ready or rematch'],
     ['Tab', 'Scores'],
     ['N', 'Names: tap to switch, hold to peek'],
+    ['H', 'Score bar: show or hide'],
     ['T', 'Next theme'],
     ['F', 'Fullscreen'],
     ['Esc', 'Menu'],
