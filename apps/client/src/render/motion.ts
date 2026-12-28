@@ -207,29 +207,25 @@ export function updateMotion(
         const tuck = Math.min(1, m.elapsed / 6)
         const fall = Math.min(1, Math.max(0, 0.5 + vy / 7))
         const reach = Math.min(1, Math.max(0, vy / 4)) * Math.max(0, 1 - distance / 64)
-        if (s.ankleHeight) {
-            if (snap || m.grounded) {
-                m.launchFront = m.front.x
-                m.launchBack = m.back.x
-            } else if (turn) {
-                m.launchFront *= -1
-                m.launchBack *= -1
-            }
+        if (snap || m.grounded) {
+            m.launchFront = m.front.x
+            m.launchBack = m.back.x
+        } else if (turn) {
+            m.launchFront *= -1
+            m.launchBack *= -1
         }
         m.front.x = 4 + tuck * 2 + reach * 2
         m.back.x = -5 - tuck * 2 + reach * 3
         m.front.y = (1 + tuck * (8 - 4 * fall)) * (1 - reach)
         m.back.y = tuck * (4 - 2 * fall) * (1 - reach)
-        if (s.ankleHeight) {
-            const flight = tuck * (1 - reach) * (1 - stance)
-            m.back.x -= flight * (4 - 2 * fall)
-            m.back.y += flight * (2 + 3 * fall)
-            m.front.x += flight * (1 + 3 * fall)
-            m.front.y += flight * (2 - 4 * fall)
-            const push = tuck * tuck * (3 - 2 * tuck)
-            m.front.x = m.launchFront + (m.front.x - m.launchFront) * push
-            m.back.x = m.launchBack + (m.back.x - m.launchBack) * push
-        }
+        const flight = tuck * (1 - reach) * (1 - stance)
+        m.back.x -= flight * (4 - 2 * fall)
+        m.back.y += flight * (2 + 3 * fall)
+        m.front.x += flight * (1 + 3 * fall)
+        m.front.y += flight * (2 - 4 * fall)
+        const push = tuck * tuck * (3 - 2 * tuck)
+        m.front.x = m.launchFront + (m.front.x - m.launchFront) * push
+        m.back.x = m.launchBack + (m.back.x - m.launchBack) * push
         m.direction = 0
     } else if (moving) {
         const direction = Math.sign(vx)
@@ -249,7 +245,7 @@ export function updateMotion(
         const rest = 3.5 + 3 * stance
         m.front.x = rest + (m.front.x - rest) * relax
         m.back.x = -rest + (m.back.x + rest) * relax
-        if (s.ankleHeight && m.landing) m.front.y = m.back.y = 0
+        if (m.landing) m.front.y = m.back.y = 0
         m.front.y *= relax
         m.back.y *= relax
     }
@@ -381,10 +377,8 @@ function advance(m: Motion, x: number, s: CharacterSizes, facing: number) {
     foot.y = 0
     free.x = m.from + (dir * m.stride - m.from) * k
     free.y = m.height * (1 - k) + s.stepLift * (1 - 0.5 * m.stance) * Math.sin(Math.PI * t)
-    if (s.ankleHeight) {
-        const arc = 4 * t * (1 - t) * (1 - m.stance)
-        free.x += dir * arc * (t - 0.5) * 8
-        free.y += arc * (0.5 - t) * 4
-    }
+    const arc = 4 * t * (1 - t) * (1 - m.stance)
+    free.x += dir * arc * (t - 0.5) * 8
+    free.y += arc * (0.5 - t) * 4
     m.phase = (m.supportFront ? 0 : 0.5) + 0.5 * t
 }

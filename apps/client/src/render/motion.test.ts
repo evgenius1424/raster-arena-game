@@ -246,7 +246,7 @@ test('boots stay flat on the floor and roll only as far as the lifted toe allows
     }
 })
 
-test('Foundry keeps the takeoff stride, then tucks and settles both boots at rest', () => {
+test('a jump keeps the takeoff stride, then tucks and settles both boots at rest', () => {
     const m = createMotion()
     const step = (x: number, vx: number, vy: number) =>
         updateMotion(

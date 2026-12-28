@@ -1,5 +1,5 @@
 import { createArt, hGradient, rgba, shade } from './canvas'
-import type { Art, CharacterArt, Point } from './types'
+import type { Art, Boot, CharacterArt, Point } from './types'
 
 type Ctx = CanvasRenderingContext2D
 type Fill = string | CanvasGradient
@@ -28,23 +28,28 @@ export interface LookPen {
     disc(x: number, y: number, r: number, fill: Fill, width?: number): void
 }
 
+export const ANKLE_HEIGHT = 1.8
+
+const ANKLE = 11 - ANKLE_HEIGHT
+const BOOT_TOP = 4.8
+const BOOT_BOTTOM = 13.4
 const LIMBS = ['upperArm', 'foreArm', 'thigh', 'shin'] as const
 const LOOK_PARTS: LookPart[] = ['gear', 'hair', 'hairTip', 'head', 'torso']
 
 export function drawLook(
     look: LookDraw,
-    limbs: Record<Limb, Art> & { boot?: Art },
+    limbs: Record<Limb, Art> & { boot: Boot },
     skin: string,
     ink: string,
     density: number,
 ): CharacterArt {
-    const parts: Partial<Record<LookPart | Limb | 'boot', Art>> = {}
+    const parts: Partial<CharacterArt> = {}
     for (const name of LOOK_PARTS) {
         const part = look[name]
         if (part) parts[name] = drawPart(part, skin, ink, density)
     }
     for (const name of LIMBS) parts[name] = widen(limbs[name], look.girth)
-    if (limbs.boot) parts.boot = widen(limbs.boot, look.girth)
+    parts.boot = { ...widen(limbs.boot, look.girth), tucked: limbs.boot.tucked }
     return parts as CharacterArt
 }
 
@@ -54,6 +59,20 @@ export function limb(w: number, h: number, density: number, draw: (ctx: Ctx) => 
     ctx.translate(pivot.x, pivot.y)
     draw(ctx)
     return { canvas, pivot, density }
+}
+
+// Drawn in the shin's coordinates, so a foot lines up with the leg above it.
+export function boot(
+    heel: number,
+    toe: number,
+    density: number,
+    draw: (ctx: Ctx) => void,
+    tucked = false,
+): Boot {
+    const { canvas, ctx } = createArt(heel + toe, BOOT_BOTTOM - BOOT_TOP, density)
+    ctx.translate(heel, -BOOT_TOP)
+    draw(ctx)
+    return { canvas, density, pivot: { x: heel, y: ANKLE - BOOT_TOP }, tucked }
 }
 
 export function tube(ctx: Ctx, color: string, half: number) {

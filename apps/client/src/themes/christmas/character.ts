@@ -1,6 +1,6 @@
 import { hashString } from '../../core/random'
 import { createArt, hGradient, hueColor, rgba, shade } from '../canvas'
-import { drawLook } from '../looks'
+import { boot, drawLook } from '../looks'
 import type { Art, CharacterArt, CharacterSizes } from '../types'
 import { CHRISTMAS_LOOKS, SNOWMAN, type LimbColors } from './looks'
 import { X } from './palette'
@@ -67,9 +67,13 @@ function limbs(c: LimbColors, density: number) {
         }),
         shin: limb(16, 18, density, (ctx) => {
             shape(ctx, tube(ctx, c.leg), 'M-2.4 -2 L2.4 -2 L2.4 6 L-2.4 6Z')
-            shape(ctx, c.boot, 'M-2.8 4 L2.8 4 L2.8 7.6 Q7.4 8 7.4 11 L7.4 12.2 L-3 12.2Z')
-            line(ctx, shade(c.boot, 0.4), 'M-1.8 6 L-1.8 10.6')
+            shape(ctx, c.boot, 'M-2.8 4 L2.8 4 L2.8 9.6 L-2.8 9.6Z')
+            line(ctx, shade(c.boot, 0.4), 'M-1.8 6 L-1.8 7.4')
             shape(ctx, c.bootTrim, 'M-3.4 2.6 L3.4 2.6 L3.6 5.2 L-3.6 5.2Z', 0.7)
+        }),
+        boot: boot(4, 9, density, (ctx) => {
+            shape(ctx, c.boot, 'M-2.8 7.6 L2.8 7.6 Q7.4 8 7.4 11 L7.4 12.2 L-3 12.2Z')
+            line(ctx, shade(c.boot, 0.4), 'M-1.8 8.6 L-1.8 10.6')
         }),
     }
 }

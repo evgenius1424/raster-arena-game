@@ -21,6 +21,7 @@ import {
     type Motion,
 } from './motion'
 import { findSurface } from './surface'
+import { ANKLE_HEIGHT } from '../themes/looks'
 import { activeTheme as theme } from '../themes/active'
 import { getView, type RenderPosition } from './camera'
 import { now as clockNow } from './clock'
@@ -356,18 +357,19 @@ export function updateRig(rig: Rig, player: Player, pos: RenderPosition) {
         now - rig.hitAt < 330 ? flinch(rig.damage, rig.hitDirection * facing, now - rig.hitAt) : 0
     const lean = m.lean + response
     const half = sizes.hipSpread / 2
-    const ankle = sizes.ankleHeight ?? 0
+    const reach = sizes.shin - ANKLE_HEIGHT
+    const ankle = floor - SOLE - ANKLE_HEIGHT
     origin.y = m.hipY
     origin.x = m.hipX - half
     target.x = m.back.x
-    target.y = floor - SOLE - ankle - m.back.y
-    placeLimb(rig.backLeg, sizes.thigh, sizes.shin - ankle, 1)
-    if (ankle) plantBoot(rig.backBoot, rig.backLeg.lower, m.back)
+    target.y = ankle - m.back.y
+    placeLimb(rig.backLeg, sizes.thigh, reach, 1)
+    plantBoot(rig.backBoot, rig.backLeg.lower, m.back)
     origin.x = m.hipX + half
     target.x = m.front.x
-    target.y = floor - SOLE - ankle - m.front.y
-    placeLimb(rig.frontLeg, sizes.thigh, sizes.shin - ankle, 1)
-    if (ankle) plantBoot(rig.frontBoot, rig.frontLeg.lower, m.front)
+    target.y = ankle - m.front.y
+    placeLimb(rig.frontLeg, sizes.thigh, reach, 1)
+    plantBoot(rig.frontBoot, rig.frontLeg.lower, m.front)
 
     const sin = Math.sin(lean),
         cos = Math.cos(lean)
@@ -654,6 +656,8 @@ function applyParts(rig: Rig) {
     dressPart(rig.head, front.head, frames['front.head'])
     dressPart(rig.frontBoot, front.boot, frames['front.boot'])
     dressPart(rig.backBoot, back.boot, frames['back.boot'])
+    layerBoot(rig.behind, rig.backLeg.lower, rig.backBoot, front.boot.tucked)
+    layerBoot(rig.behind, rig.frontLeg.lower, rig.frontBoot, front.boot.tucked)
     dressPart(rig.frontArm.upper, front.upperArm, frames['front.upperArm'])
     dressPart(rig.frontArm.lower, front.foreArm, frames['front.foreArm'])
     dressPart(rig.frontLeg.upper, front.thigh, frames['front.thigh'])
@@ -663,6 +667,12 @@ function applyParts(rig: Rig) {
     dressPart(rig.backLeg.upper, back.thigh, frames['back.thigh'])
     dressPart(rig.backLeg.lower, back.shin, frames['back.shin'])
     rig.weaponId = -1
+}
+
+function layerBoot(parts: Part[], shin: Part, boot: Part, tucked = false) {
+    const at = Math.min(parts.indexOf(shin), parts.indexOf(boot))
+    parts[at] = tucked ? boot : shin
+    parts[at + 1] = tucked ? shin : boot
 }
 
 function looksOf({ skinId, look, density }: Rig) {
@@ -675,7 +685,7 @@ function looksOf({ skinId, look, density }: Rig) {
     const pictures = {} as Record<FrontPart | BackPart, HTMLCanvasElement>
     for (const name of Object.keys(front) as (keyof CharacterArt)[])
         if (front[name]) pictures[`front.${name}`] = front[name].canvas
-    for (const name of BACK_PARTS) if (back[name]) pictures[`back.${name}`] = back[name].canvas
+    for (const name of BACK_PARTS) pictures[`back.${name}`] = back[name].canvas
     looks = { ...packAtlas(pictures, LOOKS_WIDTH), front, back }
     looksCache.set(key, looks)
     return looks
@@ -724,11 +734,8 @@ function drawRagdoll(rig: Rig, d: Ragdoll, t: number) {
     poseLimb(rig, rig.frontArm, p, 1, 5)
     poseLimb(rig, rig.backLeg, p, 0, 7)
     poseLimb(rig, rig.frontLeg, p, 0, 9)
-    if (rig.frontBoot.shown) {
-        const length = theme.sizes.shin - (theme.sizes.ankleHeight ?? 0)
-        fallenBoot(rig.backBoot, rig.backLeg.lower, length)
-        fallenBoot(rig.frontBoot, rig.frontLeg.lower, length)
-    }
+    fallenBoot(rig.backBoot, rig.backLeg.lower)
+    fallenBoot(rig.frontBoot, rig.frontLeg.lower)
     const { gear, hair, hairTip, torso, head, hooks } = rig
     const tilt = clampAngle(torso.rotation)
     const trail = tilt * Math.min(1, t / 370)
@@ -747,7 +754,8 @@ function drawRagdoll(rig: Rig, d: Ragdoll, t: number) {
     if (hooks.hairTip) hang(hairTip, hooks.hairTip, hair, trail * 0.93)
 }
 
-function fallenBoot(boot: Part, shin: Part, length: number) {
+function fallenBoot(boot: Part, shin: Part) {
+    const length = theme.sizes.shin - ANKLE_HEIGHT
     boot.rotation = shin.rotation
     movePart(
         boot,

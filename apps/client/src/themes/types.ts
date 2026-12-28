@@ -29,6 +29,10 @@ export interface Art {
     at?: Point
 }
 
+export interface Boot extends Art {
+    tucked?: boolean
+}
+
 export interface CharacterArt {
     gear?: Art
     hair?: Art
@@ -39,7 +43,7 @@ export interface CharacterArt {
     foreArm: Art
     thigh: Art
     shin: Art
-    boot?: Art
+    boot: Boot
 }
 
 export interface CharacterSizes {
@@ -54,7 +58,6 @@ export interface CharacterSizes {
     shoulderSpread: number
     stride: number
     stepLift: number
-    ankleHeight?: number
 }
 
 export interface WeaponArt extends Art {

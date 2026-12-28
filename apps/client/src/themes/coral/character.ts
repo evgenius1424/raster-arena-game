@@ -1,6 +1,6 @@
 import { hashString } from '../../core/random'
 import { hueColor, shade } from '../canvas'
-import { dim, drawLook, inkPen, limb, tube } from '../looks'
+import { boot, dim, drawLook, inkPen, limb, tube } from '../looks'
 import type { CharacterArt, CharacterSizes } from '../types'
 import type { Ctx } from './draw'
 import { CORAL_LOOKS, type Body } from './looks'
@@ -52,7 +52,8 @@ function limbs(body: Body, density: number) {
         upperArm: limb(15, 16, density, (ctx) => upperArm(ctx, body)),
         foreArm: limb(17, 19, density, (ctx) => foreArm(ctx, body)),
         thigh: limb(16, 20, density, (ctx) => thigh(ctx, body)),
-        shin: limb(24, 20, density, (ctx) => shin(ctx, body)),
+        shin: limb(16, 20, density, (ctx) => shin(ctx, body)),
+        boot: foot(body, density),
     }
 }
 
@@ -133,45 +134,57 @@ function thigh(ctx: Ctx, { kind, tone, cloth, trim }: Body) {
     line(ctx, shade(tone, 0.35), 'M-1.4 8Q-1.8 10 -1.2 11.6', 0.6)
 }
 
-function shin(ctx: Ctx, { kind, tone, cloth, trim }: Body) {
+function shin(ctx: Ctx, { kind, tone, trim }: Body) {
     if (kind === 'crab') {
         shape(
             ctx,
             tube(ctx, tone, 3),
-            'M-2.4 -2Q0 -3.2 2.4 -2L2.6 6Q4.6 8.4 7 12.3H-2.4Q-3 4 -2.4 -2Z',
+            'M-2.4 -2Q0 -3.2 2.4 -2L2.5 8.6Q0 10.6 -2.5 8.6Q-3 4 -2.4 -2Z',
         )
         line(ctx, shade(tone, 0.45), 'M-1 0Q-1.6 4 -1 8')
         shape(ctx, shade(tone, 0.12), 'M-3 -1.8L0 -3.8L3 -1.8L3.8 1.2L.6 .2L-3.4 1.6Z', 0.6)
-        line(ctx, shade(tone, -0.45), 'M-1.8 5.4Q0 6.4 2.4 5M1.6 2.4h.1M.4 8.4h.1M2.4 9.4h.1', 0.7)
-        line(ctx, C.sandHi, 'M4.2 11.4L6 11.9', 0.9)
+        line(ctx, shade(tone, -0.45), 'M-1.8 5.4Q0 6.4 2.4 5M1.6 2.4h.1M.4 8.4h.1', 0.7)
         return
     }
     if (kind === 'mermaid') {
-        shape(
-            ctx,
-            tube(ctx, shade(tone, 0.18), 9),
-            'M-1.6 6.4Q-6.6 6.4 -8.4 11.2Q-4.4 10.2 -2.4 12.3Q1 10.4 3.6 12.3Q6.6 11 10.6 12.3Q8.6 6.6 1.8 6.2Z',
-        )
-        line(ctx, trim, 'M-1.6 8Q-4 8.2 -6 9.8M0 8L.6 10.4M2 8Q5 8.4 8 10.6', 0.8)
         shape(ctx, tube(ctx, tone, 3), 'M-2.9 -2H2.9Q2.8 4 1.9 7.6Q0 8.8 -1.9 7.6Q-2.8 4 -2.9 -2Z')
         scales(ctx, tone, 0, 6, 2.2)
         return
     }
     if (kind === 'king') {
         shape(ctx, tube(ctx, C.skin, 2.5), 'M-2.5 -2H2.5L2.2 9H-2.2Z')
-        shape(ctx, C.skin, 'M-2.4 8H2.4Q6 9 8.2 10.6V11.6H-2.6Z', 0.8)
         shape(ctx, tube(ctx, C.gold, 3), 'M-2.7 -1.4L0 -3L2.7 -1.4L2.3 5.4H-2.3Z')
         line(ctx, C.goldHi, 'M-1.2 -.8V4.6', 0.8)
-        line(ctx, C.goldDark, 'M-2.4 7.4H2.4M1.6 8.6L3.6 10.8M4.8 9.4L4 11', 1)
-        line(ctx, C.woodDark, 'M-2.8 11.9H8.4', 1.3)
         return
     }
     shape(ctx, tube(ctx, tone, 2.9), 'M-2.7 -2H2.7L2.7 8H-2.7Z')
-    shape(ctx, tube(ctx, cloth, 8), 'M-3 6.6H2.6Q7 8 11.4 11L9.4 12.3H-3.2Z')
-    line(ctx, shade(cloth, 0.4), 'M1.4 8.2L7.8 11.2M-.6 8.6L3.4 11.2', 0.8)
     shape(ctx, tube(ctx, trim, 3.2), 'M-3 -1.6L0 -3.4L3 -1.6L2.8 5.6L0 7L-2.8 5.6Z', 0.7)
     line(ctx, C.goldHi, 'M-1.6 -.6V4.8', 0.6)
     line(ctx, C.goldDark, 'M-2.8 1H2.8M-2.6 3.6H2.6', 0.6)
+}
+
+function foot({ kind, tone, cloth, trim }: Body, density: number) {
+    const paint = (ctx: Ctx) => {
+        if (kind === 'crab') {
+            shape(ctx, tube(ctx, tone, 4), 'M-2.6 8Q0 6.4 2.6 7.4Q5 9 7 12.3H-2.4Z')
+            line(ctx, C.sandHi, 'M4.2 11.4L6 11.9', 0.9)
+        } else if (kind === 'mermaid') {
+            shape(
+                ctx,
+                tube(ctx, shade(tone, 0.18), 9),
+                'M-1.6 6.4Q-6.6 6.4 -8.4 11.2Q-4.4 10.2 -2.4 12.3Q1 10.4 3.6 12.3Q6.6 11 10.6 12.3Q8.6 6.6 1.8 6.2Z',
+            )
+            line(ctx, trim, 'M-1.6 8Q-4 8.2 -6 9.8M0 8L.6 10.4M2 8Q5 8.4 8 10.6', 0.8)
+        } else if (kind === 'king') {
+            shape(ctx, C.skin, 'M-2.4 8H2.4Q6 9 8.2 10.6V11.6H-2.6Z', 0.8)
+            line(ctx, C.goldDark, 'M-2.2 8.4H2M1.6 8.6L3.6 10.8M4.8 9.4L4 11', 1)
+            line(ctx, C.woodDark, 'M-2.8 11.9H8.4', 1.3)
+        } else {
+            shape(ctx, tube(ctx, cloth, 8), 'M-3 6.6H2.6Q7 8 11.4 11L9.4 12.3H-3.2Z')
+            line(ctx, shade(cloth, 0.4), 'M1.4 8.2L7.8 11.2M-.6 8.6L3.4 11.2', 0.8)
+        }
+    }
+    return boot(kind === 'mermaid' ? 9 : 4, 12, density, paint, kind !== 'king')
 }
 
 function scales(ctx: Ctx, tone: string, from: number, to: number, half: number) {

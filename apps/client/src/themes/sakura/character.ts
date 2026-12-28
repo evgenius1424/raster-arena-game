@@ -1,6 +1,6 @@
 import { hashString } from '../../core/random'
 import { createArt, hGradient, hueColor, rgba, shade } from '../canvas'
-import { drawLook } from '../looks'
+import { boot, drawLook } from '../looks'
 import type { Art, CharacterArt, CharacterSizes } from '../types'
 import { NINJA, SAKURA_LOOKS, type Dress } from './looks'
 import { S } from './palette'
@@ -56,6 +56,7 @@ function limbs(d: Dress, density: number) {
         foreArm: limb(16, 18, density, (ctx) => foreArm(ctx, d)),
         thigh: limb(14, 19, density, (ctx) => thigh(ctx, d)),
         shin: limb(18, 20, density, (ctx) => shin(ctx, d)),
+        boot: boot(5, 9, density, (ctx) => sandal(ctx, d), true),
     }
 }
 
@@ -95,9 +96,6 @@ function thigh(ctx: Ctx, { leg, cloth }: Dress) {
 }
 
 function shin(ctx: Ctx, { leg, cloth, trim }: Dress) {
-    shape(ctx, S.paper, 'M-2.2 6.6 L2.4 6.6 L2.8 8.2 Q7 8.4 7 11 L-2.6 11Z')
-    shape(ctx, S.straw, 'M-3.2 10.6 L7.6 10.6 L7.4 12.4 L-3.2 12.4Z', 0.7)
-    line(ctx, trim, 'M2.2 8 L4.4 10.6 M-1.6 9.4 L2.6 8.4', 0.9)
     if (leg === 'hakama') {
         shape(ctx, tube(ctx, cloth, 4.6), 'M-4.3 -2 L4.3 -2 L5 6.6 L1.6 7.4 L-1.8 6.8 L-5.4 7.6Z')
         line(ctx, shade(cloth, -0.4), 'M-1.5 -1 L-1.8 6 M1.4 -1 L1.7 6.6')
@@ -108,6 +106,12 @@ function shin(ctx: Ctx, { leg, cloth, trim }: Dress) {
         shape(ctx, S.cloth, 'M-1 -2.8 L3.6 -2.4 L3.4 7.4 L-1 7.8Z')
         line(ctx, S.gold, 'M0.4 -1.4 V6.6 M2.2 -1.4 V6.4', 0.8)
     } else line(ctx, trim, 'M-2.4 1 L2.4 2.2 M-2.4 3.4 L2.4 4.6 M-2.4 5.8 L2.4 7', 0.9)
+}
+
+function sandal(ctx: Ctx, { trim }: Dress) {
+    shape(ctx, S.paper, 'M-2.2 6.6 L2.4 6.6 L2.8 8.2 Q7 8.4 7 11 L-2.6 11Z')
+    shape(ctx, S.straw, 'M-3.2 10.6 L7.6 10.6 L7.4 12.4 L-3.2 12.4Z', 0.7)
+    line(ctx, trim, 'M2.2 8 L4.4 10.6 M-1.6 9.4 L2.6 8.4', 0.9)
 }
 
 function limb(w: number, h: number, density: number, draw: (ctx: Ctx) => void): Art {
