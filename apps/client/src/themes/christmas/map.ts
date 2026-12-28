@@ -13,6 +13,7 @@ type Ctx = CanvasRenderingContext2D
 
 const BRICKS = ['#553152', '#5f3858', '#6a3e5b', '#4e2d4e', '#633a50']
 const BULBS = ['#ff6a5e', '#ffcf5e', '#62e39b', '#6fbcff', '#ff9ad0']
+const LANTERN_DROP = 9
 const SWAG = 32
 const BULBS_PER_SWAG = 3
 const LONGEST_GARLAND = 14
@@ -36,6 +37,17 @@ export function bakeChristmasMap(map: MapGrid, seed: number, density: number, li
     paintContacts(ctx, map)
     paintBricks(ctx, map, seed ^ 0x944)
     paintPlatforms(ctx, map, 'christmas')
+    for (const { x, y, dx } of surfaces(map).walls) rect(ctx, X.ink, x, y, -dx * 1.5, map.tileH)
+    for (const { x, y } of lamps) {
+        const edge = y - LANTERN_DROP
+        ctx.fillStyle = radial(ctx, x, edge + 4, 14, [
+            [0, '#ffcb78a0'],
+            [0.5, '#ff9d4a47'],
+            [1, '#ff8a3a00'],
+        ])
+        ctx.fillRect(x - 14, edge - 10, 28, 10)
+        rect(ctx, '#ffd28c88', x - 4, edge - 1, 8, 1)
+    }
     paintTeams(ctx, map)
     grain(ctx, 0, 0, w, h, 0.07, density, !!live?.scenery)
     paintIcicles(ctx, map, createRandom(seed ^ 0x945))
@@ -222,15 +234,15 @@ function paintLanterns(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?:
         if (to <= from || rng() > 0.5) continue
         const x = ((from + to + 1) * map.tileW) / 2,
             y = (row + 1) * map.tileH
-        lampPool(ctx, map, density, live, { x, y: y + 9 }, 40, true, (c) => {
-            c.fillStyle = radial(c, x, y + 9, 40, [
+        lampPool(ctx, map, density, live, { x, y: y + LANTERN_DROP }, 40, true, (c) => {
+            c.fillStyle = radial(c, x, y + LANTERN_DROP, 40, [
                 [0, '#ffc36a80'],
                 [0.4, '#ff9d4a38'],
                 [1, '#ff8a3a00'],
             ])
-            c.fillRect(x - 40, y - 31, 80, 80)
+            c.fillRect(x - 40, y + LANTERN_DROP - 40, 80, 80)
         })
-        lamps.push({ x, y: y + 9 })
+        lamps.push({ x, y: y + LANTERN_DROP })
         rect(ctx, X.ink, x - 0.6, y, 1.2, 4)
         fill(ctx, X.ink, `M${x - 4.6} ${y + 5.4} L${x} ${y + 2} L${x + 4.6} ${y + 5.4}Z`)
         rect(ctx, X.ink, x - 3.8, y + 5, 7.6, 9)
@@ -257,7 +269,7 @@ function paintBricks(ctx: Ctx, map: MapGrid, seed: number) {
                 rect(ctx, '#ffd9ec1f', x + a, top, b - a, 0.8)
             }
         }
-        if (!map.solid(col, row + 1)) rect(ctx, '#241631', x, y + h - 2, w, 2)
+        if (!map.solid(col, row + 1)) rect(ctx, X.ink, x, y + h - 2.5, w, 2.5)
     })
 }
 
@@ -333,7 +345,7 @@ function paintSnow(ctx: Ctx, map: MapGrid, rng: Rng) {
             const deep = open[col] === row || row === map.rows - 1
             const drape = scallops(col * w, y, w, deep ? DEEP_SNOW : FROST, rng)
             ctx.save()
-            ctx.translate(0, 1.4)
+            ctx.translate(0, 1)
             fill(ctx, X.snowDeep, drape)
             ctx.restore()
             fill(ctx, '#dcecf9', drape)
