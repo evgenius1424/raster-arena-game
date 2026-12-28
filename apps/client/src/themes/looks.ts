@@ -33,17 +33,18 @@ const LOOK_PARTS: LookPart[] = ['gear', 'hair', 'hairTip', 'head', 'torso']
 
 export function drawLook(
     look: LookDraw,
-    limbs: Record<Limb, Art>,
+    limbs: Record<Limb, Art> & { boot?: Art },
     skin: string,
     ink: string,
     density: number,
 ): CharacterArt {
-    const parts: Partial<Record<LookPart | Limb, Art>> = {}
+    const parts: Partial<Record<LookPart | Limb | 'boot', Art>> = {}
     for (const name of LOOK_PARTS) {
         const part = look[name]
         if (part) parts[name] = drawPart(part, skin, ink, density)
     }
     for (const name of LIMBS) parts[name] = widen(limbs[name], look.girth)
+    if (limbs.boot) parts.boot = widen(limbs.boot, look.girth)
     return parts as CharacterArt
 }
 

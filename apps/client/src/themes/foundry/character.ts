@@ -16,7 +16,8 @@ export const FOUNDRY_SIZES: CharacterSizes = {
     hipSpread: 1.6,
     shoulderSpread: 2.2,
     stride: 9,
-    stepLift: 6,
+    stepLift: 6.5,
+    ankleHeight: 1.8,
 }
 
 const SKINS: Record<string, string> = {
@@ -46,7 +47,7 @@ export function foundryCharacter(
     density: number,
 ): CharacterArt {
     const variant = FOUNDRY_LOOKS[look]
-    const parts = { gear, head, torso, upperArm, foreArm, thigh, shin }
+    const parts = { gear, head, torso, upperArm, foreArm, thigh, shin, boot }
     const color = skin.startsWith('#') ? skin : '#8899aa'
     const standard = {} as Record<keyof typeof parts, Art>
     for (const [name, draw] of Object.entries(parts))
@@ -256,7 +257,7 @@ function thigh(_skin: string, d: number): Art {
 }
 
 function shin(_skin: string, d: number): Art {
-    const { canvas, ctx } = createArt(14, 17, d)
+    const { canvas, ctx } = createArt(10, 13, d)
     ctx.translate(5, 2)
     outlined(
         ctx,
@@ -289,24 +290,30 @@ function shin(_skin: string, d: number): Art {
         },
         metal(ctx, 1, 7),
     )
+    return { canvas, density: d, pivot: { x: 5, y: 2 } }
+}
+
+function boot(_skin: string, d: number): Art {
+    const { canvas, ctx } = createArt(12, 7, d)
+    ctx.translate(4, 3)
     outlined(
         ctx,
         () => {
             ctx.beginPath()
-            ctx.moveTo(-2.6, 7.4)
-            ctx.lineTo(2.4, 7.4)
-            ctx.quadraticCurveTo(6.2, 8.4, 6.6, 11.2)
-            ctx.lineTo(6.4, 12.2)
-            ctx.lineTo(-2.8, 12.2)
+            ctx.moveTo(-2.6, -1.8)
+            ctx.lineTo(2.4, -1.8)
+            ctx.quadraticCurveTo(6.2, -0.8, 6.6, 2)
+            ctx.lineTo(6.4, 3)
+            ctx.lineTo(-2.8, 3)
             ctx.closePath()
         },
-        vGradient(ctx, 7.4, 12.2, [
+        vGradient(ctx, -1.8, 3, [
             [0, '#353b49'],
             [0.5, BOOT],
             [1, '#07080c'],
         ]),
     )
-    return { canvas, density: d, pivot: { x: 5, y: 2 } }
+    return { canvas, density: d, pivot: { x: 4, y: 3 } }
 }
 
 function metal(ctx: Ctx, y0: number, y1: number) {
