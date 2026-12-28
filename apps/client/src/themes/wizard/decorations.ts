@@ -164,6 +164,7 @@ function banner(color: string, emblem: string) {
         width: 24,
         length: 40,
         weight: 0.85,
+        hem: 22,
         paint(ctx: Ctx) {
             const cloth = 'M3 3H21V33L16.4 30L12 38L7.6 30L3 33Z'
             ctx.fillStyle = hGradient(ctx, 3, 21, [

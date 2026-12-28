@@ -10,7 +10,7 @@ import type { LiveMap, Prop, SolidGrid } from '../themes/types'
 
 type LiveProp = Prop &
     Pendulum & {
-        sprite: Sprite
+        sprite?: Sprite
         links?: Sprite
         nextNudge: number
     }
@@ -50,10 +50,11 @@ export function mountProps(layer: Container, map: SolidGrid, live: LiveMap) {
             p.links.position.set(p.x, p.y)
             layer.addChild(p.links)
         }
-        p.sprite = artSprite(p.art)
-        p.sprite.position.set(p.x, p.y)
         p.angle = p.speed = 0
         p.nextNudge = last
+        if (p.hem) continue
+        p.sprite = artSprite(p.art)
+        p.sprite.position.set(p.x, p.y)
         layer.addChild(p.sprite)
     }
 }
@@ -108,6 +109,7 @@ export function drawProps() {
         const p = props[i]
         if (!quality.fx.props) p.angle = p.speed = 0
         else if (p.speed || p.angle) swing(p, dt)
+        if (!p.sprite) continue
         const a = p.angle + (rain && quality.fx.props ? 0.015 * Math.sin(time * 0.002 + p.x) : 0)
         if (p.links) {
             const length = p.links.height

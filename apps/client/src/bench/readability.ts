@@ -9,7 +9,18 @@ export function measureTheme(themeId: string, text: string, seed: number) {
     const grid = createGrid(text, 32, 16)
     const width = grid.cols * grid.tileW
     const height = grid.rows * grid.tileH
-    const { canvas } = bakeMapArt(theme, grid, seed, DENSITY, false)
+    const { canvas, live } = bakeMapArt(theme, grid, seed, DENSITY, false)
+    // Include the flexible parts of the masonry at rest before downsampling.
+    if (live.breeze) {
+        const art = (canvas as HTMLCanvasElement).getContext('2d')!
+        art.setTransform(DENSITY, 0, 0, DENSITY, 0, 0)
+        for (const piece of live.breeze) {
+            if (piece.kind === 'warmth') continue
+            const w = piece.canvas.width / DENSITY,
+                h = piece.canvas.height / DENSITY
+            art.drawImage(piece.canvas, piece.x - w / 2, piece.y - piece.pin, w, h)
+        }
+    }
     const picture = document.createElement('canvas')
     picture.width = width
     picture.height = height
