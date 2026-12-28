@@ -94,7 +94,10 @@ export function createArena({ mapText, seed = 1 }: { mapText: string; seed?: num
         arena.damage.push(hit)
         if (killed) arena.kills.push(hit)
         const source = arena.players.find((p) => p.id === attacker)
-        arena.bots.find((bot) => bot.player.id === victim)?.onDamaged(source!)
+        for (const bot of arena.bots) {
+            if (bot.player.id === victim) bot.onDamaged(source!)
+            else if (bot.player.id === attacker) bot.onHit()
+        }
     }
 }
 

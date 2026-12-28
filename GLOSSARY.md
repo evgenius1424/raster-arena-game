@@ -122,6 +122,8 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | **Perch**     | A place with a long view and little open behind it, where a bot crouches and aims                    | `src/bot/perches.ts`                              | camp spot         |
 | **Hold**      | Going to a perch and waiting there, until time runs out, it hurts or an enemy is close               | `src/bot/bot.ts`                                  | camping           |
 | **Throw**     | A crouched bot's grenade: off a wall, or far, at where an enemy was last seen                        | `src/bot/throws.ts`                               | lob               |
+| **Hunt**      | What a bot does after some seconds without a hit: it goes straight for its enemy and stops waiting   | `chooseMode` in `src/bot/brain.ts`                | search            |
+| **Memory**    | Where a bot got hurt and where it did well. It fades, but outlives deaths and rounds                 | `src/bot/memory.ts`                               | danger map        |
 | **Nav graph** | Where a player can stand and how to get between those places                                         | `src/bot/nav/graph.ts`                            | waypoints         |
 | **Script**    | The key presses that carry a player along one edge                                                   | `src/bot/nav/climb.ts`                            | macro             |
 | **Bake**      | Computing something slow ahead of time: nav graphs, map textures                                     | `apps/client/botlab/bake.ts`, `src/render/map.ts` |                   |
