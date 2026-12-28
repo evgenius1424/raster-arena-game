@@ -1,12 +1,12 @@
-import { disc, fill, rect, shade, vGradient } from '../canvas'
+import { createArt, disc, fill, rect, shade, vGradient } from '../canvas'
 import { surfaces } from '../grid'
 import { paintPlatforms } from '../materials'
-import type { MapGrid } from '../types'
+import type { BreezeArt, MapGrid } from '../types'
 import { band, stroke, type Ctx } from './ornament'
 
 type Random = () => number
 
-export function masonry(c: Ctx, map: MapGrid, r: Random) {
+export function masonry(c: Ctx, map: MapGrid, r: Random, density: number, breeze?: BreezeArt[]) {
     const { tileW: w, tileH: h, cols, rows } = map
     for (let row = 0; row < rows; row++) {
         for (let i = 0; i < cols; i++) {
@@ -52,7 +52,7 @@ export function masonry(c: Ctx, map: MapGrid, r: Random) {
             !map.solid(from, row + 2) &&
             !map.reserved?.(from, row + 1)
         )
-            creeper(c, (from + 0.38) * w, (row + 1) * h, r)
+            creeper(c, (from + 0.38) * w, (row + 1) * h, r, density, breeze)
     }
     paintPlatforms(c, map, 'folklore', {
         madder: (ctx: Ctx, width: number, height: number) => band(ctx, width, height, '#743022'),
@@ -122,21 +122,50 @@ function corbel(c: Ctx, x: number, y: number, s: number) {
     c.restore()
 }
 
-function creeper(c: Ctx, x: number, y: number, r: Random) {
-    c.save()
-    c.translate(x, y)
+function creeper(c: Ctx, x: number, y: number, r: Random, density: number, breeze?: BreezeArt[]) {
     const length = 11 + r() * 17
-    stroke(c, `M0 0q-4 ${length * 0.35} 1 ${length}`, '#877543', 0.7)
+    const height = Math.ceil(length) + 7
+    const layers = ['rowan', 'leaf', 'berries'] as const
+    const underside = createArt(18, height, density)
+    underside.ctx.translate(9, 0)
+    let hasBerries = false
+    const art = layers.map(() => createArt(18, height, density))
+    for (const { ctx } of art) ctx.translate(9, 0)
+    stroke(art[0].ctx, `M0 0q-4 ${length * 0.35} 1 ${length}`, '#877543', 0.8)
     for (let i = 0; i < length; i += 2 + r() * 2) {
-        c.save()
-        c.translate(-1, i)
-        c.scale(r() < 0.5 ? 1 : -1, 1)
-        fill(c, '#637043', 'M0 0Q5 -1 5 5Q1 5 0 0')
-        stroke(c, 'M0 0L4 4', '#ac964e', 0.48)
-        if (r() < 0.22) disc(c, '#a34227', -1, 2, 1.3)
-        c.restore()
+        const side = r() < 0.5 ? 1 : -1
+        const ctx = art[side === 1 ? 0 : 1].ctx
+        ctx.save()
+        ctx.translate(-1, i)
+        ctx.scale(side, 1)
+        fill(ctx, side === 1 ? '#667244' : '#536339', 'M0 0Q5 -1 6 6Q1 5 0 0')
+        fill(ctx, '#ad984f', 'M0 0Q3 1 6 6Q2 4 0 0')
+        stroke(ctx, 'M1 1L4 2 M2 2L2 4', '#c7aa58', 0.45)
+        ctx.restore()
+        if (side < 0) fill(underside.ctx, '#ffd680', `M-1 ${i}q-5 -1 -6 6q2 -2 6 -6`)
+        if (r() < 0.22) {
+            hasBerries = true
+            const berries = art[2].ctx
+            stroke(berries, `M-1 ${i}l-1 3`, '#947344')
+            disc(berries, '#a34227', -2, i + 3, 1.55)
+            disc(berries, '#e69049', -2.4, i + 2.6, 0.51)
+        }
     }
-    c.restore()
+    layers.forEach((kind, i) => {
+        if (kind === 'berries' && !hasBerries) return
+        const { canvas } = art[i]
+        if (breeze)
+            breeze.push({
+                kind,
+                x,
+                y,
+                pin: 0,
+                canvas,
+                density,
+                gold: kind === 'leaf' ? underside.canvas : undefined,
+            })
+        else c.drawImage(canvas, x - 9, y, 18, height)
+    })
 }
 
 function niche(c: Ctx, x: number, y: number) {

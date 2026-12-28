@@ -21,8 +21,19 @@ const SHELTERED = 0.65
 const LOWER_HALF = 0.8
 const FOLD = 0.32
 const REACH = { grass: 0.42, ivy: 3.4, flame: 0.16, hem: 2.8 }
-const LAG = { grass: 0, blades: 170, ivy: 350, flame: 160, warmth: 160 }
+const LAG: Partial<Record<Kind, number>> = {
+    blades: 170,
+    ivy: 350,
+    flame: 160,
+    warmth: 160,
+    rowan: 300,
+    leaf: 480,
+    berries: 710,
+}
 const HEM_LAG = 810
+const GOLD_EVERY_MS = 90000
+const GOLD_MS = 4300
+const GOLD = { plumage: 0.15, dome: 0.27, leaf: 0.36 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 type Kind = BreezeArt['kind']
@@ -35,28 +46,32 @@ interface Wind {
     value: number
 }
 
-interface Piece extends Point {
+interface Place extends Point {
     middle: number
+    quiet: number
+}
+
+interface Piece extends Place {
     kind: Kind
+    gold?: Frame
+    delay: number
+    lift: number
     frame: Frame
     width: number
     height: number
     pin: number
     exposure: number
     pressed: number
-    quiet: number
     slope: number
     scale: number
     wind: Wind
 }
 
-interface Cloth extends Point {
-    middle: number
+interface Cloth extends Place {
     bend: number
     prop: LiveMap['props'][number] & Pendulum
     seam: number
     exposure: number
-    quiet: number
     wind: Wind
     upper: Frame
     lower: Frame
@@ -75,15 +90,19 @@ export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
     const art = live.breeze ?? []
     if (!art.length && !banners.length) return
     const pictures: Record<string, HTMLCanvasElement> = {}
-    art.forEach(({ canvas }, i) => (pictures[i] = canvas))
+    art.forEach(({ canvas, gold }, i) => {
+        pictures[i] = canvas
+        if (gold) pictures[`gold${i}`] = gold
+    })
     banners.forEach((prop, i) => (pictures[`cloth${i}`] = prop.art.canvas))
     const { source, frames } = packAtlas(pictures, ATLAS_WIDTH)
-    pieces = art.map((piece, i) => createPiece(piece, frames[i], map))
+    pieces = art.map((piece, i) => createPiece(piece, frames[i], map, frames[`gold${i}`]))
     cloths = banners.map((prop, i) => createCloth(prop as Cloth['prop'], frames[`cloth${i}`], map))
-    batch = new Quads(pieces.length + cloths.length * 2)
+    batch = new Quads(pieces.length + art.filter((p) => p.gold).length + cloths.length * 2)
     batch.setSource(source)
     batch.once('destroyed', () => source.destroy())
-    layer.addChild(batch)
+    if (live.behindTiles) layer.addChildAt(batch, 0)
+    else layer.addChild(batch)
     clock.time = now()
 }
 
@@ -99,14 +118,32 @@ export function drawBreeze(items: Items) {
     for (let i = 0; i < pieces.length; i++) {
         const piece = pieces[i]
         const { kind, wind } = piece
+        if (kind === 'sky') {
+            pen.alpha = 1
+            drawPiece(piece)
+            continue
+        }
         settle(piece, items)
+        if (kind === 'dome') {
+            pen.alpha = GOLD.dome * goldAt(piece) * piece.quiet
+            if (pen.alpha > 0) drawPiece(piece)
+            continue
+        }
         if (kind !== 'flame') {
             gust(wind)
             draft = wind.value * piece.exposure
         }
         const push = draft * piece.quiet
         pen.alpha = kind === 'warmth' ? Math.abs(draft) * 0.03 : 1
-        if (kind === 'ivy') piece.slope = (REACH.ivy * push) / piece.height
+        if (kind === 'plume' || kind === 'wing' || kind === 'breast') {
+            plumage(piece)
+            continue
+        }
+        if (kind === 'rowan' || kind === 'leaf' || kind === 'berries') {
+            const reach = kind === 'berries' ? 1.65 : 2.55
+            piece.slope = (reach * push) / piece.height
+            piece.scale = kind === 'leaf' ? 1 - 0.09 * push : 1
+        } else if (kind === 'ivy') piece.slope = (REACH.ivy * push) / piece.height
         else if (kind === 'flame') piece.slope = -REACH.flame * push
         else if (kind !== 'warmth') {
             if (clock.blows && steppedOn(piece)) piece.pressed = time
@@ -116,6 +153,10 @@ export function drawBreeze(items: Items) {
             piece.scale = 1 - FOLD * fold
         }
         drawPiece(piece)
+        if (kind === 'leaf' && push > 0) {
+            pen.alpha = GOLD.leaf * push
+            batch.shape(piece.gold!, 0xffffff, false)
+        }
     }
     pen.alpha = 1
     for (let i = 0; i < cloths.length; i++) {
@@ -128,17 +169,43 @@ export function drawBreeze(items: Items) {
     batch.upload()
 }
 
-function createPiece(art: BreezeArt, frame: Frame, map: SolidGrid): Piece {
+// The onset moves by up to 30 s, so one pass follows the last after 60 to 120 s.
+function goldAt({ delay }: Piece) {
+    if (!clock.blows) return 0
+    const cycle = Math.floor(clock.time / GOLD_EVERY_MS)
+    const t =
+        (clock.time - cycle * GOLD_EVERY_MS - 4000 - ((cycle * 17371) % 30001) - delay) / GOLD_MS
+    if (t <= 0 || t >= 1) return 0
+    const swell = Math.sin(Math.PI * t)
+    return swell * swell
+}
+
+function plumage(piece: Piece) {
+    const { wind, delay, quiet } = piece
+    if (piece.kind === 'plume') {
+        const drift = clock.blows ? Math.sin(clock.time * 0.00155 - delay * 0.0018) : 0
+        piece.lift = (1.95 * drift + 1.18 * wind.value) * quiet
+    }
+    drawPiece(piece)
+    pen.alpha = GOLD.plumage * goldAt(piece) * quiet
+    if (pen.alpha > 0) batch!.shape(piece.gold!, 0xffffff, false)
+}
+
+function createPiece(art: BreezeArt, frame: Frame, map: SolidGrid, gold?: Frame): Piece {
     const { kind, canvas, density, x, y, pin } = art
     const col = Math.floor(x / map.tileW)
     const row = Math.floor((y - 2) / map.tileH)
+    const hangs = kind === 'rowan' || kind === 'leaf' || kind === 'berries'
     const grows = kind === 'grass' || kind === 'blades'
     const sheltered = grows && (map.solid(col - 1, row) || map.solid(col, row - 1))
     return {
         kind,
         x,
         y,
-        middle: y - 14,
+        middle: hangs ? y + canvas.height / density / 2 : gold || kind === 'dome' ? y : y - 14,
+        gold,
+        delay: art.delay ?? 0,
+        lift: 0,
         pin,
         frame,
         width: canvas.width / density,
@@ -148,7 +215,12 @@ function createPiece(art: BreezeArt, frame: Frame, map: SolidGrid): Piece {
         quiet: 1,
         slope: 0,
         scale: 1,
-        wind: createWind(x, y, LAG[kind], 2100),
+        wind: createWind(
+            x,
+            y,
+            (LAG[kind] ?? 0) + (art.delay ?? 0) * 0.25,
+            kind === 'berries' ? 2700 : 2100,
+        ),
     }
 }
 
@@ -183,7 +255,7 @@ function createWind(x: number, y: number, lag: number, duration: number): Wind {
     }
 }
 
-function settle(place: Piece | Cloth, items: Items) {
+function settle(place: Place, items: Items) {
     const target = inFight(place, items) ? NEAR_FIGHT : 1
     place.quiet += (target - place.quiet) * clock.blend
 }
@@ -216,13 +288,20 @@ function steppedOn({ x, y, width }: Piece) {
     return false
 }
 
-function drawPiece({ frame, x, y, width, height, pin, slope, scale }: Piece) {
+function drawPiece({ frame, x, y, width, height, pin, slope, scale, lift }: Piece) {
     corners[0] = x - width / 2 - pin * slope
     corners[2] = corners[0] + width
     corners[4] = x + width / 2 + (height - pin) * slope
     corners[6] = corners[4] - width
     corners[1] = corners[3] = y - pin * scale
     corners[5] = corners[7] = y + (height - pin) * scale
+    // The shafts run left from the breast. Pin their shared root at x + 40.
+    if (lift) {
+        corners[1] += lift
+        corners[7] += lift
+        corners[3] -= (lift * (width - 80)) / (width + 80)
+        corners[5] -= (lift * (width - 80)) / (width + 80)
+    }
     batch!.shape(frame, 0xffffff, false)
 }
 
@@ -253,7 +332,7 @@ function drawCloth({ prop, seam, bend, upper, lower }: Cloth) {
     batch!.shape(lower, 0xffffff, false)
 }
 
-function inFight({ x, y, middle }: Piece | Cloth, items: Items) {
+function inFight({ x, y, middle }: Place, items: Items) {
     for (let i = 0; i < shownRigs.length; i++) {
         const { pose, last: seen } = shownRigs[i]
         if (!seen?.dead && Math.abs(pose.x - x) < 36 && Math.abs(pose.y - middle) < 45) return true

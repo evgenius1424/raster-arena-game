@@ -87,12 +87,12 @@ export function renderMap() {
     const art = ahead ?? bakeMapArt(theme, grid, seed, density, isLargeMap())
     const { canvas, live } = art
     mountProps(tiles, grid, live)
-    mountBreeze(tiles, grid, live)
     mountGarland(live.bulbs)
     const sprite = new PIXI.Sprite(canvasTexture(canvas))
     sprite.scale.set(1 / density)
     tiles.addChildAt(sprite, 0)
     mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)
+    mountBreeze(tiles, grid, live)
     const place: PlaceInScene = live.scenery
         ? addToScenery
         : (node) => tiles.addChildAt(node, tiles.getChildIndex(sprite) + 1)

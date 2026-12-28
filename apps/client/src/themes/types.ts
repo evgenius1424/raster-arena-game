@@ -360,13 +360,29 @@ export interface SceneryLayer {
 
 export interface BreezeArt extends Point {
     pin: number
-    kind: 'grass' | 'blades' | 'ivy' | 'flame' | 'warmth'
+    kind:
+        | 'grass'
+        | 'blades'
+        | 'ivy'
+        | 'flame'
+        | 'warmth'
+        | 'rowan'
+        | 'berries'
+        | 'leaf'
+        | 'plume'
+        | 'wing'
+        | 'breast'
+        | 'sky'
+        | 'dome'
+    delay?: number
+    gold?: HTMLCanvasElement
     canvas: HTMLCanvasElement
     density: number
 }
 
 export interface LiveMap {
     breeze?: BreezeArt[]
+    behindTiles?: boolean
     scenery?: SceneryLayer[]
     props: Prop[]
     lamps: (Point & { art: Art; add: boolean })[]
