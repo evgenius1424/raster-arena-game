@@ -106,7 +106,7 @@ async function createScene(scenario: Scenario) {
     await document.fonts?.ready
     Physics.setMap(Map.getText())
     const sim = createSim({ seed })
-    Match.init(sim, 'practice')
+    Match.init(sim, params.get('mode') ?? 'practice')
     sim.takeReset()
 
     const ctx: BenchScene = {
