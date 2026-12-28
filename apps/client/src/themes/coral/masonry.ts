@@ -8,7 +8,6 @@ import { C } from './palette'
 
 const TONES = ['#a9ab98', '#9ea795', '#b5b29c', '#a7a08e', '#98a69b', '#aeb0a4']
 const PANELS = [shield, lampNiche, tridentMosaic, amphoraNiche, waveMosaic]
-const DEEP = '#0c3049'
 const CARVINGS = [carvedWave, carvedShell, carvedFish, carvedTrident]
 
 export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng) {
@@ -27,37 +26,12 @@ export function paintMasonry(ctx: Ctx, map: MapGrid, rng: Rng) {
                 x += width
             }
         }
-    shadeMass(ctx, map)
     paintPanels(ctx, map, rng)
     paintBrackets(ctx, map)
     paintPlatforms(ctx, map, 'coral', { nacre, timber, branches, mosaic })
     paintTeams(ctx, map)
     paintSand(ctx, map, rng)
     paintUnderside(ctx, map, rng)
-}
-
-export function fadeBorder(ctx: Ctx, map: MapGrid) {
-    const w = map.cols * map.tileW
-    const h = map.rows * map.tileH
-    const veil: [number, string][] = [
-        [0, DEEP],
-        [0.3, rgba(DEEP, 0.86)],
-        [1, rgba(DEEP, 0.3)],
-    ]
-    for (const flip of [0, 1]) {
-        ctx.save()
-        ctx.translate(flip * w, 0)
-        ctx.scale(flip ? -1 : 1, 1)
-        ctx.fillStyle = hGradient(ctx, 0, map.tileW, veil)
-        ctx.fillRect(0, 0, map.tileW, h)
-        ctx.restore()
-        ctx.save()
-        ctx.translate(0, flip * h)
-        ctx.scale(1, flip ? -1 : 1)
-        ctx.fillStyle = vGradient(ctx, 0, map.tileH, veil)
-        ctx.fillRect(0, 0, w, map.tileH)
-        ctx.restore()
-    }
 }
 
 function block(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
@@ -131,19 +105,6 @@ function ammonite(ctx: Ctx, x: number, y: number, r: number) {
         path += `${a ? 'L' : 'M'}${x + Math.cos(a) * reach} ${y + Math.sin(a) * reach}`
     }
     carve(ctx, path, 0.8)
-}
-
-function shadeMass(ctx: Ctx, map: MapGrid) {
-    const { tileW: w, tileH: h, cols, rows } = map
-    for (let row = 0; row < rows; row++)
-        for (let col = 0; col < cols; col++) {
-            if (!map.solid(col, row)) continue
-            let open = false
-            for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++)
-                for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++)
-                    open ||= !map.solid(c, r)
-            if (!open) rect(ctx, '#0f2c4480', col * w, row * h, w, h)
-        }
 }
 
 function paintPanels(ctx: Ctx, map: MapGrid, rng: Rng) {
