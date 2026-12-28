@@ -293,10 +293,6 @@ function paintIcicles(ctx: Ctx, map: MapGrid, rng: Rng) {
             const length = 3 + rng() * 6
             fill(ctx, '#bfe6fbcc', `M${x - 1.5} ${y} L${x + 1.5} ${y} L${x} ${y + length}Z`)
             rect(ctx, '#ffffffcc', x - 0.7, y, 0.7, length * 0.5)
-            if (length > 8) {
-                rect(ctx, '#eefaffb0', x - 1.8, y + 2, 3.2, 0.6)
-                disc(ctx, '#ffffff', x - 0.3, y + 2.3, 0.65)
-            }
         }
     }
 }
@@ -349,7 +345,7 @@ function paintSnow(ctx: Ctx, map: MapGrid, rng: Rng) {
             const deep = open[col] === row || row === map.rows - 1
             const drape = scallops(col * w, y, w, deep ? DEEP_SNOW : FROST, rng)
             ctx.save()
-            ctx.translate(0, 1)
+            ctx.translate(0, 1.4)
             fill(ctx, X.snowDeep, drape)
             ctx.restore()
             fill(ctx, '#dcecf9', drape)
