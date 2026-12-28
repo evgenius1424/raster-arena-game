@@ -1,4 +1,5 @@
 import { Sound } from '../audio/sound'
+import { Settings } from '../core/settings'
 import { noteMatch } from '../core/personalBest'
 import { Match, type KillEvent } from '../game/match'
 import { createMoments } from '../game/moments'
@@ -37,7 +38,7 @@ type State = {
     drain: boolean
 }
 
-const TEAM_NAMES = ['', 'Red', 'Blue']
+export const TEAM_NAMES = ['', 'Red', 'Blue']
 export const TEAM_COLORS = ['', '#ff5a5f', '#4da3ff']
 
 const WARN_MS = 60_000
@@ -60,6 +61,7 @@ const ui = {
 const track = {
     state: null as State | null,
     shownSecond: -1,
+    scoreBar: true,
     theme: '',
     drain: false,
     phase: '',
@@ -105,7 +107,13 @@ function followClock() {
     requestAnimationFrame(followClock)
     const state = matchState()
     const second = state.leftMs === null ? -1 : Math.ceil(state.leftMs / 1000)
-    if (state !== track.state || second !== track.shownSecond || theme.id !== track.theme) render()
+    if (
+        state !== track.state ||
+        second !== track.shownSecond ||
+        theme.id !== track.theme ||
+        Settings.showScoreBar !== track.scoreBar
+    )
+        render()
 }
 
 function render() {
@@ -113,6 +121,7 @@ function render() {
     track.state = state
     track.shownSecond = state.leftMs === null ? -1 : Math.ceil(state.leftMs / 1000)
     track.theme = theme.id
+    track.scoreBar = Settings.showScoreBar
     if (state.phase !== track.phase) enterPhase(state, track.phase)
     if (state.drain && !track.drain) {
         showBanner('Overtime', 'Health drains until one is left', 'mh-warn')
@@ -189,6 +198,7 @@ function topHtml(state: State) {
             : `Press ${READY_KEY.toUpperCase()} when ready · ${ready}/${list.length}`
         return `<div class="mh-title">Warmup</div><div class="mh-line">${when}</div><div class="mh-sub">${hint}</div>`
     }
+    if (!Settings.showScoreBar) return ''
     const clockHtml =
         state.phase === 'overtime' || state.drain
             ? `<div class="mh-clock mh-ot">${state.drain ? 'Overtime' : 'Sudden death'}</div>`

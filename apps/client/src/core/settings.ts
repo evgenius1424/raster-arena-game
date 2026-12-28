@@ -49,6 +49,12 @@ function createSettings() {
             localStore.setItem('showNames', value ? '1' : '0')
             return value
         },
+        showScoreBar: readBool('showScoreBar', true),
+        setShowScoreBar(value: boolean) {
+            this.showScoreBar = value
+            localStore.setItem('showScoreBar', value ? '1' : '0')
+            return value
+        },
         botLevel: isLevel(storedLevel) ? storedLevel : DEFAULT_LEVEL,
         setBotLevel(value: string) {
             this.botLevel = value

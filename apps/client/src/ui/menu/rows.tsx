@@ -563,6 +563,11 @@ function settingRows(ctx: RowContext): Row[] {
         Sound.play('uiTick')
         refresh()
     }
+    const toggleScoreBar = () => {
+        Settings.setShowScoreBar(!Settings.showScoreBar)
+        Sound.play('uiTick')
+        refresh()
+    }
     const toggleShake = () => {
         setShakeEnabled(!isShakeEnabled())
         Sound.play('uiTick')
@@ -607,6 +612,16 @@ function settingRows(ctx: RowContext): Row[] {
             keywords: ['nickname', 'tags', 'labels', 'show'],
             step: toggleNames,
             run: toggleNames,
+        },
+        {
+            id: 'score-bar',
+            label: 'Score bar',
+            value: Settings.showScoreBar ? 'On' : 'Off',
+            action: 'toggle',
+            icon: <Icon name="level" />,
+            keywords: ['timer', 'clock', 'time', 'hud', 'hide', 'show'],
+            step: toggleScoreBar,
+            run: toggleScoreBar,
         },
         {
             id: 'aim',
