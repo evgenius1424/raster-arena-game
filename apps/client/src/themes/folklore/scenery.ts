@@ -1,10 +1,10 @@
 import { createArt, disc, fill, rect, radial, vGradient, hGradient } from '../canvas'
-import type { BreezeArt, LiveMap, MapGrid } from '../types'
+import type { BreezeArt, MapGrid } from '../types'
 import { stroke, type Ctx } from './ornament'
 
 type Random = () => number
 
-export function landscape(c: Ctx, map: MapGrid, r: Random, density: number, live?: LiveMap) {
+export function landscape(c: Ctx, map: MapGrid, r: Random, density: number, breeze?: BreezeArt[]) {
     const w = map.cols * map.tileW,
         h = map.rows * map.tileH
     const town = opening(map, 0.69, Math.floor(map.rows * 0.54), Math.floor(map.rows * 0.69))
@@ -49,22 +49,7 @@ export function landscape(c: Ctx, map: MapGrid, r: Random, density: number, live
         if (i === 2) {
             const base = ridge(town) + 9
             city(c, town, base)
-            if (live) {
-                const { canvas, ctx } = createArt(36, 40, density)
-                ctx.translate(18, 40)
-                ctx.scale(1.18, 1.18)
-                fill(ctx, '#ffb53866', 'M-8 0C-24 -16 -3 -20 0 -33C3 -20 24 -16 8 0Z')
-                for (const rib of [-2, -1, 0])
-                    stroke(ctx, `M0 -32 C${rib} -19 ${rib * 8} -12 ${rib * 3} 0`, '#ffdc82', 1.25)
-                live.dome = {
-                    canvas,
-                    density,
-                    pivot: { x: 18, y: 40 },
-                    x: town + 7,
-                    y: base - 44,
-                    depth: live.scenery ? 0.48 : 1,
-                }
-            }
+            if (breeze) breeze.push(warmDome(town + 7, base - 64, density))
         }
         for (let x = 0; x < w; x++) {
             const y = ridge(x)
@@ -85,6 +70,16 @@ export function landscape(c: Ctx, map: MapGrid, r: Random, density: number, live
 // Keep the plume in a gap even when the distant hills move with the camera.
 export function paintBird(c: Ctx, map: MapGrid, density: number, breeze?: BreezeArt[]) {
     firebird(c, opening(map, 0.46, 1, 5), 50, density, breeze)
+}
+
+function warmDome(x: number, y: number, density: number): BreezeArt {
+    const { canvas, ctx } = createArt(36, 40, density)
+    ctx.translate(18, 40)
+    ctx.scale(1.18, 1.18)
+    fill(ctx, '#ffb53866', 'M-8 0C-24 -16 -3 -20 0 -33C3 -20 24 -16 8 0Z')
+    for (const rib of [-2, -1, 0])
+        stroke(ctx, `M0 -32 C${rib} -19 ${rib * 8} -12 ${rib * 3} 0`, '#ffdc82', 1.25)
+    return { kind: 'dome', canvas, density, x, y, pin: 20, delay: 3150 }
 }
 
 function fir(c: Ctx, x: number, y: number, h: number, color: string, r: Random) {

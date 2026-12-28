@@ -383,7 +383,6 @@ export interface BreezeArt extends Point {
 export interface LiveMap {
     breeze?: BreezeArt[]
     behindTiles?: boolean
-    dome?: Art & Point & { depth: number }
     scenery?: SceneryLayer[]
     props: Prop[]
     lamps: (Point & { art: Art; add: boolean })[]

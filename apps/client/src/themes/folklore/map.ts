@@ -12,27 +12,18 @@ export function bakeFolkloreMap(map: MapGrid, seed: number, density: number, liv
         h = map.rows * map.tileH
     const { canvas, ctx } = createArt(w, h, density)
     const sky = live && !live.scenery ? createArt(w, h, density) : undefined
+    const breeze: BreezeArt[] | undefined = live ? (live.breeze = []) : undefined
     sceneryLayer(sky?.ctx ?? ctx, map, density, live, 0.48, (c) =>
-        landscape(c, map, weatherRandom(seed ^ 716), density, live),
+        landscape(c, map, weatherRandom(seed ^ 716), density, sky && breeze),
     )
     if (live) live.behindTiles = true
-    const breeze: BreezeArt[] | undefined = live ? (live.breeze = []) : undefined
     paintBird(sky?.ctx ?? ctx, map, density, breeze)
     paintContacts(sky?.ctx ?? ctx, map)
     masonry(ctx, map, weatherRandom(seed ^ 144), density, breeze)
     binding(ctx, w, h)
     paintTeams(ctx, map)
     grain(ctx, 0, 0, w, h, 0.14, density, !!live)
-    if (sky && live && breeze) {
-        const dome = live.dome!
-        breeze.unshift({
-            kind: 'dome',
-            canvas: dome.canvas,
-            density,
-            x: dome.x,
-            y: dome.y - 20,
-            pin: 20,
-        })
+    if (sky && breeze) {
         grain(sky.ctx, 0, 0, w, h, 0.14, density)
         cutSky(sky.ctx, breeze, density)
         ctx.globalCompositeOperation = 'destination-over'

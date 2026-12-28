@@ -1,4 +1,4 @@
-import { Container, type Sprite } from 'pixi.js'
+import type { Container } from 'pixi.js'
 import { Projectiles } from '../game/projectiles'
 import type { BreezeArt, LiveMap, Point, SolidGrid } from '../themes/types'
 import { theme } from './app'
@@ -6,8 +6,6 @@ import { packAtlas, type Frame } from './atlas'
 import { now } from './clock'
 import { quality } from './quality'
 import { corners, pen, Quads } from './quads'
-import { artSprite } from './textures'
-import { addToScenery } from './scenery'
 import { shownRigs } from './sprites'
 import type { Pendulum } from './swing'
 
@@ -23,8 +21,7 @@ const SHELTERED = 0.65
 const LOWER_HALF = 0.8
 const FOLD = 0.32
 const REACH = { grass: 0.42, ivy: 3.4, flame: 0.16, hem: 2.8 }
-const LAG = {
-    grass: 0,
+const LAG: Partial<Record<Kind, number>> = {
     blades: 170,
     ivy: 350,
     flame: 160,
@@ -32,13 +29,11 @@ const LAG = {
     rowan: 300,
     leaf: 480,
     berries: 710,
-    plume: 0,
-    wing: 0,
-    breast: 0,
-    sky: 0,
-    dome: 0,
 }
 const HEM_LAG = 810
+const GOLD_EVERY_MS = 90000
+const GOLD_MS = 4300
+const GOLD = { plumage: 0.15, dome: 0.27, leaf: 0.36 }
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 type Kind = BreezeArt['kind']
@@ -82,24 +77,12 @@ interface Cloth extends Place {
     lower: Frame
 }
 
-let dome: (Place & { sprite: Sprite }) | undefined
 let batch: Quads | null = null
 let pieces: Piece[] = []
 let cloths: Cloth[] = []
 const clock = { time: 0.5, blend: 0.5, blows: false }
 
 export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
-    dome = undefined
-    if (live.dome && live.scenery) {
-        const { x, y, depth } = live.dome
-        const sprite = artSprite(live.dome)
-        sprite.position.set(x, y)
-        sprite.alpha = 0
-        const group = new Container()
-        group.addChild(sprite)
-        addToScenery(group, depth)
-        dome = { x, y: y - 18, middle: y - 18, sprite, quiet: 1 }
-    }
     batch = null
     pieces = []
     cloths = []
@@ -130,10 +113,6 @@ export function drawBreeze(items: Items) {
     clock.blend = 1 - Math.exp(-Math.max(0, time - clock.time) / CALM_MS)
     clock.time = time
     batch.clear()
-    if (dome) {
-        settle(dome, items)
-        dome.sprite.alpha = 0.27 * warmth(3150) * dome.quiet
-    }
     // Each niche's warmth comes before its flames, which share its draft.
     let draft = 0
     for (let i = 0; i < pieces.length; i++) {
@@ -146,7 +125,7 @@ export function drawBreeze(items: Items) {
         }
         settle(piece, items)
         if (kind === 'dome') {
-            pen.alpha = 0.27 * warmth(3150) * piece.quiet
+            pen.alpha = GOLD.dome * goldAt(piece) * piece.quiet
             if (pen.alpha > 0) drawPiece(piece)
             continue
         }
@@ -175,7 +154,7 @@ export function drawBreeze(items: Items) {
         }
         drawPiece(piece)
         if (kind === 'leaf' && push > 0) {
-            pen.alpha = 0.36 * push
+            pen.alpha = GOLD.leaf * push
             batch.shape(piece.gold!, 0xffffff, false)
         }
     }
@@ -190,12 +169,12 @@ export function drawBreeze(items: Items) {
     batch.upload()
 }
 
-// One broad reflection per 90 s window. Moving its onset by up to 30 s
-// keeps successive passes 60–120 s apart without consuming the weather RNG.
-function warmth(delay: number) {
+// The onset moves by up to 30 s, so one pass follows the last after 60 to 120 s.
+function goldAt({ delay }: Piece) {
     if (!clock.blows) return 0
-    const cycle = Math.floor(clock.time / 90000)
-    const t = (clock.time - cycle * 90000 - 4000 - ((cycle * 17371) % 30001) - delay) / 4300
+    const cycle = Math.floor(clock.time / GOLD_EVERY_MS)
+    const t =
+        (clock.time - cycle * GOLD_EVERY_MS - 4000 - ((cycle * 17371) % 30001) - delay) / GOLD_MS
     if (t <= 0 || t >= 1) return 0
     const swell = Math.sin(Math.PI * t)
     return swell * swell
@@ -208,7 +187,7 @@ function plumage(piece: Piece) {
         piece.lift = (1.95 * drift + 1.18 * wind.value) * quiet
     }
     drawPiece(piece)
-    pen.alpha = 0.15 * warmth(delay) * quiet
+    pen.alpha = GOLD.plumage * goldAt(piece) * quiet
     if (pen.alpha > 0) batch!.shape(piece.gold!, 0xffffff, false)
 }
 
@@ -216,18 +195,14 @@ function createPiece(art: BreezeArt, frame: Frame, map: SolidGrid, gold?: Frame)
     const { kind, canvas, density, x, y, pin } = art
     const col = Math.floor(x / map.tileW)
     const row = Math.floor((y - 2) / map.tileH)
+    const hangs = kind === 'rowan' || kind === 'leaf' || kind === 'berries'
     const grows = kind === 'grass' || kind === 'blades'
     const sheltered = grows && (map.solid(col - 1, row) || map.solid(col, row - 1))
     return {
         kind,
         x,
         y,
-        middle:
-            kind === 'plume' || kind === 'wing' || kind === 'breast' || kind === 'dome'
-                ? y
-                : kind === 'rowan' || kind === 'berries' || kind === 'leaf'
-                  ? y + canvas.height / density / 2
-                  : y - 14,
+        middle: hangs ? y + canvas.height / density / 2 : gold || kind === 'dome' ? y : y - 14,
         gold,
         delay: art.delay ?? 0,
         lift: 0,
@@ -243,7 +218,7 @@ function createPiece(art: BreezeArt, frame: Frame, map: SolidGrid, gold?: Frame)
         wind: createWind(
             x,
             y,
-            LAG[kind] + (art.delay ?? 0) * 0.25,
+            (LAG[kind] ?? 0) + (art.delay ?? 0) * 0.25,
             kind === 'berries' ? 2700 : 2100,
         ),
     }
