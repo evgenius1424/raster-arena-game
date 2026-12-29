@@ -62,7 +62,7 @@ export function drawOven() {
     heat += (target - heat) * (1 - Math.exp(-elapsed / (target > heat ? RISE_MS : COOL_MS)))
     const moves = quality.fx.props && !calm.matches
     ember.visible = heat > 0.01
-    ember.alpha = heat
+    ember.alpha = heat * 0.7
     for (let i = 0; i < flames.length; i++) {
         const flame = flames[i]
         const side = i ? 1 : -1
