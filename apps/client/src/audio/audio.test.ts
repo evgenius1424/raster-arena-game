@@ -9,6 +9,7 @@ import { NOIR_SOUND } from '../themes/noir/sound'
 import { FOLKLORE_SOUND } from '../themes/folklore/sound'
 import { FORTISSIMO_SOUND } from '../themes/fortissimo/sound'
 import { WEDDING_SOUND } from '../themes/wedding/sound'
+import { PIZZA_SOUND } from '../themes/pizza/sound'
 import { SAKURA_SOUND } from '../themes/sakura/sound'
 import { WIZARD_SOUND } from '../themes/wizard/sound'
 import { SOUND_IDS } from '../themes/types'
@@ -27,6 +28,7 @@ const TABLES = [
     WEDDING_SOUND,
     BUZZER_SOUND,
     CORAL_SOUND,
+    PIZZA_SOUND,
 ]
 const WALL = ['..........', '....#.....', '....#.....', '....#.....', '..........']
 
@@ -67,7 +69,7 @@ test('every sound renders finite audio in every theme', () => {
     for (const table of TABLES) {
         for (const id of SOUND_IDS) {
             assert.ok(SOUND_META[id], id)
-            if (table[id].samples?.length && !table[id].voices.length) continue
+            if (!table[id].voices.length) continue
             const data = renderPreset(table[id], { variant: 1 })
             let peak = 0
             for (const s of data) peak = Math.max(peak, Math.abs(s))

@@ -7,6 +7,7 @@ import { arsenal as coral } from './coral/weapons'
 import { arsenal as noir } from './noir/weapons'
 import { arsenal as folklore } from './folklore/weapons'
 import { arsenal as fortissimo } from './fortissimo/weapons'
+import { arsenal as pizza } from './pizza/weapons'
 import { arsenal as sakura } from './sakura/weapons'
 import { arsenal as wedding } from './wedding/weapons'
 import { arsenal as wizard } from './wizard/weapons'
@@ -25,6 +26,7 @@ test('every weapon reaches the muzzle the simulation fires from, with its hands 
         wedding,
         buzzer,
         coral,
+        pizza,
         wizard,
     ]) {
         assert.equal(arsenal.length, get_weapon_count())

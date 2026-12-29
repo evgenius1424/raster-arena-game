@@ -386,8 +386,15 @@ export interface BreezeArt extends Point {
     density: number
 }
 
+export interface Drip extends Point {
+    length: number
+    fall: number
+    scale: number
+}
+
 export interface LiveMap {
     breeze?: BreezeArt[]
+    drips?: { strand: Art; drop: Art; spots: Drip[] }
     behindTiles?: boolean
     scenery?: SceneryLayer[]
     props: Prop[]
