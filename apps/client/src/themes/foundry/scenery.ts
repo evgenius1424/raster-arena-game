@@ -1,10 +1,13 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, hGradient, radial, rect, rgba, shade, vGradient } from '../canvas'
+import { createArt, disc, fill, hGradient, radial, rect, rgba, shade, vGradient } from '../canvas'
 import { clearSpot } from '../scenery'
-import type { MapGrid, Point } from '../types'
+import type { BreezeArt, MapGrid, Point } from '../types'
 import { line, type Ctx } from './draw'
 
 interface Range {
+    breeze?: BreezeArt[]
+    map?: MapGrid
+    depth?: number
     color: string
     foot: string
     base: number
@@ -22,7 +25,7 @@ const TEETH = 40
 
 export const FREIGHTER = { width: 132, height: 44 }
 
-export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng) {
+export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng, breeze?: BreezeArt[]) {
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
     ctx.fillStyle = vGradient(ctx, 0, h, [
@@ -54,7 +57,16 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng) {
     skyline(
         ctx,
         w,
-        { color: '#2b6470', foot: HAZE, base: h * 0.8, size: h * 0.3, lights: 0.1 },
+        {
+            breeze,
+            map,
+            depth: 0.3,
+            color: '#2b6470',
+            foot: HAZE,
+            base: h * 0.8,
+            size: h * 0.3,
+            lights: 0.1,
+        },
         rng,
         spot,
         0.5,
@@ -62,7 +74,16 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng) {
     skyline(
         ctx,
         w,
-        { color: '#1f505d', foot: '#2a6671', base: h * 0.84, size: h * 0.27, lights: 0.3 },
+        {
+            breeze,
+            map,
+            depth: 0.3,
+            color: '#1f505d',
+            foot: '#2a6671',
+            base: h * 0.84,
+            size: h * 0.27,
+            lights: 0.3,
+        },
         rng,
         spot,
         0.8,
@@ -83,19 +104,28 @@ export function paintSky(ctx: Ctx, map: MapGrid, rng: Rng) {
         )
 }
 
-export function paintWorks(ctx: Ctx, map: MapGrid, rng: Rng) {
+export function paintWorks(ctx: Ctx, map: MapGrid, rng: Rng, breeze?: BreezeArt[]) {
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
     const spot = clearSpot(map, 0.64, 0.42)
     skyline(
         ctx,
         w,
-        { color: '#163e4b', foot: '#1d4f5b', base: h * 0.875, size: h * 0.21, lights: 0.55 },
+        {
+            breeze,
+            map,
+            depth: 0.6,
+            color: '#163e4b',
+            foot: '#1d4f5b',
+            base: h * 0.875,
+            size: h * 0.21,
+            lights: 0.55,
+        },
         rng,
         spot,
         1.35,
     )
-    paintCanal(ctx, w, h, spot, rng)
+    paintCanal(ctx, w, h, spot, rng, map, breeze)
 }
 
 export function drawFreighter(ctx: Ctx) {
@@ -193,7 +223,7 @@ function stacks(ctx: Ctx, size: number, range: Range, rng: Rng) {
         const x = pitch * (i + 0.7)
         const top = -size * (0.78 + 0.22 * rng())
         const half = size * 0.03
-        plume(ctx, x, top, size * 0.4, range.color)
+        if (!stackSmoke(ctx, x, top, size, range)) plume(ctx, x, top, size * 0.4, range.color)
         fill(
             ctx,
             range.color,
@@ -348,6 +378,46 @@ function windows(ctx: Ctx, x: number, y: number, w: number, h: number, range: Ra
         }
 }
 
+// On a single baked canvas keep the entire sweep clear of steel.
+function clear(map: MapGrid, left: number, top: number, right: number, bottom: number) {
+    for (let row = Math.floor(top / map.tileH); row <= Math.floor(bottom / map.tileH); row++)
+        for (let col = Math.floor(left / map.tileW); col <= Math.floor(right / map.tileW); col++)
+            if (map.solid(col, row)) return false
+    return true
+}
+
+function stackSmoke(
+    ctx: Ctx,
+    x: number,
+    y: number,
+    size: number,
+    { map, breeze, depth, color }: Range,
+) {
+    if (!breeze || !map || size < 48) return false
+    const { a: density, e, f } = ctx.getTransform()
+    x += e / density
+    y += f / density
+    const height = Math.ceil(Math.min(56, size * 0.49))
+    const width = Math.ceil(height * 0.32)
+    if (!clear(map, x - width / 2, y - height * 1.16, x + width / 2 + height * 0.56, y))
+        return false
+    const art = createArt(width, height, density)
+    const smoke = shade(color, 0.42)
+    for (let i = 0; i < 13; i++) {
+        const t = i / 13
+        const r = height * (0.06 + 0.095 * t)
+        const cx = width / 2 + Math.sin(i * 0.75 + x) * t * 2
+        const cy = height * (1 - t)
+        art.ctx.fillStyle = radial(art.ctx, cx, cy, r, [
+            [0, rgba(smoke, 0.32 * (1 - t))],
+            [1, rgba(smoke, 0)],
+        ])
+        art.ctx.fillRect(cx - r, cy - r, r * 2, r * 2)
+    }
+    breeze.push({ kind: 'smoke', canvas: art.canvas, x, y, pin: height, density, depth })
+    return true
+}
+
 function plume(ctx: Ctx, x: number, y: number, size: number, color: string) {
     const smoke = shade(color, 0.26)
     for (let i = 0; i < 9; i++) {
@@ -460,7 +530,15 @@ function paintMelt(ctx: Ctx, r: number) {
     ctx.restore()
 }
 
-function paintCanal(ctx: Ctx, w: number, h: number, spot: Point, rng: Rng) {
+function paintCanal(
+    ctx: Ctx,
+    w: number,
+    h: number,
+    spot: Point,
+    rng: Rng,
+    map: MapGrid,
+    breeze?: BreezeArt[],
+) {
     const top = h * WATERLINE
     ctx.fillStyle = vGradient(ctx, top, h, [
         [0, '#286069'],
@@ -479,14 +557,22 @@ function paintCanal(ctx: Ctx, w: number, h: number, spot: Point, rng: Rng) {
         const down = rng()
         const half = (4 + rng() * 14) * (0.5 + down)
         const x = spot.x + (rng() - 0.5) * (24 + down * 60)
-        rect(
-            ctx,
-            rgba('#ffc27a', 0.5 * (1 - down * 0.7)),
-            x - half,
-            top + 2 + down * (h - top),
-            half * 2,
-            0.8,
-        )
+        const y = top + 2 + down * (h - top)
+        const color = rgba('#ffc27a', 0.5 * (1 - down * 0.7))
+        if (breeze && clear(map, x - half - 4, y, x + half + 4, y + 1)) {
+            const density = ctx.getTransform().a
+            const art = createArt(half * 2, 1, density)
+            rect(art.ctx, color, 0, 0, half * 2, 0.8)
+            breeze.push({
+                kind: 'ripple',
+                canvas: art.canvas,
+                x,
+                y: y + 0.5,
+                pin: 0.5,
+                density,
+                depth: 0.6,
+            })
+        } else rect(ctx, color, x - half, y, half * 2, 0.8)
     }
     for (let i = 0; i < w / 9; i++)
         rect(

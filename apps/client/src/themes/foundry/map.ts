@@ -20,16 +20,19 @@ export function bakeFoundryMap(map: MapGrid, seed: number, density: number, live
     const w = map.cols * map.tileW
     const h = map.rows * map.tileH
     const { canvas, ctx } = createArt(w, h, density)
-    sceneryLayer(ctx, map, density, live, 0.3, (c) => paintSky(c, map, createRandom(seed ^ 0xa11)))
+    const breeze = live ? (live.breeze = []) : undefined
+    sceneryLayer(ctx, map, density, live, 0.3, (c) =>
+        paintSky(c, map, createRandom(seed ^ 0xa11), breeze),
+    )
     sceneryLayer(ctx, map, density, live, 0.6, (c) =>
-        paintWorks(c, map, createRandom(seed ^ 0xa12)),
+        paintWorks(c, map, createRandom(seed ^ 0xa12), breeze),
     )
     const lamps = paintLamps(ctx, map, createRandom(seed ^ 0xa13), density, live)
     furnishBays(ctx, map, createRandom(seed ^ 0xa14), MACHINES)
     ctx.globalAlpha = 0.75
     paintContacts(ctx, map)
     ctx.globalAlpha = 1
-    paintSteel(ctx, map, createRandom(seed ^ 0xa15))
+    paintSteel(ctx, map, createRandom(seed ^ 0xa15), breeze)
     paintFrame(ctx, w, h)
     grain(ctx, 0, 0, w, h, 0.1, density, !!live?.scenery)
     paintTubes(ctx, map, tubeRuns(map, seed))

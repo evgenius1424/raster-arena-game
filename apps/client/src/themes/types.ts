@@ -374,6 +374,12 @@ export interface BreezeArt extends Point {
         | 'breast'
         | 'sky'
         | 'dome'
+        | 'rotor'
+        | 'guard'
+        | 'fire'
+        | 'ripple'
+        | 'smoke'
+    depth?: number
     delay?: number
     gold?: HTMLCanvasElement
     canvas: HTMLCanvasElement
