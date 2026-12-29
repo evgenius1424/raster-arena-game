@@ -13,7 +13,7 @@ export function bakePizzaMap(map: MapGrid, seed: number, density: number, live?:
     sceneryLayer(ctx, map, density, live, 0.35, (c) =>
         paintBay(c, map, createRandom(seed ^ 0xe01), density, live),
     )
-    ctx.globalAlpha = 0.38
+    ctx.globalAlpha = 0.26
     paintContacts(ctx, map)
     ctx.globalAlpha = 1
     paintCrust(ctx, map, createRandom(seed ^ 0xe07), density, live)

@@ -3,10 +3,11 @@ import { createArt, glow, disc, fill, rect, shade, vGradient, radial } from '../
 import { surfaces } from '../grid'
 import type { LiveMap, MapGrid } from '../types'
 import { margherita, line, type Ctx } from './draw'
-import { stamp, lemons, tricolore, alTaglio } from './inlay'
+import { stamp, lemons, alTaglio } from './inlay'
 import { C } from './palette'
 
-const clay = ['#ad593d', '#a85741', '#904437', '#ab5540', '#b46336', '#984d40']
+const clay = ['#b0432e', '#a33c2c', '#923632', '#b54936', '#c25836', '#9c3d36']
+const glaze = ['#236656', '#24664e', '#2b6b50', '#296547']
 export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?: LiveMap) {
     const { tileW: w, tileH: h, cols, rows } = map
     for (let row = 0; row < rows; row++) {
@@ -16,17 +17,18 @@ export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng, density: number, li
             while (col + 1 < cols && map.solid(col + 1, row)) col++
             const end = (col + 1) * w,
                 y = row * h
+            const palette =
+                start > 0 && col < cols - 1 && col - start < 4 && rng() < 0.45 ? glaze : clay
             rect(ctx, '#673936', start * w, y, end - start * w, h)
             for (let x = start * w; x < end;) {
                 const size = 25 + rng() * 54
                 const length = end - x < size + 16 ? end - x : size
-                brick(ctx, x, y, length, h, rng)
+                brick(ctx, x, y, length, h, rng, palette)
                 x += length
             }
         }
     }
-    let lastFlag = -3,
-        lastPizza = -4,
+    let lastPizza = -4,
         lastLemon = -4
     for (const { row, from, to } of surfaces(map).floors) {
         const x = from * w,
@@ -35,13 +37,10 @@ export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng, density: number, li
         ctx.save()
         ctx.translate(x, y)
         fill(ctx, '#733731', `M0 0H${span}v4L${span * 0.63} 4.7L2 4Z`)
-        fill(ctx, '#dc8851', `M0 0H${span}l-1 2.8L${span * 0.69} 3.4L1 3Z`)
-        line(ctx, '#ffca84', `M1 .5H${span - 1}`, 1)
+        fill(ctx, '#cc9966', `M0 0H${span}l-1 2.2L${span * 0.69} 2.8L1 2.3Z`)
+        line(ctx, '#fff2d6', `M1 .5H${span - 1}`, 1)
         if (row < rows - 1 && span >= 32) {
-            if (row - lastFlag >= 5 && map.team(to, row) === 'neutral') {
-                tricolore(ctx, (to - from) * w)
-                lastFlag = row
-            } else if (row - lastPizza >= 3 && rng() < 0.62) {
+            if (row - lastPizza >= 3 && rng() < 0.62) {
                 const width = Math.min(span, 50 + rng() * 42)
                 alTaglio(ctx, rng() * (span - width), width, rng)
                 lastPizza = row
@@ -88,10 +87,10 @@ export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng, density: number, li
     paintTeams(ctx, map)
 }
 
-function brick(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
+function brick(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng, palette: string[]) {
     ctx.save()
     ctx.translate(x, y)
-    const base = clay[Math.floor(rng() * clay.length)]!
+    const base = palette[Math.floor(rng() * palette.length)]!
     const chip = 1 + rng() * 3
     const path = `M.5 ${chip}L${chip} .5L${w * 0.65} ${rng()}L${w - 2} .6Q${w} 1 ${w - 0.5} 4L${w - 1} ${h - chip}L${w - chip} ${h - 1}L${w * 0.27} ${h - rng() * 1.5}L2 ${h - 1}L.4 ${h - 3}Z`
     ctx.fillStyle = vGradient(ctx, 0, h, [
@@ -103,8 +102,8 @@ function brick(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
     line(ctx, '#ffcc9366', `M1 ${chip + 1}L${chip} 1H${w * (0.2 + 0.65 * rng())}`, 0.7)
     ctx.clip(new Path2D(path))
     const glaze = ctx.createLinearGradient(0, 0, w, h)
-    glaze.addColorStop(0, '#ffbe6936')
-    glaze.addColorStop(0.4, '#ffb45c00')
+    glaze.addColorStop(0, '#ffe5bb2a')
+    glaze.addColorStop(0.4, '#ffe5bb00')
     glaze.addColorStop(1, '#48262c36')
     ctx.fillStyle = glaze
     ctx.fillRect(0, 0, w, h)
@@ -146,13 +145,7 @@ function oven(c: Ctx, x: number, y: number, width: number) {
     const r = Math.min(23, width / 2 - 2)
     const arch = `M${-r} 26V21C${-r} -3 ${r} -3 ${r} 21V26Z`
     line(c, '#713323', arch, 4)
-    line(c, '#ee9454', arch, 2.3)
-    c.save()
-    c.scale(r / 23, 1)
-    line(c, '#218155', 'M-23 23V19Q-22 10 -12 5', 3.3)
-    line(c, '#fff2cb', 'M-11 5Q0 1 11 5', 3.3)
-    line(c, '#d33424', 'M12 5Q22 10 23 19V23', 3.3)
-    c.restore()
+    line(c, '#ffdc9b', arch, 2.3)
     c.fillStyle = radial(c, 2, 23, r, [
         [0, '#ffba43'],
         [0.51, '#df4b12'],

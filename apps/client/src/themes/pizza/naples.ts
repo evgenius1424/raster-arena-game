@@ -9,9 +9,9 @@ export function paintBay(c: Ctx, map: MapGrid, rng: Rng, density: number, live?:
     c.save()
     c.scale(w / 640, h / 480)
     c.fillStyle = vGradient(c, 0, 480, [
-        [0, '#65b1c7'],
-        [0.26, '#c7ddd5'],
-        [0.52, '#ffdea5'],
+        [0, '#74b8b8'],
+        [0.26, '#deeadc'],
+        [0.52, '#ffe6ba'],
         [0.64, '#ffbc81'],
         [0.645, '#92c6c7'],
         [1, '#64a4b0'],
@@ -64,9 +64,9 @@ export function paintBay(c: Ctx, map: MapGrid, rng: Rng, density: number, live?:
         rect(c, i % 3 ? '#ddb39b' : '#fbe1b9', x, y - rng() * 5, 2 + rng() * 9, 312 - y + 5)
     }
     c.fillStyle = vGradient(c, 310, 480, [
-        [0, '#a5cbca'],
-        [0.28, '#88bdc2'],
-        [1, '#69acb6'],
+        [0, '#afd5c2'],
+        [0.28, '#98cdb8'],
+        [1, '#74bda4'],
     ])
     c.fillRect(0, 310, 640, 170)
     for (let i = 0; i < 470; i++) {
@@ -100,7 +100,7 @@ export function paintBay(c: Ctx, map: MapGrid, rng: Rng, density: number, live?:
         c.translate(x, y)
         c.scale(s, s)
         if (s === 1) {
-            fill(c, '#fff1cd', 'M-1 -26L-2 -3H-15ZM1 -21L9 -4H1Z')
+            fill(c, '#fffaec', 'M-1 -26L-2 -3H-15ZM1 -21L9 -4H1Z')
             line(c, '#c28760', 'M-12 -6H-3', 1.2)
         } else {
             rect(c, '#fff1d2', -8, -7, 14, 6)
@@ -177,7 +177,7 @@ function waterfront(c: Ctx, rng: Rng) {
                 v = rng() * 11 - 5
             disc(
                 c,
-                v < -2 ? '#8a9e77' : v < 1 ? '#6c8c75' : '#507974',
+                v < -2 ? '#86a56b' : v < 1 ? '#669369' : '#4e8162',
                 x + u,
                 y + v + u * u * 0.025,
                 1 + rng() * 4,
@@ -187,15 +187,15 @@ function waterfront(c: Ctx, rng: Rng) {
 }
 function house(c: Ctx, x: number, y: number, w: number, h: number, s: number, rng: Rng) {
     const top = y - h
-    const color = ['#efbb90', '#edc995', '#e2a38a', '#f7d4a9', '#d69e88'][Math.floor(rng() * 5)]!
+    const color = ['#f5d6b3', '#fff0d4', '#e7a18d', '#f9e3ce', '#e6bca7'][Math.floor(rng() * 5)]!
     rect(c, color, x, top, w, h + 6)
     rect(c, '#586e8559', x + w * 0.64, top, w * 0.36, h + 6)
-    rect(c, '#ab756c', x - s, top, w + s * 2, s * 1.6)
+    rect(c, '#b86d5e', x - s, top, w + s * 2, s * 1.6)
     rect(c, '#fff1c8', x, top - s, w, s)
     if (rng() < 0.36) rect(c, color, x + w * 0.7, top - 5 * s, 2 * s, 5 * s)
     for (let j = top + 4 * s; j < y - 2 * s; j += 6 * s)
         for (let i = x + 2 * s; i < x + w - 2 * s; i += 4 * s) {
-            rect(c, rng() < 0.11 ? '#ffedbc' : '#65697b73', i, j, 1.7 * s, 3 * s)
+            rect(c, rng() < 0.11 ? '#ffedbc' : '#37655391', i, j, 1.7 * s, 3 * s)
             if (s > 1 && rng() < 0.34) {
                 rect(c, '#965e5755', i - s, j + 2 * s, 3.8 * s, 1.7 * s)
                 rect(c, '#ffe0ab', i - s, j + 2 * s, 3.8 * s, 0.55 * s)
@@ -250,8 +250,8 @@ function vesuvius(c: Ctx, map: MapGrid) {
     fill(c, '#c7aa97', 'M25 168Q59 88 93 71L106 73L114 69Q143 84 164 101Q220 136 360 152V168Z')
     const cone = 'M-340 168Q-144 137 -68 65Q-36 37 -18 0Q-5 -3 18 0C54 78 151 133 350 168Z'
     c.fillStyle = vGradient(c, 0, 166, [
-        [0, '#957579'],
-        [0.46, '#ad9191'],
+        [0, '#a4817e'],
+        [0.46, '#bfa197'],
         [1, '#e1b599'],
     ])
     c.fill(new Path2D(cone))
@@ -265,7 +265,7 @@ function vesuvius(c: Ctx, map: MapGrid) {
     fill(c, '#ffc075', 'M-202 138Q-36 59 -20 -10L-12 0L-29 28L-41 37L-44 46L-79 74L-61 62L-96 92Z')
     fill(
         c,
-        '#73596154',
+        '#7359613c',
         'M9 0L33 47L26 42L56 80L121 115L70 79L79 81L42 46L31 26ZM-2 0L-12 53L-10 45L-43 97L-15 69L-21 84L-3 59Z',
     )
     for (let i = -9; i <= 9; i++) {

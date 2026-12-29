@@ -1,5 +1,5 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, rect, shade, vGradient } from '../canvas'
+import { disc, fill, rect, vGradient } from '../canvas'
 import { basil, line, pepperoni, type Ctx } from './draw'
 
 export function stamp(c: Ctx, x: number, y: number) {
@@ -22,15 +22,15 @@ export function lemons(c: Ctx, x: number) {
     c.save()
     c.translate(x, 3)
     rect(c, '#5b332e', 0, 0, 32, 13)
-    rect(c, '#295566', 0, 0, 32, 12)
-    fill(c, '#d8b073', 'M1 1L11 1.5L16 0L21 1H31V11H19L15 12L9 10.5H1Z')
+    rect(c, '#184e40', 0, 0, 32, 12)
+    fill(c, '#f3dfb2', 'M1 1L11 1.5L16 0L21 1H31V11H19L15 12L9 10.5H1Z')
     for (let i = 0; i < 2; i++) {
         c.save()
         c.translate(i ? 32 : 0, 0)
         if (i) c.scale(-1, 1)
         fill(
             c,
-            '#255461',
+            '#21523f',
             'M0 1Q7 2 4 6Q3 8 2 5Q4 6 3 4L0 3ZM0 11Q7 10 9 7Q5 12 0 12ZM13 0L16 4L19 0Z',
         )
         fill(c, '#357361', 'M5 6Q5 -1 11 3Q7 3 5 6M10 3Q13 1 15 6Q11 6 10 3')
@@ -39,7 +39,7 @@ export function lemons(c: Ctx, x: number) {
         disc(c, '#ffe7a2', 9, 5.7, 1)
         c.restore()
     }
-    fill(c, '#277071', 'M13 11L16 7L19 11Z')
+    fill(c, '#326547', 'M13 11L16 7L19 11Z')
     line(c, '#ffecb6a8', 'M1 1H14M19 1H30', 0.8)
     c.restore()
 }
@@ -68,7 +68,7 @@ export function alTaglio(c: Ctx, x: number, w: number, rng: Rng) {
         fill(c, '#9b391c', curd)
         c.translate(0, -1)
         fill(c, '#f1b859', curd)
-        fill(c, '#ffe09a', 'M1 3Q3 1 11 2Q17 1 17 5Q10 4 7 7Q2 8 1 3Z')
+        fill(c, '#fff2ca', 'M1 3Q3 1 11 2Q17 1 17 5Q10 4 7 7Q2 8 1 3Z')
         disc(c, '#c7792e', 7, 4, 1.1)
         line(c, '#fff5cd', 'M9 3L12 2.5', 0.9)
         c.restore()
@@ -79,24 +79,5 @@ export function alTaglio(c: Ctx, x: number, w: number, rng: Rng) {
     if (w > 41) pepperoni(c, a < w / 2 ? w - 7 : 8, 7.2, 4.7, 0.32)
     basil(c, a, 8, 5.5, -0.4)
     basil(c, a - 4, 6, 3.8, 0.72)
-    c.restore()
-}
-
-// Worn enamel on the face, below the unbroken lip of the platform.
-export function tricolore(c: Ctx, x: number) {
-    c.save()
-    c.translate(x, 3)
-    fill(c, '#723425', 'M0 0H32V11L30 13H1Z')
-    for (const [i, tone] of ['#187050', '#fff0d2', '#c63727'].entries()) {
-        c.fillStyle = vGradient(c, 0, 12, [
-            [0, shade(tone, 0.18)],
-            [0.38, tone],
-            [1, shade(tone, -0.28)],
-        ])
-        c.fillRect(1 + i * 10, 0.55, 10, 10.6)
-    }
-    line(c, '#ffecb286', 'M2 1.5H22M26 1.5H29', 0.7)
-    fill(c, '#924b34', 'M0 5L3 10L7 12H0ZM21 0L23 2L27 0ZM24 12L27 10L30 11L32 6V12Z')
-    line(c, '#81433275', 'M8 9L12 8M18 5L25 4M6 4L9 4', 0.55)
     c.restore()
 }
