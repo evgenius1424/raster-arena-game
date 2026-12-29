@@ -35,6 +35,7 @@ const HEM_LAG = 810
 const GOLD_EVERY_MS = 90000
 const GOLD_MS = 4300
 const GOLD = { plumage: 0.15, dome: 0.27, leaf: 0.36 }
+const WORKS = new Set<Kind>(['rotor', 'guard', 'fire', 'ripple', 'smoke'])
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 type Kind = BreezeArt['kind']
@@ -123,14 +124,7 @@ function mountWorks(live: LiveMap, art: BreezeArt[], source: TextureSource) {
     const layers = new Map<number, Quads>()
     pieces = pieces.filter((piece, i) => {
         const { kind, depth } = art[i]
-        if (
-            kind !== 'rotor' &&
-            kind !== 'guard' &&
-            kind !== 'fire' &&
-            kind !== 'ripple' &&
-            kind !== 'smoke'
-        )
-            return true
+        if (!WORKS.has(kind)) return true
         let layer = batch!
         if (live.scenery && depth) {
             if (!layers.has(depth)) {
@@ -174,7 +168,6 @@ export function drawBreeze(items: Items) {
 
 function drawPlants(items: Items) {
     const time = clock.time
-    const plants = batch!
     // Each niche's warmth comes before its flames, which share its draft.
     let draft = 0
     for (let i = 0; i < pieces.length; i++) {
@@ -217,7 +210,7 @@ function drawPlants(items: Items) {
         drawPiece(piece)
         if (kind === 'leaf' && push > 0) {
             pen.alpha = GOLD.leaf * push
-            plants.shape(piece.gold!, 0xffffff, false)
+            batch!.shape(piece.gold!, 0xffffff, false)
         }
     }
     pen.alpha = 1
