@@ -396,6 +396,7 @@ export interface LiveMap {
     flyover?: Flyover
     scoreboard?: Scoreboard
     stands?: Stands[]
+    oven?: Point & { art: Art }
 }
 
 export interface ScoreSide {

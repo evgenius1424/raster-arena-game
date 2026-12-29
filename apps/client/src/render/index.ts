@@ -34,6 +34,7 @@ import { now } from './clock'
 import { createFpsMeter } from './hud'
 import { drawScenery } from './scenery'
 import { cheer } from './stands'
+import { stokeOven } from './oven'
 import { playTerrainCue } from './terrain'
 import { nameTags, refreshNameTags, updateNameTags } from './nameTags'
 import type { Player } from '../game/player'
@@ -75,7 +76,10 @@ export const Render = {
     addBulletImpact,
     addGauntletSpark,
     addExplosion,
-    cheer,
+    cheer(level: number) {
+        cheer(level)
+        stokeOven(level)
+    },
     playTerrainCue,
 }
 

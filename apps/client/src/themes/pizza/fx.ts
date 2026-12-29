@@ -4,10 +4,10 @@ export const PIZZA_WEAPON_NAMES = [
     'Pizza Cutter',
     'Pepper Mill',
     'Grater',
-    'Ananas',
+    'Artichoke',
     'Hot Chili',
     'Olive Oil',
-    'Pepperoni',
+    'Ananas',
     'Mozzarella',
     'Family Size',
 ]
@@ -28,7 +28,7 @@ export const PIZZA_UI: UiTokens = {
 const cream = 0xfff0c4,
     gold = 0xffd45e,
     chili = 0xff7a3c,
-    salami = 0xff8a5c
+    leaf = 0xb6df79
 
 export const PIZZA_TERRAIN: TerrainStyle = {
     lava: {
@@ -55,13 +55,13 @@ export const PIZZA_FX: FxStyle = {
             trailColor: 0xffe2c0,
             upright: true,
         },
-        grenade: { glow: gold, glowSize: 11, trail: 'sparks', trailColor: 0xffc239 },
+        grenade: { glow: leaf, glowSize: 10, trail: 'none', trailColor: leaf },
         plasma: {
             light: light(60, 75, 0.15),
-            glow: salami,
+            glow: gold,
             glowSize: 9,
             trail: 'none',
-            trailColor: salami,
+            trailColor: gold,
         },
         bfg: {
             light: light(130, 75, 0.34),
@@ -74,18 +74,18 @@ export const PIZZA_FX: FxStyle = {
     },
     explosion: {
         rocket: blast(38, 20, 140, 390, 0xfff6cc, chili, 0xa5281a),
-        grenade: blast(38, 18, 128, 350, 0xfffadd, 0xffb019, 0x39734b),
-        plasma: blast(12, 6, 70, 175, 0xfff0dc, salami, 0xa5281a),
+        grenade: blast(38, 18, 128, 350, 0xfbffdc, 0xc2dd7a, 0x39734b),
+        plasma: blast(12, 6, 70, 175, 0xffffdf, gold, 0xed8519),
         bfg: blast(60, 32, 170, 460, 0xfffbe4, gold, 0xc2492f),
     },
     muzzle: {
         0: flash(cream, 46, 80, 0.13),
         1: flash(0xffd9a0, 62, 64, 0.14),
         2: flash(gold, 105, 143, 0.28),
-        3: flash(gold, 80, 120, 0.2),
+        3: flash(leaf, 80, 120, 0.2),
         4: flash(chili, 100, 160, 0.26),
         5: flash(0xf4e06a, 104, 120, 0.28),
-        6: flash(salami, 70, 90, 0.18),
+        6: flash(gold, 70, 90, 0.18),
         7: flash(cream, 70, 87, 0.18),
         8: flash(gold, 118, 180, 0.32),
     },

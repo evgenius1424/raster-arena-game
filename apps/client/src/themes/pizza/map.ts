@@ -16,7 +16,7 @@ export function bakePizzaMap(map: MapGrid, seed: number, density: number, live?:
     ctx.globalAlpha = 0.38
     paintContacts(ctx, map)
     ctx.globalAlpha = 1
-    paintCrust(ctx, map, createRandom(seed ^ 0xe07))
+    paintCrust(ctx, map, createRandom(seed ^ 0xe07), density, live)
     grain(ctx, 0, 0, w, h, 0.085, density, !!live?.scenery)
     return canvas
 }

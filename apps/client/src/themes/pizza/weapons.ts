@@ -107,7 +107,7 @@ export const arsenal = [
             shape('M10.6 7Q11.6 19 20 19Q28.6 18.8 29.6 7Z', '#c9743f', C.ink, 0.9)
             line('M12.6 9.6Q13.8 16 18 17.4', '#ffd0a0', 1)
             line('M26.8 9.6Q25.6 15.6 22 17.4', '#7a3a20', 1)
-            pineapple({ shape, line, disc }, 20, 8.75)
+            artichoke({ shape, line, disc }, 20, 5.4, 8)
             shape('M9.8 7Q20 10.4 30 7L29.6 9.6Q20 12.6 10.2 9.6Z', '#e39a62', C.ink, 0.8)
             line('M11.4 8.6Q20 11 28.6 8.6', '#ffe0bc', 0.6)
         },
@@ -186,21 +186,24 @@ export const arsenal = [
         null,
         ({ shape, line, disc }) => {
             shape('M2 8.4H14V12H2Z', C.steelDark, C.ink, 0.8)
-            shape('M.8 4.6Q.4 1.6 4 1.4H15V8.8H4Q.8 8.6 .8 4.6Z', '#a63a2a')
-            line('M3 3Q8 2.4 14 2.6', '#ec8a6c', 1)
-            for (const x of [5, 8.4, 11.8]) line(`M${x} 1.8Q${x + 1.4} 5 ${x} 8.4`, '#e9d3b0', 0.7)
-            line('M.8 4.8L-.4 3.6', '#e9d3b0', 1)
-            disc(17, 8, 7.4, C.steel)
-            line(circle(17, 8, 6), C.steelHi, 0.8)
-            line('M12.6 4.6Q14.6 2.2 17.4 2', '#ffffff', 1.2)
-            disc(17, 8, 2.6, POD)
-            disc(16.4, 7.4, 0.7, '#f7a68c', '#f7a68c')
+            shape('M11 5L3 0L5 4L.6 3L4 7L1 10L11 9Z', '#216045')
+            line('M3 4L10 7L4 8', '#a6ca55', 0.85)
+            shape('M7 3Q6 8 8 12H17V3Z', '#b85b18')
+            for (const x of [8, 11, 14]) {
+                line(`M${x} 3Q${x - 1} 6 ${x} 11`, '#ffb724', 2.2)
+                line(`M${x} 3Q${x - 0.6} 4 ${x - 0.5} 6`, '#fff394', 1)
+            }
+            disc(18, 7.5, 7.3, '#316353')
+            disc(18, 7.5, 6.1, '#ffb221', '#723718')
+            line(circle(18, 7.5, 4.7), '#ffe561', 2)
+            line('M13.5 6Q14 3.4 18 2.7', '#fff8b6', 1.25)
+            disc(18, 7.5, 2.4, '#42302a', '#aa5214')
             shape('M14.6 9.6H26.4V13.6L22 15H14Z', '#d8d2c8', C.ink, 0.8)
             line('M15.6 10.8H25.4', '#ffffff', 0.8)
             shape('M24.6 6.4H27.4V13.6H24.6Z', C.brass, C.ink, 0.7)
             line('M25.6 7.4V12.6', C.brassHi, 0.6)
-            disc(23, 7.8, 2.2, '#c43d27')
-            disc(22.5, 7.2, 0.5, '#f3b795', '#f3b795')
+            disc(23, 7.8, 2.2, '#f89b1d')
+            disc(22.5, 7.2, 0.5, '#ffefab', '#ffefab')
         },
         { reach: 1, tall: 1 },
     ),
@@ -297,24 +300,25 @@ export const arsenal = [
 
 export const pizzaWeapon = armory(C.ink, arsenal)
 
-export function pineapple({ shape, line, disc }: Brush, x: number, y: number) {
-    const at = (u: number, v: number) => `${x + u} ${y + v}`
-    shape(`M${at(-3, -4)}q-1 -3 -4 -5l5 1 -1 -4 3 3 3 -4 -1 6 5 -3 -4 7Z`, '#1c654e', C.ink, 0.9)
-    line(`M${at(-3, -8)}l3 5 2 -6M${at(1, -4)}l3 -3`, '#a5cf56', 1.1)
-    shape(`M${at(-6, 1)}q0 -6 6 -6t6 6q0 7 -6 7t-6 -7Z`, '#e68818', C.ink, 1.1)
-    shape(`M${at(-5, 1)}q0 -5 5 -5t4 6q-1 5 -5 4t-4 -5Z`, '#ffd547', '#ffbd31', 0.5)
-    line(
-        `M${at(-5, -1)}l7 7M${at(-2, -4)}l7 7M${at(-4, 4)}l7 -7M${at(-5, 0)}l4 -4M${at(0, 7)}l5 -5`,
-        '#b86518',
-        0.95,
-    )
-    for (const [u, v] of [
-        [-2, -1],
-        [1, 2],
-        [-2, 5],
-        [2, -3],
-    ] as const)
-        disc(x + u, y + v, 0.62, '#fff6ab', '#ffe868')
+export function artichoke({ shape, line }: Brush, x: number, y: number, r: number) {
+    const leaf = (dx: number, dy: number, size: number, tone: string) =>
+        shape(
+            `M${x + (dx - size) * r} ${y + dy * r}Q${x + (dx - size * 0.9) * r} ${y + (dy - size * 1.1) * r} ${x + dx * r} ${y + (dy - size * 1.7) * r}Q${x + (dx + size * 0.9) * r} ${y + (dy - size * 1.1) * r} ${x + (dx + size) * r} ${y + dy * r}Q${x + dx * r} ${y + (dy + size * 0.7) * r} ${x + (dx - size) * r} ${y + dy * r}Z`,
+            tone,
+            C.ink,
+            0.55,
+        )
+    shape(circle(x, y + r * 0.1, r * 0.86), '#4d6b38', C.ink, 0.8)
+    for (const [dy, across, size, tone] of [
+        [-0.34, 0.3, 0.32, '#9a7aa0'],
+        [-0.02, 0.5, 0.34, '#7fa05a'],
+        [0.34, 0.6, 0.34, '#94b768'],
+        [0.68, 0.36, 0.32, '#7c9f52'],
+    ] as const) {
+        for (const side of [-1, 1]) leaf(side * across, dy, size, tone)
+        leaf(0, dy + 0.08, size, shade(tone, 0.14))
+    }
+    line(`M${x - r * 0.1} ${y - r * 0.2}q${r * 0.1} ${-r * 0.2} ${r * 0.2} 0`, '#e6f0c0', 0.6)
 }
 
 function chiliPod({ shape, line }: Brush, x: number, y: number, size: number) {

@@ -1,11 +1,19 @@
 import { collection } from '../illustration'
 import type { ProjectileKind } from '../types'
-import { circle, margherita } from './draw'
+import { line, margherita } from './draw'
 import { C } from './palette'
-import { pineapple } from './weapons'
+import { artichoke } from './weapons'
 
 export const pizzaProjectile = collection<ProjectileKind>(C.ink, {
-    grenade: [18, 24, (pen) => pineapple(pen, 9, 14)],
+    grenade: [
+        18,
+        20,
+        (pen) => {
+            pen.line('M9 18V14', C.ink, 3)
+            pen.line('M9 18V14', '#8aa85a', 1.6)
+            artichoke(pen, 9, 9.4, 7.4)
+        },
+    ],
     rocket: [
         36,
         17,
@@ -34,20 +42,30 @@ export const pizzaProjectile = collection<ProjectileKind>(C.ink, {
         },
     ],
     plasma: [
-        15,
-        15,
-        ({ shape, line, disc }) => {
-            shape(circle(7.5, 7.5, 6.2), '#c43d27')
-            line(circle(7.5, 7.5, 5.2), '#8f2318', 1)
-            line('M3.4 6Q4.4 3.2 7.4 2.8', '#ffb08c', 1.2)
-            for (const [x, y, r] of [
-                [6, 6, 0.9],
-                [9.4, 5.6, 0.7],
-                [9, 9.4, 1],
-                [5.4, 9.4, 0.7],
-                [7.4, 7.8, 0.5],
-            ] as const)
-                disc(x, y, r, '#f6c4a4', '#f6c4a4')
+        18,
+        18,
+        ({ canvas }) => {
+            const c = canvas.getContext('2d')!
+            c.translate(9, 9)
+            const ring = new Path2D()
+            ring.arc(0, 0, 8, 0, 2 * Math.PI)
+            ring.moveTo(3.1, 0)
+            ring.arc(0, 0, 3.1, 0, 2 * Math.PI, true)
+            c.fillStyle = '#ffae1b'
+            c.fill(ring)
+            c.lineWidth = 1.35
+            c.strokeStyle = C.ink
+            c.stroke(ring)
+            c.beginPath()
+            c.arc(0, 0, 5.5, 0, 2 * Math.PI)
+            c.strokeStyle = '#ffe757'
+            c.lineWidth = 3.1
+            c.stroke()
+            for (let i = 0; i < 12; i++) {
+                c.rotate(Math.PI / 6)
+                line(c, i % 3 ? '#e5921e' : '#fffcad', 'M0 -7L.35 -5.2', 0.85)
+            }
+            line(c, '#fffec2', 'M-6 -2Q-5 -6 -1 -6.5M4 3L3 4', 1.35)
         },
     ],
     bfg: [

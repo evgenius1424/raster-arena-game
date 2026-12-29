@@ -1,13 +1,13 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, rect, shade, vGradient, radial } from '../canvas'
+import { createArt, glow, disc, fill, rect, shade, vGradient, radial } from '../canvas'
 import { surfaces } from '../grid'
-import type { MapGrid } from '../types'
+import type { LiveMap, MapGrid } from '../types'
 import { margherita, line, type Ctx } from './draw'
-import { stamp, lemons, alTaglio } from './inlay'
+import { stamp, lemons, tricolore, alTaglio } from './inlay'
 import { C } from './palette'
 
 const clay = ['#ad593d', '#a85741', '#904437', '#ab5540', '#b46336', '#984d40']
-export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng) {
+export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?: LiveMap) {
     const { tileW: w, tileH: h, cols, rows } = map
     for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
@@ -25,7 +25,8 @@ export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng) {
             }
         }
     }
-    let lastPizza = -4,
+    let lastFlag = -3,
+        lastPizza = -4,
         lastLemon = -4
     for (const { row, from, to } of surfaces(map).floors) {
         const x = from * w,
@@ -37,7 +38,10 @@ export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng) {
         fill(ctx, '#dc8851', `M0 0H${span}l-1 2.8L${span * 0.69} 3.4L1 3Z`)
         line(ctx, '#ffca84', `M1 .5H${span - 1}`, 1)
         if (row < rows - 1 && span >= 32) {
-            if (row - lastPizza >= 3 && rng() < 0.62) {
+            if (row - lastFlag >= 5 && map.team(to, row) === 'neutral') {
+                tricolore(ctx, (to - from) * w)
+                lastFlag = row
+            } else if (row - lastPizza >= 3 && rng() < 0.62) {
                 const width = Math.min(span, 50 + rng() * 42)
                 alTaglio(ctx, rng() * (span - width), width, rng)
                 lastPizza = row
@@ -77,7 +81,10 @@ export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng) {
                 size = wide ? 2 * w : w
             }
         }
-    if (size) oven(ctx, ovenX, ovenY, size)
+    if (size) {
+        oven(ctx, ovenX, ovenY, size)
+        if (live) live.oven = { x: ovenX + size / 2, y: ovenY + 19, art: flames(density) }
+    }
     paintTeams(ctx, map)
 }
 
@@ -120,6 +127,19 @@ function brick(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
     if (w > 35 && rng() < 0.09) stamp(ctx, 14 + rng() * (w - 28), 9)
     ctx.restore()
 }
+function flames(density: number) {
+    const { canvas, ctx: c } = createArt(32, 18, density)
+    glow(c, 16, 12, 14, '#ff9516', 0.72)
+    fill(
+        c,
+        '#fa5c0c',
+        'M5 18Q3 14 7 9L8 13Q13 8 11 4Q15 5 15 11C20 8 17 4 21 1Q20 5 23 9L24 13L27 8Q29 14 26 18Z',
+    )
+    fill(c, '#ffb912', 'M6 18L6 13L9 16Q13 13 13 8L15 13Q21 10 20 5Q24 10 22 15L26 12L25 18Z')
+    fill(c, '#fff6b0', 'M9 18L13 13L15 16Q19 15 20 10L22 18Z')
+    return { canvas, density, pivot: { x: 16, y: 18 } }
+}
+
 function oven(c: Ctx, x: number, y: number, width: number) {
     c.save()
     c.translate(x + width / 2, y + 2)
@@ -127,6 +147,12 @@ function oven(c: Ctx, x: number, y: number, width: number) {
     const arch = `M${-r} 26V21C${-r} -3 ${r} -3 ${r} 21V26Z`
     line(c, '#713323', arch, 4)
     line(c, '#ee9454', arch, 2.3)
+    c.save()
+    c.scale(r / 23, 1)
+    line(c, '#218155', 'M-23 23V19Q-22 10 -12 5', 3.3)
+    line(c, '#fff2cb', 'M-11 5Q0 1 11 5', 3.3)
+    line(c, '#d33424', 'M12 5Q22 10 23 19V23', 3.3)
+    c.restore()
     c.fillStyle = radial(c, 2, 23, r, [
         [0, '#ffba43'],
         [0.51, '#df4b12'],
@@ -134,7 +160,7 @@ function oven(c: Ctx, x: number, y: number, width: number) {
         [1, '#401f20'],
     ])
     c.fill(new Path2D(arch))
-    fill(c, '#ffb32f', 'M-11 21C-13 13 -4 15 -6 8Q0 11 -1 16Q6 13 5 7Q11 10 8 17L11 14L10 22Z')
+    fill(c, '#ffb32f', 'M-11 21C-13 15 -4 16 -6 12Q0 12 -1 17Q6 15 5 12Q11 13 8 17L11 14L10 22Z')
     fill(c, '#ffec93', 'M-6 21L-4 14L0 19L6 13L4 22Z')
     rect(c, '#48262a', -r, 23, r * 2, 4)
     rect(c, '#ef995b', -r - 1, 27, r * 2 + 2, 1.3)

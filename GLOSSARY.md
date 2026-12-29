@@ -62,10 +62,10 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | 0   | `gauntlet` | melee      | Breaker      | Moonblade   | Cane       | Candy Cane    | Katana      | Mace             | Baton      | Bouquet   | Foam Finger    | Trident       | Pizza Cutter |
 | 1   | `machine`  | hitscan    | Stinger      | Sparks      | Typewriter | Nutcracker    | Senbon      | Rattle           | Cello      | Almonds   | Popcorn        | Pistol Shrimp | Pepper Mill  |
 | 2   | `shotgun`  | hitscan    | Scatter      | Shards      | Sawn-off   | Cracker       | Matchlock   | Samovar          | Trumpet    | Rice      | Air Horn       | Pufferfish    | Grater       |
-| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   | Gift          | Horoku      | Kolobok          | Metronome  | Toaster   | Game Ball      | Urchin        | Ananas       |
+| 3   | `grenade`  | projectile | Lobber       | Flask       | Cocktail   | Gift          | Horoku      | Kolobok          | Metronome  | Toaster   | Game Ball      | Urchin        | Artichoke    |
 | 4   | `rocket`   | projectile | Hornet       | Fireball    | Stovepipe  | Firework      | Fire Arrow  | Gorynych         | Tuba       | Champagne | T-Shirt Cannon | Swordfish     | Hot Chili    |
 | 5   | `rail`     | hitscan    | Lance        | Bolt        | Longshot   | Icicle        | Yumi        | Needle           | Violin     | Diamond   | Telephoto      | Narwhal       | Olive Oil    |
-| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  | Snowballs     | Shuriken    | Gusli            | Accordion  | Doves     | Pom-Poms       | Conch         | Pepperoni    |
+| 6   | `plasma`   | projectile | Ion          | Orbs        | Flashbulb  | Snowballs     | Shuriken    | Gusli            | Accordion  | Doves     | Pom-Poms       | Conch         | Ananas       |
 | 7   | `shaft`    | hitscan    | Arc          | Sunbeam     | Livewire   | Tinsel        | Foxfire     | Lantern          | Theremin   | Speech    | Cooler         | Eel           | Mozzarella   |
 | 8   | `bfg`      | projectile | Nova         | Curse       | Blackout   | North Star    | Dragon      | Firebird         | 1812       | Cake      | Last Shot      | Kraken        | Family Size  |
 
@@ -149,6 +149,7 @@ Code uses the core id. Theme names are display text and belong only in `src/them
 | **Flyover**     | Art that crosses the sky behind the platforms now and then                                                                                                 | `src/render/flyover.ts`                               |                    |
 | **Scoreboard**  | A hanging screen in the scenery with the match clock and the top two scores                                                                                | `src/render/scoreboard.ts`, `src/game/scoreFace.ts`   | match HUD          |
 | **Score bar**   | The match clock and score at the top of the screen. `H` hides it; Tab still shows the scores                                                               | `src/ui/matchHud.ts`                                  | scoreboard, timer  |
+| **Oven**        | The wood fire in Extra Cheese that rises after a kill                                                                                                      | `src/render/oven.ts`                                  |                    |
 | **Stands**      | Seats in the scenery whose fans jump and take photos when someone is fragged. In Coral Crown, fish that dart                                               | `src/render/stands.ts`                                | crowd              |
 | **Weather**     | Slow rain, snow, petals, leaves or embers that land on open floors, or bubbles that rise                                                                   | `src/render/weather.ts`                               |                    |
 | **Bake ahead**  | A worker paints the next themes, what the highlighted menu row leads to, and in the demo the next map, before a player asks. It returns plain data and art | `src/render/bakeAhead.ts`, `src/render/bakeWorker.ts` | precache           |

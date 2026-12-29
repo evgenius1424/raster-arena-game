@@ -1,5 +1,5 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, rect, vGradient } from '../canvas'
+import { disc, fill, rect, shade, vGradient } from '../canvas'
 import { basil, line, pepperoni, type Ctx } from './draw'
 
 export function stamp(c: Ctx, x: number, y: number) {
@@ -79,5 +79,24 @@ export function alTaglio(c: Ctx, x: number, w: number, rng: Rng) {
     if (w > 41) pepperoni(c, a < w / 2 ? w - 7 : 8, 7.2, 4.7, 0.32)
     basil(c, a, 8, 5.5, -0.4)
     basil(c, a - 4, 6, 3.8, 0.72)
+    c.restore()
+}
+
+// Worn enamel on the face, below the unbroken lip of the platform.
+export function tricolore(c: Ctx, x: number) {
+    c.save()
+    c.translate(x, 3)
+    fill(c, '#723425', 'M0 0H32V11L30 13H1Z')
+    for (const [i, tone] of ['#187050', '#fff0d2', '#c63727'].entries()) {
+        c.fillStyle = vGradient(c, 0, 12, [
+            [0, shade(tone, 0.18)],
+            [0.38, tone],
+            [1, shade(tone, -0.28)],
+        ])
+        c.fillRect(1 + i * 10, 0.55, 10, 10.6)
+    }
+    line(c, '#ffecb286', 'M2 1.5H22M26 1.5H29', 0.7)
+    fill(c, '#924b34', 'M0 5L3 10L7 12H0ZM21 0L23 2L27 0ZM24 12L27 10L30 11L32 6V12Z')
+    line(c, '#81433275', 'M8 9L12 8M18 5L25 4M6 4L9 4', 0.55)
     c.restore()
 }
