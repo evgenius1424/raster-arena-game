@@ -57,26 +57,7 @@ export function paintBay(c: Ctx, map: MapGrid, rng: Rng, density: number, live?:
         '#d7b49c',
         'M0 245L34 241L54 251L124 269L154 264L196 275L240 272L278 281L320 269L640 214V310H0Z',
     )
-    // Somma's worn saddle and the younger cone share a skirt of sea haze.
-    const ridge =
-        'M92 310L235 285L309 262L364 241L390 223L415 204L427 205L440 201L458 218L468 221L503 192L510 191L523 194L533 193L555 215L583 233L640 252V312Z'
-    c.fillStyle = vGradient(c, 193, 308, [
-        [0, '#7896a3'],
-        [0.58, '#96aab1'],
-        [1, '#e1c4aa'],
-    ])
-    c.fill(new Path2D(ridge))
-    fill(
-        c,
-        '#ffd09299',
-        'M248 282L364 241L415 204L427 205L440 201L408 217L384 240L401 222L358 250L371 239L326 263Z M405 250L468 221L503 192L510 191L493 216L476 223L445 245L459 229Z',
-    )
-    fill(
-        c,
-        '#56778840',
-        'M520 194L547 237L590 263L556 248L545 241L569 266L521 231L536 238L515 208L503 225L511 196Z M440 202L455 219L438 216L409 242Z',
-    )
-    fill(c, '#fff0ce6e', 'M310 237Q365 231 413 235L564 229L609 232L490 237L444 236Z')
+    vesuvius(c, map)
     for (let i = 0; i < 275; i++) {
         const x = rng() * 640,
             y = 302 + rng() * 9
@@ -229,5 +210,93 @@ function dome(c: Ctx, x: number, y: number) {
     line(c, '#ffe2a6', 'M-8 0Q-8 -14 0 -18Q4 -13 4 0M0 -18V-24M-2 -22H2', 1.2)
     rect(c, '#fff1c7', -13, 0, 26, 2)
     for (let i = -9; i < 10; i += 5) rect(c, '#af8072', i, 5, 2.6, 6)
+    c.restore()
+}
+
+function vesuvius(c: Ctx, map: MapGrid) {
+    // Leave room for the mouth of the crater between platforms.
+    let center = 380,
+        best = Infinity
+    for (let x = 306; x < 478; x += 4) {
+        let cost = Math.abs(x - 382) * 0.04
+        for (let dx = -32; dx <= 32; dx += 8)
+            for (let y = 121; y < 176; y += 6)
+                if (
+                    map.solid(
+                        Math.floor(((x + dx) * map.cols) / 640),
+                        Math.floor((y * map.rows) / 480),
+                    )
+                )
+                    cost += y > 135 && y < 155 ? 5 : 1
+        if (cost < best) {
+            best = cost
+            center = x
+        }
+    }
+    c.save()
+    c.translate(center, 144)
+    glow(c, 0, 0, 99, '#ff994a', 0.6)
+    fill(
+        c,
+        '#f9ba82a6',
+        'M-16 0C-8 -14 -40 -18 -27 -36C-21 -48 1 -42 8 -53C20 -73 39 -71 48 -68Q61 -83 83 -74C96 -89 126 -89 146 -73L180 -68C137 -61 118 -73 91 -60Q72 -55 54 -57C30 -44 38 -34 9 -29Q-4 -23 12 0Z',
+    )
+    fill(
+        c,
+        '#fff1c8b3',
+        'M-26 -21Q-38 -41 -7 -43C11 -44 7 -77 48 -68Q61 -83 83 -74Q113 -102 146 -73L202 -68Q165 -65 126 -70Q105 -77 85 -66Q60 -74 48 -59Q25 -62 20 -48Q10 -38 -3 -38Q-23 -37 -26 -21Z',
+    )
+    fill(c, '#ffebaeab', 'M-9 0C-2 -18 -32 -23 -9 -31Q-18 -23 4 -14L10 0Z')
+    fill(c, '#c7aa97', 'M25 168Q59 88 93 71L106 73L114 69Q143 84 164 101Q220 136 360 152V168Z')
+    const cone = 'M-340 168Q-144 137 -68 65Q-36 37 -18 0Q-5 -3 18 0C54 78 151 133 350 168Z'
+    c.fillStyle = vGradient(c, 0, 166, [
+        [0, '#957579'],
+        [0.46, '#ad9191'],
+        [1, '#e1b599'],
+    ])
+    c.fill(new Path2D(cone))
+    c.save()
+    c.clip(new Path2D(cone))
+    fill(
+        c,
+        '#df895b',
+        'M-245 151L-110 48L-13 -2L-5 0Q-21 24 -41 39L-36 39L-71 74L-65 71L-102 99L-62 78L-129 122Z',
+    )
+    fill(c, '#ffc075', 'M-202 138Q-36 59 -20 -10L-12 0L-29 28L-41 37L-44 46L-79 74L-61 62L-96 92Z')
+    fill(
+        c,
+        '#73596154',
+        'M9 0L33 47L26 42L56 80L121 115L70 79L79 81L42 46L31 26ZM-2 0L-12 53L-10 45L-43 97L-15 69L-21 84L-3 59Z',
+    )
+    for (let i = -9; i <= 9; i++) {
+        const a = i / 10,
+            end = 55 + Math.sin(i * 37) * 26
+        const flank = (y: number) => a * (18 + y * (0.44 + y * 0.005))
+        fill(
+            c,
+            i % 2 ? '#ffc08052' : '#683d442a',
+            `M${18 * a} 0 Q${flank(18)} 24 ${flank(end)} ${end} Q${flank(20) + 3} 25 ${18 * a + 2} 0Z`,
+        )
+    }
+    c.fillStyle = vGradient(c, 0, 66, [
+        [0, '#ffdf84'],
+        [0.4, '#ff954c'],
+        [1, '#ef764a'],
+    ])
+    c.fill(
+        new Path2D(
+            'M-20 0H19L30 24L19 13L23 24L36 42L23 29L15 14L10 11L13 30L7 16L4 13L5 34L14 56L7 48L1 32L-1 15L-7 25L-5 12L-11 17L-23 42L-35 54L-23 36L-16 16L-30 30Z',
+        ),
+    )
+    line(c, '#ffe9a4', 'M-24 36L-11 9L-4 6M2 5L3 25L7 40M13 5L19 19', 1.25)
+    c.restore()
+    fill(c, '#fff0aa', 'M-18 0Q-3 -4 18 0L13 3L-2 2L-14 4Z')
+    glow(c, 0, 0, 36, '#ffb543', 0.48)
+    c.fillStyle = vGradient(c, 75, 166, [
+        [0, '#ffdfb025'],
+        [1, '#e5c4a8'],
+    ])
+    c.fillRect(-520, 75, 940, 93)
+    fill(c, '#fff2cf66', 'M-214 85L-105 80L-28 83L-59 86ZM41 104L193 98L255 102L118 105Z')
     c.restore()
 }

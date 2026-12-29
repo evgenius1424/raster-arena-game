@@ -3,9 +3,10 @@ import { disc, fill, rect, shade, vGradient, radial } from '../canvas'
 import { surfaces } from '../grid'
 import type { MapGrid } from '../types'
 import { margherita, line, type Ctx } from './draw'
+import { stamp, lemons, alTaglio } from './inlay'
 import { C } from './palette'
 
-const clay = ['#ad5840', '#a85741', '#9f503e', '#aa5c49', '#b86041', '#a15446']
+const clay = ['#ad593d', '#a85741', '#904437', '#ab5540', '#b46336', '#984d40']
 export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng) {
     const { tileW: w, tileH: h, cols, rows } = map
     for (let row = 0; row < rows; row++) {
@@ -24,6 +25,8 @@ export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng) {
             }
         }
     }
+    let lastPizza = -4,
+        lastLemon = -4
     for (const { row, from, to } of surfaces(map).floors) {
         const x = from * w,
             y = row * h,
@@ -33,6 +36,16 @@ export function paintCrust(ctx: Ctx, map: MapGrid, rng: Rng) {
         fill(ctx, '#733731', `M0 0H${span}v4L${span * 0.63} 4.7L2 4Z`)
         fill(ctx, '#dc8851', `M0 0H${span}l-1 2.8L${span * 0.69} 3.4L1 3Z`)
         line(ctx, '#ffca84', `M1 .5H${span - 1}`, 1)
+        if (row < rows - 1 && span >= 32) {
+            if (row - lastPizza >= 3 && rng() < 0.62) {
+                const width = Math.min(span, 50 + rng() * 42)
+                alTaglio(ctx, rng() * (span - width), width, rng)
+                lastPizza = row
+            } else if (row - lastLemon >= 7 && rng() < 0.48) {
+                lemons(ctx, Math.floor(rng() * (to - from + 1)) * w)
+                lastLemon = row
+            }
+        }
         for (let a = rng() * 13; a < span - 4; a += 5 + rng() * 9) {
             const r = 0.2 + rng() ** 2 * 0.88
             disc(ctx, '#8a4329', a, 1.8, r)
@@ -104,6 +117,7 @@ function brick(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
         )
     }
     if (rng() < 0.24) fill(ctx, '#f1ae792b', `M0 0H${w * 0.67}l-6 2 -9 1 -2 2 -8 1 -5 5 -12 -1Z`)
+    if (w > 35 && rng() < 0.09) stamp(ctx, 14 + rng() * (w - 28), 9)
     ctx.restore()
 }
 function oven(c: Ctx, x: number, y: number, width: number) {
