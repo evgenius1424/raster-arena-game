@@ -1,6 +1,6 @@
 import { collection, type Pen } from '../illustration'
 import type { ItemId } from '../types'
-import { circle } from './draw'
+import { circle, margherita } from './draw'
 import { C } from './palette'
 
 export const pizzaItem = collection<ItemId>(C.ink, {
@@ -57,27 +57,9 @@ export const pizzaItem = collection<ItemId>(C.ink, {
         33,
         33,
         (pen) => {
-            const { shape, line, disc } = pen
-            const [x, y] = [16.5, 16.5]
-            shape(circle(x, y, 15.4), C.crust)
-            line(circle(x, y, 14), C.crustHi, 1.6)
-            for (const a of [0.4, 1.3, 2.4, 3.3, 4.4, 5.6])
-                disc(x + Math.cos(a) * 14, y + Math.sin(a) * 14, 1.1, '#6b3417', '#6b3417')
-            shape(circle(x, y, 12), C.sauce, '#7c1d14', 0.6)
-            shape(circle(x, y, 11.1), '#ffd884', '#e8a74a', 0.6)
-            for (let i = 0; i < 6; i++) {
-                const a = i * 1.047 + 0.52
-                disc(x + Math.cos(a) * 8, y + Math.sin(a) * 8, 2.4, '#c43d27')
-            }
-            for (const a of [0, 2.1, 4.2]) {
-                const [px, py] = [x + Math.cos(a) * 7.8, y + Math.sin(a) * 7.8]
-                shape(
-                    `M${px - 2.2} ${py}Q${px} ${py - 2.2} ${px + 2.2} ${py}Q${px} ${py + 2} ${px - 2.2} ${py}Z`,
-                    C.basil,
-                    C.basilDark,
-                    0.5,
-                )
-            }
+            const x = 16.5,
+                y = 16.5
+            margherita(pen.canvas.getContext('2d')!, x, y)
             cross(pen, x, y, 4)
         },
     ],

@@ -2,14 +2,13 @@ import { ORCHESTRA } from '../../audio/orchestra'
 import type { Harmony } from '../types'
 
 const EVERY_NOTE = Array.from({ length: 12 }, (_, i) => i)
-const GUITAR = [45, 52, 57, 64, 69, 76]
+const GUITAR = [57, 64, 69, 76]
 
 export const PIZZA_HARMONY: Harmony = {
     barSeconds: 7,
     chords: [EVERY_NOTE],
     instruments: {
         guitar: GUITAR.map((midi) => [midi, file(`guitar-${midi}`)]),
-        accordion: ORCHESTRA.accordion,
         drum: ORCHESTRA.drum,
         wood: ORCHESTRA.wood,
         clave: ORCHESTRA.clave,

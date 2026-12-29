@@ -1,19 +1,11 @@
 import { collection } from '../illustration'
 import type { ProjectileKind } from '../types'
-import { circle } from './draw'
+import { circle, margherita } from './draw'
 import { C } from './palette'
-import { artichoke } from './weapons'
+import { pineapple } from './weapons'
 
 export const pizzaProjectile = collection<ProjectileKind>(C.ink, {
-    grenade: [
-        18,
-        20,
-        (pen) => {
-            pen.line('M9 18V14', C.ink, 3)
-            pen.line('M9 18V14', '#8aa85a', 1.6)
-            artichoke(pen, 9, 9.4, 7.4)
-        },
-    ],
+    grenade: [18, 24, (pen) => pineapple(pen, 9, 14)],
     rocket: [
         36,
         17,
@@ -61,7 +53,8 @@ export const pizzaProjectile = collection<ProjectileKind>(C.ink, {
     bfg: [
         44,
         34,
-        ({ shape, line, disc }) => {
+        ({ shape, canvas }) => {
+            const ctx = canvas.getContext('2d')!
             for (const [y, long, sag] of [
                 [6, 13, -1.6],
                 [12, 16, 1],
@@ -74,31 +67,7 @@ export const pizzaProjectile = collection<ProjectileKind>(C.ink, {
                     '#b5762c',
                     0.7,
                 )
-            const [x, y] = [27, 17]
-            shape(circle(x, y, 15.6), C.crust)
-            line(circle(x, y, 14.6), C.crustHi, 1.4)
-            line(circle(x, y, 13), C.crustDark, 0.8)
-            shape(circle(x, y, 12.4), C.sauce, '#7c1d14', 0.5)
-            shape(circle(x, y, 11.6), '#ffd884', '#e8a74a', 0.6)
-            for (let i = 0; i < 6; i++) {
-                const a = i * 1.047 + 0.3
-                const [px, py] = [x + Math.cos(a) * 7.6, y + Math.sin(a) * 7.6]
-                disc(px, py, 2.7, '#c43d27')
-                disc(px - 0.7, py - 0.7, 0.55, '#f6c4a4', '#f6c4a4')
-                disc(px + 0.8, py + 0.6, 0.45, '#f6c4a4', '#f6c4a4')
-            }
-            disc(x, y, 2.6, '#c43d27')
-            for (const a of [0.8, 2.9, 5]) {
-                const [px, py] = [x + Math.cos(a) * 4.4, y + Math.sin(a) * 4.4]
-                shape(
-                    `M${px - 2} ${py}Q${px} ${py - 2} ${px + 2} ${py}Q${px} ${py + 1.8} ${px - 2} ${py}Z`,
-                    C.basil,
-                    C.basilDark,
-                    0.4,
-                )
-            }
-            for (const a of [0.2, 1.5, 2.6, 3.7, 5.3])
-                disc(x + Math.cos(a) * 14.4, y + Math.sin(a) * 14.4, 1, '#6b3417', '#6b3417')
+            margherita(ctx, 27, 17)
         },
     ],
 })

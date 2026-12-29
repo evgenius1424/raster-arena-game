@@ -13,7 +13,7 @@ export const materials: Record<string, string[]> = {
     fortissimo: ['walnut', 'keys', 'damask', 'spruce'],
     wedding: ['sponge', 'fondant', 'macarons', 'chocolate'],
     buzzer: ['brick'],
-    pizza: ['pie', 'majolica', 'box', 'marble'],
+    pizza: ['terracotta'],
     coral: ['reef', 'nacre', 'timber', 'branches', 'mosaic'],
 }
 

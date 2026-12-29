@@ -1,20 +1,7 @@
-import type { Rng } from '../../core/random'
 import { disc, fill, radial, rgba, shade, stroke } from '../canvas'
-import type { Point } from '../types'
 import { C } from './palette'
 
 export type Ctx = CanvasRenderingContext2D
-
-interface Drip extends Point {
-    half: number
-    end: number
-}
-
-interface Curtain {
-    path: string
-    edge: string
-    drips: Drip[]
-}
 
 export function line(ctx: Ctx, color: string, path: string, width = 0.8) {
     stroke(ctx, path, color, width)
@@ -22,66 +9,6 @@ export function line(ctx: Ctx, color: string, path: string, width = 0.8) {
 
 export function circle(x: number, y: number, r: number) {
     return `M${x - r} ${y}a${r} ${r} 0 1 1 ${r * 2} 0a${r} ${r} 0 1 1 ${-r * 2} 0Z`
-}
-
-export function curtain(
-    x0: number,
-    x1: number,
-    top: number,
-    rng: Rng,
-    { base = 3, reach = 9, gap = 7, thick = 1.9, spill = false } = {},
-): Curtain {
-    const hem = top + base
-    const drips: Drip[] = []
-    const lid = spill
-        ? `M${x0} ${hem}C${x0 + 1} ${top - 0.6} ${x1 - 1} ${top - 0.6} ${x1} ${hem}`
-        : `M${x0} ${top}H${x1}V${hem}`
-    let edge = ''
-    let x = x1
-    for (;;) {
-        const half = thick * (0.62 + rng() * 0.75)
-        const space = 2.4 + rng() * gap
-        const mid = x - space - half
-        if (mid - half < x0 + 1.5) break
-        const end = hem + 1.5 + half + rng() ** 2.2 * reach
-        edge +=
-            `Q${mid + half + space * 0.45} ${hem - 0.9} ${mid + half * 1.1} ${hem + 0.9}` +
-            `C${mid + half * 0.5} ${hem + 2.4} ${mid + half} ${end - half * 2} ${mid + half} ${end - half}` +
-            `A${half} ${half} 0 0 1 ${mid - half} ${end - half}` +
-            `C${mid - half} ${end - half * 2} ${mid - half * 0.5} ${hem + 2.4} ${mid - half * 1.1} ${hem + 0.9}`
-        drips.push({ x: mid, y: hem, half, end })
-        x = mid - half
-    }
-    edge += `Q${(x + x0) / 2} ${hem - 1} ${x0} ${hem}`
-    return { path: `${lid}${edge}Z`, edge: `M${x1} ${hem}${edge}`, drips }
-}
-
-export function pourCheese(
-    ctx: Ctx,
-    x0: number,
-    x1: number,
-    top: number,
-    { path, edge, drips }: Curtain,
-) {
-    ctx.save()
-    ctx.translate(0.7, 1.5)
-    fill(ctx, '#5a1c1066', path)
-    ctx.restore()
-    fill(ctx, '#ffdc92', path)
-    ctx.save()
-    ctx.clip(new Path2D(path))
-    line(ctx, '#e59a3c', path, 2.1)
-    line(ctx, '#fff3cb', `M${x0} ${top + 0.9}H${x1}`, 1.5)
-    for (const { x, y, half, end } of drips) {
-        ctx.fillStyle = radial(ctx, x - half * 0.2, end - half * 1.2, half * 1.5, [
-            [0, '#fff3cb'],
-            [1, '#fff3cb00'],
-        ])
-        ctx.fillRect(x - half, y, half * 2, end - y)
-        line(ctx, '#fffbe9', `M${x - half * 0.42} ${y + 1}V${end - half * 1.1}`, half * 0.34)
-    }
-    ctx.restore()
-    line(ctx, '#a35a1f8c', edge, 0.5)
 }
 
 export function pepperoni(ctx: Ctx, x: number, y: number, r: number, turn = 0) {
@@ -135,4 +62,68 @@ export function basil(ctx: Ctx, x: number, y: number, size: number, turn: number
         0.05,
     )
     ctx.restore()
+}
+
+export function margherita(c: Ctx, x: number, y: number, scale = 1) {
+    c.save()
+    c.translate(x, y)
+    c.scale(scale, scale)
+    const rim =
+        'M-15 1C-16 -5 -11 -14 -5 -14Q1 -17 7 -14C14 -12 17 -2 14 5Q13 11 7 13C2 17 -9 15 -12 10Q-16 7 -15 1Z'
+    line(c, C.ink, rim, 1.9)
+    c.fillStyle = radial(c, -3, -5, 21, [
+        [0, '#fff4c2'],
+        [0.7, '#ffcb71'],
+        [0.92, '#c36121'],
+        [1, '#793516'],
+    ])
+    c.fill(new Path2D(rim))
+    fill(c, '#c93415', 'M-12 1C-12 -6 -7 -12 0 -12Q11 -12 12 0C11 9 6 12 0 12Q-12 11 -12 1Z')
+    fill(
+        c,
+        '#ffa52d',
+        'M-10 -3Q-11 -7 -6 -7T0 -10C6 -13 12 -4 9 1Q11 8 4 9Q-3 13 -6 7Q-12 6 -10 -3',
+    )
+    fill(
+        c,
+        '#ffefbf',
+        'M-10 -2Q-10 -6 -6 -6C0 -4 -2 -12 5 -8Q10 -7 7 -3C4 0 12 2 7 5C2 7 6 11 -2 9Q-5 8 -4 5C-3 1 -11 4 -10 -2',
+    )
+    line(c, '#ffffe4', 'M-9 -3Q-8 -6 -6 -5M1 -7Q3 -9 5 -7M-2 6Q0 8 2 7', 1)
+    for (const [a, r] of [
+        [0.1, 1],
+        [0.5, 0.6],
+        [0.83, 1.3],
+        [1.04, 0.45],
+        [1.7, 0.8],
+        [2.5, 1.2],
+        [3, 0.7],
+        [3.3, 1],
+        [3.9, 0.75],
+        [4.1, 1.5],
+        [4.29, 0.5],
+        [5, 0.7],
+        [5.6, 1.2],
+        [5.76, 0.48],
+    ] as const) {
+        const u = Math.cos(a) * 13.45,
+            v = Math.sin(a) * 13.45
+        disc(c, '#9b451c', u, v, r * 1.35)
+        disc(c, '#4e251c', u, v - 0.18, r * 0.88)
+    }
+    for (const [u, v] of [
+        [-6, 5],
+        [1, -5],
+        [6, -4],
+        [7, 2],
+        [-2, 7],
+        [-8, -2],
+    ] as const) {
+        disc(c, '#e68112', u, v, 0.98)
+        disc(c, '#fffadc', u - 0.25, v - 0.4, 0.41)
+    }
+    basil(c, -3, -2, 4.7, 0.68)
+    basil(c, 3, 1, 4.5, -0.45, '#357034')
+    basil(c, -1, 3, 3.2, 2.1)
+    c.restore()
 }

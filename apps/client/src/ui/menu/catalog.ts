@@ -108,7 +108,7 @@ export const THEME_NOTES: Record<string, string> = {
     wedding: 'Cake, champagne and an uninvited ex',
     buzzer: 'One second left, and the fans join in',
     coral: 'A drowned city, armed by the deep',
-    pizza: 'Naples, a volcano and far too much cheese',
+    pizza: 'Neapolitan pizza by the bay',
 }
 
 export const SOLO_MODES = ['quick', 'practice']

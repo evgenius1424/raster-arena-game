@@ -52,9 +52,13 @@ export const PIZZA_SOUND: Record<SoundId, SoundPreset> = {
         voices: [hiss(2600, 4600, 0.09, 0.2, { attack: 0.02 }), metal(1100, 0.07, 0.14)],
     },
     grenade: {
-        ...layer('grenade', 'pizza/plop', 0.42),
+        ...layer('grenade', 'pizza/plop', 0.65),
         gain: 1.2,
-        voices: [thump(140, 0.1, 0.5), hiss(700, 2400, 0.16, 0.34, { attack: 0.02 })],
+        voices: [
+            thump(124, 0.11, 0.68),
+            crack(940, 0.032, 0.35),
+            hiss(610, 1980, 0.12, 0.32, { attack: 0.016 }),
+        ],
     },
     rocket: {
         ...layer('rocket', 'pizza/whoomp', 0.85),
@@ -138,7 +142,7 @@ export const PIZZA_SOUND: Record<SoundId, SoundPreset> = {
     },
     explodeGrenade: {
         gain: 1.65,
-        ...layer('explodeGrenade', 'debris', 0.66),
+        ...layer('explodeGrenade', 'pizza/splat', 0.7),
         voices: [...blast(110, 0.2, 0.54), hiss(4800, 700, 0.26, 0.24, { delay: 0.03 })],
     },
     explodePlasma: {
@@ -193,68 +197,38 @@ export const PIZZA_SOUND: Record<SoundId, SoundPreset> = {
         gain: 1.6,
         voices: [...blast(105, 0.13, 0.36), hiss(2000, 600, 0.2, 0.3)],
     },
-    respawn: score(0.6, hit('bell', 0.4), guitar(57, 0.4, 0.05), guitar(64, 0.4, 0.09)),
+    respawn: score(0.6, hit('bell', 0.4), hit('box', 0.4, 0.03)),
     pickupHealth5: score(0.7, hit('pop', 0.5), guitar(76, 0.35, 0.02)),
     pickupHealth25: score(0.75, hit('pop', 0.55), guitar(73, 0.45, 0.02)),
-    pickupHealth50: score(0.75, hit('box', 0.45), ...strum([64, 73], 0.5, 0.03)),
-    pickupMega: score(0.75, hit('box', 0.6), ...strum([45, 52, 57, 61, 64, 69], 0.55, 0.05)),
+    pickupHealth50: score(0.75, hit('box', 0.45), hit('wood', 0.34, 0.02)),
+    pickupMega: score(0.75, hit('box', 0.6), hit('wood', 0.34, 0.02)),
     pickupArmor: score(0.8, hit('coins', 0.45), guitar(57, 0.45, 0.02)),
-    pickupArmorHeavy: score(0.8, hit('coins', 0.55), ...strum([45, 52, 57], 0.55, 0.03)),
+    pickupArmorHeavy: score(0.8, hit('coins', 0.55), hit('wood', 0.34, 0.02)),
     pickupWeapon: score(0.8, hit('box', 0.6), guitar(64, 0.45, 0.04)),
-    pickupBoost: score(
-        0.72,
-        hit('stretch', 0.6),
-        ...strum([45, 52, 57, 61, 64, 69, 76], 0.55, 0.14),
-        hit('bell', 0.3, 0.3),
-    ),
+    pickupBoost: score(0.72, hit('stretch', 0.6), hit('bell', 0.35, 0.09)),
     boostHum: { ...bed(1.5, crackle(900, 0, 0.12), rumble(480, 480, 0, 0.26)), gain: 1.6 },
     boostFire: score(0.67, hit('drum', 0.5), hit('splat', 0.35)),
-    boostWarn: score(0.7, guitar(69, 0.6), guitar(64, 0.55, 0.13)),
+    boostWarn: score(0.7, hit('clave', 0.62), hit('clave', 0.43, 0.09)),
     boostEnd: score(0.7, hit('droop', 0.5), guitar(57, 0.45, 0.04)),
     itemRespawn: score(0.6, hit('pop', 0.4), guitar(69, 0.4, 0.02)),
-    itemRespawnBig: score(0.65, hit('bell', 0.45), ...strum([57, 64, 69], 0.4, 0.04)),
+    itemRespawnBig: score(0.65, hit('bell', 0.45), hit('wood', 0.34, 0.02)),
     hit: {
         voices: [wood(1240, 0.045, 0.34), tone(880, 0.05, 0.13)],
         vary: 0.01,
         limit: 3,
     },
     kill: {
-        ...score(0.72, hit('splat', 0.75), ...strum([69, 76], 0.55, 0.05)),
+        ...score(0.72, hit('splat', 0.75), hit('wood', 0.34, 0.02)),
         limit: 2,
     },
-    matchStart: score(
-        0.5,
-        hit('bell', 0.55),
-        ...strum([45, 52, 57, 61, 64, 69], 0.6, 0.35),
-        ...strum([52, 56, 59, 64, 68], 0.55, 0.72),
-        ...strum([45, 52, 57, 61, 64, 69, 76], 0.7, 1.09),
-        note('accordion', 64, 0.3, { delay: 1.09, seconds: 1.1 }),
-        note('accordion', 73, 0.26, { delay: 1.09, seconds: 1.1 }),
-        hit('drum', 0.5, 1.09),
-    ),
-    countdownTick: score(0.8, hit('clave', 0.45), guitar(57, 0.4)),
-    fight: score(
-        0.55,
-        hit('drum', 0.7),
-        ...strum([45, 52, 57, 61, 64, 69], 0.75, 0),
-        note('accordion', 69, 0.3, { seconds: 0.7 }),
-        hit('splat', 0.45),
-    ),
-    clockWarn: score(0.7, guitar(76, 0.5), guitar(76, 0.5, 0.24)),
+    matchStart: score(0.65, hit('bell', 0.56), hit('box', 0.45, 0.07)),
+    countdownTick: score(0.7, hit('clave', 0.58)),
+    fight: score(0.68, hit('drum', 0.75), hit('splat', 0.42)),
+    clockWarn: score(0.64, hit('wood', 0.66), hit('wood', 0.52, 0.12)),
     readyUp: score(0.65, hit('bell', 0.6)),
-    leadTaken: score(0.65, ...strum([57, 61, 64, 69], 0.55, 0), hit('bell', 0.3, 0.1)),
-    leadLost: score(0.7, guitar(64, 0.5), guitar(60, 0.5, 0.12), hit('droop', 0.35, 0.1)),
-    matchEnd: score(
-        0.5,
-        ...strum([50, 57, 62, 66, 69], 0.6, 0),
-        ...strum([52, 56, 59, 64, 68], 0.6, 0.42),
-        ...strum([45, 52, 57, 61, 64, 69, 76], 0.75, 0.84),
-        note('accordion', 57, 0.3, { delay: 0.84, seconds: 1.7 }),
-        note('accordion', 64, 0.3, { delay: 0.84, seconds: 1.7 }),
-        note('accordion', 73, 0.26, { delay: 0.84, seconds: 1.7 }),
-        hit('drum', 0.6, 0.84),
-        hit('bell', 0.35, 0.95),
-    ),
+    leadTaken: score(0.63, hit('bell', 0.52), hit('coins', 0.36)),
+    leadLost: score(0.64, hit('droop', 0.55)),
+    matchEnd: score(0.68, hit('box', 0.62), hit('bell', 0.64, 0.08)),
     teleportIn: score(0.75, hit('stretch', 0.7)),
     teleportOut: score(0.75, hit('pop', 0.5), hit('droop', 0.4)),
     teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
@@ -276,11 +250,7 @@ function bed(seconds: number, ...voices: Voice[]): SoundPreset {
 }
 
 function guitar(pitch: number, gain: number, delay = 0) {
-    return note('guitar', pitch, gain, { delay })
-}
-
-function strum(pitches: number[], gain: number, delay: number) {
-    return pitches.map((pitch, i) => guitar(pitch, gain, delay + i * 0.016))
+    return note('guitar', pitch, gain, { delay, seconds: 0.19 })
 }
 
 function pain(pitch: number, duration: number, level: number): SoundPreset {

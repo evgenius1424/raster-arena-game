@@ -14,7 +14,6 @@ import { pen } from './quads'
 import { bakeMapArt, createGrid, type MapArt } from '../themes/bake'
 import { bakeAhead, isBaking, keepBakes, returnBake, takeBake, type BakeJob } from './bakeAhead'
 import { drawBreeze, mountBreeze } from './breeze'
-import { drawDrips, mountDrips } from './drips'
 import { mountProps, drawProps } from './props'
 import { mountGarland, drawGarland } from './garland'
 import { mountFlyover, drawFlyover } from './flyover'
@@ -94,7 +93,6 @@ export function renderMap() {
     tiles.addChildAt(sprite, 0)
     mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)
     mountBreeze(tiles, grid, live)
-    mountDrips(tiles, live.drips)
     const place: PlaceInScene = live.scenery
         ? addToScenery
         : (node) => tiles.addChildAt(node, tiles.getChildIndex(sprite) + 1)
@@ -115,7 +113,6 @@ export function renderMap() {
 export function updateItemSprites() {
     drawProps()
     drawBreeze(itemSprites)
-    drawDrips()
     drawGarland()
     drawFlyover()
     drawStands()

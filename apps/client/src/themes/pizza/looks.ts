@@ -174,68 +174,45 @@ const nonna: PizzaLook = {
         kind: 'nonna',
         cloth: skin,
         trim: C.flour,
-        legs: '#5a3448',
+        legs: '#2e3442',
         hand: C.skinOld,
     }),
     head: {
-        size: [30, 30],
-        pivot: { x: 15, y: 21 },
-        draw(pen) {
-            const { ctx, skin, shape, line, disc } = pen
-            shape(
-                'M-3.6 .6Q-5 -9 .4 -9.6Q4.8 -9.4 4.8 -6Q7.8 -4.8 7.4 -3.2Q6.4 -2.2 4.9 -2.6Q5.6 -1.2 4.8 -.2Q3.4 1.4 1.4 1Z',
-                hGradient(ctx, -4, 7, [
-                    [0, shade(C.skinOld, -0.24)],
-                    [0.6, C.skinOld],
-                    [1, shade(C.skinOld, 0.2)],
-                ]),
-            )
-            line('M2.8 -.9Q3.8 -1.7 4.8 -1.2', '#8a3b34', 0.8)
-            line('M1.4 -2.8Q.6 -1.6 1.6 -.4M.8 -5.2L-.2 -5.8M.8 -4.4H-.4', '#b5806a', 0.55)
-            shape(
-                'M4.4 -9.2Q1.4 -10.6 -.8 -8.4Q-1.8 -6.8 -1.6 -5.2Q1.4 -6 4.4 -9.2Z',
-                '#e8e2de',
-                0.6,
-            )
-            line('M3.4 -9Q1 -8.8 -.6 -6.8', '#a89fa0', 0.5)
-            line('M2.2 -7.6L4.8 -6.8', '#cfc6c2', 1.1)
-            disc(3.5, -5, 1.75, '#dff0ee', 0.8)
-            disc(3.9, -4.9, 0.7, C.ink, 0)
-            line('M1.8 -5.2L-1.6 -5.6', C.ink, 0.7)
-            shape(
-                'M4.4 -9.8Q1 -15.6 -5 -13.4Q-10 -11 -8.8 -4.4Q-8 -.6 -3.4 1.8Q-.6 2.8 1.6 1.4Q-1.4 -1 -1.6 -4.6Q-1.2 -8.6 4.4 -9.8Z',
-                tube(ctx, skin, 8),
-            )
-            line('M2.4 -11.4Q-2.4 -12.8 -5.6 -9.4', shade(skin, 0.5), 0.8)
-            for (const [x, y] of [
-                [-1.4, -11.4],
-                [-4.4, -9.6],
-                [-3.8, -5.8],
-                [-6.6, -6.4],
-                [-5.2, -2.6],
-                [-2.6, -1],
-            ] as const)
-                disc(x, y, 0.75, C.flour, 0)
-            shape('M-.6 1Q1.4 -.4 2.8 1.2Q1.6 3.2 -.4 2.6Z', shade(skin, -0.2), 0.6)
+        size: [38, 35],
+        pivot: { x: 21, y: 26 },
+        draw({ ctx, skin, shape, line, disc }) {
+            const silver = hGradient(ctx, -12, 6, [
+                [0, '#9394a4'],
+                [0.46, '#dedcd7'],
+                [0.8, '#fffae8'],
+                [1, '#c7bac0'],
+            ])
+            shape('M-6 -11C-18 -9 -18 -21 -10 -21Q-3 -22 -3 -15Z', silver)
+            line('M-13 -15Q-14 -20 -8 -19M-11 -13Q-13 -16 -10 -17', '#fff5dc', 0.9)
+            shape('M-14 -7L-6 -19L-5 -18L-12 -7Z', C.brassHi, 0.55)
+            disc(-5, -19, 1.6, skin, 0.7)
+            shape('M-5 -10Q0 -15 5 -10L6 -6Q11 -3 6 -3Q7 2 2 1L-4 0Z', tube(ctx, C.skinOld, 7))
+            shape('M-5 -1Q-11 -4 -9 -11C-8 -18 4 -19 6 -12Q6 -8 3 -9L1 -11Q-2 -10 -2 -5Z', silver)
+            line('M-7 -7Q-8 -12 -3 -14M-5 -6Q-5 -10 -2 -11M0 -14Q4 -14 4 -11', '#a19799', 0.7)
+            line('M-6 -12Q-2 -17 3 -14', '#fffdf0', 1.2)
+            shape('M-8 -6Q-9 -14 -2 -16L1 -15Q-6 -12 -5 -4Z', tube(ctx, skin, 7), 0.75)
+            line('M-3 -7L1 -6', C.ink, 1)
+            shape('M-.5 -7.8Q3 -6.6 7.7 -7.5L6.9 -5Q4 -1 1.1 -4.7Z', '#241f2b', 0.85)
+            line('M1 -6.8L3 -4.6M3 -6.4L4 -5.3', '#fff9de', 0.72)
+            line('M2 -9L5 -8.2', C.ink, 1)
+            line('M2 -1.6Q3 -.8 5 -1.6', '#a12427', 1)
+            disc(-3.7, -4, 1.65, C.skinOld, 0.55)
+            disc(-4, -1.7, 1.52, C.brass, 0.7)
+            disc(-4.3, -2, 0.7, '#fff6bb', 0)
         },
     },
     hair: {
-        size: [18, 16],
-        pivot: { x: 14, y: 5 },
-        at: { x: -7.4, y: -3 },
-        draw({ ctx, skin, shape, line, disc }) {
-            shape('M1 -2.4Q-5 -3.6 -10 .6Q-7.6 1.6 -8.4 4.6Q-3 5 1.6 1.4Z', tube(ctx, skin, 8), 0.8)
-            line('M-.6 -.6Q-4.6 -.8 -7.8 1.2', shade(skin, -0.4), 0.6)
-            disc(-4.4, 2.4, 0.7, C.flour, 0)
-        },
-    },
-    hairTip: {
-        size: [14, 14],
-        pivot: { x: 8, y: 4 },
-        at: { x: -2.6, y: 2 },
-        draw({ ctx, skin, shape, disc }) {
-            shape('M1.6 -2Q-3 .4 -5.4 5Q-2.8 4.8 -1.4 7.4Q2.6 4 3.2 -.6Z', tube(ctx, skin, 6), 0.8)
-            disc(-0.4, 2.6, 0.7, C.flour, 0)
+        size: [23, 16],
+        pivot: { x: 19, y: 7 },
+        at: { x: -4, y: 0 },
+        draw({ ctx, skin, shape, line }) {
+            shape('M1 -2Q-8 -5 -17 -1L-13 1L-15 5Q-4 4 1 1Z', tube(ctx, skin, 11))
+            line('M-13 -1L-10 3M-10 -2L-7 2', C.linen, 0.85)
         },
     },
     torso: {
@@ -243,45 +220,17 @@ const nonna: PizzaLook = {
         pivot: { x: 16, y: 20 },
         draw({ ctx, skin, shape, line, disc }) {
             shape(
-                'M-5.8 -13Q0 -16 5.8 -13Q8.6 -5 9.2 8.8Q0 13 -9 8.8Q-8.6 -5 -5.8 -13Z',
-                tube(ctx, '#6d4056', 9),
+                'M-6 -12Q1 -17 6 -12L7 -5Q9 3 10 9Q2 14 -10 9Q-6 2 -7 -3Z',
+                tube(ctx, '#353342', 10),
             )
-            for (const [x, y] of [
-                [-6.4, 4],
-                [-5, 8],
-                [-6.8, 0.4],
-            ] as const) {
-                disc(x, y, 1.1, '#f0b8a0', 0)
-                disc(x, y, 0.4, C.brassHi, 0)
-            }
-            shape(
-                'M-3 -5.6Q2 -4.4 7.4 -6L8.8 8Q3.4 10.8 -2.8 9.4Z',
-                hGradient(ctx, -4, 8, [
-                    [0, '#d3c2ab'],
-                    [0.6, C.linen],
-                    [1, '#fffaf0'],
-                ]),
-                0.8,
-            )
-            line('M-2.6 7.6Q3.4 9.2 8.6 6.4', '#cf5a45', 1)
-            shape('M.6 1.2Q3.8 2 7 .8L6.8 4.6Q3.6 5.6 .8 4.8Z', '#efe2cb', 0.6)
-            line('M3.8 2.2V4.4M2.8 3H4.8', '#cf5a45', 0.7)
-            shape(
-                'M-7 -12.4Q-2 -16.6 2 -14.8Q6.4 -14.6 7.6 -11.2Q8.4 -7.6 6.4 -5.6Q3.4 -8.2 1.4 -3.2Q-3.4 -7.2 -8.4 -3.4Q-9.6 -8.4 -7 -12.4Z',
-                tube(ctx, skin, 9),
-            )
-            line(
-                'M-6 -11Q-7.4 -8 -7 -5.6M-3.4 -12.6Q-4 -9 -3 -6.4M.4 -12.6Q1.6 -9 1.2 -5.6M4.4 -12.4Q5.8 -10 5.4 -7.4',
-                shade(skin, -0.36),
-                0.7,
-            )
-            line(
-                'M-8 -4.2l-.6 2M-6 -5l-.4 2.2M-3.6 -5.4l0 2.2M-1.2 -4.6l.2 2M1.4 -3.6l.4 2',
-                shade(skin, 0.36),
-                0.9,
-            )
-            disc(2.2, -10.2, 1.5, C.brass, 0.6)
-            disc(2.2, -10.2, 0.7, '#d9503a', 0)
+            shape('M-4 -9L4 -10L9 7Q5 10 -2 9Z', tube(ctx, C.linen, 8), 0.7)
+            line('M-2 6Q4 7 8 5M-2 8Q5 9 8 7', '#bc4b39', 0.8)
+            shape('M-8 -10Q-6 -16 3 -14L7 -11L3 -6L-1 -2L-9 -4Z', tube(ctx, skin, 8))
+            line('M-7 -12Q-3 -8 3 -9', shade(skin, -0.4), 1.2)
+            for (let i = 0; i < 5; i++)
+                disc(-3 + i * 2, -11 + i * (4 - i) * 0.65, 0.91, '#fff1c8', 0.35)
+            shape('M-8 -3L7 -4L8 -1L-8 0Z', tube(ctx, skin, 9), 0.7)
+            line('M-8 2L-6 2M-9 5L-7 5M-7 8L-5 8', C.brassHi, 1)
         },
     },
 }
