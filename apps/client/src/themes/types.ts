@@ -1,3 +1,5 @@
+import type { Drip } from './noir/drips'
+
 export type TileTeam = 'neutral' | 'red' | 'blue'
 
 export interface SolidTiles {
@@ -387,7 +389,7 @@ export interface BreezeArt extends Point {
 }
 
 export interface LiveMap {
-    drips?: import('./noir/drips').Drip[]
+    drips?: Drip[]
     windows?: Point[]
     breeze?: BreezeArt[]
     behindTiles?: boolean

@@ -13,8 +13,6 @@ const local: { rig: Rig | null } = { rig: null }
 const remoteRigs = new Map<number, Rig>()
 let shown = 0
 
-export { shownRigs }
-
 export function initPlayerSprites(player: Player) {
     local.rig = createRig(player.skin, player.look)
 }

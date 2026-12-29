@@ -1,15 +1,15 @@
 import { openFloors, surfaces, type Run } from '../themes/grid'
 import { weather, theme } from './app'
 import { now } from './clock'
-import { FALL, SAG, type Drip } from '../themes/noir/drips'
-import { inFight, type Items } from './inFight'
-import type { PlaceInScene } from './scenery'
 import { FX, FRAMES } from './fx'
+import { inFight, type Items } from './inFight'
 import { pen, Quads } from './quads'
 import { quality } from './quality'
 import { rainPaths, sampleDrop, sampleFlake, type DropPoint, type RainPath } from './rain'
 import { weatherRandom } from './random'
+import { FALL, SAG, type Drip } from '../themes/noir/drips'
 import type { LiveMap, Point, SnowStyle, SolidGrid } from '../themes/types'
+import type { PlaceInScene } from './scenery'
 import type { Face } from './combat'
 import type { ContactEvent } from './rig'
 import type { LightPool } from './lighting'
@@ -18,26 +18,22 @@ import type { Rng } from '../core/random'
 const MAX_STREAKS = 16
 const SPRAYS = 12
 
-type FlakeKind = 'flake' | 'petal' | 'bubble'
-
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
-const splash = { x: 0.5, y: 0.5, t: 0.5, size: 0.5, alpha: 0.5 }
-const clock = { time: 0.5 }
-const focus = { x: 0.5, y: 0.5 }
-let items: Items
-let windows: (Point & { light: number })[] = []
-let layer: Quads
-let nextWindow = 0,
-    changing = -1,
-    previousLight = 0,
-    started = 0
-let choose: Rng
+
+type FlakeKind = 'flake' | 'petal' | 'bubble'
 
 interface Spray extends Point {
     start: number
     size: number
 }
 
+interface Pane extends Point {
+    light: number
+}
+
+const splash = { x: 0.5, y: 0.5, t: 0.5, size: 0.5, alpha: 0.5 }
+const clock = { time: 0.5 }
+const focus = { x: 0.5, y: 0.5 }
 const point: DropPoint = { x: 0, y: 0, age: 0, length: 0 }
 let ready = false
 let fresh = false
@@ -46,6 +42,12 @@ let grid: SolidGrid, floors: Int32Array, paths: RainPath[], drips: Drip[], spray
 let next = 0,
     streaks = 0,
     flakes: FlakeKind = 'flake'
+let items: Items, layer: Quads, choose: Rng
+let windows: Pane[] = []
+let nextWindow = 0,
+    changing = -1,
+    previousLight = 0,
+    started = 0
 
 export function setWeatherGrid(
     map: SolidGrid,
