@@ -1,4 +1,4 @@
-import type { Container } from 'pixi.js'
+import type { Container, TextureSource } from 'pixi.js'
 import { Projectiles } from '../game/projectiles'
 import type { BreezeArt, LiveMap, Point, SolidGrid } from '../themes/types'
 import { theme } from './app'
@@ -6,6 +6,7 @@ import { packAtlas, type Frame } from './atlas'
 import { now } from './clock'
 import { quality } from './quality'
 import { corners, pen, Quads } from './quads'
+import { addToScenery } from './scenery'
 import { shownRigs } from './sprites'
 import type { Pendulum } from './swing'
 
@@ -34,6 +35,7 @@ const HEM_LAG = 810
 const GOLD_EVERY_MS = 90000
 const GOLD_MS = 4300
 const GOLD = { plumage: 0.15, dome: 0.27, leaf: 0.36 }
+const WORKS = new Set<Kind>(['rotor', 'guard', 'fire', 'ripple', 'smoke'])
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 type Kind = BreezeArt['kind']
@@ -67,6 +69,13 @@ interface Piece extends Place {
     wind: Wind
 }
 
+interface Machine extends Piece {
+    layer: Quads
+    angle: number
+    load: number
+    fan?: Machine
+}
+
 interface Cloth extends Place {
     bend: number
     prop: LiveMap['props'][number] & Pendulum
@@ -79,12 +88,16 @@ interface Cloth extends Place {
 
 let batch: Quads | null = null
 let pieces: Piece[] = []
+let machines: Machine[] = []
+let distant: Quads[] = []
 let cloths: Cloth[] = []
-const clock = { time: 0.5, blend: 0.5, blows: false }
+const clock = { time: 0.5, elapsed: 0.5, blend: 0.5, blows: false }
 
 export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
     batch = null
     pieces = []
+    machines = []
+    distant = []
     cloths = []
     const banners = live.props.filter((prop) => prop.hem)
     const art = live.breeze ?? []
@@ -103,16 +116,58 @@ export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
     batch.once('destroyed', () => source.destroy())
     if (live.behindTiles) layer.addChildAt(batch, 0)
     else layer.addChild(batch)
+    mountWorks(live, art, source)
     clock.time = now()
+}
+
+function mountWorks(live: LiveMap, art: BreezeArt[], source: TextureSource) {
+    const layers = new Map<number, Quads>()
+    pieces = pieces.filter((piece, i) => {
+        const { kind, depth } = art[i]
+        if (!WORKS.has(kind)) return true
+        let layer = batch!
+        if (live.scenery && depth) {
+            if (!layers.has(depth)) {
+                const group = new Quads(art.length)
+                group.setSource(source)
+                addToScenery(group, depth)
+                layers.set(depth, group)
+                distant.push(group)
+            }
+            layer = layers.get(depth)!
+        }
+        machines.push({ ...piece, layer, middle: piece.y, angle: 0, load: 0 })
+        return false
+    })
+    for (const door of machines) {
+        if (door.kind !== 'fire') continue
+        let best = Infinity
+        for (const fan of machines) {
+            if (fan.kind !== 'rotor') continue
+            const distance = Math.hypot(fan.x - door.x, fan.y - door.y)
+            if (distance < best) {
+                best = distance
+                door.fan = fan
+            }
+        }
+    }
 }
 
 export function drawBreeze(items: Items) {
     if (!batch) return
     const time = now()
     clock.blows = quality.fx.props && !calm.matches
-    clock.blend = 1 - Math.exp(-Math.max(0, time - clock.time) / CALM_MS)
+    clock.elapsed = Math.max(0, time - clock.time)
+    clock.blend = 1 - Math.exp(-clock.elapsed / CALM_MS)
     clock.time = time
     batch.clear()
+    if (machines.length) drawWorks(items)
+    if (pieces.length || cloths.length) drawPlants(items)
+    batch.upload()
+}
+
+function drawPlants(items: Items) {
+    const time = clock.time
     // Each niche's warmth comes before its flames, which share its draft.
     let draft = 0
     for (let i = 0; i < pieces.length; i++) {
@@ -155,7 +210,7 @@ export function drawBreeze(items: Items) {
         drawPiece(piece)
         if (kind === 'leaf' && push > 0) {
             pen.alpha = GOLD.leaf * push
-            batch.shape(piece.gold!, 0xffffff, false)
+            batch!.shape(piece.gold!, 0xffffff, false)
         }
     }
     pen.alpha = 1
@@ -166,7 +221,52 @@ export function drawBreeze(items: Items) {
         cloth.bend = REACH.hem * cloth.wind.value * cloth.exposure * cloth.quiet
         drawCloth(cloth)
     }
-    batch.upload()
+}
+
+// Integrate speed so a passing player slows a fan without reversing its blades.
+function drawWorks(items: Items) {
+    for (let i = 0; i < distant.length; i++) distant[i].clear()
+    for (let i = 0; i < machines.length; i++) {
+        const part = machines[i]
+        if (part.kind === 'guard') continue
+        // The large map moves the distant works with their scenery layer.
+        settle(part, items, part.layer)
+        gust(part.wind)
+        if (part.fan || (part.kind !== 'rotor' && part.kind !== 'fire')) continue
+        const phase = part.wind.phase
+        const coast = Math.sin(clock.time * 0.00056 + phase)
+        const rest = Math.max(0, Math.sin(clock.time * 0.000123 + phase) - 0.965) / 0.035
+        part.load = clock.blows
+            ? Math.max(0, 0.64 + 0.21 * coast + 0.15 * part.wind.value - rest)
+            : 0
+        part.angle +=
+            clock.elapsed * 0.001 * (1.38 + 0.13 * Math.sin(phase)) * part.load * part.quiet
+    }
+    pen.anchorX = pen.anchorY = 0.5
+    for (let i = 0; i < machines.length; i++) {
+        const part = machines[i]
+        const { kind, x, y, width, height, quiet, wind, layer } = part
+        pen.alpha = 1
+        pen.x = x
+        pen.y = y
+        pen.width = width
+        pen.height = height
+        pen.rotation = 0
+        if (kind === 'rotor') pen.rotation = part.angle
+        if (kind === 'fire') pen.alpha = 0.15 * Math.min(1, (part.fan ?? part).load) * quiet
+        if (kind === 'ripple' && clock.blows) {
+            pen.x +=
+                quiet *
+                (1.8 * Math.sin(clock.time * (0.0013 + 0.0004 * Math.sin(y)) + wind.phase) +
+                    0.75 * wind.value)
+        }
+        if (kind === 'smoke') {
+            part.slope = -0.22 - quiet * 0.26 * wind.value
+            part.scale = 1 + quiet * 0.12 * wind.value
+            drawPiece(part, layer)
+        } else layer.quad(part.frame, 0xffffff, false)
+    }
+    for (let i = 0; i < distant.length; i++) distant[i].upload()
 }
 
 // The onset moves by up to 30 s, so one pass follows the last after 60 to 120 s.
@@ -255,8 +355,8 @@ function createWind(x: number, y: number, lag: number, duration: number): Wind {
     }
 }
 
-function settle(place: Place, items: Items) {
-    const target = inFight(place, items) ? NEAR_FIGHT : 1
+function settle(place: Place, items: Items, offset?: Point) {
+    const target = inFight(place, items, offset) ? NEAR_FIGHT : 1
     place.quiet += (target - place.quiet) * clock.blend
 }
 
@@ -288,7 +388,7 @@ function steppedOn({ x, y, width }: Piece) {
     return false
 }
 
-function drawPiece({ frame, x, y, width, height, pin, slope, scale, lift }: Piece) {
+function drawPiece({ frame, x, y, width, height, pin, slope, scale, lift }: Piece, layer = batch!) {
     corners[0] = x - width / 2 - pin * slope
     corners[2] = corners[0] + width
     corners[4] = x + width / 2 + (height - pin) * slope
@@ -302,7 +402,7 @@ function drawPiece({ frame, x, y, width, height, pin, slope, scale, lift }: Piec
         corners[3] -= (lift * (width - 80)) / (width + 80)
         corners[5] -= (lift * (width - 80)) / (width + 80)
     }
-    batch!.shape(frame, 0xffffff, false)
+    layer.shape(frame, 0xffffff, false)
 }
 
 function drawCloth({ prop, seam, bend, upper, lower }: Cloth) {
@@ -332,7 +432,12 @@ function drawCloth({ prop, seam, bend, upper, lower }: Cloth) {
     batch!.shape(lower, 0xffffff, false)
 }
 
-function inFight({ x, y, middle }: Place, items: Items) {
+function inFight({ x, y, middle }: Place, items: Items, offset?: Point) {
+    if (offset) {
+        x += offset.x
+        y += offset.y
+        middle += offset.y
+    }
     for (let i = 0; i < shownRigs.length; i++) {
         const { pose, last: seen } = shownRigs[i]
         if (!seen?.dead && Math.abs(pose.x - x) < 36 && Math.abs(pose.y - middle) < 45) return true

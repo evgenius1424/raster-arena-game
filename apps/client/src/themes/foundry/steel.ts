@@ -1,8 +1,8 @@
 import { hash2, type Rng } from '../../core/random'
-import { disc, fill, hGradient, radial, rect, rgba, shade, vGradient } from '../canvas'
+import { createArt, disc, fill, hGradient, radial, rect, rgba, shade, vGradient } from '../canvas'
 import { surfaces, type Run } from '../grid'
 import { materialAt, materials, paintPlatforms } from '../materials'
-import type { MapGrid } from '../types'
+import type { BreezeArt, MapGrid } from '../types'
 import { line, neon, rivet, type Ctx } from './draw'
 import { C } from './palette'
 
@@ -13,7 +13,7 @@ const PANELS = [furnaceDoor, fan, valve]
 
 const PLATFORMS = { hazard, furnace, pipes }
 
-export function paintSteel(ctx: Ctx, map: MapGrid, rng: Rng) {
+export function paintSteel(ctx: Ctx, map: MapGrid, rng: Rng, breeze?: BreezeArt[]) {
     const { tileW: w, tileH: h } = map
     for (const { row, from, to } of solidRuns(map)) {
         const end = (to + 1) * w
@@ -25,7 +25,7 @@ export function paintSteel(ctx: Ctx, map: MapGrid, rng: Rng) {
         }
     }
     shadeMass(ctx, map)
-    paintPanels(ctx, map, rng)
+    paintPanels(ctx, map, rng, breeze)
     paintBrackets(ctx, map)
     paintPlatforms(ctx, map, 'foundry', PLATFORMS)
     paintTeams(ctx, map)
@@ -227,7 +227,7 @@ function shadeMass(ctx: Ctx, map: MapGrid) {
         }
 }
 
-function paintPanels(ctx: Ctx, map: MapGrid, rng: Rng) {
+function paintPanels(ctx: Ctx, map: MapGrid, rng: Rng, breeze?: BreezeArt[]) {
     const { tileW: w, tileH: h, cols, rows } = map
     let next = Math.floor(rng() * PANELS.length)
     for (const { row, from, to } of surfaces(map).floors) {
@@ -240,14 +240,29 @@ function paintPanels(ctx: Ctx, map: MapGrid, rng: Rng) {
             for (const r of [row, row + 1]) plate(ctx, col * w, r * h, w, h, rng, true)
             ctx.save()
             ctx.translate((col + 0.5) * w, (row + 1) * h + 1.4)
-            PANELS[next++ % PANELS.length]!(ctx)
+            PANELS[next++ % PANELS.length]!(ctx, breeze)
             ctx.restore()
             col++
         }
     }
 }
 
-function furnaceDoor(ctx: Ctx) {
+function inset(
+    ctx: Ctx,
+    breeze: BreezeArt[],
+    kind: 'rotor' | 'guard' | 'fire',
+    size: number,
+    offset: number,
+    height = size,
+) {
+    const { a: density, e, f } = ctx.getTransform()
+    const { canvas, ctx: brush } = createArt(size, height, density)
+    brush.translate(size / 2, height / 2)
+    breeze.push({ kind, canvas, density, x: e / density, y: f / density + offset, pin: height / 2 })
+    return brush
+}
+
+function furnaceDoor(ctx: Ctx, breeze?: BreezeArt[]) {
     const door = 'M-10 -7L-7 -10H7L10 -7V8L7 11H-7L-10 8Z'
     fill(ctx, '#111824', door)
     line(ctx, '#8b9bb6', door, 1.2)
@@ -261,6 +276,14 @@ function furnaceDoor(ctx: Ctx) {
     ctx.fill()
     for (let y = -5; y < 8; y += 3) rect(ctx, '#1c2434', -7.4, y, 14.8, 1.5)
     rect(ctx, '#33425a', -1.2, -8, 2.4, 17)
+    if (breeze) {
+        const heat = inset(ctx, breeze, 'fire', 14, 2.5, 13)
+        heat.translate(0, -2.5)
+        for (const x of [-6.6, 1.3]) {
+            for (let y = -3.5; y < 7; y += 3) rect(heat, '#fff0ae', x, y, 5.3, 1.5)
+            rect(heat, '#ff9944', x, 8, 4.6, 0.8)
+        }
+    }
     for (const [x, y] of [
         [-8.4, -5],
         [8.4, -5],
@@ -270,20 +293,34 @@ function furnaceDoor(ctx: Ctx) {
         rivet(ctx, x, y, 0.6)
 }
 
-function fan(ctx: Ctx) {
+function fan(ctx: Ctx, breeze?: BreezeArt[]) {
     disc(ctx, '#0f1622', 0, 0.4, 11)
     line(ctx, '#8b9bb6', 'M10.4 .4A10.4 10.4 0 1 1 -10.4 .4A10.4 10.4 0 1 1 10.4 .4Z', 1.1)
+    if (breeze) {
+        rotor(inset(ctx, breeze, 'rotor', 20, 0.4))
+        guard(inset(ctx, breeze, 'guard', 21, 0.4, 10))
+    } else {
+        ctx.translate(0, 0.4)
+        rotor(ctx)
+        guard(ctx)
+    }
+}
+
+function rotor(ctx: Ctx) {
     ctx.save()
-    ctx.translate(0, 0.4)
     for (let i = 0; i < 6; i++) {
-        fill(ctx, '#56657f', 'M0 -1.4Q3 -5.6 7.6 -5.2Q7.4 -1.4 1.4 .2Z')
-        line(ctx, '#a1b0c8', 'M1 -2Q4 -5 7.2 -5', 0.5)
+        fill(ctx, i === 0 ? '#a7afad' : '#61738d', 'M0 -1.4Q3 -5.6 7.6 -5.2Q7.4 -1.4 1.4 .2Z')
+        if (i === 0) line(ctx, '#ead3a2', 'M5 -4.6L6 -2.6', 1.2)
+        line(ctx, '#b9c9dd', 'M1 -2Q4 -5 7.2 -5', 0.5)
         ctx.rotate(Math.PI / 3)
     }
     ctx.restore()
-    disc(ctx, '#1a2333', 0, 0.4, 3)
-    disc(ctx, '#92a2bb', 0, 0.4, 1.9)
-    line(ctx, '#0f162299', 'M-10 -3.6H10M-10 4.4H10', 0.8)
+}
+
+function guard(ctx: Ctx) {
+    disc(ctx, '#1a2333', 0, 0, 3)
+    disc(ctx, '#92a2bb', 0, 0, 1.9)
+    line(ctx, '#0f162299', 'M-10 -4H10M-10 4H10', 0.8)
 }
 
 function valve(ctx: Ctx) {
