@@ -1,3 +1,4 @@
+import { shownRigs } from './inFight'
 import { getRenderPosition } from './camera'
 import { entities, ragdolls, shadows } from './app'
 import { createRig, drawRig, updateRig, type Rig } from './rig'
@@ -11,8 +12,6 @@ export interface Remote {
 const local: { rig: Rig | null } = { rig: null }
 const remoteRigs = new Map<number, Rig>()
 let shown = 0
-
-export const shownRigs: Rig[] = []
 
 export function initPlayerSprites(player: Player) {
     local.rig = createRig(player.skin, player.look)

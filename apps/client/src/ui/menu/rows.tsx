@@ -757,11 +757,11 @@ function modesFor(a: MenuActions) {
 function transportLabel() {
     const probe = lastProbe()
     const preference = transportPreference()
-    if (preference === 'p2p') return 'Your browser'
+    if (preference === 'p2p') return 'This computer'
     const server = probe?.reachable ? `Server · ${probe.pingMs} ms` : null
     if (preference === 'server') return server ?? 'Server · offline'
     if (!probe) return 'Auto'
-    return chooseTransport(probe, 'auto') === 'server' ? `Auto · ${server}` : 'Auto · your browser'
+    return chooseTransport(probe, 'auto') === 'server' ? `Auto · ${server}` : 'Auto · this computer'
 }
 
 function botPhrase(bots: number, level: string) {
