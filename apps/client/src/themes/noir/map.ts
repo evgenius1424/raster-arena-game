@@ -1,10 +1,11 @@
+import { edgeDrips, type Drip } from './drips'
 import { addProps, lampPool } from '../props'
 import { createRandom, hash2, type Rng } from '../../core/random'
 import { createArt, grain, radial, vGradient } from '../canvas'
 import { openFloors, surfaces, forEachSolid, paintLips, paintContacts } from '../grid'
 import { paintPlatforms } from '../materials'
 import { sceneryLayer } from '../scenery'
-import type { MapGrid, LiveMap } from '../types'
+import type { MapGrid, LiveMap, Point } from '../types'
 
 type Building = { x: number; y: number; width: number; color: string }
 type Source = { x: number; y: number; color: string }
@@ -17,6 +18,7 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number, live?: 
         h = map.rows * map.tileH
     const { canvas, ctx } = createArt(w, h, density)
     const city: Building[] = []
+    const panes: Point[] = []
     sceneryLayer(ctx, map, density, live, 0.3, (c) => {
         c.fillStyle = vGradient(c, 0, h, [
             [0, '#717e90'],
@@ -27,7 +29,7 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number, live?: 
         city.push(...skyline(c, w, h, seed, 0, 2))
     })
     sceneryLayer(ctx, map, density, live, 0.6, (c) => {
-        city.push(...skyline(c, w, h, seed, 2, 4))
+        city.push(...skyline(c, w, h, seed, 2, 4, panes))
         c.fillStyle = vGradient(c, 0, h, [
             [0, '#1c253e61'],
             [0.47, '#27314a05'],
@@ -42,7 +44,19 @@ export function bakeNoirMap(map: MapGrid, seed: number, density: number, live?: 
     masonry(ctx, map, seed ^ 0x744)
     paintPlatforms(ctx, map, 'noir')
     streetReflection(ctx, map, city, createRandom(seed ^ 0x745))
-    wetFaces(ctx, map, sources, createRandom(seed ^ 0x746))
+    if (live) {
+        live.drips = edgeDrips(map, seed, sources)
+        const near = city.filter((b) => b.color === '#505967')
+        live.windows = panes.filter(
+            ({ x, y }) =>
+                x > 0 &&
+                x + 4 < w &&
+                !map.solid(Math.floor(x / map.tileW), Math.floor(y / map.tileH)) &&
+                !map.solid(Math.floor((x + 4) / map.tileW), Math.floor((y + 6) / map.tileH)) &&
+                !near.some((b) => x + 4 >= b.x && x <= b.x + b.width && y + 12 >= b.y),
+        )
+    }
+    wetFaces(ctx, map, sources, createRandom(seed ^ 0x746), live?.drips)
     forEachSolid(map, (col, row) => {
         const team = map.team(col, row)
         if (team !== 'red' && team !== 'blue') return
@@ -91,7 +105,15 @@ export function noirBackground(w: number, h: number, density: number) {
     return canvas
 }
 
-function skyline(c: Ctx, w: number, h: number, seed: number, first: number, end: number) {
+function skyline(
+    c: Ctx,
+    w: number,
+    h: number,
+    seed: number,
+    first: number,
+    end: number,
+    panes?: Point[],
+) {
     const city: Building[] = []
     const layers = ['#96a2af', '#82909e', '#687583', '#505967']
     layers.slice(first, end).forEach((color, index) => {
@@ -124,6 +146,7 @@ function skyline(c: Ctx, w: number, h: number, seed: number, first: number, end:
             for (let a = x + 4; a < x + width - 4; a += pitch) {
                 for (let b = y + 6; b < h; b += pitch + 2) {
                     const v = windows()
+                    if (i === 2 && b < y + 42 && v > 0.1 && v < 0.62) panes?.push({ x: a, y: b })
                     if (v < 0.62)
                         rect(
                             c,
@@ -295,7 +318,7 @@ function streetReflection(c: Ctx, map: MapGrid, city: Building[], rng: Rng) {
     c.restore()
 }
 
-function wetFaces(c: Ctx, map: MapGrid, sources: Source[], rng: Rng) {
+function wetFaces(c: Ctx, map: MapGrid, sources: Source[], rng: Rng, drips?: Drip[]) {
     const floors = openFloors(map)
     const { tileW: w, tileH: h } = map
     for (const { from, to, row } of surfaces(map).floors) {
@@ -310,19 +333,53 @@ function wetFaces(c: Ctx, map: MapGrid, sources: Source[], rng: Rng) {
                 [1, '#6d8bc000'],
             ])
             c.fillRect(x, y + 3, w, h - 3)
-            for (let j = 0; j < 4; j++)
-                rect(c, '#d7efff85', x + rng() * (w - 9), y + 3 + rng() * 2, 2 + rng() * 7, 0.65)
+            const drip = street && drips?.find((d) => d.end === y && d.x >= x && d.x < x + w)
+            for (let j = 0; j < 4; j++) {
+                const a = x + rng() * (w - 9),
+                    b = y + 3 + rng() * 2,
+                    width = 2 + rng() * 7
+                if (drip && j < 2)
+                    drip.strokes.push({
+                        x: drip.x,
+                        y: y + 6 + j * 4,
+                        width: width + 5,
+                        height: 0.9,
+                        color: 0xd7efff,
+                        alpha: 0.52,
+                    })
+                else rect(c, '#d7efff85', a, b, width, 0.65)
+            }
             for (const source of sources) {
                 const distance = y - source.y
                 if (distance < 0 || distance > 185 || source.x < x - 10 || source.x > x + w + 10)
                     continue
                 if (map.solid(col, row - 1)) continue
+                const landing =
+                    street && drips?.find((d) => d.end === y && Math.abs(d.x - source.x) < 10)
                 for (let k = 0; k < 6; k++) {
                     const mid = source.x + rng() * 5 - 2.5
                     const a = Math.max(x, mid - 6 + k * 0.55),
                         b = Math.min(x + w, mid + 6 - k * 0.55)
                     c.globalAlpha = (0.57 - 0.07 * k) * (1 - distance / 240)
-                    if (b > a) rect(c, source.color, a, y + 3 + k * 2, b - a, 1.5)
+                    if (b <= a) continue
+                    if (landing) {
+                        const top = y + 3.75 + k * 2
+                        const half = landing.strokes.find((line) => line.y === top)
+                        if (half) {
+                            const left = half.x - half.width / 2
+                            half.width = b - left
+                            half.x = (left + b) / 2
+                            continue
+                        }
+                        landing.strokes.push({
+                            x: (a + b) / 2,
+                            y: top,
+                            width: b - a,
+                            height: 1.5,
+                            color: parseInt(source.color.slice(1), 16),
+                            alpha: c.globalAlpha,
+                        })
+                    } else rect(c, source.color, a, y + 3 + k * 2, b - a, 1.5)
                 }
                 c.globalAlpha = 1
             }

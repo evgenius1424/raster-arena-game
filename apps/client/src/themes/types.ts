@@ -387,6 +387,8 @@ export interface BreezeArt extends Point {
 }
 
 export interface LiveMap {
+    drips?: import('./noir/drips').Drip[]
+    windows?: Point[]
     breeze?: BreezeArt[]
     behindTiles?: boolean
     scenery?: SceneryLayer[]

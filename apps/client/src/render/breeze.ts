@@ -1,5 +1,5 @@
 import type { Container, TextureSource } from 'pixi.js'
-import { Projectiles } from '../game/projectiles'
+import { inFight, shownRigs, type Items } from './inFight'
 import type { BreezeArt, LiveMap, Point, SolidGrid } from '../themes/types'
 import { theme } from './app'
 import { packAtlas, type Frame } from './atlas'
@@ -7,7 +7,6 @@ import { now } from './clock'
 import { quality } from './quality'
 import { corners, pen, Quads } from './quads'
 import { addToScenery } from './scenery'
-import { shownRigs } from './sprites'
 import type { Pendulum } from './swing'
 
 const ATLAS_WIDTH = 1024
@@ -39,7 +38,6 @@ const WORKS = new Set<Kind>(['rotor', 'guard', 'fire', 'ripple', 'smoke'])
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 type Kind = BreezeArt['kind']
-type Items = readonly (Point & { active: boolean })[]
 
 interface Wind {
     travel: number
@@ -430,23 +428,4 @@ function drawCloth({ prop, seam, bend, upper, lower }: Cloth) {
     corners[6] += dx
     corners[7] += dy
     batch!.shape(lower, 0xffffff, false)
-}
-
-function inFight({ x, y, middle }: Place, items: Items, offset?: Point) {
-    if (offset) {
-        x += offset.x
-        y += offset.y
-        middle += offset.y
-    }
-    for (let i = 0; i < shownRigs.length; i++) {
-        const { pose, last: seen } = shownRigs[i]
-        if (!seen?.dead && Math.abs(pose.x - x) < 36 && Math.abs(pose.y - middle) < 45) return true
-    }
-    const shots = Projectiles.getAll()
-    for (let i = 0; i < shots.length; i++)
-        if (Math.abs(shots[i].x - x) < 35 && Math.abs(shots[i].y - y) < 40) return true
-    for (let i = 0; i < items.length; i++)
-        if (items[i].active && Math.abs(items[i].x - x) < 28 && Math.abs(items[i].y - y) < 36)
-            return true
-    return false
 }

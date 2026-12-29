@@ -1,12 +1,15 @@
 import { openFloors, surfaces, type Run } from '../themes/grid'
 import { weather, theme } from './app'
 import { now } from './clock'
-import { FRAMES } from './fx'
-import { pen } from './quads'
+import { FALL, SAG, type Drip } from '../themes/noir/drips'
+import { inFight, type Items } from './inFight'
+import type { PlaceInScene } from './scenery'
+import { FX, FRAMES } from './fx'
+import { pen, Quads } from './quads'
 import { quality } from './quality'
 import { rainPaths, sampleDrop, sampleFlake, type DropPoint, type RainPath } from './rain'
 import { weatherRandom } from './random'
-import type { Point, SnowStyle, SolidGrid } from '../themes/types'
+import type { LiveMap, Point, SnowStyle, SolidGrid } from '../themes/types'
 import type { Face } from './combat'
 import type { ContactEvent } from './rig'
 import type { LightPool } from './lighting'
@@ -17,11 +20,18 @@ const SPRAYS = 12
 
 type FlakeKind = 'flake' | 'petal' | 'bubble'
 
-interface Drip extends Point {
-    height: number
-    offset: number
-    period: number
-}
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const splash = { x: 0.5, y: 0.5, t: 0.5, size: 0.5, alpha: 0.5 }
+const clock = { time: 0.5 }
+const focus = { x: 0.5, y: 0.5 }
+let items: Items
+let windows: (Point & { light: number })[] = []
+let layer: Quads
+let nextWindow = 0,
+    changing = -1,
+    previousLight = 0,
+    started = 0
+let choose: Rng
 
 interface Spray extends Point {
     start: number
@@ -37,10 +47,20 @@ let next = 0,
     streaks = 0,
     flakes: FlakeKind = 'flake'
 
-export function setWeatherGrid(map: SolidGrid, seed: number) {
+export function setWeatherGrid(
+    map: SolidGrid,
+    seed: number,
+    live: LiveMap,
+    sprites: Items,
+    place: PlaceInScene,
+) {
     weather.clear()
     ready = false
     street = null
+    windows = []
+    layer = weather
+    items = sprites
+    drips = live.drips ?? []
     next = streaks = 0
     const style = theme.weather
     if (!style) return
@@ -49,7 +69,19 @@ export function setWeatherGrid(map: SolidGrid, seed: number) {
     floors = openFloors(map)
     paths = rainPaths(grid, seed, style)
     if (style.snow) return sizeFlakes(style.snow)
-    drips = edgeDrips(weatherRandom(seed ^ 0x821))
+    choose = weatherRandom(seed ^ 0x822)
+    const panes = (live.windows ?? []).slice()
+    while (panes.length && windows.length < 10) {
+        const pane = panes.splice(Math.floor(choose() * panes.length), 1)[0]!
+        windows.push({ ...pane, light: choose() < 0.35 ? 0.5 : 0 })
+    }
+    changing = -1
+    nextWindow = now() + 20000 + choose() * 20000
+    if (live.scenery) {
+        layer = new Quads(windows.length)
+        layer.setSource(FX.white.source)
+        place(layer, 0.6)
+    }
     street = surfaces(grid).floors.filter((run) => run.row === grid.rows - 1)
     sprays = Array.from({ length: SPRAYS }, () => ({ start: -Infinity, x: 0, y: 0, size: 0 }))
 }
@@ -80,6 +112,10 @@ export function drawWeather(lights: LightPool | undefined) {
     if (style.snow) return drawSnow(style.snow, style.splashMs, time)
     if (!street) return
     begin()
+    const moving = quality.fx.rain && quality.profile !== 'low' && !calm.matches
+    clock.time = time
+    drawWindows(moving)
+    for (let i = 0; i < drips.length; i++) drawDrip(drips[i], moving)
     for (let i = 0; lights && i < lights.cap && streaks < MAX_STREAKS; i++) {
         const s = lights.slots[i]
         if (s.power > 0.08) streak(s.x, s.y, s.color, Math.min(0.78, s.power * 2.7), time)
@@ -112,20 +148,6 @@ export function drawWeather(lights: LightPool | undefined) {
             } else if (point.age < style.splashMs) {
                 spray(point.x, p.end, point.age / style.splashMs, 0.34, 2, style.splashColor, 0.4)
             }
-        }
-        for (let i = 0; i < drips.length; i++) {
-            const d = drips[i],
-                age = (time + d.offset) % d.period
-            const distance = 0.00024 * age * age
-            if (distance < d.height)
-                bar(
-                    d.x,
-                    d.y + distance,
-                    1,
-                    Math.min(3, 2 * (d.height - distance)),
-                    style.color,
-                    0.67,
-                )
         }
         for (let i = 0; i < SPRAYS; i++) {
             const s = sprays[i],
@@ -207,10 +229,27 @@ function spray(
     color: number,
     alpha = 0.9,
 ) {
+    splash.x = x
+    splash.y = y
+    splash.t = t
+    splash.size = size
+    splash.alpha = alpha
+    drawSpray(count, color)
+}
+
+function drawSpray(count: number, color: number) {
+    const { x, y, t, size, alpha } = splash
     for (let i = 0; i < count; i++) {
         const dx = (i % 2 ? 1 : -1) * size * (2 + (7 + i) * t)
         const lift = size * (7 - i * 0.72) * 4 * t * (1 - t)
-        bar(x + dx, y - 1 - lift, 1.3, 1 + size, color, alpha * (1 - t), Math.sign(dx) * (0.7 - t))
+        pen.x = x + dx
+        pen.y = y - 1 - lift
+        pen.width = 1.3
+        pen.height = 1 + size
+        pen.anchorX = pen.anchorY = 0.5
+        pen.alpha = alpha * (1 - t)
+        pen.rotation = Math.sign(dx) * (0.7 - t)
+        weather.quad(FRAMES.white, color, false)
     }
 }
 
@@ -241,25 +280,105 @@ function streak(x: number, y: number, color: number, strength: number, time: num
     streaks++
 }
 
-function edgeDrips(random: Rng) {
-    const result: Drip[] = []
-    const { tileW: w, tileH: h } = grid
-    for (let c = 0; c < grid.cols; c++) {
-        const row = floors[c]
-        if (row < 0 || row === grid.rows - 1) continue
-        for (const side of [-1, 1]) {
-            const col = c + side
-            if (grid.solid(col, row) || random() > 0.55) continue
-            let end = row + 1
-            while (end < grid.rows && !grid.solid(col, end)) end++
-            result.push({
-                x: (c + (side > 0 ? 1 : 0)) * w + side * 1.5,
-                y: row * h + 3,
-                height: (end - row) * h - 3,
-                offset: random() * 2200,
-                period: 2400 + random() * 2600,
-            })
+function drawDrip(d: Drip, moving: boolean) {
+    // Zero is release. Leave the lip empty until the falling bead lands.
+    const age = (clock.time + d.offset) % d.period
+    const landed = age - d.flight
+    const fall = FALL * age * age
+    focus.x = d.x
+    focus.y = landed < 0 ? d.y + SAG + fall : d.y
+    const strength = moving && inFight(focus, items) ? 0.5 : 1
+    pen.anchorX = pen.anchorY = 0.5
+    pen.rotation = 0
+    pen.x = d.x
+    if (moving) {
+        const fill = Math.max(0, landed / (d.period - d.flight))
+        const stretch = fill ** 5
+        pen.y = focus.y + SAG * stretch
+        pen.width = landed < 0 ? 1.65 : 0.7 + 1.5 * fill - 0.55 * stretch
+        pen.height = landed < 0 ? 3 : 1 + 2 * fill
+        pen.alpha = strength * (landed < 0 ? 0.9 : 0.9 * Math.min(1, fill * 3))
+        weather.quad(FRAMES.white, 0xeff8ff, false)
+        if (stretch > 0.05) {
+            pen.y = d.y + SAG * stretch * 0.5 - 1
+            pen.width = 0.9
+            pen.height = SAG * stretch + 1
+            pen.alpha = strength * 0.58 * (1 - stretch)
+            weather.quad(FRAMES.white, 0xd7efff, false)
         }
     }
-    return result
+    if (!d.strokes.length && (!moving || landed < 0 || landed >= 210)) return
+    focus.y = d.end
+    const quiet = moving && landed >= 0 && landed < 1250 && inFight(focus, items) ? 0.5 : 1
+    if (moving && landed >= 0 && landed < 210) {
+        splash.x = d.x
+        splash.y = d.end
+        splash.t = landed / 210
+        splash.size = 0.72
+        splash.alpha = 0.95 * quiet
+        drawSpray(4, 0xc2e3ff)
+    }
+    const t = moving && landed > 0 ? Math.min(1, landed / 1250) : 0
+    const spread = 2.75 * quiet * (1 - t) ** 2
+    pen.rotation = 0
+    for (let j = 0; j < d.strokes.length; j++) {
+        const line = d.strokes[j]
+        pen.y = line.y
+        pen.height = line.height
+        pen.alpha = line.alpha
+        const depth = line.y - d.end
+        const gap = spread * Math.max(0, Math.min(1, t * 18 - depth * 0.065))
+        if (!gap) {
+            pen.x = line.x
+            pen.width = line.width
+            weather.quad(FRAMES.white, line.color, false)
+            continue
+        }
+        const left = line.x - line.width / 2,
+            right = line.x + line.width / 2
+        const split = Math.max(left, Math.min(right, d.x + (depth % 3) - 1.5))
+        if (split > left) {
+            pen.x = (left + split) / 2 - gap
+            pen.width = split - left
+            weather.quad(FRAMES.white, line.color, false)
+        }
+        if (split < right) {
+            pen.x = (split + right) / 2 + gap
+            pen.width = right - split
+            weather.quad(FRAMES.white, line.color, false)
+        }
+    }
+}
+
+function drawWindows(moving: boolean) {
+    if (layer !== weather) layer.clear()
+    if (!moving || !windows.length) return
+    const time = clock.time
+    if (time >= nextWindow) {
+        changing = Math.floor(choose() * windows.length)
+        const pane = windows[changing]
+        previousLight = pane.light
+        const quiet = inFight(pane, items, layer === weather ? undefined : layer.position)
+        pane.light +=
+            (previousLight >= 0.5 || (previousLight > 0 && choose() < 0.5) ? -1 : 1) *
+            (quiet ? 0.25 : 0.5)
+        pane.light = Math.min(0.5, Math.max(0, pane.light))
+        nextWindow = time + 20000 + choose() * 20000
+        started = time
+    }
+    const t = Math.min(1, (time - started) / 2600)
+    const fade = t * t * (3 - 2 * t)
+    pen.anchorX = pen.anchorY = pen.rotation = 0
+    pen.width = 3.4
+    pen.height = 5.2
+    for (let i = 0; i < windows.length; i++) {
+        const pane = windows[i]
+        if (!pane.light && i !== changing) continue
+        pen.x = pane.x
+        pen.y = pane.y
+        pen.alpha =
+            i === changing ? previousLight + (pane.light - previousLight) * fade : pane.light
+        layer.quad(FRAMES.white, 0xffdb95, false)
+    }
+    if (layer !== weather) layer.upload()
 }
