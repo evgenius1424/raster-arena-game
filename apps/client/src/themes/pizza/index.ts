@@ -12,7 +12,7 @@ import { pizzaWeapon } from './weapons'
 export const pizza: ThemePack = {
     id: 'pizza',
     name: 'Extra Cheese',
-    clearColor: 0x18353c,
+    clearColor: 0x151327,
     bakeCombatArt: true,
     solidBackdrop: true,
     bakeMap: bakePizzaMap,

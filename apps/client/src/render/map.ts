@@ -22,6 +22,8 @@ import { FRAMES, FX, emit } from './fx'
 import { setWeatherGrid } from './weather'
 import { addToScenery, mountScenery, type PlaceInScene } from './scenery'
 import { drawScoreboard, mountScoreboard } from './scoreboard'
+import { drawSea, mountSea } from './sea'
+import { mountCheese, drawCheese } from './cheese'
 import { mountOven, drawOven } from './oven'
 import { drawStands, mountStands } from './stands'
 import { drawTerrain, mountTerrain } from './terrain'
@@ -94,6 +96,8 @@ export function renderMap() {
     mountScenery(live.scenery ?? [], grid.cols * grid.tileW, grid.rows * grid.tileH)
     mountBreeze(tiles, grid, live)
     mountOven(tiles, live.oven)
+    mountCheese(tiles, live.cheese)
+    mountSea(tiles, grid, live)
     const place: PlaceInScene = live.scenery
         ? addToScenery
         : (node) => tiles.addChildAt(node, tiles.getChildIndex(sprite) + 1)
@@ -118,7 +122,9 @@ export function updateItemSprites() {
     drawGarland()
     drawFlyover()
     drawStands()
+    drawSea()
     drawOven()
+    drawCheese()
     drawScoreboard()
     drawTerrain()
     drawItems()

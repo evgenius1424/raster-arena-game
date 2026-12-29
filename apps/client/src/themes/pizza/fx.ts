@@ -18,7 +18,7 @@ export const PIZZA_UI: UiTokens = {
     armor: 0xf2c25a,
     danger: 0xff4343,
     boost: 0xc48bff,
-    panel: 0x102930,
+    panel: 0x241424,
     panelEdge: 0xe9a94e,
     text: 0xfff4de,
     dim: 0xffdfae,
