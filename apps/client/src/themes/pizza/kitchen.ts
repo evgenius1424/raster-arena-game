@@ -1,7 +1,6 @@
-import type { Rng } from '../../core/random'
 import { disc, fill, glow, hGradient, radial, rect, shade, vGradient } from '../canvas'
 import type { Design } from '../props'
-import { basil, circle, line, pepperoni, type Ctx } from './draw'
+import { basil, circle, line, type Ctx } from './draw'
 import { C } from './palette'
 
 export const FURNITURE = [woodOven, scooter, boxTower, tomatoCrate, oilJar]
@@ -403,16 +402,5 @@ function cloth(): Design {
             line(ctx, '#3b2116', 'M0 1H28', 1.8)
             line(ctx, '#d29a5f', 'M0 .7H28', 0.7)
         },
-    }
-}
-
-export function thrownPizza(ctx: Ctx, r: number, rng: Rng) {
-    disc(ctx, C.crustDark, 0, 0, r)
-    disc(ctx, C.crust, 0, 0, r * 0.96)
-    disc(ctx, C.sauce, 0, 0, r * 0.8)
-    disc(ctx, '#f7d27d', 0, 0, r * 0.76)
-    for (let i = 0; i < 6; i++) {
-        const a = i * 1.05
-        pepperoni(ctx, Math.cos(a) * r * 0.48, Math.sin(a) * r * 0.48, r * 0.17, rng() * 6)
     }
 }

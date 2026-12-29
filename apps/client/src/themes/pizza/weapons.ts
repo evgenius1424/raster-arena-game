@@ -316,7 +316,7 @@ export function artichoke({ shape, line }: Brush, x: number, y: number, r: numbe
     line(`M${x - r * 0.1} ${y - r * 0.2}q${r * 0.1} ${-r * 0.2} ${r * 0.2} 0`, '#e6f0c0', 0.6)
 }
 
-export function chiliPod({ shape, line }: Brush, x: number, y: number, size: number) {
+function chiliPod({ shape, line }: Brush, x: number, y: number, size: number) {
     const at = (dx: number, dy: number) => `${x + dx * size} ${y + dy * size}`
     shape(
         `M${at(0, -4.4)}Q${at(7, -5.4)} ${at(12.6, 0.4)}Q${at(8, 0.6)} ${at(6, 3)}Q${at(3, 5.2)} ${at(0, 4.4)}Z`,

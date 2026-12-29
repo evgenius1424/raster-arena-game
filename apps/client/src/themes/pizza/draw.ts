@@ -10,7 +10,7 @@ interface Drip extends Point {
     end: number
 }
 
-export interface Curtain {
+interface Curtain {
     path: string
     edge: string
     drips: Drip[]
