@@ -7,10 +7,10 @@ import {
     initPlayerSprites,
     drawSprites,
     refreshRigs,
-    shownRigs,
     updateSprites,
     type Remote,
 } from './sprites'
+import { shownRigs } from './inFight'
 import { keepScenes, prepareScene, renderMap, updateItemSprites, warmScene } from './map'
 import { drawWipe, wipe } from './wipe'
 import {

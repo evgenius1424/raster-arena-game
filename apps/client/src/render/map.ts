@@ -70,7 +70,6 @@ export function renderMap() {
     const started = performance.now()
     const grid = createMapGrid()
     const seed = mapSeed(grid)
-    setWeatherGrid(grid, seed)
     setLightGrid(grid)
     setEffectGrid(grid)
     setShadowGrid(grid)
@@ -96,6 +95,7 @@ export function renderMap() {
     const place: PlaceInScene = live.scenery
         ? addToScenery
         : (node) => tiles.addChildAt(node, tiles.getChildIndex(sprite) + 1)
+    setWeatherGrid(grid, seed, live, itemSprites, place)
     mountStands(live.stands ?? [], grid, place)
     mountScoreboard(live.scoreboard, live.scenery ? null : grid, density, place)
     mountTerrain(grid, density)
