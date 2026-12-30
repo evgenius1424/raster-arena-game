@@ -1,5 +1,6 @@
 import { createRandom } from '../../core/random'
 import { disc, fill, radial, rect, shade } from '../canvas'
+import { cut, type Cuts } from './wind'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -139,7 +140,7 @@ export function stoneLantern(ctx: Ctx, x: number, y: number) {
     rect(ctx, '#8da273', x - 11, y - 1.8, 8, 1.8)
 }
 
-export function bambooGrove(ctx: Ctx, x: number, y: number) {
+export function bambooGrove(base: Ctx, x: number, y: number, cuts?: Cuts) {
     for (const [dx, height, color] of [
         [-15, 54, '#90a37f'],
         [-7, 66, '#a3b187'],
@@ -148,6 +149,7 @@ export function bambooGrove(ctx: Ctx, x: number, y: number) {
         [18, 50, '#90a37f'],
     ] as const) {
         const at = x + dx
+        const ctx = cut(base, cuts, 'bamboo', at, y - height / 2, 6, height)
         rect(ctx, color, at - 1.6, y - height, 3.2, height)
         rect(ctx, shade(color, 0.3), at - 1, y - height, 0.8, height)
         for (let k = 9; k < height; k += 11) rect(ctx, shade(color, -0.32), at - 2, y - k, 4, 1)
@@ -157,6 +159,7 @@ export function bambooGrove(ctx: Ctx, x: number, y: number) {
             [1, 0.62],
         ] as const) {
             const top = y - height * k
+            const ctx = cut(base, cuts, 'spray', at + side * 6.5, top + 3, 15, 12, side * k)
             const leaf = shade(color, side > 0 ? -0.14 : -0.24)
             fill(
                 ctx,

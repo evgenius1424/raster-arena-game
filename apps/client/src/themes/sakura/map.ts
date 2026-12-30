@@ -7,9 +7,10 @@ import { sceneryLayer } from '../scenery'
 import type { Bulb, LiveMap, MapGrid, Point } from '../types'
 import { CRANES, drawCranes } from './cranes'
 import { HANGING, bambooGrove, drum, stoneLantern } from './decorations'
-import { blossom, paintShore, paintSky } from './landscape'
+import { WATERLINE, blossom, paintShore, paintSky } from './landscape'
 import { PLATFORMS, paintStonework } from './masonry'
 import { S } from './palette'
+import { cut, type Cuts } from './wind'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -21,19 +22,28 @@ const TILE_PITCH = 8
 const EAVE = 4.4
 const PETALS = ['#f7bccb', '#fbd5de', '#e996b0', '#fff0f3']
 const CALM_BELOW = 0.67
-const FURNITURE = [stoneLantern, bambooGrove, drum, stoneLantern]
 
 export function bakeSakuraMap(map: MapGrid, seed: number, density: number, live?: LiveMap) {
     const w = map.cols * map.tileW,
         h = map.rows * map.tileH
     const { canvas, ctx } = createArt(w, h, density)
+    const cuts = live && {
+        density,
+        pieces: (live.breeze = []),
+        foreground: live.scenery ? undefined : map,
+    }
     sceneryLayer(ctx, map, density, live, 0.3, (c) => paintSky(c, w, h, createRandom(seed ^ 0xa40)))
     sceneryLayer(ctx, map, density, live, 0.6, (c) =>
-        paintShore(c, w, h, createRandom(seed ^ 0xa41)),
+        paintShore(c, w, h, createRandom(seed ^ 0xa41), cuts),
     )
     const lamps = paintLamps(ctx, map, createRandom(seed ^ 0xa42), density, live)
-    furnishBays(ctx, map, createRandom(seed ^ 0xa43), FURNITURE)
-    paintBranches(ctx, map, createRandom(seed ^ 0xa44))
+    furnishBays(ctx, map, createRandom(seed ^ 0xa43), [
+        stoneLantern,
+        (c, x, y) => bambooGrove(c, x, y, cuts),
+        drum,
+        stoneLantern,
+    ])
+    paintBranches(ctx, map, createRandom(seed ^ 0xa44), cuts)
     ctx.globalAlpha = 0.5
     paintContacts(ctx, map)
     ctx.globalAlpha = 1
@@ -113,7 +123,7 @@ function paintLantern(ctx: Ctx, x: number, y: number) {
     rect(ctx, '#a8404a', x - 0.5, y + 7.2, 1, 3)
 }
 
-function paintBranches(ctx: Ctx, map: MapGrid, rng: Rng) {
+function paintBranches(ctx: Ctx, map: MapGrid, rng: Rng, cuts?: Cuts) {
     const { tileW: w, tileH: h } = map
     const taken: Point[] = []
     for (const { x, y, dx } of surfaces(map).walls) {
@@ -129,11 +139,34 @@ function paintBranches(ctx: Ctx, map: MapGrid, rng: Rng) {
         )
         if (!clear) continue
         taken.push({ x, y })
-        paintBranch(ctx, x, y + h * 0.7, dx, 38 + rng() * 14, rng)
+        paintBranch(ctx, x, y + h * 0.7, dx, 38 + rng() * 14, rng, cuts)
     }
 }
 
-function paintBranch(ctx: Ctx, x: number, y: number, dx: number, length: number, rng: Rng) {
+function paintBranch(
+    base: Ctx,
+    x: number,
+    y: number,
+    dx: number,
+    length: number,
+    rng: Rng,
+    cuts?: Cuts,
+) {
+    const ctx = cut(
+        base,
+        cuts,
+        'branch',
+        x + (dx * length) / 2,
+        y - 10,
+        Math.ceil(length) + 8,
+        28,
+        dx * length,
+    )
+    if (cuts) {
+        ctx.beginPath()
+        ctx.rect(x, y - 25, dx * (length + 4), 30)
+        ctx.clip()
+    }
     const at = (t: number, lift: number) => [x + dx * length * t, y - lift] as const
     const path = (...points: (readonly [number, number])[]) =>
         new Path2D('M' + points.map(([a, b]) => `${a} ${b}`).join(' L'))
@@ -151,8 +184,16 @@ function paintBranch(ctx: Ctx, x: number, y: number, dx: number, length: number,
         [0.99, 11, 4.4],
     ] as const) {
         const [bx, by] = at(t, lift)
+        const ctx = cut(base, cuts, 'blossom', bx, by, Math.ceil(r * 3.8), Math.ceil(r * 3), t)
         blossom(ctx, bx, by, r * 1.35, r, ['#cb7f9f', '#eaa6bd', '#f9d3dd'], rng)
         paintFlower(ctx, bx + (rng() - 0.5) * r, by + (rng() - 0.5) * r, 2.5, rng() * 6)
+        if (cuts && t === 0.99) {
+            const petal = cut(base, cuts, 'petal', bx, by, 5, 4, WATERLINE)
+            petal.fillStyle = PETALS[0]
+            petal.beginPath()
+            petal.ellipse(bx, by, 1.9, 0.95, 0, 0, Math.PI * 2)
+            petal.fill()
+        }
     }
 }
 
