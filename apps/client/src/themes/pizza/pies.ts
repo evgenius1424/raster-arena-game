@@ -1,24 +1,30 @@
 import type { Rng } from '../../core/random'
-import { disc, fill, radial, rect, rgba } from '../canvas'
-import type { MapGrid } from '../types'
-import { basil, circle, line, pepperoni, type Ctx } from './draw'
+import { disc, fill, radial, rect, rgba, shade, vGradient } from '../canvas'
+import type { MapGrid, Point } from '../types'
+import { basil, line, type Ctx } from './draw'
+import { fbm } from './noise'
 
 type Cell = [col: number, row: number]
-type Topping = (ctx: Ctx, x: number, y: number, rng: Rng) => void
+type Topping = (ctx: Ctx, r: number, rng: Rng) => void
 
 export interface Pie {
     cells: Cell[]
     has(col: number, row: number): boolean
 }
 
-const RIM = 4.4
+interface Piece extends Point {
+    r: number
+}
+
 const LARGEST = 9
-const RECIPES: { main: Topping; side: Topping }[] = [
-    { main: salami, side: leaf },
-    { main: tomato, side: leaf },
-    { main: mushroom, side: olive },
-    { main: salami, side: olive },
-    { main: tomato, side: chili },
+const TOPPINGS: { paint: Topping; r: number }[] = [
+    { paint: salami, r: 16 },
+    { paint: leaf, r: 15 },
+    { paint: salami, r: 18 },
+    { paint: tomato, r: 17 },
+    { paint: olives, r: 11 },
+    { paint: salami, r: 15 },
+    { paint: leaf, r: 13 },
 ]
 
 // A small platform that floats free is one whole pizza. Everything larger stays a wall.
@@ -58,52 +64,249 @@ export function findPies(map: MapGrid) {
     return pies
 }
 
+// Every platform is a window onto one large pizza, so its toppings run off the edges.
 export function paintPies(ctx: Ctx, map: MapGrid, pies: Pie[], rng: Rng) {
-    pies.forEach((pie, i) => paintPie(ctx, map, pie, RECIPES[i % RECIPES.length]!, rng))
+    if (!pies.length) return
+    const { tileW: w, tileH: h } = map
+    const window = new Path2D()
+    for (const pie of pies) window.addPath(new Path2D(outline(pie, w, h)))
+    ctx.save()
+    ctx.clip(window, 'evenodd')
+    for (const { cells } of pies)
+        for (const [col, row] of cells)
+            rect(ctx, '#dd7f35', col * w - 0.5, row * h - 0.5, w + 1, h + 1)
+    paintSauce(ctx, map, pies, rng)
+    for (const pool of scatter(map, pies, 0.78, () => 13 + rng() * 11, rng))
+        paintPool(ctx, pool, rng)
+    const first = Math.floor(rng() * TOPPINGS.length)
+    const topping = (i: number) => TOPPINGS[(first + i) % TOPPINGS.length]!
+    let next = 0
+    scatter(map, pies, 1.28, () => topping(next++).r, rng).forEach(({ x, y, r }, i) => {
+        ctx.save()
+        ctx.translate(x, y)
+        topping(i).paint(ctx, r, rng)
+        ctx.restore()
+    })
+    ctx.restore()
+    for (const pie of pies) paintEdge(ctx, pie, w, h)
 }
 
-function paintPie(ctx: Ctx, map: MapGrid, pie: Pie, recipe: (typeof RECIPES)[number], rng: Rng) {
+function scatter(map: MapGrid, pies: Pie[], gap: number, size: () => number, rng: Rng) {
     const { tileW: w, tileH: h } = map
-    const edge = new Path2D(outline(pie, w, h))
-    ctx.save()
-    ctx.clip(edge, 'evenodd')
-    for (const [col, row] of pie.cells) {
-        rect(ctx, '#f7d27d', col * w - 0.5, row * h - 0.5, w + 1, h + 1)
-        for (let i = 0; i < 5; i++) {
-            const [x, y, r] = [(col + rng()) * w, (row + rng()) * h, 4 + rng() * 7]
-            const color = ['#fff1c4', '#fff1c4', '#eeb04f', '#ffe6a4', '#e79a42'][i]!
-            ctx.fillStyle = radial(ctx, x, y, r, [
-                [0, rgba(color, 0.95)],
-                [0.6, rgba(color, 0.6)],
-                [1, rgba(color, 0)],
-            ])
-            ctx.fillRect(x - r, y - r, r * 2, r * 2)
+    const pieces: Piece[] = []
+    let r = size()
+    for (const { cells } of pies)
+        for (let i = 0; i < cells.length * 26; i++) {
+            const [col, row] = cells[Math.floor(rng() * cells.length)]!
+            const x = (col + rng() * 1.2 - 0.1) * w
+            const y = (row + rng() * 1.7 - 0.35) * h
+            if (pieces.some((p) => Math.hypot(p.x - x, p.y - y) < (p.r + r) * gap)) continue
+            pieces.push({ x, y, r })
+            r = size()
         }
+    return pieces
+}
+
+function paintSauce(ctx: Ctx, { tileW: w, tileH: h }: MapGrid, pies: Pie[], rng: Rng) {
+    for (const { cells } of pies)
+        for (const [col, row] of cells)
+            for (let i = 0; i < 3; i++) {
+                const [x, y, r] = [(col + rng()) * w, (row + rng()) * h, 6 + rng() * 10]
+                const tone = ['#c23a1c', '#f0a44c', '#cf4f24'][i]!
+                ctx.fillStyle = radial(ctx, x, y, r, [
+                    [0, rgba(tone, 0.85)],
+                    [0.55, rgba(tone, 0.5)],
+                    [1, rgba(tone, 0)],
+                ])
+                ctx.fillRect(x - r, y - r, r * 2, r * 2)
+            }
+}
+
+function paintPool(ctx: Ctx, { x, y, r }: Piece, rng: Rng) {
+    const drift = rng() * 90
+    const shape = (size: number) => wobble(size, 0.42, drift)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(1.25, 0.86)
+    ctx.save()
+    ctx.translate(0.4, 1.3)
+    fill(ctx, '#a8431b80', shape(r + 0.6))
+    ctx.restore()
+    fill(ctx, '#eca94f', shape(r))
+    fill(ctx, '#f7ca7c', shape(r * 0.93))
+    ctx.fillStyle = radial(ctx, -r * 0.25, -r * 0.35, r * 1.1, [
+        [0, '#ffeabd'],
+        [0.6, '#fcd995'],
+        [1, '#f7ca7c'],
+    ])
+    ctx.fill(new Path2D(shape(r * 0.82)))
+    for (let i = 0; i < 3; i++) {
+        const [a, far, size] = [rng() * 6.3, rng() * r * 0.75, 1.6 + rng() * 3.4]
+        const [cx, cy] = [Math.cos(a) * far, Math.sin(a) * far]
+        ctx.fillStyle = radial(ctx, cx, cy, size, [
+            [0, '#a85a22c0'],
+            [0.5, '#d48a3c90'],
+            [1, '#e8a85000'],
+        ])
+        ctx.fillRect(cx - size, cy - size, size * 2, size * 2)
     }
-    for (const [col, row] of pie.cells) blisters(ctx, col * w, row * h, w, h, rng)
-    for (const [width, color] of [
-        [13, '#e2823a55'],
-        [10.8, '#b8391d'],
-        [9.4, '#8a4a1e'],
-        [8.6, '#c17f34'],
-        [7, '#dda04c'],
-        [5.4, '#efc27a'],
-        [3.8, '#f8dda6'],
-        [2.4, '#e3aa58'],
-        [1.2, '#7c421c'],
-    ] as const) {
-        ctx.lineJoin = 'round'
-        ctx.strokeStyle = color
-        ctx.lineWidth = width
-        ctx.stroke(edge)
+    for (let i = 0; i < 3; i++) {
+        const [cx, cy, size] = [(rng() - 0.5) * r * 1.3, (rng() - 0.5) * r * 1.3, 0.6 + rng() * 1.1]
+        disc(ctx, '#d99a4a', cx, cy + 0.4, size)
+        disc(ctx, '#fff8e2', cx, cy, size * 0.8)
     }
-    bakeRim(ctx, map, pie, rng)
-    scatter(ctx, map, pie, recipe, rng)
+    line(
+        ctx,
+        '#fffaeac0',
+        `M${-r * 0.6} ${-r * 0.36}Q${-r * 0.3} ${-r * 0.68} ${r * 0.14} ${-r * 0.62}`,
+        0.9,
+    )
     ctx.restore()
 }
 
+function salami(ctx: Ctx, r: number, rng: Rng) {
+    const drift = rng() * 90
+    ctx.fillStyle = radial(ctx, 0, 0, r * 1.35, [
+        [0.6, '#e8641eb0'],
+        [1, '#e8641e00'],
+    ])
+    ctx.fillRect(-r * 1.4, -r * 1.4, r * 2.8, r * 2.8)
+    ctx.save()
+    ctx.translate(0.5, 1.4)
+    fill(ctx, '#6b1c1080', wobble(r, 0.07, drift))
+    ctx.restore()
+    fill(ctx, '#8e2115', wobble(r, 0.07, drift))
+    ctx.fillStyle = radial(ctx, -r * 0.3, -r * 0.35, r * 1.35, [
+        [0, '#e35a38'],
+        [0.55, '#cf4129'],
+        [1, '#a92c1b'],
+    ])
+    ctx.fill(new Path2D(wobble(r * 0.91, 0.07, drift)))
+    for (let i = 0; i < r * 2.6; i++) {
+        const [a, far] = [rng() * 6.3, Math.sqrt(rng()) * r * 0.82]
+        ctx.save()
+        ctx.translate(Math.cos(a) * far, Math.sin(a) * far)
+        ctx.rotate(rng() * 3)
+        const size = 0.4 + rng() ** 2 * 1.5
+        fill(ctx, i % 4 ? '#f2a27a' : '#8e2115a0', wobble(size, 0.6, rng() * 90))
+        ctx.restore()
+    }
+    line(
+        ctx,
+        '#ffb08a',
+        `M${-r * 0.72} ${-r * 0.3}Q${-r * 0.5} ${-r * 0.74} ${-r * 0.04} ${-r * 0.8}`,
+        1.1,
+    )
+}
+
+function tomato(ctx: Ctx, r: number, rng: Rng) {
+    const drift = rng() * 90
+    ctx.save()
+    ctx.translate(0.5, 1.4)
+    fill(ctx, '#6b1c1070', wobble(r, 0.06, drift))
+    ctx.restore()
+    fill(ctx, '#b82d18', wobble(r, 0.06, drift))
+    fill(ctx, '#ee6a44', wobble(r * 0.92, 0.06, drift))
+    fill(ctx, '#d8452a', wobble(r * 0.84, 0.06, drift))
+    ctx.rotate(rng() * 6)
+    for (let i = 0; i < 5; i++) {
+        ctx.save()
+        ctx.rotate((i / 5) * Math.PI * 2)
+        ctx.translate(r * 0.5, 0)
+        ctx.scale(1, 1.15)
+        fill(ctx, '#f58a4e', wobble(r * 0.25, 0.3, drift + i * 7))
+        for (let k = 0; k < 4; k++) {
+            const [x, y] = [(rng() - 0.5) * r * 0.3, (rng() - 0.5) * r * 0.34]
+            disc(ctx, '#c9541f', x, y + 0.3, 0.95)
+            disc(ctx, '#ffe2a0', x, y, 0.7)
+        }
+        ctx.restore()
+    }
+    disc(ctx, '#f07a50', 0, 0, r * 0.13)
+}
+
+function leaf(ctx: Ctx, r: number, rng: Rng) {
+    const turn = rng() * 6
+    basil(ctx, 0, 0, r, turn, '#4c8c3c')
+    basil(
+        ctx,
+        Math.cos(turn + 2) * r * 0.55,
+        Math.sin(turn + 2) * r * 0.5,
+        r * 0.72,
+        turn + 1.7,
+        '#5c9c46',
+    )
+}
+
+function olives(ctx: Ctx, r: number, rng: Rng) {
+    for (const [x, y, size] of [
+        [-r * 0.45, rng() * 4 - 2, r * 0.56],
+        [r * 0.58, rng() * 6 - 4, r * 0.5],
+    ] as const) {
+        disc(ctx, '#7a3a1270', x + 0.4, y + 1.2, size)
+        disc(ctx, '#33283a', x, y, size)
+        disc(ctx, '#54465e', x - size * 0.08, y - size * 0.1, size * 0.8)
+        disc(ctx, '#33283a', x, y, size * 0.52)
+        disc(ctx, '#f0b860', x, y, size * 0.42)
+        line(
+            ctx,
+            '#a596b4',
+            `M${x - size * 0.72} ${y - size * 0.2}Q${x - size * 0.5} ${y - size * 0.76} ${x + size * 0.1} ${y - size * 0.76}`,
+            0.8,
+        )
+    }
+}
+
+function paintEdge(ctx: Ctx, pie: Pie, w: number, h: number) {
+    const edge = new Path2D(outline(pie, w, h))
+    ctx.save()
+    ctx.clip(edge, 'evenodd')
+    ctx.lineJoin = 'round'
+    for (const [col, row] of pie.cells) {
+        const [x, y] = [col * w, row * h]
+        if (!pie.has(col, row + 1)) {
+            ctx.fillStyle = vGradient(ctx, y + h - 5, y + h, [
+                [0, '#7c2f1400'],
+                [1, '#7c2f14a0'],
+            ])
+            ctx.fillRect(x, y + h - 5, w, 5)
+        }
+        if (!pie.has(col, row - 1)) {
+            rect(ctx, '#a8431b50', x, y + 2.6, w, 1.2)
+            rect(ctx, '#ffd98e', x, y, w, 2.8)
+            rect(ctx, '#fff6d8', x, y + 0.6, w, 1)
+        }
+    }
+    ctx.strokeStyle = shade('#7c2f14', -0.1)
+    ctx.lineWidth = 1.5
+    ctx.stroke(edge)
+    ctx.restore()
+}
+
+function wobble(r: number, rough: number, drift: number) {
+    const steps = r < 3 ? 6 : 14
+    const spot = (i: number) => {
+        const a = (i / steps) * Math.PI * 2
+        const far =
+            r *
+            (1 + (fbm(Math.cos(a) * 1.4 + drift, Math.sin(a) * 1.4 + drift, 2) - 0.5) * 2 * rough)
+        return [Math.cos(a) * far, Math.sin(a) * far] as const
+    }
+    let path = ''
+    for (let i = 0; i <= steps; i++) {
+        const [x, y] = spot(i)
+        const [nx, ny] = spot(i + 1)
+        path += i
+            ? `Q${x} ${y} ${(x + nx) / 2} ${(y + ny) / 2}`
+            : `M${(x + nx) / 2} ${(y + ny) / 2}`
+    }
+    const [x, y] = spot(steps + 1)
+    const [nx, ny] = spot(steps + 2)
+    return `${path}Q${x} ${y} ${(x + nx) / 2} ${(y + ny) / 2}Z`
+}
+
 // Follows the edge of the tiles with the pie on the right, and rounds every corner.
-function outline({ cells, has }: Pie, w: number, h: number, r = 3.4) {
+function outline({ cells, has }: Pie, w: number, h: number, r = 2.6) {
     const next = new Map<string, [number, number][]>()
     const add = (x0: number, y0: number, x1: number, y1: number) => {
         const from = `${x0},${y0}`
@@ -151,158 +354,4 @@ function rounded(corners: [number, number][], r: number) {
             `Q${x} ${y} ${x + ((nx - x) / on) * r} ${y + ((ny - y) / on) * r}`
     })
     return path + 'Z'
-}
-
-function blisters(ctx: Ctx, x: number, y: number, w: number, h: number, rng: Rng) {
-    for (let i = 0; i < 3; i++) {
-        const [cx, cy, r] = [x + rng() * w, y + rng() * h, 0.8 + rng() * 1.5]
-        disc(ctx, '#c9762c5c', cx, cy, r)
-        disc(ctx, '#fff6d8a0', cx - r * 0.3, cy - r * 0.35, r * 0.5)
-    }
-}
-
-function bakeRim(ctx: Ctx, map: MapGrid, { cells, has }: Pie, rng: Rng) {
-    const { tileW: w, tileH: h } = map
-    const spot = (x: number, y: number, flat: boolean) => {
-        const size = 0.7 + rng() * 1.7
-        const long = size * (1.2 + rng())
-        const [rx, ry] = flat ? [long, size * 0.6] : [size * 0.6, long]
-        for (const [grow, color] of [
-            [1.5, '#a5602a70'],
-            [1, '#5f2f16c8'],
-            [0.5, '#2f160cc0'],
-        ] as const) {
-            ctx.fillStyle = color
-            ctx.beginPath()
-            ctx.ellipse(x, y, rx * grow, ry * grow, 0, 0, Math.PI * 2)
-            ctx.fill()
-        }
-    }
-    const bubble = (x: number, y: number) => {
-        const r = 1.2 + rng() * 1.1
-        disc(ctx, '#b06c2c', x, y + 0.5, r)
-        disc(ctx, '#f0c47c', x, y, r * 0.9)
-        disc(ctx, '#fff0c8', x - r * 0.3, y - r * 0.35, r * 0.36)
-    }
-    for (const [c, r] of cells) {
-        const [x, y] = [c * w, r * h]
-        for (const [open, flat, at] of [
-            [!has(c, r - 1), true, 2],
-            [!has(c, r + 1), true, h - 2],
-            [!has(c - 1, r), false, 2],
-            [!has(c + 1, r), false, w - 2],
-        ] as const) {
-            if (!open) continue
-            for (let i = 0; i < (flat ? 3 : 1); i++) {
-                const along = rng() * (flat ? w : h)
-                const [px, py] = flat ? [x + along, y + at] : [x + at, y + along]
-                if (rng() < 0.62) spot(px, py, flat)
-                else bubble(px, py)
-            }
-        }
-    }
-}
-
-function scatter(
-    ctx: Ctx,
-    map: MapGrid,
-    { cells, has }: Pie,
-    { main, side }: (typeof RECIPES)[number],
-    rng: Rng,
-) {
-    const { tileW: w, tileH: h } = map
-    for (const [c, r] of cells) {
-        const low = has(c, r - 1) || has(c, r + 1)
-        const [x, y] = [c * w, r * h]
-        const middle =
-            has(c, r - 1) && !has(c, r + 1) ? 6.4 : !has(c, r - 1) && has(c, r + 1) ? 9.6 : 8
-        const shift = r % 2 ? 6 : 0
-        const left = has(c - 1, r) ? 3 : RIM + 4.6
-        const right = has(c + 1, r) ? w - 3 : w - RIM - 4.6
-        for (const [i, at] of [8 + shift, 24 + shift * 0.4].entries()) {
-            const px = Math.min(right, Math.max(left, at + rng() * 4 - 2))
-            const py = y + middle + (low ? rng() * 3 - 1.5 : 0)
-            if (i === 0 || rng() < 0.42) main(ctx, x + px, py, rng)
-            else side(ctx, x + px, py, rng)
-        }
-        if (rng() < 0.6)
-            crumbs(ctx, x + left + rng() * (right - left), y + middle + rng() * 6 - 3, rng)
-    }
-}
-
-function salami(ctx: Ctx, x: number, y: number, rng: Rng) {
-    ctx.fillStyle = radial(ctx, x, y, 7.6, [
-        [0, '#ea7a2ea0'],
-        [0.65, '#ea7a2e70'],
-        [1, '#ea7a2e00'],
-    ])
-    ctx.fillRect(x - 8, y - 8, 16, 16)
-    pepperoni(ctx, x, y, 4.1 + rng() * 0.6, rng() * 6)
-}
-
-function leaf(ctx: Ctx, x: number, y: number, rng: Rng) {
-    basil(ctx, x, y, 4 + rng(), rng() * 6)
-    if (rng() < 0.5) basil(ctx, x + 2.6, y + 1.6, 3.2, rng() * 6)
-}
-
-function olive(ctx: Ctx, x: number, y: number, rng: Rng) {
-    for (const [dx, dy] of [
-        [-2.4, rng() * 2 - 1],
-        [3, rng() * 3 - 2],
-    ] as const) {
-        disc(ctx, '#7a3a1266', x + dx + 0.3, y + dy + 0.7, 2.5)
-        disc(ctx, '#2c2630', x + dx, y + dy, 2.3)
-        disc(ctx, '#f2c670', x + dx, y + dy, 0.95)
-        line(ctx, '#8d8296', `M${x + dx - 1.6} ${y + dy - 0.5}q.4 -1.1 1.4 -1.2`, 0.45)
-    }
-}
-
-function mushroom(ctx: Ctx, x: number, y: number, rng: Rng) {
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(rng() * 1.6 - 0.8)
-    const cap =
-        'M-4.4 .4Q-4.6 -3.8 0 -4Q4.6 -3.8 4.4 .4Q3 1.4 1.3 .6L1.6 3.6Q0 4.6 -1.6 3.6L-1.3 .6Q-3 1.4 -4.4 .4Z'
-    ctx.save()
-    ctx.translate(0.4, 0.9)
-    fill(ctx, '#7a3a1266', cap)
-    ctx.restore()
-    fill(ctx, '#ead2ab', cap)
-    line(ctx, '#7d5636', cap, 0.6)
-    line(ctx, '#9c714a', 'M-3.2 -.3Q-1.8 -1.4 -1.2 .2M3.2 -.3Q1.8 -1.4 1.2 .2', 0.6)
-    line(ctx, '#fff4da', 'M-3.2 -1.8Q-1.8 -3.2 .4 -3.2', 0.6)
-    ctx.restore()
-}
-
-function tomato(ctx: Ctx, x: number, y: number, rng: Rng) {
-    disc(ctx, '#8a35125c', x + 0.3, y + 0.8, 4.5)
-    disc(ctx, '#a82a18', x, y, 4.1)
-    disc(ctx, '#dc4c2c', x, y, 3.4)
-    const turn = rng() * 2
-    for (let i = 0; i < 4; i++) {
-        const a = turn + (i * Math.PI) / 2
-        const [cx, cy] = [x + Math.cos(a) * 1.8, y + Math.sin(a) * 1.8]
-        disc(ctx, '#f08a4a', cx, cy, 1.05)
-        disc(ctx, '#fbe0a0', cx, cy, 0.36)
-    }
-    line(ctx, '#ffd0ac', `M${x - 3} ${y - 1.4}q.8 -1.6 2.4 -1.8`, 0.5)
-}
-
-function chili(ctx: Ctx, x: number, y: number, rng: Rng) {
-    for (let i = 0; i < 3; i++) {
-        const [cx, cy] = [x + i * 3 - 3, y + rng() * 4 - 2]
-        line(ctx, '#8f1d12', circle(cx, cy, 1.3), 0.95)
-        line(ctx, '#f0673c', `M${cx - 1.2} ${cy - 0.4}q.4 -.9 1.2 -.9`, 0.4)
-    }
-}
-
-function crumbs(ctx: Ctx, x: number, y: number, rng: Rng) {
-    for (let i = 0; i < 4; i++)
-        disc(
-            ctx,
-            ['#4f7a33', '#7c421c', '#c23a1f', '#4f7a33'][i]!,
-            x + rng() * 6 - 3,
-            y + rng() * 4 - 2,
-            0.35 + rng() * 0.2,
-        )
 }

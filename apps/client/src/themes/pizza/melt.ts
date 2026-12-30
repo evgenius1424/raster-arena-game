@@ -5,7 +5,7 @@ import type { BreezeArt, CheeseStrand, LiveMap, MapGrid } from '../types'
 import { basil, line } from './draw'
 import type { Pie } from './pies'
 
-const STRAND_CHANCE = 0.6
+const STRAND_CHANCE = 0.4
 const SPROUT_CHANCE = 0.14
 
 export function addCheese(live: LiveMap, map: MapGrid, pies: Pie[], density: number, rng: Rng) {

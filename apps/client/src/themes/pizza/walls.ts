@@ -9,7 +9,7 @@ import type { Pie } from './pies'
 type Wall = (col: number, row: number) => boolean
 
 const BRICKS = ['#c98a62', '#c17d58', '#d0956b', '#b97455', '#d29c75', '#c58460']
-const PLASTER = ['#dab183', '#d3a47b', '#dfbb92', '#d09b7a']
+const PLASTER = ['#d0a678', '#ca9b72', '#d6b189', '#c79272']
 const MORTAR = '#9c6a52'
 const STONE = '#f3dfb9'
 
