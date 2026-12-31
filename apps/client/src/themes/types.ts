@@ -381,6 +381,13 @@ export interface BreezeArt extends Point {
         | 'fire'
         | 'ripple'
         | 'smoke'
+        | 'branch'
+        | 'blossom'
+        | 'bamboo'
+        | 'spray'
+        | 'reflection'
+        | 'petal'
+    reach?: number
     depth?: number
     delay?: number
     gold?: HTMLCanvasElement

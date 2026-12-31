@@ -1,10 +1,11 @@
 import type { Rng } from '../../core/random'
 import { disc, fill, radial, rect, rgba, shade, vGradient } from '../canvas'
+import { cut, isCovered, type Cuts } from './wind'
 
 type Ctx = CanvasRenderingContext2D
 type Tones = [string, string, string]
 
-const WATERLINE = 0.77
+export const WATERLINE = 0.77
 const FAR_BLOSSOM: Tones = ['#cf96b4', '#e6b3c8', '#f6d3dc']
 
 export function paintSky(ctx: Ctx, w: number, h: number, rng: Rng) {
@@ -25,15 +26,15 @@ export function paintSky(ctx: Ctx, w: number, h: number, rng: Rng) {
         paintMist(ctx, w * (i / 5), h * (0.55 + rng() * 0.12), w * 0.3, 0.5, rng)
 }
 
-export function paintShore(ctx: Ctx, w: number, h: number, rng: Rng) {
+export function paintShore(ctx: Ctx, w: number, h: number, rng: Rng, cuts?: Cuts) {
     const water = h * WATERLINE
     paintHills(ctx, w, water, h * 0.15, '#93a0c4', rng)
     paintHills(ctx, w, water, h * 0.09, '#7c8cb4', rng)
     paintPagoda(ctx, w * 0.8, water - h * 0.05, h * 0.27)
     paintGrove(ctx, w * 0.7, w * 1.02, water + 2, h * 0.055, FAR_BLOSSOM, rng)
     paintGrove(ctx, -w * 0.02, w * 0.16, water + 2, h * 0.05, FAR_BLOSSOM, rng)
-    paintLake(ctx, w, h, water, rng)
-    paintGate(ctx, w * 0.4, h * 0.9, h * 0.17)
+    paintLake(ctx, w, h, water, rng, cuts)
+    paintGate(ctx, w * 0.4, h * 0.9, h * 0.17, cuts)
     for (let i = 0; i < 4; i++)
         paintMist(ctx, w * (0.1 + i * 0.28), h * (0.8 + rng() * 0.06), w * 0.24, 0.42, rng)
 }
@@ -211,7 +212,7 @@ function paintPagoda(ctx: Ctx, x: number, foot: number, height: number) {
         rect(ctx, roof, x - 2.6 + i * 0.3, peak - 3 - i * 2.6, 5.2 - i * 0.6, 1.1)
 }
 
-function paintLake(ctx: Ctx, w: number, h: number, top: number, rng: Rng) {
+function paintLake(ctx: Ctx, w: number, h: number, top: number, rng: Rng, cuts?: Cuts) {
     ctx.fillStyle = vGradient(ctx, top, h, [
         [0, '#f6d9c4'],
         [0.3, '#d5bccf'],
@@ -232,11 +233,34 @@ function paintLake(ctx: Ctx, w: number, h: number, top: number, rng: Rng) {
     }
     for (let i = 0; i < 16; i++) {
         const width = w * (0.11 - i * 0.004) * (0.6 + rng() * 0.5)
-        rect(ctx, '#fff3d6b0', w * 0.69 - width / 2, top + 2 + i * (h - top) * 0.035, width, 1.2)
+        reflection(
+            ctx,
+            cuts,
+            '#fff3d6b0',
+            w * 0.69 - width / 2,
+            top + 2 + i * (h - top) * 0.035,
+            width,
+            1.2,
+        )
     }
 }
 
-function paintGate(ctx: Ctx, x: number, foot: number, height: number) {
+function reflection(
+    ctx: Ctx,
+    cuts: Cuts | undefined,
+    color: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+) {
+    if (cuts && !cuts.layered && isCovered(cuts, x - 3, y, w + 6, h))
+        return rect(ctx, color, x, y, w, h)
+    const stroke = cut(ctx, cuts, 'reflection', x + w / 2, y + h / 2, Math.ceil(w) + 2, 4)
+    rect(stroke, color, x, y, w, h)
+}
+
+function paintGate(ctx: Ctx, x: number, foot: number, height: number, cuts?: Cuts) {
     const red = '#c86a5c'
     const dark = '#8f4b58'
     const half = height * 0.42
@@ -245,8 +269,9 @@ function paintGate(ctx: Ctx, x: number, foot: number, height: number) {
     ctx.globalAlpha = 0.3
     for (const side of [-1, 1])
         for (let i = 0; i < 7; i++)
-            rect(
+            reflection(
                 ctx,
+                cuts,
                 dark,
                 x + side * half * 0.92 - post / 2 + Math.sin(i * 2) * 1.4,
                 foot + i * 3,

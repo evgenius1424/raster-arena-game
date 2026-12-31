@@ -20,6 +20,8 @@ const NEAR_FIGHT = 0.5
 const SHELTERED = 0.65
 const LOWER_HALF = 0.8
 const FOLD = 0.32
+const FALL_MS_PER_PX = 42
+const LANDED_MS = 480
 const REACH = { grass: 0.42, ivy: 3.4, flame: 0.16, hem: 2.8 }
 const LAG: Partial<Record<Kind, number>> = {
     blades: 170,
@@ -29,12 +31,13 @@ const LAG: Partial<Record<Kind, number>> = {
     rowan: 300,
     leaf: 480,
     berries: 710,
+    reflection: 940,
 }
 const HEM_LAG = 810
 const GOLD_EVERY_MS = 90000
 const GOLD_MS = 4300
 const GOLD = { plumage: 0.15, dome: 0.27, leaf: 0.36 }
-const WORKS = new Set<Kind>(['rotor', 'guard', 'fire', 'ripple', 'smoke'])
+const WORKS = new Set<Kind>(['rotor', 'guard', 'fire', 'ripple', 'smoke', 'reflection'])
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 type Kind = BreezeArt['kind']
@@ -67,6 +70,13 @@ interface Piece extends Place {
     wind: Wind
 }
 
+interface Sprig extends Piece {
+    reach: number
+    root?: Sprig
+    rest: Point
+    landing: number
+}
+
 interface Machine extends Piece {
     layer: Quads
     angle: number
@@ -86,6 +96,7 @@ interface Cloth extends Place {
 
 let batch: Quads | null = null
 let pieces: Piece[] = []
+let garden: Sprig[] = []
 let machines: Machine[] = []
 let distant: Quads[] = []
 let cloths: Cloth[] = []
@@ -94,6 +105,7 @@ const clock = { time: 0.5, elapsed: 0.5, blend: 0.5, blows: false }
 export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
     batch = null
     pieces = []
+    garden = []
     machines = []
     distant = []
     cloths = []
@@ -112,17 +124,26 @@ export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
     batch = new Quads(pieces.length + art.filter((p) => p.gold).length + cloths.length * 2)
     batch.setSource(source)
     batch.once('destroyed', () => source.destroy())
+    mountParts(live, art, source, map)
     if (live.behindTiles) layer.addChildAt(batch, 0)
+    // A dimming lamp redraws the tiles, so the garden comes after it and before the hanging props.
+    else if (garden.length) layer.addChildAt(batch, live.lamps.length + 1)
     else layer.addChild(batch)
-    mountWorks(live, art, source)
     clock.time = now()
 }
 
-function mountWorks(live: LiveMap, art: BreezeArt[], source: TextureSource) {
+function mountParts(live: LiveMap, art: BreezeArt[], source: TextureSource, map: SolidGrid) {
+    let stem: Sprig | undefined
     const layers = new Map<number, Quads>()
     pieces = pieces.filter((piece, i) => {
-        const { kind, depth } = art[i]
-        if (!WORKS.has(kind)) return true
+        const { kind, depth, reach } = art[i]
+        if (!WORKS.has(kind)) {
+            if (reach === undefined) return true
+            const part = createSprig(piece, reach, map, stem)
+            if (kind === 'branch' || kind === 'bamboo') stem = part
+            garden.push(part)
+            return false
+        }
         let layer = batch!
         if (live.scenery && depth) {
             if (!layers.has(depth)) {
@@ -160,8 +181,116 @@ export function drawBreeze(items: Items) {
     clock.time = time
     batch.clear()
     if (machines.length) drawWorks(items)
+    if (garden.length) drawGarden(items)
     if (pieces.length || cloths.length) drawPlants(items)
     batch.upload()
+}
+
+// Each stem comes before the clusters it carries.
+function createSprig(piece: Piece, reach: number, map: SolidGrid, stem?: Sprig): Sprig {
+    const { x, y, kind, height, wind } = piece
+    const part: Sprig = { ...piece, reach, rest: { x, y }, middle: y, landing: 0 }
+    if (kind === 'bamboo') {
+        const col = Math.floor(x / map.tileW)
+        const row = Math.floor((y - height / 2) / map.tileH)
+        if (map.solid(col, row - 1)) part.exposure *= SHELTERED
+        wind.travel += (x % map.tileW) * 5
+    } else if (kind !== 'branch' && stem) {
+        part.root = stem
+        wind.travel = stem.wind.travel + 90 + Math.abs(reach) * 125
+        wind.phase = stem.wind.phase + reach * 0.45
+    }
+    if (kind === 'petal') {
+        part.landing = map.rows * map.tileH * reach
+        const col = Math.floor(x / map.tileW)
+        for (let row = Math.ceil(y / map.tileH); row * map.tileH < part.landing; row++) {
+            if (map.solid(col, row)) part.landing = row * map.tileH
+        }
+    }
+    return part
+}
+
+function drawGarden(items: Items) {
+    pen.anchorX = pen.anchorY = 0.5
+    for (let i = 0; i < garden.length; i++) {
+        const part = garden[i]
+        const { kind, wind, root = part, reach, width, height, x, y } = part
+        settle(part, items)
+        if (kind === 'petal') {
+            drift(part)
+            continue
+        }
+        gust(wind)
+        const push =
+            Math.min(1, wind.value * 1.24) * root.exposure * Math.min(root.quiet, part.quiet)
+        pen.alpha = 1
+        if (kind === 'branch') {
+            part.lift = 2.75 * push
+            bow(part)
+        } else if (kind === 'bamboo') {
+            part.lift = 3.05 * push
+            corners[0] = x - width / 2 + part.lift
+            corners[2] = corners[0] + width
+            corners[4] = x + width / 2
+            corners[6] = x - width / 2
+            corners[1] = corners[3] = y - height / 2
+            corners[5] = corners[7] = y + height / 2
+            batch!.shape(part.frame, 0xffffff, false)
+        } else {
+            pen.width = width
+            pen.height = height
+            pen.rotation = 0
+            pen.x = x
+            pen.y = y
+            if (kind === 'blossom') {
+                pen.y += 2.85 * push * reach
+                pen.rotation = push * 0.12
+            } else {
+                pen.x += root.lift * Math.abs(reach)
+                pen.height *= 1 - 0.32 * push
+                pen.y -= 0.96 * push
+            }
+            batch!.quad(part.frame, 0xffffff, false)
+        }
+    }
+}
+
+function bow({ x, y, width, height, reach, lift, frame }: Sprig) {
+    // Reach is negative on branches that grow to the left.
+    const dy = (lift * width) / reach
+    corners[0] = corners[6] = x - width / 2
+    corners[2] = corners[4] = x + width / 2
+    corners[1] = y - height / 2 + (lift - dy) / 2
+    corners[3] = y - height / 2 + (lift + dy) / 2
+    corners[5] = corners[3] + height
+    corners[7] = corners[1] + height
+    batch!.shape(frame, 0xffffff, false)
+}
+
+function drift(part: Sprig) {
+    const { root, rest, landing } = part
+    if (!root || !clock.blows) {
+        part.pressed = -Infinity
+        return
+    }
+    const longest = (landing - rest.y) * FALL_MS_PER_PX + LANDED_MS
+    if (root.wind.value > 0.72 && clock.time - part.pressed > Math.max(3000, longest)) {
+        part.pressed = clock.time
+        part.lift = root.lift
+    }
+    const age = clock.time - part.pressed
+    const duration = (landing - rest.y - part.lift) * FALL_MS_PER_PX
+    if (age > duration + LANDED_MS) return
+    const t = Math.min(age, duration)
+    part.x = rest.x + 4 * Math.sin(t * 0.004) * part.quiet * Math.min(1, (duration - t) / 400)
+    part.middle = part.y = rest.y + part.lift + t / FALL_MS_PER_PX
+    pen.x = part.x
+    pen.y = part.y
+    pen.width = part.width
+    pen.height = part.height * (0.75 + 0.25 * Math.cos(t * 0.008))
+    pen.rotation = Math.sin(t * 0.005)
+    pen.alpha = 0.83 * part.quiet * (1 - (age - t) / LANDED_MS)
+    batch!.quad(part.frame, 0xffffff, false)
 }
 
 function drawPlants(items: Items) {
@@ -252,6 +381,9 @@ function drawWorks(items: Items) {
         pen.rotation = 0
         if (kind === 'rotor') pen.rotation = part.angle
         if (kind === 'fire') pen.alpha = 0.15 * Math.min(1, (part.fan ?? part).load) * quiet
+        if (kind === 'reflection') {
+            pen.x += 2.3 * quiet * Math.min(1, wind.value) * Math.sin(y * 1.6 + clock.time * 0.003)
+        }
         if (kind === 'ripple' && clock.blows) {
             pen.x +=
                 quiet *

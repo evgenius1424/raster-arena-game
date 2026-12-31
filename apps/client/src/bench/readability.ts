@@ -16,7 +16,7 @@ export function measureTheme(themeId: string, text: string, seed: number) {
     if (live.breeze) {
         art.setTransform(DENSITY, 0, 0, DENSITY, 0, 0)
         for (const piece of live.behindTiles ? live.breeze.toReversed() : live.breeze) {
-            if (piece.kind === 'warmth' || piece.kind === 'dome' || piece.kind === 'fire') continue
+            if (['petal', 'warmth', 'dome', 'fire'].includes(piece.kind)) continue
             const w = piece.canvas.width / DENSITY,
                 h = piece.canvas.height / DENSITY
             art.drawImage(piece.canvas, piece.x - w / 2, piece.y - piece.pin, w, h)
