@@ -10,7 +10,7 @@ import { HANGING, bambooGrove, drum, stoneLantern } from './decorations'
 import { WATERLINE, blossom, paintShore, paintSky } from './landscape'
 import { PLATFORMS, paintStonework } from './masonry'
 import { S } from './palette'
-import { cut, type Cuts } from './wind'
+import { cut, lightCuts, type Cuts } from './wind'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -30,7 +30,9 @@ export function bakeSakuraMap(map: MapGrid, seed: number, density: number, live?
     const cuts = live && {
         density,
         pieces: (live.breeze = []),
-        foreground: live.scenery ? undefined : map,
+        map,
+        stands: findStands(map, seed),
+        layered: !!live.scenery,
     }
     sceneryLayer(ctx, map, density, live, 0.3, (c) => paintSky(c, w, h, createRandom(seed ^ 0xa40)))
     sceneryLayer(ctx, map, density, live, 0.6, (c) =>
@@ -57,7 +59,10 @@ export function bakeSakuraMap(map: MapGrid, seed: number, density: number, live?
     const hung = placeProps(map, seed, lamps, HANGING)
     paintLanternStrings(ctx, map, createRandom(seed ^ 0xa47), [...lamps, ...hung], live)
     addProps(ctx, map, seed, density, live, lamps, HANGING)
-    if (live) live.flyover = craneFlight(h, density)
+    if (live) {
+        live.flyover = craneFlight(h, density)
+        lightCuts(live)
+    }
     return canvas
 }
 
@@ -81,6 +86,13 @@ function craneFlight(height: number, density: number) {
         crossMs: 32000,
         everyMs: 64000,
     }
+}
+
+function findStands(map: MapGrid, seed: number) {
+    const stands: Point[] = []
+    const note = (_: Ctx, x: number, y: number) => stands.push({ x, y })
+    furnishBays(null!, map, createRandom(seed ^ 0xa43), [note, () => {}, note, note])
+    return stands
 }
 
 function paintLamps(ctx: Ctx, map: MapGrid, rng: Rng, density: number, live?: LiveMap) {

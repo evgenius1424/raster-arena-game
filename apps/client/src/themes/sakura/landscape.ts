@@ -1,6 +1,6 @@
 import type { Rng } from '../../core/random'
 import { disc, fill, radial, rect, rgba, shade, vGradient } from '../canvas'
-import { cut, type Cuts } from './wind'
+import { cut, isCovered, type Cuts } from './wind'
 
 type Ctx = CanvasRenderingContext2D
 type Tones = [string, string, string]
@@ -254,17 +254,8 @@ function reflection(
     w: number,
     h: number,
 ) {
-    // On single-layer maps keep strokes that would slide over a roof under its tiles.
-    const grid = cuts?.foreground
-    if (grid) {
-        for (let col = Math.floor((x - 3) / grid.tileW); col * grid.tileW < x + w + 3; col++) {
-            if (
-                grid.solid(col, Math.floor(y / grid.tileH)) ||
-                grid.solid(col, Math.floor((y + h) / grid.tileH))
-            )
-                return rect(ctx, color, x, y, w, h)
-        }
-    }
+    if (cuts && !cuts.layered && isCovered(cuts, x - 3, y, w + 6, h))
+        return rect(ctx, color, x, y, w, h)
     const stroke = cut(ctx, cuts, 'reflection', x + w / 2, y + h / 2, Math.ceil(w) + 2, 4)
     rect(stroke, color, x, y, w, h)
 }

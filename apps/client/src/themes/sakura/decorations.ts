@@ -1,6 +1,6 @@
 import { createRandom } from '../../core/random'
 import { disc, fill, radial, rect, shade } from '../canvas'
-import { cut, type Cuts } from './wind'
+import { cut, touchesTile, type Cuts } from './wind'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -140,7 +140,7 @@ export function stoneLantern(ctx: Ctx, x: number, y: number) {
     rect(ctx, '#8da273', x - 11, y - 1.8, 8, 1.8)
 }
 
-export function bambooGrove(base: Ctx, x: number, y: number, cuts?: Cuts) {
+export function bambooGrove(base: Ctx, x: number, y: number, live?: Cuts) {
     for (const [dx, height, color] of [
         [-15, 54, '#90a37f'],
         [-7, 66, '#a3b187'],
@@ -149,6 +149,8 @@ export function bambooGrove(base: Ctx, x: number, y: number, cuts?: Cuts) {
         [18, 50, '#90a37f'],
     ] as const) {
         const at = x + dx
+        // A stalk that reaches behind the roof is held still by it.
+        const cuts = live && touchesTile(live.map, at - 3, y - height, 6, 1) ? undefined : live
         const ctx = cut(base, cuts, 'bamboo', at, y - height / 2, 6, height)
         rect(ctx, color, at - 1.6, y - height, 3.2, height)
         rect(ctx, shade(color, 0.3), at - 1, y - height, 0.8, height)

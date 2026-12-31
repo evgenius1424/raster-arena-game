@@ -20,6 +20,8 @@ const NEAR_FIGHT = 0.5
 const SHELTERED = 0.65
 const LOWER_HALF = 0.8
 const FOLD = 0.32
+const FALL_MS_PER_PX = 42
+const LANDED_MS = 480
 const REACH = { grass: 0.42, ivy: 3.4, flame: 0.16, hem: 2.8 }
 const LAG: Partial<Record<Kind, number>> = {
     blades: 170,
@@ -122,9 +124,11 @@ export function mountBreeze(layer: Container, map: SolidGrid, live: LiveMap) {
     batch = new Quads(pieces.length + art.filter((p) => p.gold).length + cloths.length * 2)
     batch.setSource(source)
     batch.once('destroyed', () => source.destroy())
-    if (live.behindTiles) layer.addChildAt(batch, 0)
-    else layer.addChild(batch)
     mountParts(live, art, source, map)
+    if (live.behindTiles) layer.addChildAt(batch, 0)
+    // A dimming lamp redraws the tiles, so the garden comes after it and before the hanging props.
+    else if (garden.length) layer.addChildAt(batch, live.lamps.length + 1)
+    else layer.addChild(batch)
     clock.time = now()
 }
 
@@ -182,7 +186,7 @@ export function drawBreeze(items: Items) {
     batch.upload()
 }
 
-// The painter emits each stem followed by its attached clusters in paint order.
+// Each stem comes before the clusters it carries.
 function createSprig(piece: Piece, reach: number, map: SolidGrid, stem?: Sprig): Sprig {
     const { x, y, kind, height, wind } = piece
     const part: Sprig = { ...piece, reach, rest: { x, y }, middle: y, landing: 0 }
@@ -252,7 +256,7 @@ function drawGarden(items: Items) {
 }
 
 function bow({ x, y, width, height, reach, lift, frame }: Sprig) {
-    // Signed reach pins the wall end on either side, inside the transparent margin.
+    // Reach is negative on branches that grow to the left.
     const dy = (lift * width) / reach
     corners[0] = corners[6] = x - width / 2
     corners[2] = corners[4] = x + width / 2
@@ -269,25 +273,23 @@ function drift(part: Sprig) {
         part.pressed = -Infinity
         return
     }
-    if (
-        root.wind.value > 0.72 &&
-        clock.time - part.pressed > Math.max(3000, (landing - rest.y) * 42 + 480)
-    ) {
+    const longest = (landing - rest.y) * FALL_MS_PER_PX + LANDED_MS
+    if (root.wind.value > 0.72 && clock.time - part.pressed > Math.max(3000, longest)) {
         part.pressed = clock.time
         part.lift = root.lift
     }
     const age = clock.time - part.pressed
-    const duration = (landing - rest.y - part.lift) * 42
-    if (age > duration + 480) return
+    const duration = (landing - rest.y - part.lift) * FALL_MS_PER_PX
+    if (age > duration + LANDED_MS) return
     const t = Math.min(age, duration)
     part.x = rest.x + 4 * Math.sin(t * 0.004) * part.quiet * Math.min(1, (duration - t) / 400)
-    part.middle = part.y = rest.y + part.lift + t / 42
+    part.middle = part.y = rest.y + part.lift + t / FALL_MS_PER_PX
     pen.x = part.x
     pen.y = part.y
     pen.width = part.width
     pen.height = part.height * (0.75 + 0.25 * Math.cos(t * 0.008))
     pen.rotation = Math.sin(t * 0.005)
-    pen.alpha = 0.83 * part.quiet * (1 - (age - t) / 480)
+    pen.alpha = 0.83 * part.quiet * (1 - (age - t) / LANDED_MS)
     batch!.quad(part.frame, 0xffffff, false)
 }
 
