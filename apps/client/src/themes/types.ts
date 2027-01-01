@@ -407,6 +407,28 @@ export interface LiveMap {
     flyover?: Flyover
     scoreboard?: Scoreboard
     stands?: Stands[]
+    oven?: Point & { flame: Art; ember: Art; pizzas: Art[] }
+    sea?: Sea
+    cheese?: { strand: Art; drop: Art; spots: CheeseStrand[] }
+}
+
+export interface CheeseStrand extends Point {
+    fall: number
+    length: number
+    scale: number
+}
+
+// Water behind the map picture, which stays clear where the sea shows.
+export interface Sea extends Point {
+    width: number
+    height: number
+    depth: number
+    mirror: HTMLCanvasElement
+    waves: HTMLCanvasElement
+    moon: number
+    fire: number
+    deep: [number, number, number]
+    haze: [number, number, number]
 }
 
 export interface ScoreSide {

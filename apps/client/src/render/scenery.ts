@@ -26,10 +26,11 @@ export function mountScenery(art: SceneryLayer[], width: number, height: number)
     scenery.mask = frame
 }
 
-export function addToScenery(node: PIXI.Container, depth: number) {
+export function addToScenery(node: PIXI.Container, depth: number, behind = false) {
     const at = layers.findLastIndex((layer) => layer.depth === depth)
-    scenery.addChildAt(node, scenery.getChildIndex(layers[at].sprite) + 1)
-    layers.splice(at + 1, 0, { sprite: node, depth })
+    const next = behind ? 0 : 1
+    scenery.addChildAt(node, scenery.getChildIndex(layers[at].sprite) + next)
+    layers.splice(at + next, 0, { sprite: node, depth })
 }
 
 export function drawScenery() {

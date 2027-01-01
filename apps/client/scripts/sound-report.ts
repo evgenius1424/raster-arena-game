@@ -6,6 +6,7 @@ import { NOIR_SOUND } from '../src/themes/noir/sound'
 import { FOLKLORE_SOUND } from '../src/themes/folklore/sound'
 import { FORTISSIMO_SOUND } from '../src/themes/fortissimo/sound'
 import { WEDDING_SOUND } from '../src/themes/wedding/sound'
+import { PIZZA_SOUND } from '../src/themes/pizza/sound'
 import { SAKURA_SOUND } from '../src/themes/sakura/sound'
 import { WIZARD_SOUND } from '../src/themes/wizard/sound'
 import { SOUND_IDS, type SoundId, type SoundPreset } from '../src/themes/types'
@@ -22,6 +23,7 @@ const THEMES: Record<string, Record<SoundId, SoundPreset>> = {
     wedding: WEDDING_SOUND,
     buzzer: BUZZER_SOUND,
     coral: CORAL_SOUND,
+    pizza: PIZZA_SOUND,
 }
 
 const only = process.argv[2]
@@ -45,6 +47,7 @@ for (const [theme, table] of Object.entries(THEMES)) {
             failures.push(`${theme}.${id} missing`)
             continue
         }
+        if (!preset.voices.length) continue
         const started = performance.now()
         const data = renderPreset(preset, { variant: 1 })
         const ms = performance.now() - started

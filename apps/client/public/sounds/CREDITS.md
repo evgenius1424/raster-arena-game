@@ -43,3 +43,13 @@ different speeds. The deep sea bed is filtered noise with far bubbles.
 | ------------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------- |
 | [SFX Kit](https://www.npmjs.com/package/sfx-brain-kit) by Wyzowl                                 | everything else | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus P. Brosowsky | harp            | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)     |
+
+## Pizza
+
+The WAVs in `pizza/` are edits at 24 kHz: splashes, pops, scissors, ratchets and a shop bell, layered at
+different speeds.
+
+| Source                                                                                           | Sounds          | Licence                                                       |
+| ------------------------------------------------------------------------------------------------ | --------------- | ------------------------------------------------------------- |
+| [SFX Kit](https://www.npmjs.com/package/sfx-brain-kit) by Wyzowl                                 | everything else | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) by Nicholaus P. Brosowsky | nylon guitar    | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)     |

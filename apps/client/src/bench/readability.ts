@@ -11,6 +11,11 @@ export function measureTheme(themeId: string, text: string, seed: number) {
     const height = grid.rows * grid.tileH
     const { canvas, live } = bakeMapArt(theme, grid, seed, DENSITY, false)
     const art = (canvas as HTMLCanvasElement).getContext('2d')!
+    if (live.sea) {
+        const { mirror, x, y, width: w, height: h } = live.sea
+        art.globalCompositeOperation = 'destination-over'
+        art.drawImage(mirror, x * DENSITY, y * DENSITY, w * DENSITY, h * DENSITY)
+    }
     if (live.behindTiles) art.globalCompositeOperation = 'destination-over'
     // Include the flexible parts of the masonry at rest before downsampling.
     if (live.breeze) {
