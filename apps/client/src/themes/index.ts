@@ -3,6 +3,7 @@ import { christmas } from './christmas'
 import { coral } from './coral'
 import { foundry } from './foundry'
 import { noir } from './noir'
+import { pizza } from './pizza'
 import { folklore } from './folklore'
 import { fortissimo } from './fortissimo'
 import { wedding } from './wedding'
@@ -27,6 +28,7 @@ const THEMES: Record<string, ThemePack> = {
     wedding,
     buzzer,
     coral,
+    pizza,
 }
 
 export function getTheme(id: string | null | undefined): ThemePack {
