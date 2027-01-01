@@ -237,7 +237,6 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
         note('horn', 57, 0.45),
         hit('drum', 0.4, 0.28),
     ),
-    boostHum: { ...bed(1.5, crackle(900, 0, 0.1), rumble(480, 480, 0, 0.26)), gain: 1.6 },
     boostFire: score(0.45, note('piano', 86, 0.6, { seconds: 0.3 }), hit('drum', 0.4)),
     boostWarn: score(0.65, ...run('violin', [81, 76], 0.12, { seconds: 0.3 })),
     boostEnd: score(0.7, ...run('violin', [81, 76, 71], 0.1, { seconds: 0.4 })),
@@ -276,21 +275,13 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     ),
     teleportIn: score(0.5, ...run('piano', [62, 67, 71, 76, 81], 0.035)),
     teleportOut: score(0.5, ...run('piano', [81, 76, 71, 67, 62], 0.035)),
-    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
     jumpPad: {
         gain: 1.4,
         voices: [thump(130, 0.14, 0.46), tone(180, 0.18, 0.24, { to: 560, vibrato: [22, 0.05] })],
     },
-    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.4), crack(1000, 0, 0.12)),
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
-    ambience: bed(
-        10,
-        rumble(300, 300, 0, 0.12, { tremolo: [0.2, 0.45] }),
-        crack(4300, 0, 0.02, { bq: 14, tremolo: [13, 0.9] }),
-        crack(3700, 0, 0.014, { bq: 14, tremolo: [9, 0.9] }),
-    ),
     uiTick: { ...score(0.34, hit('clave', 0.7)), limit: 2 },
 }
 

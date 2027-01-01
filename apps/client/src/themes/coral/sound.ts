@@ -208,7 +208,6 @@ export const CORAL_SOUND: Record<SoundId, SoundPreset> = {
         note('horn', 62, 0.4, { delay: 0.3, seconds: 0.8 }),
         hit('shimmer', 0.5, 0.25),
     ),
-    boostHum: { ...bed(1.5, crackle(900, 0, 0.12), rumble(480, 480, 0, 0.26)), gain: 1.6 },
     boostFire: score(0.67, hit('drum', 0.5), hit('splash', 0.4)),
     boostWarn: score(0.75, ...harp([83, 78], 0.12)),
     boostEnd: score(0.75, ...harp([83, 78, 74], 0.1), hit('sink', 0.3, 0.1)),
@@ -256,21 +255,14 @@ export const CORAL_SOUND: Record<SoundId, SoundPreset> = {
     ),
     teleportIn: score(0.75, hit('kelp', 0.6), ...harp([62, 69, 74, 81], 0.035)),
     teleportOut: score(0.75, hit('kelp', 0.6), ...harp([81, 74, 69, 62], 0.035)),
-    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
     jumpPad: {
         ...layer('jumpPad', 'coral/lunge', 0.3),
         gain: 1.4,
         voices: [thump(130, 0.14, 0.46), hiss(500, 3000, 0.2, 0.36, { attack: 0.02 })],
     },
-    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.4), crack(900, 0, 0.12, { tremolo: [5, 0.6] })),
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
-    ambience: {
-        ...bed(7, rumble(420, 420, 0, 0.24, { tremolo: [0.2, 0.45] })),
-        score: [hit('deep', 0.9)],
-        gain: 0.17,
-    },
     uiTick: { ...score(0.34, hit('clave', 0.7)), limit: 2 },
 }
 

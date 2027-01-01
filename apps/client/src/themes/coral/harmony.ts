@@ -14,7 +14,6 @@ export const CORAL_HARMONY: Harmony = {
         drum: ORCHESTRA.drum,
         wood: ORCHESTRA.wood,
         clave: ORCHESTRA.clave,
-        deep: [[0, file('deep')]],
         bubbles: [[0, file('bubbles')]],
         splash: [[0, file('splash')]],
         kelp: [[0, file('kelp')]],

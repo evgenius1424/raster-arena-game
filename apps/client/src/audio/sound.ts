@@ -5,16 +5,6 @@ import { createEngine, type PlayOptions } from './engine'
 import type { Point, SoundGrid } from './spatial'
 import { localStore } from '../core/storage'
 
-interface Pool extends Point {
-    width: number
-    height: number
-}
-
-interface SoundTerrain {
-    pools: Pool[]
-    entrances: Point[]
-}
-
 interface TerrainCue {
     type: 'launch' | 'teleport' | 'burn'
     player: SoundPlayer
@@ -122,15 +112,12 @@ const state = {
     volume: readVolume(),
     local: null as SoundPlayer | null,
     grid: null as SoundGrid | null,
-    pools: [] as { pool: Pool; shore: Point }[],
-    entrances: [] as Point[],
     feetOffset: 24,
     tracks: [] as Track[],
     bounces: [] as Bounce[],
     shafts: [] as Shaft[],
     players: [] as SoundPlayer[],
     lastFrame: 0,
-    ambience: new URLSearchParams(location.search).get('ambience') !== '0',
 }
 
 engine.setVolume(state.volume)
@@ -177,10 +164,8 @@ function attach(local: SoundPlayer, feetOffset: number) {
     state.tracks.length = 0
 }
 
-function setGrid(grid: SoundGrid | null, terrain: SoundTerrain | null = null) {
+function setGrid(grid: SoundGrid | null) {
     state.grid = grid
-    state.pools = terrain?.pools.map((pool) => ({ pool, shore: { x: pool.x, y: pool.y } })) ?? []
-    state.entrances = terrain?.entrances ?? []
     engine.setGrid(grid)
 }
 
@@ -285,9 +270,6 @@ function frame(players: SoundPlayer[], projectiles: SoundProjectile[], tickMs: n
         else state.shafts.splice(i, 1)
     }
 
-    if (local) loopTerrain(local)
-    if (state.ambience) engine.loop('ambience')
-
     engine.sweep(onLoopStop)
     engine.update()
 }
@@ -347,20 +329,9 @@ function trackPlayer(player: SoundPlayer, dt: number, tickMs: number, now: numbe
     prev.weapon = player.currentWeapon ?? -1
 }
 
-function loopTerrain(listener: Point) {
-    const { pools, entrances } = state
-    for (let i = 0; i < pools.length; i++) {
-        const { pool, shore } = pools[i]!
-        shore.x = Math.max(pool.x, Math.min(pool.x + pool.width, listener.x))
-        engine.loop('lavaLoop', i, shore)
-    }
-    for (let i = 0; i < entrances.length; i++) engine.loop('teleportHum', i, entrances[i])
-}
-
 function trackBoost(player: SoundPlayer, prev: Track, tickMs: number) {
     const boosted = !!player.boosted && !player.dead
     if (boosted) {
-        engine.loop('boostHum', player.id, earshot(player))
         const left = ((player.boostTimer ?? Infinity) * tickMs) / 1000
         if (!prev.warned && left <= BOOST_WARN_SECONDS) {
             prev.warned = true

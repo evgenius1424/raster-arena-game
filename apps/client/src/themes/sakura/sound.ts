@@ -237,10 +237,6 @@ export const SAKURA_SOUND: Record<SoundId, SoundPreset> = {
         ],
     },
     pickupBoost: { ...koto([D5, E5, G5, A5, D6], 0.055), gain: 1.9 },
-    boostHum: {
-        ...bed(1.5, rumble(460, 460, 0, 0.2), tone(220, 0, 0.06, { tremolo: [4, 0.4] })),
-        gain: 1.4,
-    },
     boostFire: { voices: [drum(110, 0.12, 0.34), pluck(A4, 0.1, 0.2)] },
     boostWarn: koto([A5, E5], 0.09),
     boostEnd: { ...koto([A5, E5, D5], 0.08), gain: 1.3 },
@@ -297,21 +293,13 @@ export const SAKURA_SOUND: Record<SoundId, SoundPreset> = {
     },
     teleportIn: koto([D4, G4, A4, D5], 0.04),
     teleportOut: koto([D5, A4, G4, D4], 0.04),
-    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
     jumpPad: {
         gain: 1.4,
         voices: [drum(132, 0.16, 0.46), tone(E4 / 2, 0.14, 0.24, { to: E5 })],
     },
-    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.4), crack(900, 0, 0.1)),
     lavaSizzle: { voices: [hiss(2460, 710, 0.18, 0.36)] },
     splashIn: { voices: [thump(104, 0.11, 0.34), hiss(2800, 640, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1540, 2700, 0.16, 0.34)] },
-    ambience: bed(
-        10,
-        rumble(320, 320, 0, 0.12, { tremolo: [0.2, 0.4] }),
-        crack(520, 0, 0.07, { bq: 1.6, tremolo: [0.3, 0.5] }),
-        crack(1900, 0, 0.014, { bq: 3, tremolo: [0.1, 0.7] }),
-    ),
     uiTick: { voices: [wood(1240, 0.03, 0.3)], vary: 0, limit: 2 },
 }
 

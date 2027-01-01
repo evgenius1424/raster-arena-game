@@ -258,7 +258,6 @@ export const SOUND_IDS = [
     'pickupArmorHeavy',
     'pickupWeapon',
     'pickupBoost',
-    'boostHum',
     'boostFire',
     'boostWarn',
     'boostEnd',
@@ -276,13 +275,10 @@ export const SOUND_IDS = [
     'matchEnd',
     'teleportIn',
     'teleportOut',
-    'teleportHum',
     'jumpPad',
-    'lavaLoop',
     'lavaSizzle',
     'splashIn',
     'splashOut',
-    'ambience',
     'uiTick',
 ] as const
 

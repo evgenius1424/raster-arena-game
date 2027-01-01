@@ -271,10 +271,6 @@ export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
         ],
         vary: 0,
     },
-    boostHum: {
-        ...bed(1.5, rumble(480, 480, 0, 0.2), tone(220, 0, 0.06, { tremolo: [4, 0.4] })),
-        gain: 1.4,
-    },
     boostFire: { voices: [drum(116, 0.12, 0.34), bell(A5, 0.12, 0.1)] },
     boostWarn: gusli([A5, F5], 0.09),
     boostEnd: { ...gusli([A5, F5, D5], 0.08), gain: 1.3 },
@@ -333,21 +329,13 @@ export const FOLKLORE_SOUND: Record<SoundId, SoundPreset> = {
     },
     teleportIn: gusli([D4, G4, A4, D5], 0.04),
     teleportOut: gusli([D5, A4, G4, D4], 0.04),
-    teleportHum: bed(1.7, rumble(480, 480, 0, 0.32)),
     jumpPad: {
         gain: 1.4,
         voices: [drum(132, 0.16, 0.44), tone(175, 0.15, 0.24, { to: F5 })],
     },
-    lavaLoop: bed(2.4, rumble(700, 700, 0, 0.4), crack(1000, 0, 0.12)),
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
-    ambience: bed(
-        10,
-        rumble(300, 300, 0, 0.13, { tremolo: [0.2, 0.45] }),
-        crack(460, 0, 0.06, { bq: 1.6, tremolo: [0.3, 0.5] }),
-        crack(3400, 0, 0.012, { bq: 9, tremolo: [6, 0.9] }),
-    ),
     uiTick: { voices: [wood(1120, 0.03, 0.3)], vary: 0, limit: 2 },
 }
 

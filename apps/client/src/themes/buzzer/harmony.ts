@@ -9,7 +9,6 @@ export const BUZZER_HARMONY: Harmony = {
     chords: [EVERY_NOTE],
     instruments: {
         organ: ORGAN.map((midi) => [midi, file(`organ-${midi}`)]),
-        murmur: [[0, file('crowd-murmur')]],
         cheer: [[0, file('crowd-cheer')]],
         roar: [[0, file('crowd-roar')]],
         groan: [[0, file('crowd-groan')]],

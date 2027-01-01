@@ -1,6 +1,6 @@
 import type { SoundId } from '../themes/types'
 
-export type Bus = 'weapon' | 'world' | 'players' | 'items' | 'feedback' | 'ambience' | 'ui'
+export type Bus = 'weapon' | 'world' | 'players' | 'items' | 'feedback' | 'ui'
 
 interface SoundMeta {
     bus: Bus
@@ -10,7 +10,6 @@ interface SoundMeta {
     far?: boolean
     centred?: boolean
     protect?: boolean
-    duck?: number
 }
 
 export const BUSES: Record<Bus, number> = {
@@ -19,7 +18,6 @@ export const BUSES: Record<Bus, number> = {
     players: 0.8,
     items: 0.8,
     feedback: 0.7,
-    ambience: 0.35,
     ui: 0.6,
 }
 
@@ -45,10 +43,10 @@ export const SOUND_META: Record<SoundId, SoundMeta> = {
     plasmaFly: meta('world', 9, 0.3, 1),
     bfgFly: meta('world', 26, 0.6, 1),
     grenadeBounce: meta('world', 16, 0.4, 3),
-    explodeRocket: { ...meta('world', 48, 1, 3), far: true, duck: 4 },
-    explodeGrenade: { ...meta('world', 48, 1, 3), far: true, duck: 4 },
+    explodeRocket: { ...meta('world', 48, 1, 3), far: true },
+    explodeGrenade: { ...meta('world', 48, 1, 3), far: true },
     explodePlasma: meta('world', 18, 0.45, 4),
-    explodeBfg: { ...meta('world', 60, 1, 2), far: true, duck: 6 },
+    explodeBfg: { ...meta('world', 60, 1, 2), far: true },
     footstep: meta('players', 9, 0.3, 4),
     jump: meta('players', 12, 0.4, 3),
     land: meta('players', 12, 0.45, 3),
@@ -57,7 +55,7 @@ export const SOUND_META: Record<SoundId, SoundMeta> = {
     pain75: meta('players', 24, 0.75, 3),
     pain100: meta('players', 26, 0.8, 3),
     death: meta('players', 32, 0.85, 3),
-    gib: { ...meta('players', 36, 0.9, 3), duck: 2 },
+    gib: meta('players', 36, 0.9, 3),
     respawn: meta('players', 26, 0.6, 2),
     pickupHealth5: meta('items', 14, 0.5, 2),
     pickupHealth25: meta('items', 16, 0.55, 2),
@@ -67,7 +65,6 @@ export const SOUND_META: Record<SoundId, SoundMeta> = {
     pickupArmorHeavy: meta('items', 30, 0.8, 1),
     pickupWeapon: meta('items', 16, 0.6, 2),
     pickupBoost: meta('items', 40, 0.9, 1),
-    boostHum: meta('items', 20, 0.6, 1),
     boostFire: fire(2),
     boostWarn: meta('items', 22, 0.85, 1),
     boostEnd: meta('items', 22, 0.8, 1),
@@ -85,13 +82,10 @@ export const SOUND_META: Record<SoundId, SoundMeta> = {
     matchEnd: ui(),
     teleportIn: meta('world', 24, 0.7, 2),
     teleportOut: meta('world', 24, 0.7, 2),
-    teleportHum: meta('ambience', 8, 0.25, 1),
     jumpPad: meta('world', 18, 0.5, 2),
-    lavaLoop: meta('ambience', 10, 0.3, 1),
     lavaSizzle: meta('world', 16, 0.6, 3),
     splashIn: meta('world', 16, 0.5, 3),
     splashOut: meta('world', 14, 0.45, 3),
-    ambience: { ...meta('ambience', 1, 0.2, 1), centred: true },
     uiTick: ui(),
 }
 
