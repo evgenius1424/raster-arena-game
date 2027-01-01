@@ -285,12 +285,6 @@ export const WEDDING_SOUND: Record<SoundId, SoundPreset> = {
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
-    ambience: bed(
-        10,
-        rumble(300, 300, 0, 0.12, { tremolo: [0.2, 0.45] }),
-        crack(4300, 0, 0.02, { bq: 14, tremolo: [13, 0.9] }),
-        crack(3700, 0, 0.014, { bq: 14, tremolo: [9, 0.9] }),
-    ),
     uiTick: { ...score(0.34, hit('clave', 0.7)), limit: 2 },
 }
 

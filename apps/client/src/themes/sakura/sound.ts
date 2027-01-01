@@ -306,12 +306,6 @@ export const SAKURA_SOUND: Record<SoundId, SoundPreset> = {
     lavaSizzle: { voices: [hiss(2460, 710, 0.18, 0.36)] },
     splashIn: { voices: [thump(104, 0.11, 0.34), hiss(2800, 640, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1540, 2700, 0.16, 0.34)] },
-    ambience: bed(
-        10,
-        rumble(320, 320, 0, 0.12, { tremolo: [0.2, 0.4] }),
-        crack(520, 0, 0.07, { bq: 1.6, tremolo: [0.3, 0.5] }),
-        crack(1900, 0, 0.014, { bq: 3, tremolo: [0.1, 0.7] }),
-    ),
     uiTick: { voices: [wood(1240, 0.03, 0.3)], vary: 0, limit: 2 },
 }
 

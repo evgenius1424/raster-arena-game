@@ -254,11 +254,6 @@ export const BUZZER_SOUND: Record<SoundId, SoundPreset> = {
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
-    ambience: {
-        ...bed(10, rumble(420, 420, 0, 0.24, { tremolo: [0.2, 0.45] })),
-        score: [hit('murmur', 0.9)],
-        gain: 0.17,
-    },
     uiTick: { ...score(0.34, hit('clave', 0.7)), limit: 2 },
 }
 

@@ -500,26 +500,6 @@ export const WIZARD_SOUND: Record<SoundId, SoundPreset> = {
     splashOut: {
         voices: [hiss(4000, 1500, 0.2, 0.3, { tremolo: [25, 0.5] }), bubble(1500, 0.15)],
     },
-    ambience: {
-        voices: [
-            loopVoice(
-                {
-                    wave: 'noise',
-                    freq: 44100,
-                    color: 'pink',
-                    bandpass: 500,
-                    bq: 1.5,
-                    release: 0,
-                    volume: 0.28,
-                    tremolo: [0.25, 0.6],
-                },
-                4,
-            ),
-            loopVoice(crackle(300, 0, 0.02, { highpass: 3000 }), 4),
-            loopVoice(tone(65, 0, 0.06), 4),
-        ],
-        loop: true,
-    },
     uiTick: {
         voices: [bell(1760, 0.05, 0.12)],
         vary: 0,

@@ -2,7 +2,6 @@ import { crack, drum, grunt, hiss, loopVoice, rumble, thump, tone, wood } from '
 import { hit, low, note, run, score } from '../../audio/score'
 import { layer } from '../../audio/layers'
 import type { RoomStyle, SoundId, SoundPreset, Voice } from '../types'
-import { FORTISSIMO_HARMONY } from './harmony'
 
 const LOOP_FADE = 0.02
 const THEREMIN = 74
@@ -11,7 +10,6 @@ const D5 = 587
 const SCALE = [0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1]
 const MELODY = [2, 3, 4, 3, 5, 4, 2, 1, 3, 2, 0, 1]
 const METRONOME = [0, 0.2, 0.4, 0.55, 0.7, 0.78]
-const PULSE = [0, 2, 5, 7]
 
 export const FORTISSIMO_ROOM: RoomStyle = { seconds: 1.4, tone: 0.5, early: 0.5, level: 0.2 }
 
@@ -190,24 +188,7 @@ export const FORTISSIMO_SOUND: Record<SoundId, SoundPreset> = {
     lavaSizzle: { voices: [hiss(2600, 700, 0.18, 0.36)] },
     splashIn: { voices: [thump(100, 0.11, 0.34), hiss(2700, 620, 0.22, 0.41)] },
     splashOut: { voices: [hiss(1500, 2700, 0.16, 0.34)] },
-    ambience: {
-        ...bed(10, rumble(300, 300, 0, 0.13, { tremolo: [0.2, 0.45] })),
-        score: pulse(),
-        gain: 0.27,
-    },
     uiTick: { ...score(0.34, hit('clave', 0.7)), limit: 2 },
-}
-
-function pulse() {
-    const { chords, barSeconds } = FORTISSIMO_HARMONY
-    return chords.flatMap((_, bar) => {
-        const at = (beat: number) => (bar + beat / 8) * barSeconds
-        return [
-            low('timpani', 41, 0.3, { delay: at(0) }),
-            ...PULSE.map((beat) => low('cello', 38, beat ? 0.3 : 0.5, { delay: at(beat) })),
-            ...[50, 53, 57].map((pitch) => note('horn', pitch, 0.2, { delay: at(0) })),
-        ]
-    })
 }
 
 function bed(seconds: number, ...voices: Voice[]): SoundPreset {
